@@ -4,12 +4,10 @@ PCTool: deterministic extraction / verification helper for ProofCompress.
 Subcommands (all print one JSON object on stdout):
   pctool parse   FILE                       -- syntax-level info (no elaboration of FILE)
   pctool extract DIR MODULE                 -- elaborated info from DIR/MODULE.olean
-  pctool verify  DIR_BEFORE DIR_AFTER MODULE-- compare two compiled versions of MODULE
 
 Policy decisions (what is accepted) live on the Python side; this tool only reports facts.
 -/
 import Lean
-import Lean.Replay
 
 open Lean
 
@@ -83,6 +81,76 @@ def ppExprStr (env : Environment) (e : Expr) : IO String := do
     return fmt.pretty 100
   catch _ => return toString e
 
+/-! ## Canonical serialization
+
+Injective, binder-name-free text form of an `Expr`, used to compare the elaborated
+statements of two separately compiled versions of a library without loading both
+environments into one process. -/
+
+partial def serLevel : Level → String
+  | .zero => "0"
+  | .succ l => s!"(s {serLevel l})"
+  | .max a b => s!"(m {serLevel a} {serLevel b})"
+  | .imax a b => s!"(i {serLevel a} {serLevel b})"
+  | .param n => s!"(p {n})"
+  | .mvar _ => "(?)"
+
+def serBinderInfo : BinderInfo → String
+  | .default => "d" | .implicit => "i" | .strictImplicit => "s" | .instImplicit => "c"
+
+partial def serExpr : Expr → String
+  | .bvar i => s!"#{i}"
+  | .fvar id => s!"(F {id.name})"
+  | .mvar id => s!"(M {id.name})"
+  | .sort l => s!"(S {serLevel l})"
+  | .const n ls => s!"(C {n} [{" ".intercalate (ls.map serLevel)}])"
+  | .app f a => s!"(A {serExpr f} {serExpr a})"
+  | .lam _ t b bi => s!"(L {serBinderInfo bi} {serExpr t} {serExpr b})"
+  | .forallE _ t b bi => s!"(P {serBinderInfo bi} {serExpr t} {serExpr b})"
+  | .letE _ t v b _ => s!"(Z {serExpr t} {serExpr v} {serExpr b})"
+  | .lit (.natVal n) => s!"(N {n})"
+  | .lit (.strVal x) => s!"(T {repr x})"
+  | .mdata _ b => serExpr b
+  | .proj n i b => s!"(J {n} {i} {serExpr b})"
+
+/-- Size of the expression as a tree (no sharing), computed over the DAG. -/
+partial def treeSize (e : Expr) : Nat :=
+  let rec go (e : Expr) : StateM (Std.HashMap Expr Nat) Nat := do
+    if let some n := (← get)[e]? then return n
+    let n ← match e with
+      | .app f a => return (← go f) + (← go a) + 1
+      | .lam _ t b _ => return (← go t) + (← go b) + 1
+      | .forallE _ t b _ => return (← go t) + (← go b) + 1
+      | .letE _ t v b _ => return (← go t) + (← go v) + (← go b) + 1
+      | .mdata _ b => go b
+      | .proj _ _ b => return (← go b) + 1
+      | _ => pure 1
+    modify (·.insert e n)
+    return n
+  (go e |>.run {}).1
+
+def maxSerTree : Nat := 200000
+
+/-- Serialization, or a hash-based stand-in for terms too large to print. -/
+def serOrHash (e : Expr) : String :=
+  let n := treeSize e
+  if n ≤ maxSerTree then serExpr e else s!"(HASH {e.hash} {n} {exprSize e})"
+
+partial def stripForalls : Expr → Expr
+  | .forallE _ _ b _ => stripForalls b
+  | .mdata _ b => stripForalls b
+  | e => e
+
+/-- Everything besides the type that determines the meaning of a non-theorem constant. -/
+def defRepr : ConstantInfo → String
+  | .thmInfo _ => ""
+  | .inductInfo v => s!"(ind {v.numParams} {v.numIndices} {v.ctors} {v.all})"
+  | .ctorInfo v => s!"(ctor {v.induct} {v.cidx} {v.numParams} {v.numFields})"
+  | .recInfo v => s!"(rec {v.rules.map (fun r => serOrHash r.rhs)})"
+  | ci => match ci.value? (allowOpaque := true) with
+    | some v => serOrHash v
+    | none => "(novalue)"
+
 def moduleConstants (env : Environment) (mod : Name) : IO (Array ConstantInfo) := do
   match env.getModuleIdx? mod with
   | none => throw <| IO.userError s!"module {mod} not found in environment"
@@ -118,7 +186,11 @@ unsafe def extract (dir : String) (mod : Name) : IO Json := do
       ("internal", isInternalName n),
       ("isProp", match ci with | .thmInfo _ => true | _ => false),
       ("type", typePP),
-      ("typeHash", toString ci.type.hash),
+      ("levelParams", toJson (ci.levelParams.map (·.toString))),
+      ("typeRepr", serOrHash ci.type),
+      ("bodyRepr", serOrHash (stripForalls ci.type)),
+      ("bodySize", exprSize (stripForalls ci.type)),
+      ("defRepr", defRepr ci),
       ("typeSize", exprSize ci.type),
       ("valueSize", match value? with | some v => Json.num (exprSize v) | none => Json.null),
       ("typeDeps", toJson (typeDeps.map (·.toString))),
@@ -128,93 +200,6 @@ unsafe def extract (dir : String) (mod : Name) : IO Json := do
       ("axioms", toJson ((collectAxioms env #[n]).map (·.toString))),
       ("range", rangeJson)]
   return Json.mkObj [("module", mod.toString), ("constants", Json.arr out)]
-
-/-! ## verify -/
-
-def sameConst (a b : ConstantInfo) : Bool :=
-  kindOf a == kindOf b && a.levelParams == b.levelParams && a.type == b.type &&
-    (match a, b with
-     | .thmInfo _, .thmInfo _ => true   -- proofs may differ
-     | .inductInfo x, .inductInfo y => x.ctors == y.ctors && x.numParams == y.numParams
-        && x.numIndices == y.numIndices
-     | .ctorInfo x, .ctorInfo y => x.induct == y.induct && x.cidx == y.cidx
-     | .recInfo x, .recInfo y => x.rules.map (·.rhs) == y.rules.map (·.rhs)
-     | _, _ => a.value? (allowOpaque := true) == b.value? (allowOpaque := true))
-
-partial def stripForalls : Expr → Expr
-  | .forallE _ _ b _ => stripForalls b
-  | .mdata _ b => stripForalls b
-  | e => e
-
-unsafe def verify (dirBefore dirAfter : String) (mod : Name) : IO Json := do
-  setSearchPath (some dirBefore)
-  let envB ← loadEnv #[{ module := mod }]
-  let constsB ← moduleConstants envB mod
-  setSearchPath (some dirAfter)
-  let envA ← loadEnv #[{ module := mod }]
-  let constsA ← moduleConstants envA mod
-  let mapA : Std.HashMap Name ConstantInfo := constsA.foldl (fun m c => m.insert c.name c) {}
-  -- 1. every original constant must be preserved
-  let mut preserved : Array Json := #[]
-  for cb in constsB do
-    let n := cb.name
-    let isThm := cb matches .thmInfo _
-    -- auxiliary proof constants (`foo._proof_1` etc.) belong to proofs and may disappear
-    if isThm && isInternalName n then continue
-    let status := match mapA[n]? with
-      | none => "missing"
-      | some ca =>
-        if kindOf ca != kindOf cb then "kind_mismatch"
-        else if ca.type != cb.type || ca.levelParams != cb.levelParams then "type_mismatch"
-        else if !sameConst cb ca then "value_mismatch"
-        else "ok"
-    preserved := preserved.push <| Json.mkObj [
-      ("name", n.toString), ("kind", kindOf cb), ("status", status)]
-  -- 2. facts about every constant of the new module
-  let ownA : NameSet := constsA.foldl (fun s c => s.insert c.name) {}
-  let mut after : Array Json := #[]
-  for ca in constsA do
-    let valueDeps := match ca.value? (allowOpaque := true) with
-      | some v => constDeps v | none => #[]
-    after := after.push <| Json.mkObj [
-      ("name", ca.name.toString), ("kind", kindOf ca),
-      ("internal", isInternalName ca.name),
-      ("isNew", !(constsB.any (·.name == ca.name))),
-      ("ownDeps", toJson (((constDeps ca.type ++ valueDeps).filter ownA.contains).map
-        (·.toString))),
-      ("axioms", toJson ((collectAxioms envA #[ca.name]).map (·.toString)))]
-  -- 2b. packaging heuristic: does a new statement literally contain an original statement
-  -- (or its quantifier-free body)? e.g. `G : A ∧ B` or `G : ∀ n, P n ∧ Q n`.
-  let mut embeds : Array Json := #[]
-  for ca in constsA do
-    if isInternalName ca.name || constsB.any (·.name == ca.name) then continue
-    unless ca matches .thmInfo _ do continue
-    for cb in constsB do
-      if isInternalName cb.name then continue
-      unless cb matches .thmInfo _ do continue
-      let body := stripForalls cb.type
-      let whole := (ca.type.find? (· == cb.type)).isSome
-      let inner := exprSize body ≥ 5 && (ca.type.find? (· == body)).isSome
-      if whole || inner then
-        embeds := embeds.push <| Json.mkObj [("new", ca.name.toString),
-          ("original", cb.name.toString), ("mode", if whole then "statement" else "body")]
-  -- 3. kernel replay of the new module on top of its imports only
-  let imports := envA.header.moduleData[(envA.getModuleIdx? mod).get!.toNat]!.imports
-  let base ← loadEnv imports
-  let mut replayOk := true
-  let mut replayErr := ""
-  try
-    discard <| Kernel.Environment.replay mapA base.toKernelEnv
-  catch e =>
-    replayOk := false
-    replayErr := toString e
-  return Json.mkObj [
-    ("module", mod.toString),
-    ("imports", toJson (imports.map (·.module.toString))),
-    ("preserved", Json.arr preserved),
-    ("after", Json.arr after),
-    ("embeds", Json.arr embeds),
-    ("replayOk", replayOk), ("replayError", replayErr)]
 
 /-! ## parse -/
 
@@ -319,8 +304,7 @@ unsafe def main (args : List String) : IO UInt32 := do
     let j ← match args with
       | ["parse", file] => PCTool.parse file
       | ["extract", dir, mod] => PCTool.extract dir mod.toName
-      | ["verify", d1, d2, mod] => PCTool.verify d1 d2 mod.toName
-      | _ => throw <| IO.userError "usage: pctool (parse FILE | extract DIR MOD | verify DIR_BEFORE DIR_AFTER MOD)"
+      | _ => throw <| IO.userError "usage: pctool (parse FILE | extract DIR MOD)"
     IO.println j.compress
     return 0
   catch e =>

@@ -1,0 +1,163 @@
+"""Command line interface: proofcompress {analyze,verify,generalize,ping}."""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import yaml
+
+from .generalize import generalize, save_result
+from .library import analyze
+from .llm import LLMClient, LLMConfig
+from .metrics import format_table, library_compression
+from .verify import verify_compression
+
+
+def _load(path: str, workdir: Path):
+    p = Path(path)
+    return analyze(p.read_text(encoding="utf-8"), p.stem, workdir)
+
+
+def _llm_config(args, role: str = "compressor") -> tuple[LLMConfig, dict]:
+    cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+    d = dict(cfg[role])
+    for k in ("model", "temperature", "max_output_tokens", "max_attempts", "token_budget",
+              "cost_limit_usd", "base_url"):
+        v = getattr(args, k, None)
+        if v is not None:
+            d[k] = v
+    return LLMConfig.from_dict(d), cfg
+
+
+def cmd_analyze(args) -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = _load(args.file, Path(tmp))
+        if args.json:
+            print(json.dumps({"totals": lib.totals(),
+                              "decls": [d.__dict__ for d in lib.decls.values()]},
+                             ensure_ascii=False, indent=1))
+            return 0
+        print(f"module {lib.module}: totals {lib.totals()}")
+        for d in lib.decls.values():
+            print(f"- {d.name} [{d.kind}] tokens={d.stats['tokens']} "
+                  f"proof_tokens={d.value_stats.get('tokens', 0)} term={d.term_size}")
+            print(f"    type: {d.type_pp}")
+            print(f"    uses (library): {d.deps_own}")
+            print(f"    uses (external): {len(d.deps_external)} constants; axioms {d.axioms}")
+    return 0
+
+
+def cmd_verify(args) -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        before = _load(args.before, Path(tmp) / "before")
+        targets = [before.resolve(t) for t in args.targets] if args.targets else None
+        rep = verify_compression(before, Path(args.after).read_text(encoding="utf-8"),
+                                 Path(tmp) / "after", targets=targets)
+        print(rep.summary())
+        if rep.after is not None:
+            print(format_table(library_compression(before, rep.after)))
+        print("ACCEPTED" if rep.accepted else "REJECTED")
+        return 0 if rep.accepted else 1
+
+
+def cmd_generalize(args) -> int:
+    llm_cfg, cfg = _llm_config(args)
+    out = Path(args.out)
+    llm = LLMClient(llm_cfg, cache_dir=out / "llm_cache", mode="replay" if args.replay else "live")
+    t0 = time.time()
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = _load(args.file, Path(tmp) / "before")
+        res = generalize(lib, args.targets, llm, Path(tmp) / "work",
+                         metric=cfg.get("primary_metric", "tokens"),
+                         lean_timeout=cfg.get("lean_timeout_sec", 600))
+        save_result(res, out, lib, llm)
+    u = llm.usage
+    for a in res.attempts:
+        print(f"attempt {a.index}: {a.status} {a.detail[:200]!r}")
+    print(f"accepted={res.accepted} stop={res.stop_reason} new={res.new_decls}")
+    if res.compression:
+        print(format_table(res.compression))
+    print(f"LLM: calls={u.calls} in={u.prompt_tokens} out={u.completion_tokens} "
+          f"cost=${u.cost_usd:.4f}; wall={time.time() - t0:.0f}s")
+    row = {
+        "library": args.file, "targets": " ".join(res.targets), "model": llm_cfg.model,
+        "temperature": llm_cfg.temperature, "accepted": res.accepted,
+        "stop_reason": res.stop_reason, "attempts": len(res.attempts),
+        "failure_reasons": " | ".join(a.status for a in res.attempts if a.status != "accepted"),
+        "api_calls": u.calls, "prompt_tokens": u.prompt_tokens,
+        "completion_tokens": u.completion_tokens, "cost_usd": round(u.cost_usd, 6),
+        "wall_seconds": round(time.time() - t0, 1),
+    }
+    for m, c in (res.compression or {}).items():
+        row.update({f"{m}_before": c["before"], f"{m}_after": c["after"],
+                    f"{m}_net": c["net"], f"{m}_ratio": round(c["ratio"], 4)})
+    if res.compression and u.total_tokens:
+        row["net_tokens_per_1k_llm_tokens"] = round(
+            1000 * res.compression["tokens"]["net"] / u.total_tokens, 3)
+    with open(out / "summary.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(row))
+        w.writeheader()
+        w.writerow(row)
+    return 0 if res.accepted else 2
+
+
+def cmd_ping(args) -> int:
+    llm_cfg, _ = _llm_config(args, args.role)
+    llm_cfg.max_output_tokens = 64
+    llm = LLMClient(llm_cfg)
+    r = llm.chat([{"role": "user", "content": "Reply with the single word: pong"}])
+    print(f"model={r.model} reply={r.text.strip()[:40]!r} in={r.prompt_tokens} "
+          f"out={r.completion_tokens} cost=${r.cost_usd:.6f}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="proofcompress")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    a = sub.add_parser("analyze", help="extract declarations, dependencies and sizes")
+    a.add_argument("file")
+    a.add_argument("--json", action="store_true")
+    a.set_defaults(fn=cmd_analyze)
+
+    v = sub.add_parser("verify", help="check a compressed library against the original")
+    v.add_argument("before")
+    v.add_argument("after")
+    v.add_argument("--targets", nargs="*")
+    v.set_defaults(fn=cmd_verify)
+
+    def llm_opts(sp):
+        sp.add_argument("--config", default="configs/default.yaml")
+        sp.add_argument("--model")
+        sp.add_argument("--base-url", dest="base_url")
+        sp.add_argument("--temperature", type=float)
+        sp.add_argument("--max-output-tokens", dest="max_output_tokens", type=int)
+        sp.add_argument("--max-attempts", dest="max_attempts", type=int)
+        sp.add_argument("--token-budget", dest="token_budget", type=int)
+        sp.add_argument("--cost-limit-usd", dest="cost_limit_usd", type=float)
+
+    g = sub.add_parser("generalize", help="LLM generalization of manually chosen targets")
+    g.add_argument("file")
+    g.add_argument("--targets", nargs="+", required=True)
+    g.add_argument("--out", required=True)
+    g.add_argument("--replay", action="store_true",
+                   help="use only recorded responses in OUT/llm_cache (no API calls)")
+    llm_opts(g)
+    g.set_defaults(fn=cmd_generalize)
+
+    pg = sub.add_parser("ping", help="minimal API connectivity check")
+    pg.add_argument("--role", default="compressor", choices=["compressor", "prover"])
+    llm_opts(pg)
+    pg.set_defaults(fn=cmd_ping)
+
+    args = p.parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
