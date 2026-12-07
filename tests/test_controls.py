@@ -111,8 +111,10 @@ def test_positive_control(tiny, reports):
     assert r.new_decls == ["Tiny.sub_one_dvd_pow_sub_one"]
     comp = library_compression(tiny, r.after)
     assert comp["tokens"]["before"] == 294
-    # hand count: 3 proofs of 55 tokens are replaced by 3 of 11 tokens (-132); G costs 103
-    assert comp["tokens"]["after"] == 294 - 3 * 55 + 3 * 11 + 103 == 265
+    # 3 proofs of 55 tokens are replaced by 3 of 9 tokens (-138); G costs 109 tokens
+    assert r.after.decls["Tiny.sub_one_dvd_pow_sub_one"].stats["tokens"] == 109
+    assert r.after.decls["Tiny.six_dvd_seven_pow_sub_one"].value_stats["tokens"] == 9
+    assert comp["tokens"]["after"] == 294 - 3 * 55 + 3 * 9 + 109 == 265
     assert all(comp[m]["net"] > 0 for m in comp)
 
 
