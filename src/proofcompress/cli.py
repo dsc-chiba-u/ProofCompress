@@ -59,8 +59,20 @@ def cmd_verify(args) -> int:
         rep = verify_compression(before, Path(args.after).read_text(encoding="utf-8"),
                                  Path(tmp) / "after", targets=targets)
         print(rep.summary())
-        if rep.after is not None:
-            print(format_table(library_compression(before, rep.after)))
+        comp = library_compression(before, rep.after) if rep.after is not None else {}
+        if comp:
+            print(format_table(comp))
+        if args.csv:
+            Path(args.csv).parent.mkdir(parents=True, exist_ok=True)
+            with open(args.csv, "w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["before", "after", "accepted", "failed_checks", "new_decls", "metric",
+                            "size_before", "size_after", "net", "ratio"])
+                for m, c in (comp or {"-": dict(before="", after="", net="", ratio="")}).items():
+                    w.writerow([args.before, args.after, rep.accepted,
+                                " ".join(c2.name for c2 in rep.failed), " ".join(rep.new_decls),
+                                m, c["before"], c["after"], c["net"],
+                                round(c["ratio"], 4) if c["ratio"] != "" else ""])
         print("ACCEPTED" if rep.accepted else "REJECTED")
         return 0 if rep.accepted else 1
 
@@ -129,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("before")
     v.add_argument("after")
     v.add_argument("--targets", nargs="*")
+    v.add_argument("--csv", help="write the check result and compression table to this file")
     v.set_defaults(fn=cmd_verify)
 
     def llm_opts(sp):
