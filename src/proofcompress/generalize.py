@@ -25,6 +25,10 @@ class ResponseFormatError(ValueError):
     pass
 
 
+class Declined(Exception):
+    """The model answered that the targets have no meaningful common generalization."""
+
+
 @dataclass
 class Proposal:
     analysis: str
@@ -44,6 +48,9 @@ def parse_response(text: str, targets: list[str]) -> Proposal:
             return ""
         return m.group(1)
 
+    m = re.search(_TAG.format("decline"), text, re.S)
+    if m and "<new_declarations>" not in text:
+        raise Declined(m.group(1).strip())
     new_decls = _strip_fence(one("new_declarations"))
     proofs: dict[str, str] = {}
     for m in re.finditer(r'<proof\s+name="([^"]+)"\s*>\s*\n?(.*?)\s*</proof>', text, re.S):
@@ -91,8 +98,8 @@ def assemble(lib: Library, proposal: Proposal) -> str:
     return b"".join(out).decode("utf-8")
 
 
-def build_prompt(lib: Library, targets: list[str]) -> list[dict]:
-    system = PROMPT_PATH.read_text(encoding="utf-8")
+def build_prompt(lib: Library, targets: list[str], prompt_path: Path | None = None) -> list[dict]:
+    system = Path(prompt_path or PROMPT_PATH).read_text(encoding="utf-8")
     header = lib.src_bytes[:lib.parse["headerStop"]].decode().strip()
     parts = [f"Library header:\n```lean\n{header}\n```", "", "TARGET THEOREMS (to be re-derived from G):"]
     for t in targets:
@@ -125,7 +132,7 @@ def feedback_message(kind: str, detail: str) -> str:
 @dataclass
 class Attempt:
     index: int
-    status: str            # accepted | format_error | compile_error | check_failed | no_gain
+    status: str            # accepted | declined | format_error | compile_error | check_failed | no_gain
     detail: str = ""
     response: str = ""
     after_source: str | None = None
@@ -147,6 +154,7 @@ class GeneralizationResult:
     proposal: Proposal | None = None
     compression: dict | None = None
     new_decls: list[str] = field(default_factory=list)
+    after_lib: Library | None = None      # analysed library after an accepted rewrite
 
     def to_json(self) -> dict:
         return {
@@ -159,11 +167,12 @@ class GeneralizationResult:
 
 def generalize(lib: Library, targets: list[str], llm, workdir: Path,
                max_attempts: int | None = None, metric: str = PRIMARY_METRIC,
-               lean_timeout: float = 600) -> GeneralizationResult:
+               lean_timeout: float = 600,
+               prompt_path: Path | None = None) -> GeneralizationResult:
     """Ask the LLM for a generalization of `targets`; verify; repair up to max_attempts."""
     targets = [lib.resolve(t) for t in targets]
     max_attempts = max_attempts or llm.config.max_attempts
-    messages = build_prompt(lib, targets)
+    messages = build_prompt(lib, targets, prompt_path)
     res = GeneralizationResult(targets, False, "max_attempts")
     workdir = Path(workdir)
     for i in range(1, max_attempts + 1):
@@ -178,6 +187,10 @@ def generalize(lib: Library, targets: list[str], llm, workdir: Path,
         messages = messages + [{"role": "assistant", "content": r.text}]
         try:
             proposal = parse_response(r.text, targets)
+        except Declined as e:
+            att.status, att.detail = "declined", str(e)
+            res.stop_reason = "declined"
+            break
         except ResponseFormatError as e:
             att.status, att.detail = "format_error", str(e)
             messages.append({"role": "user", "content": feedback_message("format", str(e))})
@@ -188,6 +201,8 @@ def generalize(lib: Library, targets: list[str], llm, workdir: Path,
                                                targets=targets, timeout=lean_timeout)
         att.lean_seconds = time.time() - t0
         att.report = rep.to_json()
+        if rep.after is not None:      # recorded for every verified-or-not compiled candidate
+            att.compression = library_compression(lib, rep.after)
         if not rep.accepted:
             if rep.after is None:
                 att.status, att.detail = "compile_error", rep.compile_output
@@ -209,7 +224,7 @@ def generalize(lib: Library, targets: list[str], llm, workdir: Path,
         att.status = "accepted"
         res.accepted, res.stop_reason = True, "accepted"
         res.after_source, res.proposal = att.after_source, proposal
-        res.compression, res.new_decls = comp, rep.new_decls
+        res.compression, res.new_decls, res.after_lib = comp, rep.new_decls, rep.after
         break
     return res
 

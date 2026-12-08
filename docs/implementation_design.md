@@ -1,4 +1,7 @@
-# 実装設計(極小 PoC)
+# 実装設計
+
+§1–§6 は極小 PoC 時点の設計(一般化 1 タスクの処理と検証)。§7 は 2026-12-08 に追加した、
+ライブラリの生成とライブラリ全体に対する圧縮探索(Phase 1 pilot 用)。
 
 ## 1. 全体の流れ
 
@@ -25,7 +28,10 @@ before.lean ──analyze──▶ Library(宣言・依存・サイズ)
 | `proofcompress.metrics` | 純圧縮量・圧縮率 | 不使用 |
 | `proofcompress.llm` | OpenRouter クライアント、予算、キャッシュ/リプレイ、モック | — |
 | `proofcompress.generalize` | プロンプト構築、応答パース、組立て、検証・修正ループ | **使用** |
-| `proofcompress.cli` | `analyze` / `verify` / `generalize` / `ping` | — |
+| `proofcompress.generate` | ライブラリ生成(statement 提案・検査、独立/逐次の証明) | **使用** |
+| `proofcompress.candidates` | 候補グループの作成(llm / syntactic / dependency / random) | `llm` のみ使用 |
+| `proofcompress.compress` | golf、グループ列に対する一般化探索、累積予算のイベントログ | **使用** |
+| `proofcompress.cli` | `analyze` / `verify` / `generalize` / `generate` / `golf` / `search` / `ping` | — |
 
 ## 2. Lean からの情報抽出
 
@@ -105,7 +111,7 @@ Lean のビルド成功は必要条件の 1 つにすぎない。以下をすべ
 
 ## 6. テスト
 
-`.venv/bin/pytest`(全 32 件、約 2 分、API 不使用)。
+`.venv/bin/pytest`(全 39 件、約 7 分、API 不使用)。
 
 - ユニット: 応答パース、圧縮量計算、リプレイ・予算、構文ポリシー
 - ポジティブコントロール: `datasets/tiny/before` → `gold` が採択され、トークン数が手計算と一致
@@ -113,6 +119,8 @@ Lean のビルド成功は必要条件の 1 つにすぎない。以下をすべ
 - 依存関係抽出が手作業の期待値と一致
 - コメント・空白の追加で指標が変化しない
 - モック LLM での E2E: 形式エラー → コンパイルエラー → 包装 → 正解、の順に応答させ、4 試行目で採択
+- モック LLM でのライブラリ生成(独立・逐次。不正 statement、重複、sorry、証明失敗の各状態)、
+  候補グループ作成、golf、グループ探索(採択と辞退、イベントログの累積値)
 
 | ネガティブコントロール | 検出したチェック |
 |---|---|
@@ -132,3 +140,24 @@ Lean のビルド成功は必要条件の 1 つにすぎない。以下をすべ
 | import の追加 | syntax_policy |
 | 定義の値の変更 | originals_preserved |
 | 名前の shadowing(テキスト同一で意味変更) | originals_preserved |
+
+## 7. ライブラリ生成と全体探索(Phase 1 pilot 用)
+
+実験上の取り決め(何を固定したか)は `docs/experiment_design.md`。ここは実装の要点のみ。
+
+- **生成** (`generate.py`): statement は `<theorem>…</theorem>` ブロックで受け取り、各 statement を
+  単独で `:= by sorry` 付きでコンパイルして検査する。重複は elaboration 後の型の正準シリアライズの一致で判定。
+  証明の検証には `verify_compression` をそのまま使う(「sorry 版」を圧縮前、「証明版」を圧縮後とみなすと、
+  statement の型一致・公理・構文許可リスト・カーネル再検査が同じコードで検査できる)。
+  独立生成は定理ごとに別コンテキスト・並列、逐次生成はそれまでのライブラリを見せて順に証明する。
+- **autoImplicit の無効化**: サンドボックス内のコンパイルは `-DautoImplicit=false`(Mathlib と同じ)で行う。
+  Lean 単体の既定では未定義の名前が黙って全称変数として束縛され、LLM の書き間違いを含む statement が
+  「正しい定理」として通ってしまうため(モックテストで検出)。
+- **候補グループ** (`candidates.py`): 類似度からのグループ化は「最も類似した未使用ペアを種にし、
+  グループとの平均類似度が種の半分以上の定理を最大サイズまで追加」という貪欲法。
+- **探索** (`compress.py`): グループを順に `generalize` にかけ、採択されたら適用後のライブラリを次の出発点にする。
+  1 タスクごとに `events.jsonl` へ、累積の LLM 呼び出し・トークン・費用・Lean 検証回数・経過時間と
+  その時点のライブラリのトークン数を 1 行追記する(失敗タスクも含む)。各タスクの全試行(応答、検証結果、
+  純圧縮量。負も含む)は `taskNN/result.json`。
+- **辞退**: `prompts/generalize_v2.md` は「数学的に意味のある共通の一般化が無い」場合に限り
+  `<decline>` を認める。極小 PoC の記録済み応答を再生できるよう、元の `prompts/generalize.md` は変更していない。

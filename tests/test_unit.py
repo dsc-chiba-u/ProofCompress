@@ -113,3 +113,33 @@ def test_syntax_policy():
     assert len(v) == 2 and "sorry" in v[0] and "axiom" in v[1]
     ap2 = dict(_parse(before, [(before, decl, thm)]), imports=["Init", "Mathlib", "Evil"])
     assert "Evil" in syntax_policy_violations(bp, before, ap2, before)[0]
+
+
+def test_parse_statements_and_proof():
+    from proofcompress.generate import parse_proof, parse_statements
+    recs = parse_statements("<theorem>\ntheorem a (n : ℕ) : n = n\n</theorem>\n"
+                            "<theorem>lemma b : True</theorem>"
+                            "<theorem>theorem c : True := trivial</theorem>"
+                            "<theorem>theorem a : 1 = 1</theorem>")
+    assert [r["status"] for r in recs] == [None, "format_invalid", "format_invalid",
+                                           "format_invalid"]
+    assert recs[0]["name"] == "a"
+    assert parse_proof("x <proof>\n```lean\n:= by simp\n```\n</proof>") == ":= by simp"
+    assert parse_proof("<proof>by simp</proof>") is None and parse_proof("no") is None
+
+
+def test_candidate_groups():
+    from proofcompress.candidates import groups_from_similarity, groups_random
+    names = list("abcdef")
+    sim = {("a", "b"): 0.9, ("a", "c"): 0.6, ("b", "c"): 0.5, ("d", "e"): 0.4, ("a", "d"): 0.1}
+    assert groups_from_similarity(names, sim, k=5) == [["a", "b", "c"], ["d", "e"]]
+    assert groups_from_similarity(names, sim, k=1, max_size=2) == [["a", "b"]]
+    g1, g2 = groups_random(names, 3, seed=1), groups_random(names, 3, seed=1)
+    assert g1 == g2 and all(2 <= len(g) <= 4 for g in g1)
+    assert len({x for g in g1 for x in g}) == sum(len(g) for g in g1)
+
+
+def test_decline_is_not_a_format_error():
+    from proofcompress.generalize import Declined
+    with pytest.raises(Declined):
+        parse_response("<decline>\nnothing in common\n</decline>", ["Ns.A"])

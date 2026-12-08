@@ -1,0 +1,48 @@
+# Phase 1 pilot (docs/experiment_design.md). Run from the repository root.
+#   snakemake -s experiments/pilot/Snakefile -j4 all --config libs=dev_algebra   (API; needs approved budget)
+#   snakemake -s experiments/pilot/Snakefile -j4 all --config replay=1           (recorded responses only)
+# Generated libraries under datasets/pilot/ are immutable: Snakemake never regenerates an
+# existing one unless it is deleted by hand.
+import yaml
+
+CONFIG = config.get("pilot_config", "configs/pilot.yaml")
+CFG = yaml.safe_load(open(CONFIG))
+LIBS = config.get("libs", "nt,sums,ineq,ctrl").split(",")
+MOD = {k: v["module"] for k, v in CFG["libraries"].items()}
+METHODS = ["llm", "syntactic", "dependency", "random"]
+REPLAY = "--replay" if config.get("replay") else ""
+PC = ".venv/bin/proofcompress"
+
+def lib_file(w):
+    return f"datasets/pilot/{w.lib}/{MOD[w.lib]}.lean"
+
+def golfed_file(w):
+    return f"results/pilot/{w.lib}/golf/{MOD[w.lib]}.lean"
+
+rule all:
+    input:
+        expand("results/pilot/{lib}/golfed_{method}/meta.json", lib=LIBS, method=METHODS),
+        expand("results/pilot/{lib}/raw_llm/meta.json", lib=LIBS),
+
+rule generate:
+    output: "datasets/pilot/{lib}/meta.json"
+    params: out="datasets/pilot/{lib}"
+    shell: "{PC} generate --config {CONFIG} --library {wildcards.lib} --mode independent --out {params.out} {REPLAY}"
+
+rule golf:
+    input: "datasets/pilot/{lib}/meta.json"
+    output: "results/pilot/{lib}/golf/meta.json"
+    params: src=lib_file, out="results/pilot/{lib}/golf"
+    shell: "{PC} golf {params.src} --config {CONFIG} --out {params.out} {REPLAY}"
+
+rule search_golfed:
+    input: "results/pilot/{lib}/golf/meta.json"
+    output: "results/pilot/{lib}/golfed_{method}/meta.json"
+    params: src=golfed_file, out="results/pilot/{lib}/golfed_{method}"
+    shell: "{PC} search {params.src} --method {wildcards.method} --config {CONFIG} --out {params.out} {REPLAY}"
+
+rule search_raw:
+    input: "datasets/pilot/{lib}/meta.json"
+    output: "results/pilot/{lib}/raw_llm/meta.json"
+    params: src=lib_file, out="results/pilot/{lib}/raw_llm"
+    shell: "{PC} search {params.src} --method llm --config {CONFIG} --out {params.out} {REPLAY}"

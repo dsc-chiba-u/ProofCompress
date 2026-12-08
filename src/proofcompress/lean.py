@@ -106,7 +106,10 @@ def compile_module(source: str, module: str, workdir: Path, timeout: float = 600
         stale.unlink()
     (workdir / f"{module}.lean").write_text(source, encoding="utf-8")
     tc = toolchain()
-    return sandbox_run([str(tc.lean), "-o", f"{module}.olean", f"{module}.lean"],
+    # autoImplicit is off, as in Mathlib: an undefined name in a generated statement must be
+    # an error, not a silently added universally quantified variable.
+    return sandbox_run([str(tc.lean), "-DautoImplicit=false", "-o", f"{module}.olean",
+                        f"{module}.lean"],
                        rw=workdir, timeout=timeout)
 
 

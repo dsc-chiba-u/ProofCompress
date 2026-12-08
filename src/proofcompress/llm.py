@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -77,6 +78,7 @@ class LLMClient:
         self.cache_dir = Path(cache_dir) if cache_dir else None
         self.mode = mode
         self.usage = Usage()
+        self._lock = threading.Lock()
 
     # -- cache -------------------------------------------------------------
     def _key(self, messages: list[dict]) -> str:
@@ -100,12 +102,13 @@ class LLMClient:
     def _account(self, r: LLMResponse) -> None:
         # Replayed responses are accounted at their recorded cost, so that a replay
         # reproduces the same budget behaviour as the live run.
-        u = self.usage
-        u.calls += 1
-        u.prompt_tokens += r.prompt_tokens
-        u.completion_tokens += r.completion_tokens
-        u.cost_usd += r.cost_usd
-        u.seconds += r.seconds
+        with self._lock:
+            u = self.usage
+            u.calls += 1
+            u.prompt_tokens += r.prompt_tokens
+            u.completion_tokens += r.completion_tokens
+            u.cost_usd += r.cost_usd
+            u.seconds += r.seconds
 
     # -- call --------------------------------------------------------------
     def chat(self, messages: list[dict]) -> LLMResponse:

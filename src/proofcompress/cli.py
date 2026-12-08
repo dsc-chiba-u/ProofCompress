@@ -1,4 +1,4 @@
-"""Command line interface: proofcompress {analyze,verify,generalize,ping}."""
+"""Command line interface: proofcompress {analyze,verify,generalize,generate,golf,search,ping}."""
 from __future__ import annotations
 
 import argparse
@@ -118,6 +118,94 @@ def cmd_generalize(args) -> int:
     return 0 if res.accepted else 2
 
 
+def _client(args, role: str, out: Path) -> tuple[LLMClient, dict]:
+    llm_cfg, cfg = _llm_config(args, role)
+    return LLMClient(llm_cfg, cache_dir=out / "llm_cache" / role,
+                     mode="replay" if args.replay else "live"), cfg
+
+
+def _usage(llm) -> dict:
+    u = llm.usage
+    return {"model": llm.config.model, "temperature": llm.config.temperature,
+            "calls": u.calls, "prompt_tokens": u.prompt_tokens,
+            "completion_tokens": u.completion_tokens, "cost_usd": round(u.cost_usd, 6)}
+
+
+def _sha(path: str) -> str:
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
+
+
+def cmd_generate(args) -> int:
+    from . import generate as gen
+    out = Path(args.out)
+    prover, cfg = _client(args, "prover", out)
+    spec = cfg["libraries"][args.library]
+    module = spec["module"]
+    meta = {"library": args.library, "mode": args.mode, "spec": spec,
+            "prompts": {n: _sha(f"prompts/{n}") for n in
+                        ("generate_statements.md", "prove.md", "prove_sequential.md")}}
+    if "statements_file" in spec:
+        records = gen.parse_statements(Path(spec["statements_file"]).read_text(encoding="utf-8"))
+    else:
+        sg, _ = _client(args, "statement_generator", out)
+        records, _raw = gen.propose_statements(spec["topic"], spec["n_statements"], sg)
+        meta["statement_generator"] = _usage(sg)
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = gen.generate_library(module, records, prover, Path(tmp), args.mode,
+                                   prover.config.max_attempts,
+                                   lean_timeout=cfg.get("lean_timeout_sec", 600))
+        meta["prover"] = _usage(prover)
+        gen.save_generation(out, module, lib, records, meta)
+    counts = json.loads((out / "meta.json").read_text())["status_counts"]
+    print(f"{args.library}: {counts}; totals {lib.totals()}; prover ${prover.usage.cost_usd:.4f}")
+    return 0
+
+
+def _run_meta(out: Path, args, llm, lib_before, lib_after, extra: dict) -> None:
+    b, a = lib_before.totals(), lib_after.totals()
+    meta = dict(extra, input=args.file, input_sha256=_sha(args.file), llm=_usage(llm),
+                before=b, after=a, net_tokens=b["tokens"] - a["tokens"],
+                ratio_tokens=round((b["tokens"] - a["tokens"]) / b["tokens"], 4),
+                timestamp=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{extra['stage']}: tokens {b['tokens']} -> {a['tokens']} "
+          f"({meta['ratio_tokens']:.1%}); LLM ${llm.usage.cost_usd:.4f}")
+
+
+def cmd_golf(args) -> int:
+    from .compress import golf
+    out = Path(args.out)
+    llm, cfg = _client(args, "compressor", out)
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = _load(args.file, Path(tmp) / "before")
+        after = golf(lib, llm, Path(tmp) / "work", out,
+                     max_attempts=cfg["search"]["golf_max_attempts"],
+                     lean_timeout=cfg.get("lean_timeout_sec", 600))
+        _run_meta(out, args, llm, lib, after, {"stage": "golf", "prompt": _sha("prompts/golf.md")})
+    return 0
+
+
+def cmd_search(args) -> int:
+    from .candidates import make_groups
+    from .compress import search
+    out = Path(args.out)
+    llm, cfg = _client(args, "compressor", out)
+    sc = cfg["search"]
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = _load(args.file, Path(tmp) / "before")
+        groups = make_groups(args.method, lib, sc["k_groups"], sc["max_group_size"],
+                             sc["random_seed"], llm)
+        after = search(lib, groups, llm, Path(tmp) / "work", out, args.method,
+                       max_attempts=sc["max_attempts"],
+                       lean_timeout=cfg.get("lean_timeout_sec", 600))
+        _run_meta(out, args, llm, lib, after,
+                  {"stage": f"search:{args.method}", "search": sc, "n_groups": len(groups),
+                   "prompts": {n: _sha(f"prompts/{n}") for n in
+                               ("generalize_v2.md", "propose_groups.md")}})
+    return 0
+
+
 def cmd_ping(args) -> int:
     llm_cfg, _ = _llm_config(args, args.role)
     llm_cfg.max_output_tokens = 64
@@ -163,8 +251,31 @@ def main(argv: list[str] | None = None) -> int:
     llm_opts(g)
     g.set_defaults(fn=cmd_generalize)
 
+    ge = sub.add_parser("generate", help="generate a library (statements + proofs) with an LLM")
+    ge.add_argument("--library", required=True, help="key under `libraries` in the config")
+    ge.add_argument("--mode", default="independent", choices=["independent", "sequential"])
+    ge.add_argument("--out", required=True)
+    ge.add_argument("--replay", action="store_true")
+    llm_opts(ge)
+    ge.set_defaults(fn=cmd_generate)
+
+    go = sub.add_parser("golf", help="per-theorem proof shortening, no new declarations")
+    go.add_argument("file")
+    go.add_argument("--out", required=True)
+    go.add_argument("--replay", action="store_true")
+    llm_opts(go)
+    go.set_defaults(fn=cmd_golf)
+
+    se = sub.add_parser("search", help="generalize candidate groups of a whole library")
+    se.add_argument("file")
+    se.add_argument("--method", required=True, choices=["llm", "syntactic", "dependency", "random"])
+    se.add_argument("--out", required=True)
+    se.add_argument("--replay", action="store_true")
+    llm_opts(se)
+    se.set_defaults(fn=cmd_search)
+
     pg = sub.add_parser("ping", help="minimal API connectivity check")
-    pg.add_argument("--role", default="compressor", choices=["compressor", "prover"])
+    pg.add_argument("--role", default="compressor", choices=["compressor", "prover", "statement_generator"])
     llm_opts(pg)
     pg.set_defaults(fn=cmd_ping)
 

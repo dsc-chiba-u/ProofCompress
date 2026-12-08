@@ -1,13 +1,28 @@
 # ProofCompress
 
-A framework for automated generalization and compression of Lean 4 proof libraries using dependency analysis and LLMs.
+An empirical study of how the **generation process** of formal mathematical knowledge shapes its
+latent generalizability: how much can a Lean 4 library be shortened by introducing new general
+theorems that subsume several existing ones, and does this differ between theorems an AI proved
+independently, theorems it proved sequentially with access to earlier ones, and human-curated libraries?
 
-**Status: proof of concept.** Given individually proved theorems A, B, C, an LLM proposes a general
-theorem G; the original theorems are re-derived from G; the rewrite is accepted only if the original
-statements are preserved exactly and the whole library (including G and its proof) gets shorter.
+The compression pipeline in this repository is the **measuring instrument**, not the contribution.
+Given individually proved theorems A, B, C, an LLM proposes a general theorem G; the original
+theorems are re-derived from G; the rewrite counts only if every original statement is preserved
+exactly (after elaboration) and the whole library, including G and its proof, gets shorter.
+The technical ingredients are known from prior work (DreamProver, VeriBase, LeanLean, REFACTOR,
+TacMiner, ...) and are not claimed as novel. We make no claim about the mathematical novelty or
+importance of any generated theorem.
 
-Documents (Japanese): [research plan](docs/research_plan.md) · [related work](docs/related_work.md) ·
-[implementation design](docs/implementation_design.md) · [PoC summary](docs/PoC_summary.md)
+**Status (2026-12-08).** Research direction changed from algorithm development to an empirical
+study. Done: a tiny, artificial positive control showing the instrument works (the general theorem
+found there already exists in Mathlib). Designed and implemented, not yet run: a pilot on naturally
+generated libraries (`docs/experiment_design.md`).
+
+Documents (Japanese): [research plan](docs/research_plan.md) ·
+[experiment design (pre-registered pilot)](docs/experiment_design.md) ·
+related work: [algorithms](docs/related_work.md), [empirical question](docs/related_work_empirical.md) ·
+[implementation design](docs/implementation_design.md) · [tiny PoC summary](docs/PoC_summary.md) ·
+[previous plan (history)](docs/archive/research_plan_2026-12-07_algorithm.md)
 
 ## Requirements
 
@@ -54,6 +69,24 @@ export OPENROUTER_API_KEY=...      # never stored by the tool
 .venv/bin/proofcompress generalize ... --out results/tiny/llm_run1 --replay
 ```
 
+### Pilot pipeline (library generation → golf → generalization search)
+
+```bash
+# Generate a library: the LLM proposes statements, then proves each one in a fresh context
+.venv/bin/proofcompress generate --config configs/pilot.yaml --library dev_algebra --out datasets/pilot/dev_algebra
+# Per-theorem proof shortening without new declarations
+.venv/bin/proofcompress golf datasets/pilot/dev_algebra/DevAlgebra.lean --config configs/pilot.yaml --out results/pilot/dev_algebra/golf
+# Generalize candidate groups chosen by llm | syntactic | dependency | random
+.venv/bin/proofcompress search results/pilot/dev_algebra/golf/DevAlgebra.lean --method syntactic \
+    --config configs/pilot.yaml --out results/pilot/dev_algebra/golfed_syntactic
+# Everything, as a workflow
+snakemake -s experiments/pilot/Snakefile -j4 all
+```
+
+All three call the API and accept `--replay`. Every run writes `meta.json`, per-task records
+(including verified candidates that did not shorten the library) and `events.jsonl` with the
+cumulative search budget.
+
 Model, temperature, output/token budgets, attempt limit and cost limit are set in
 `configs/default.yaml` or by CLI flags. The same steps are available as a Snakemake workflow in
 `experiments/tiny/Snakefile`.
@@ -65,7 +98,7 @@ Model, temperature, output/token budgets, attempt limit and cost limit are set i
 | `src/proofcompress/` | Python implementation |
 | `lean/` | Lake project: pinned Mathlib and `pctool` (extraction) |
 | `prompts/`, `configs/` | LLM prompt and settings |
-| `datasets/` | Test libraries; `gold/` holds reference answers and is never shown to the compressor |
+| `datasets/` | Test libraries; `gold/` holds reference answers and is never shown to the compressor; `pilot/` holds generated libraries (immutable) |
 | `tests/` | Unit tests and controls |
 | `experiments/`, `results/` | Workflows and outputs |
 | `docs/` | Plans and reports |
