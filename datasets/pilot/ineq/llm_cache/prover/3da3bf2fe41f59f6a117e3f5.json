@@ -1,0 +1,30 @@
+{
+ "key": "3da3bf2fe41f59f6a117e3f5",
+ "timestamp": "2026-12-09T09:45:22+0900",
+ "request": {
+  "model": "anthropic/claude-sonnet-5.5",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0.2,
+  "max_tokens": 8000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem nesbitt_inequality (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 3 / 2 ≤ a / (b + c) + b / (a + c) + c / (a + b)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We need to prove Nesbitt's inequality.\n\nApproach: clear denominators with `div_add_div _ _ ... ` and `div_le_div_iff`, then use `nlinarith`.\n\nWriting it as: a/(b+c) + b/(a+c) + c/(a+b) - 3/2 ≥ 0. After combining, the inequality is equivalent to 2·Σ a(a+c)(a+b) ≥ 3(a+b)(b+c)(c+a), which reduces to Σ a³ ≥ Σ a²b (sym), i.e. 2(a³+b³+c³) ≥ Σ_sym a²b. This is provable by nlinarith with the hints sq_nonneg (a-b) multiplied by (a+b), etc.\n\nStructure:\n```lean\n  have h1 : 0 < b + c := by linarith\n  have h2 : 0 < a + c := by linarith\n  have h3 : 0 < a + b := by linarith\n  rw [div_add_div _ _ h1.ne' h2.ne', div_add_div _ _ (mul_pos h1 h2).ne' h3.ne', div_le_div_iff (by norm_num) (mul_pos (mul_pos h1 h2) h3)]\n  nlinarith [...]\n```\nThe hints: mul_nonneg (add_pos ha hb).le (sq_nonneg (a-b)), and similarly for the other pairs. The inequality after the rewrite is 3 * ((b+c)(a+c)(a+b)) ≤ (numerator) * 2, which is polynomial of degree 3, and the hints are exactly what is needed: (a+b)(a-b)² = a³+b³-a²b-ab². Summing over the three pairs gives 2Σa³ - Σ_sym a²b. Good, linear in the hints.\n\n`div_le_div_iff` might be deprecated but should still exist; to be safe, I use `div_le_div_iff_of_pos`? Unsure about the name, so I avoid it: use `le_div_iff₀` instead. After the rewrites the goal is 3/2 ≤ N/D. `le_div_iff₀ (hc : 0 < c) : a ≤ b / c ↔ a * c ≤ b`. Then the goal is 3/2 * D ≤ N, which is linear in terms of the monomials, so nlinarith handles it.\n\n<proof>\n:= by\n  have h1 : 0 < b + c := by linarith\n  have h2 : 0 < a + c := by linarith\n  have h3 : 0 < a + b := by linarith\n  rw [div_add_div _ _ h1.ne' h2.ne', div_add_div _ _ (mul_pos h1 h2).ne' h3.ne', le_div_iff₀ (mul_pos (mul_pos h1 h2) h3)]\n  nlinarith [mul_nonneg h3.le (sq_nonneg (a-b)), mul_nonneg h1.le (sq_nonneg (b-c)), mul_nonneg h2.le (sq_nonneg (a-c))]\n</proof>",
+  "prompt_tokens": 376,
+  "completion_tokens": 1031,
+  "cost_usd": 0.011062,
+  "cached": false,
+  "model": "anthropic/claude-sonnet-5.5",
+  "seconds": 6.860851764678955
+ }
+}

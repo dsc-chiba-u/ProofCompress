@@ -1,0 +1,30 @@
+{
+ "key": "a25930ac4e2507335bcb9863",
+ "timestamp": "2026-12-09T09:45:01+0900",
+ "request": {
+  "model": "anthropic/claude-sonnet-5.5",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0.2,
+  "max_tokens": 8000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem pythagorean_triple_three_dvd_mul (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : (3 : ℤ) ∣ a * b\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The idea is to work modulo 3. If 3 divides neither a nor b, then a² ≡ 1 and b² ≡ 1 (mod 3), so c² ≡ 2 (mod 3). But squares mod 3 are only 0 or 1, so this is impossible.\n\nIn Lean, I case on the residues of a, b and c mod 3. Write a % 3 ∈ {0,1,2}, and similarly for b and c. From h, take the congruence mod 3 via `Int.emod_emod_of_dvd`, or more simply use `Int.ModEq` or `ZMod 3`.\n\nTake the `ZMod 3` route, with the goal `(3:ℤ) ∣ a*b`. By `ZMod.intCast_zmod_eq_zero_iff_dvd`, this is equivalent to `((a*b : ℤ) : ZMod 3) = 0`. The cast of h gives `(a:ZMod 3)^2 + (b:ZMod 3)^2 = (c:ZMod 3)^2`. Then generalize the three casts to x y z in `ZMod 3` and run `decide` over all values.\n\nConcretely:\n- `have h2 : ((a:ZMod 3))^2 + (b:ZMod 3)^2 = (c:ZMod 3)^2 := by exact_mod_cast congrArg (Int.cast : ℤ → ZMod 3) h`\n- `rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]`, then `push_cast`\n- `generalize (a : ZMod 3) = x at *`, and similarly for y and z\n- `revert x y z; decide`\n\nThe `ZMod.intCast_zmod_eq_zero_iff_dvd` statement is `(a : ℤ) (b : ℕ) [NeZero b] : ((a : ZMod b) = 0) ↔ (b:ℤ) ∣ a`. The goal has `(3:ℤ)`, which should match `((3:ℕ):ℤ)` only up to a cast, so use `have := (ZMod.intCast_zmod_eq_zero_iff_dvd (a*b) 3).mp` and then `exact_mod_cast`. \n\nThe `generalize ... at *` could be fragile, so I use a general lemma instead: `have key : ∀ x y z : ZMod 3, x^2 + y^2 = z^2 → x*y = 0 := by decide`. Then apply `key` to the casts.\n\n<proof>\n:= by\n  have key : ∀ x y z : ZMod 3, x^2 + y^2 = z^2 → x*y = 0 := by decide\n  have h2 : ((a:ZMod 3))^2 + (b:ZMod 3)^2 = (c:ZMod 3)^2 := by\n    exact_mod_cast congrArg (Int.cast : ℤ → ZMod 3) h\n  have h3 := key _ _ _ h2\n  have h4 : ((a*b : ℤ) : ZMod 3) = 0 := by\n    push_cast\n    exact h3\n  have h5 := (ZMod.intCast_zmod_eq_zero_iff_dvd (a*b) 3).mp h4\n  exact_mod_cast h5\n</proof>",
+  "prompt_tokens": 362,
+  "completion_tokens": 1087,
+  "cost_usd": 0.011594,
+  "cached": false,
+  "model": "anthropic/claude-sonnet-5.5",
+  "seconds": 7.033624887466431
+ }
+}

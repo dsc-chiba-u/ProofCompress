@@ -1,0 +1,30 @@
+{
+ "key": "977eef320e78bf622cb72977",
+ "timestamp": "2026-12-09T09:44:11+0900",
+ "request": {
+  "model": "anthropic/claude-sonnet-5.5",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0.2,
+  "max_tokens": 8000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem three_dvd_cube_sub_self (n : ℤ) : 3 ∣ n ^ 3 - n\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We need 3 ∣ n^3 - n. The approach is to case on n % 3 and reduce through `Int.emod_emod_of_dvd`.\n\nUse `Int.ModEq` or `decide` on ZMod 3. A direct route is:\n\nn^3 - n = (n-1)n(n+1). Write n = 3k + r with r ∈ {0,1,2}, obtained from `omega`. Then for each case, supply an explicit witness.\n\n- r=0: n = 3k, n^3 - n = 27k^3 - 3k = 3(9k^3 - k).\n- r=1: n = 3k+1, n^3 - n = 27k^3+27k^2+9k+1 - 3k - 1 = 27k^3+27k^2+6k = 3(9k^3+9k^2+2k).\n- r=2: n = 3k+2, n^3 = 27k^3+54k^2+36k+8, minus n gives 27k^3+54k^2+33k+6 = 3(9k^3+18k^2+11k+2).\n\nIn Lean, obtain k with `have h : n = 3*(n/3) + n%3 := by omega`, then case on n%3 values, and set k = n/3. Use `subst` carefully: instead, generalize k and rewrite.\n\nPlan:\n```lean\nrcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h | h | h\n```\nIn each case, `have : n = 3*(n/3) + r := by omega`, then `refine ⟨witness, ?_⟩`, then `rw [this]; ring`. The rewrite would also rewrite n inside n/3 on the right side, which is problematic. So generalize first: `obtain ⟨k, hk⟩ : ∃ k, n = 3*k + r := ⟨n/3, by omega⟩`, then `subst hk`, which replaces n by 3*k+r everywhere, fine.\n\n<proof>\n:= by\n  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h | h | h\n  · obtain ⟨k, hk⟩ : ∃ k, n = 3*k := ⟨n/3, by omega⟩\n    subst hk\n    exact ⟨9*k^3 - k, by ring⟩\n  · obtain ⟨k, hk⟩ : ∃ k, n = 3*k+1 := ⟨n/3, by omega⟩\n    subst hk\n    exact ⟨9*k^3 + 9*k^2 + 2*k, by ring⟩\n  · obtain ⟨k, hk⟩ : ∃ k, n = 3*k+2 := ⟨n/3, by omega⟩\n    subst hk\n    exact ⟨9*k^3 + 18*k^2 + 11*k + 2, by ring⟩\n</proof>",
+  "prompt_tokens": 330,
+  "completion_tokens": 967,
+  "cost_usd": 0.01033,
+  "cached": false,
+  "model": "anthropic/claude-sonnet-5.5",
+  "seconds": 6.386744260787964
+ }
+}

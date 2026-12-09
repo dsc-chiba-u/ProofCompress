@@ -146,11 +146,24 @@ class LLMClient:
             raise RuntimeError(f"environment variable {c.api_key_env} is not set")
         client = OpenAI(base_url=c.base_url, api_key=api_key, timeout=c.request_timeout)
         t0 = time.time()
-        resp = client.chat.completions.create(
-            model=c.model, messages=messages, temperature=c.temperature,
-            max_tokens=c.max_output_tokens,
-            extra_body={"usage": {"include": True}, **c.extra_body},
-        )
+        import openai
+        transient = (openai.RateLimitError, openai.APIConnectionError, openai.APITimeoutError,
+                     openai.InternalServerError)
+        for retry in range(6):
+            try:
+                resp = client.chat.completions.create(
+                    model=c.model, messages=messages, temperature=c.temperature,
+                    max_tokens=c.max_output_tokens,
+                    extra_body={"usage": {"include": True}, **c.extra_body},
+                )
+                if resp.choices:           # some upstream errors arrive as an empty 200
+                    break
+                err = "response without choices"
+            except transient as e:
+                err = type(e).__name__     # never include request details (headers hold the key)
+            if retry == 5:
+                raise RuntimeError(f"LLM API failed after retries: {err}")
+            time.sleep(min(120, 5 * 2 ** retry))
         dt = time.time() - t0
         u = resp.usage
         pt = getattr(u, "prompt_tokens", 0) or 0

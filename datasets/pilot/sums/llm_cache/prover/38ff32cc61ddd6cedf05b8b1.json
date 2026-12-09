@@ -1,0 +1,30 @@
+{
+ "key": "38ff32cc61ddd6cedf05b8b1",
+ "timestamp": "2026-12-09T09:45:52+0900",
+ "request": {
+  "model": "anthropic/claude-sonnet-5.5",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0.2,
+  "max_tokens": 8000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem arithmetic_sequence_sum_formula (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), a i = ((n : ℝ) + 1) * (a 0 + a n)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n. Closed form: a n = a 0 + n d.\n\nFirst prove `ha : ∀ n, a n = a 0 + n * d` by induction: the base case is `simp`, and the step is `a (n+1) = a n + d = a 0 + n*d + d`, which `push_cast; ring` closes.\n\nThen induct on n for the main statement.\n- Base case: `2 * a 0 = 1 * (a 0 + a 0)`. After `simp`, this may close or need `ring`.\n- Step: `Finset.sum_range_succ` rewrites the sum, and the goal becomes `2*(S + a(n+1)) = (n+2)*(a 0 + a(n+1))`. Rewriting `a (n+1)` with `ha` and using the induction hypothesis `2*S = (n+1)*(a 0 + a n)` leaves `a n` to rewrite as well.\n\nCleaner approach: prove the closed form, then rewrite the sum with `ha` inside it, and induct on the explicit statement `2 * ∑ i in range (n+1), (a 0 + i*d) = (n+1)*(a 0 + (a 0 + n*d))`. To avoid the dependence on `a n`, use `Finset.sum_congr` to get that statement.\n\nStep of the explicit induction: `rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring`. Check: LHS = (n+1)(2a0+nd) + 2(a0+(n+1)d) = 2a0 n + n²d + 2a0 + nd + 2a0 + 2nd + 2d. RHS = (n+2)(2a0+(n+1)d) = 2a0 n + n(n+1)d + 4a0 + 2(n+1)d = 2a0 n + n²d + nd + 4a0 + 2nd + 2d. These agree.\n\n<proof>\n:= by\n  have ha : ∀ n : ℕ, a n = a 0 + n * d := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [h k, ih]\n      push_cast\n      ring\n  have key : ∀ m : ℕ, 2 * ∑ i ∈ Finset.range (m + 1), (a 0 + (i : ℝ) * d) = ((m : ℝ) + 1) * (a 0 + (a 0 + (m : ℝ) * d)) := by\n    intro m\n    induction m with\n    | zero => simp; ring\n    | succ k ih =>\n      rw [Finset.sum_range_succ, mul_add, ih]\n      push_cast\n      ring\n  have e : ∑ i ∈ Finset.range (n + 1), a i = ∑ i ∈ Finset.range (n + 1), (a 0 + (i : ℝ) * d) :=\n    Finset.sum_congr rfl (fun i _ => ha i)\n  rw [e, key n, ← ha n]\n</proof>",
+  "prompt_tokens": 409,
+  "completion_tokens": 989,
+  "cost_usd": 0.010708,
+  "cached": false,
+  "model": "anthropic/claude-sonnet-5.5",
+  "seconds": 6.6154139041900635
+ }
+}
