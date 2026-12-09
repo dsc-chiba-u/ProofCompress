@@ -1,0 +1,30 @@
+{
+ "key": "a7bebc3511c6542f8d40221d",
+ "timestamp": "2026-12-09T09:23:39+0900",
+ "request": {
+  "model": "anthropic/claude-sonnet-5.5",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0.2,
+  "max_tokens": 8000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sum_cubes_eq_sq_sum_range (n : ℕ) : ∑ i ∈ Finset.range (n + 1), (i : ℤ) ^ 3 = (∑ i ∈ Finset.range (n + 1), (i : ℤ)) ^ 2\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n. For the step, rewrite both sums with `Finset.sum_range_succ`, and the goal becomes (S + (n+1)^3) = (S + (n+1))^2 where S = ∑_{i<n+1} i and the hypothesis says ∑ i^3 = S^2.\n\nSo I need S^2 + (n+1)^3 = (S + (n+1))^2, i.e. (n+1)^3 = 2S(n+1) + (n+1)^2, which requires S = n(n+1)/2, i.e. 2S = n(n+1). I prove that as a separate fact by induction: 2 * ∑_{i<n+1} i = n(n+1).\n\nThe auxiliary fact `h`: for all n, 2 * ∑ i ∈ range (n+1), (i:ℤ) = n*(n+1).\n- Base case: the sum is 0 and n = 0, so `simp` closes it.\n- Step: `rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring`.\n\nThe main induction:\n- Base case: `simp`.\n- Step: `rw [Finset.sum_range_succ, ih]`, which rewrites the cubes sum on the left. The right side then needs `Finset.sum_range_succ` applied to the sum over range (n+2). After the first `rw`, the left becomes (∑ range (n+1) i)^2 + ((n+1:ℕ):ℤ)^3, and the rewrite hits the first matching pattern. The pattern `∑ x ∈ range (?n+1), ?f x` could match either side, so I use `Finset.sum_range_succ (fun i : ℕ => (i:ℤ)^3)` explicitly for the cubes and the analogous one for the plain sum.\n\nThen, with S the sum over range (n+1) and h n : 2*S = n*(n+1), the goal is S^2 + ((n+1:ℕ):ℤ)^3 = (S + ((n+1:ℕ):ℤ))^2. After `push_cast`, I use `nlinarith`, or better, a direct substitution: the difference is (n+1)^3 - 2S(n+1) - (n+1)^2 = (n+1)((n+1)^2 - 2S - (n+1)) = (n+1)(n^2 + 2n + 1 - n^2 - n - n - 1) = 0. This is linear in the hypothesis h multiplied by (n+1), so `linear_combination (-(n+1:ℤ)) * hn` should work, up to sign.\n\nCheck: goal LHS − RHS = (n+1)^3 − 2S(n+1) − (n+1)^2. With hn: 2S − n(n+1) = 0, the coefficient c satisfies c*(2S − n(n+1)) = LHS − RHS, so c = −(n+1). Check: −(n+1)(2S) + (n+1)n(n+1) = −2S(n+1) + n(n+1)^2, and (n+1)^3 − (n+1)^2 = (n+1)^2 n. ✓.\n\n<proof>\n:= by\n  have h : ∀ n : ℕ, 2 * ∑ i ∈ Finset.range (n + 1), (i : ℤ) = (n : ℤ) * ((n : ℤ) + 1) := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, mul_add, ih]\n      push_cast\n      ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ (fun i : ℕ => (i : ℤ) ^ 3), ih,\n      Finset.sum_range_succ (fun i : ℕ => (i : ℤ))]\n    have hn := h n\n    push_cast\n    linear_combination (-((n : ℤ) + 1)) * hn\n</proof>",
+  "prompt_tokens": 387,
+  "completion_tokens": 1307,
+  "cost_usd": 0.013844,
+  "cached": false,
+  "model": "anthropic/claude-sonnet-5.5",
+  "seconds": 8.716877937316895
+ }
+}

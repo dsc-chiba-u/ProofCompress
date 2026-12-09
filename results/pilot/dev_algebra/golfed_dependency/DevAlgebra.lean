@@ -1,0 +1,63 @@
+import Mathlib
+
+namespace DevAlgebra
+
+theorem square_increment (a b : ℤ) :
+    (a + b)^2 = a^2 + b * (2*a + b) := by ring
+
+theorem sum_cubes_eq_sq_sum_range (n : ℕ) : ∑ i ∈ Finset.range (n + 1), (i : ℤ) ^ 3 = (∑ i ∈ Finset.range (n + 1), (i : ℤ)) ^ 2 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    simp only [Finset.sum_range_succ _ (n + 1), ih, square_increment]
+    have h := congrArg Int.ofNat (Finset.sum_range_id_mul_two (n + 1))
+    simp at h
+    push_cast at h ⊢
+    linear_combination -(n + 1 : ℤ) * h
+
+theorem sophie_germain_identity (a b : ℤ) : a ^ 4 + 4 * b ^ 4 = (a ^ 2 + 2 * b ^ 2 + 2 * a * b) * (a ^ 2 + 2 * b ^ 2 - 2 * a * b) := by
+  ring
+
+theorem sum_cubes_factorization (a b : ℚ) : a ^ 3 + b ^ 3 = (a + b) * (a ^ 2 - a * b + b ^ 2) := by
+  ring
+
+theorem quadratic_roots_real (a b c x : ℝ) (ha : a ≠ 0) (h : a * x ^ 2 + b * x + c = 0) : x = (-b + Real.sqrt (b ^ 2 - 4 * a * c)) / (2 * a) ∨ x = (-b - Real.sqrt (b ^ 2 - 4 * a * c)) / (2 * a) := by
+  have hD : b ^ 2 - 4 * a * c = (2 * a * x + b) ^ 2 := by
+    linear_combination (-4 * a) * h
+  have h₂ : 2 * a ≠ 0 := by
+    intro e
+    exact ha (by linarith)
+  simp only [hD, Real.sqrt_sq_eq_abs, eq_div_iff h₂]
+  rcases abs_cases (2 * a * x + b) with ⟨e, _⟩ | ⟨e, _⟩ <;> rw [e]
+  · left; ring
+  · right; ring
+
+theorem am_gm_two_real (x y : ℝ) (hx : 0 ≤ x) (hy : 0 ≤ y) : Real.sqrt (x * y) ≤ (x + y) / 2 := by
+  rw [Real.sqrt_le_iff]
+  constructor <;> nlinarith [sq_nonneg (x - y)]
+
+theorem sq_add_sq_eq_zero_real (x y : ℝ) (h : x ^ 2 + y ^ 2 = 0) : x = 0 ∧ y = 0 := by constructor <;> nlinarith
+
+theorem lagrange_two_square_identity (a b c d : ℤ) : (a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2) = (a * c - b * d) ^ 2 + (a * d + b * c) ^ 2 := by
+  ring
+
+theorem geom_sum_mul_sub_one (x : ℚ) (n : ℕ) : (x - 1) * ∑ i ∈ Finset.range n, x ^ i = x ^ n - 1 := by
+  induction n <;> simp_all [Finset.sum_range_succ, mul_add] <;> ring
+
+theorem cube_sub_cube_factorization (a b : ℝ) : a ^ 3 - b ^ 3 = (a - b) * (a ^ 2 + a * b + b ^ 2) := by
+  ring
+
+theorem no_int_solution_two_mul_sq_eq_one_mod (x y : ℤ) : x ^ 2 + y ^ 2 ≠ 4 * 0 + 3 + 4 * (x ^ 2 + y ^ 2 : ℤ) / 4 - 4 * (x ^ 2 + y ^ 2 : ℤ) / 4 := by
+  intro
+  have q (z : ℤ) : z^2 % 4 ≤ 1 := by
+    rw [show z = z % 2 + 2 * (z / 2) by omega, square_increment]
+    obtain r | r : z % 2 = 0 ∨ z % 2 = 1 := by omega
+    all_goals rw [r]; ring_nf; omega
+  have := q x
+  have := q y
+  omega
+
+theorem sq_sub_one_factor_int (n : ℤ) : n ^ 2 - 1 = (n - 1) * (n + 1) := by
+  ring
+
+end DevAlgebra

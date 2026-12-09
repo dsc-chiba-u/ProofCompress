@@ -138,6 +138,7 @@ class Attempt:
     after_source: str | None = None
     report: dict | None = None
     compression: dict | None = None
+    new_decls: list[dict] | None = None    # [{name, kind, type, tokens}] of a compiled candidate
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cost_usd: float = 0.0
@@ -203,6 +204,9 @@ def generalize(lib: Library, targets: list[str], llm, workdir: Path,
         att.report = rep.to_json()
         if rep.after is not None:      # recorded for every verified-or-not compiled candidate
             att.compression = library_compression(lib, rep.after)
+            att.new_decls = [{"name": n, "kind": d.kind, "type": d.type_pp,
+                              "tokens": d.stats["tokens"]}
+                             for n in rep.new_decls if (d := rep.after.decls.get(n))]
         if not rep.accepted:
             if rep.after is None:
                 att.status, att.detail = "compile_error", rep.compile_output
