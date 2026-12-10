@@ -143,3 +143,77 @@ def test_decline_is_not_a_format_error():
     from proofcompress.generalize import Declined
     with pytest.raises(Declined):
         parse_response("<decline>\nnothing in common\n</decline>", ["Ns.A"])
+
+
+# -- Bedrock provider (no network: the boto3 client is replaced) ---------------------
+class _FakeBedrock:
+    def __init__(self, outcomes):
+        self.outcomes, self.calls = list(outcomes), []
+
+    def converse(self, **kw):
+        self.calls.append(kw)
+        o = self.outcomes.pop(0)
+        if isinstance(o, Exception):
+            raise o
+        return {"output": {"message": {"content": [{"reasoningContent": {}}, {"text": o}]}},
+                "usage": {"inputTokens": 1000, "outputTokens": 2000}, "stopReason": "end_turn"}
+
+
+def _bedrock_error(code, status):
+    import botocore.exceptions as bx
+    return bx.ClientError({"Error": {"Code": code, "Message": "m"},
+                           "ResponseMetadata": {"HTTPStatusCode": status}}, "Converse")
+
+
+def _bedrock_llm(tmp_path, outcomes, **kw):
+    from proofcompress.llm import LLMClient, LLMConfig
+    cfg = LLMConfig(model="jp.some-model", provider="bedrock", region="ap-northeast-1",
+                    temperature=None, price_in_per_m=4.0, price_out_per_m=20.0,
+                    extra_body={"output_config": {"effort": "medium"}}, **kw)
+    llm = LLMClient(cfg, cache_dir=tmp_path / "cache")
+    llm._bedrock = _FakeBedrock(outcomes)
+    return llm
+
+
+def test_bedrock_request_cost_and_cache(tmp_path):
+    llm = _bedrock_llm(tmp_path, ["hello"])
+    msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+    r = llm.chat(msgs)
+    kw = llm._bedrock.calls[0]
+    assert r.text == "hello" and abs(r.cost_usd - 0.044) < 1e-9
+    assert kw["system"] == [{"text": "s"}] and kw["messages"][0]["role"] == "user"
+    assert "temperature" not in kw["inferenceConfig"]
+    assert kw["additionalModelRequestFields"] == {"output_config": {"effort": "medium"}}
+    again = llm.chat(msgs)                       # second call: from the cache, no API call
+    assert again.cached and len(llm._bedrock.calls) == 1
+
+
+def test_bedrock_auth_error_is_not_retried_and_run_resumes(tmp_path):
+    from proofcompress.llm import AuthError
+    llm = _bedrock_llm(tmp_path, ["first", _bedrock_error("AccessDeniedException", 403)])
+    a, b = [{"role": "user", "content": "a"}], [{"role": "user", "content": "b"}]
+    llm.chat(a)
+    with pytest.raises(AuthError):
+        llm.chat(b)
+    assert len(llm._bedrock.calls) == 2          # one attempt only for the rejected call
+    resumed = _bedrock_llm(tmp_path, ["second"])     # key renewed: same cache directory
+    assert resumed.chat(a).cached and resumed.chat(b).text == "second"
+    assert len(resumed._bedrock.calls) == 1
+
+
+def test_bedrock_refuses_global_profiles(tmp_path):
+    from proofcompress.llm import LLMClient, LLMConfig
+    llm = LLMClient(LLMConfig(model="global.x", provider="bedrock", region="us-east-1"))
+    with pytest.raises(RuntimeError, match="global"):
+        llm.chat([{"role": "user", "content": "x"}])
+
+
+def test_openrouter_cache_key_unchanged():
+    # recorded tiny-PoC responses must stay replayable
+    from proofcompress.llm import LLMClient, LLMConfig
+    import hashlib, json
+    c = LLMConfig(model="m")
+    msgs = [{"role": "user", "content": "x"}]
+    blob = json.dumps({"model": "m", "temperature": 0.2, "max_tokens": 8000, "extra": {},
+                       "messages": msgs}, sort_keys=True, ensure_ascii=False)
+    assert LLMClient(c)._key(msgs) == hashlib.sha256(blob.encode()).hexdigest()[:24]

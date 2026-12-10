@@ -1,0 +1,44 @@
+{
+ "key": "bc3d682cc25eb5931854f42e",
+ "timestamp": "2026-12-10T12:37:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem quadratic_roots_real (a b c x : ℝ) (ha : a ≠ 0) (h : a * x ^ 2 + b * x + c = 0) : x = (-b + Real.sqrt (b ^ 2 - 4 * a * c)) / (2 * a) ∨ x = (-b - Real.sqrt (b ^ 2 - 4 * a * c)) / (2 * a)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "Let D = b² - 4ac. Since a ≠ 0 and a x² + b x + c = 0, we have (2ax + b)² = 4a(ax² + bx + c) + b² - 4ac = D. So D ≥ 0 (it equals a square), and sqrt D squared is D.\n\nLet s = sqrt D, so s² = D = (2ax+b)². Then (2ax + b - s)(2ax + b + s) = 0.\n\nCase 1: 2ax + b = s, so x = (-b + s)/(2a).\nCase 2: 2ax + b = -s, so x = (-b - s)/(2a).\n\nIn Lean:\n- `hD : 0 ≤ b^2 - 4*a*c` by `nlinarith [sq_nonneg (2*a*x+b)]`, using the identity.\n- `hs : sqrt D ^ 2 = D` from `Real.sq_sqrt hD`.\n- `have h2 : (2*a*x+b - s)*(2*a*x+b+s) = 0` by `nlinarith`, or `ring_nf` followed by linear combination. A direct approach: the product equals (2ax+b)² - s² = (2ax+b)² - D = 4a(ax²+bx+c), so `linear_combination (4*a) * h - hs`. Check: LHS - 0 = (2ax+b)² - s². The RHS combination is 4a(ax²+bx+c) - (s² - D) = 4a²x² + 4abx + 4ac - s² + b² - 4ac = (2ax+b)² - s². ✓.\n- Then `rcases mul_eq_zero.mp h2`, and in each case `field_simp` and `linarith`.\n\nFor the goals `x = (-b + s)/(2a)`, I use `eq_div_iff (by positivity)`, which needs `2*a ≠ 0`; I prove that with `mul_ne_zero two_ne_zero ha`. The goal becomes `x * (2*a) = -b + s`, closed by `linarith`.\n\n<proof>\n:= by\n  have hD : 0 ≤ b^2 - 4*a*c := by\n    nlinarith [sq_nonneg (2*a*x+b)]\n  have hs : Real.sqrt (b^2 - 4*a*c) ^ 2 = b^2 - 4*a*c := Real.sq_sqrt hD\n  have h2 : (2*a*x+b - Real.sqrt (b^2 - 4*a*c))*(2*a*x+b + Real.sqrt (b^2 - 4*a*c)) = 0 := by\n    linear_combination (4*a) * h - hs\n  have h2a : (2*a) ≠ 0 := mul_ne_zero two_ne_zero ha\n  rcases mul_eq_zero.mp h2 with h3 | h3\n  · left\n    rw [eq_div_iff h2a]\n    linarith\n  · right\n    rw [eq_div_iff h2a]\n    linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile your proof:\n\nDevAlgebra.lean:7:4: error: linarith failed to find a contradiction\na b c x : ℝ\nha : a ≠ 0\nh : a * x ^ 2 + b * x + c = 0\na✝ : b ^ 2 - 4 * a * c < 0\n⊢ False\nfailed\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first attempt failed because `nlinarith` could not derive the discriminant bound on its own. Here I prove `b^2 - 4*a*c = (2*a*x+b)^2` directly with `linear_combination (-4*a) * h`, which makes nonnegativity immediate. I have not compiled this version. The rest of the argument is unchanged.\n\n<proof>\n:= by\n  have hE : b^2 - 4*a*c = (2*a*x+b)^2 := by\n    linear_combination (-4*a) * h\n  have hD : 0 ≤ b^2 - 4*a*c := by\n    rw [hE]\n    exact sq_nonneg _\n  have hs : Real.sqrt (b^2 - 4*a*c) ^ 2 = b^2 - 4*a*c := Real.sq_sqrt hD\n  have h2 : (2*a*x+b - Real.sqrt (b^2 - 4*a*c))*(2*a*x+b + Real.sqrt (b^2 - 4*a*c)) = 0 := by\n    linear_combination (4*a) * h - hs\n  have h2a : (2*a) ≠ 0 := mul_ne_zero two_ne_zero ha\n  rcases mul_eq_zero.mp h2 with h3 | h3\n  · left\n    rw [eq_div_iff h2a]\n    linarith\n  · right\n    rw [eq_div_iff h2a]\n    linarith\n</proof>",
+  "prompt_tokens": 1554,
+  "completion_tokens": 910,
+  "cost_usd": 0.0134288,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.659969091415405
+ }
+}

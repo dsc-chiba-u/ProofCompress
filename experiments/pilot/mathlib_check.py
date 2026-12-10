@@ -4,6 +4,7 @@ whether Mathlib already has a matching theorem (no API). Output: results/pilot/m
 `found` means: `exact?` closed the statement with a single Mathlib term. `not_found` does not
 show absence from Mathlib: `exact?` only finds statements matching up to instantiation.
 """
+import os
 import csv
 import json
 import re
@@ -15,7 +16,7 @@ from pathlib import Path
 from proofcompress import lean
 from proofcompress.library import CompileError, analyze
 
-RES = Path("results/pilot")
+RES = Path("results") / os.environ.get("PILOT_TAG", "pilot")
 
 
 def check(item):

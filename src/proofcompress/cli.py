@@ -13,7 +13,7 @@ import yaml
 
 from .generalize import generalize, save_result
 from .library import analyze
-from .llm import LLMClient, LLMConfig
+from .llm import AuthError, LLMClient, LLMConfig
 from .metrics import format_table, library_compression
 from .verify import verify_compression
 
@@ -126,7 +126,9 @@ def _client(args, role: str, out: Path) -> tuple[LLMClient, dict]:
 
 def _usage(llm) -> dict:
     u = llm.usage
-    return {"model": llm.config.model, "temperature": llm.config.temperature,
+    return {"provider": llm.config.provider, "region": llm.config.region,
+            "model": llm.config.model, "temperature": llm.config.temperature,
+            "extra_body": llm.config.extra_body,
             "calls": u.calls, "prompt_tokens": u.prompt_tokens,
             "completion_tokens": u.completion_tokens, "cost_usd": round(u.cost_usd, 6)}
 
@@ -275,12 +277,18 @@ def main(argv: list[str] | None = None) -> int:
     se.set_defaults(fn=cmd_search)
 
     pg = sub.add_parser("ping", help="minimal API connectivity check")
-    pg.add_argument("--role", default="compressor", choices=["compressor", "prover", "statement_generator"])
+    pg.add_argument("--role", default="compressor", choices=["compressor", "prover", "statement_generator", "classifier"])
     llm_opts(pg)
     pg.set_defaults(fn=cmd_ping)
 
     args = p.parse_args(argv)
-    return args.fn(args)
+    try:
+        return args.fn(args)
+    except AuthError as e:
+        # Answered calls are already in the response cache; the same command resumes there.
+        print(f"STOPPED (credentials): {e}\nRenew the key and run the same command again.",
+              file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":

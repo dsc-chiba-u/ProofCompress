@@ -26,7 +26,7 @@ before.lean ──analyze──▶ Library(宣言・依存・サイズ)
 | `proofcompress.library` | 宣言の対応付け、補助定数の帰属、依存グラフ(NetworkX)、サイズ集計 | 不使用 |
 | `proofcompress.verify` | 採択チェック | 不使用 |
 | `proofcompress.metrics` | 純圧縮量・圧縮率 | 不使用 |
-| `proofcompress.llm` | OpenRouter クライアント、予算、キャッシュ/リプレイ、モック | — |
+| `proofcompress.llm` | LLM クライアント(Provider: Bedrock Converse / OpenAI 互換 = OpenRouter)、予算、キャッシュ/リプレイ・中断再開、認証エラー時の即時停止、モック | — |
 | `proofcompress.generalize` | プロンプト構築、応答パース、組立て、検証・修正ループ | **使用** |
 | `proofcompress.generate` | ライブラリ生成(statement 提案・検査、独立/逐次の証明) | **使用** |
 | `proofcompress.candidates` | 候補グループの作成(llm / syntactic / dependency / random) | `llm` のみ使用 |

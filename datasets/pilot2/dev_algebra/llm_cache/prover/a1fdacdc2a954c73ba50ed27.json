@@ -1,0 +1,36 @@
+{
+ "key": "a1fdacdc2a954c73ba50ed27",
+ "timestamp": "2026-12-10T12:37:33+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sum_cubes_eq_sq_sum_range (n : ℕ) : ∑ i ∈ Finset.range (n + 1), (i : ℤ) ^ 3 = (∑ i ∈ Finset.range (n + 1), (i : ℤ)) ^ 2\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n. The step needs the closed form of the sum, so I prove the stronger claim 2·∑ i = n(n+1) alongside it.\n\nLet S(n) = ∑_{i<n+1} i. First show h : ∀ n, 2 * S(n) = n(n+1) by induction: for n = 0 both sides are 0. For the step, `Finset.sum_range_succ` gives S(n+1) = S(n) + (n+1), so 2·S(n+1) = n(n+1) + 2(n+1) = (n+1)(n+2), and `push_cast` followed by `nlinarith` or `linarith` closes it.\n\nFor the main claim, induct on n. The base case n = 0 is `simp`. In the step, rewrite both sides with `Finset.sum_range_succ` (the sum over range (n+2) is the sum over range (n+1) plus the term at n+1). With ih : C(n) = S(n)², we need C(n) + (n+1)³ = (S(n) + (n+1))². Expanding the right side gives S² + 2S(n+1) + (n+1)². Using 2S = n(n+1), this is S² + n(n+1)(n+1) + (n+1)² = S² + (n+1)²(n+1) = S² + (n+1)³, as required. This is linear in the facts ih and h n after expansion, so `nlinarith` should handle it; to be safe I use an explicit calc-free approach: rewrite ih, then `have := h n` and `nlinarith`.\n\nFor the step, `rw [Finset.sum_range_succ, ih]` rewrites only the first matching pattern. The sum of cubes over range (n+1+1) is the first pattern of the form ∑ over range (?+1) with a cube body, but the unifier might pick the other sum. To avoid this, I use `Finset.sum_range_succ (fun i : ℕ => (i:ℤ)^3) (n+1)` and `Finset.sum_range_succ (fun i : ℕ => (i:ℤ)) (n+1)` explicitly. Then the goal is C(n) + ((n+1:ℕ):ℤ)³ = (S(n) + ((n+1:ℕ):ℤ))². After `push_cast`, rewrite with ih and close with `nlinarith [h n]`. In fact it is linear after ring normalization: the goal is S² + (n+1)³ = S² + 2S(n+1) + (n+1)², and substituting 2S = n(n+1) multiplied by (n+1) is needed, which is a product of h n with a term. So I supply `congrArg (· * ((n:ℤ)+1)) (h n)` as a hint. This is easier as: `have h2 : 2 * S * (n+1) = n*(n+1)*(n+1) := by rw [h n]`, then `nlinarith`/`linarith`.\n\n<proof>\n:= by\n  have h : ∀ n : ℕ, 2 * (∑ i ∈ Finset.range (n + 1), (i : ℤ)) = (n : ℤ) * ((n : ℤ) + 1) := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ (fun i : ℕ => (i : ℤ)) (k + 1)]\n      push_cast\n      nlinarith [ih]\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ (fun i : ℕ => (i : ℤ) ^ 3) (n + 1),\n      Finset.sum_range_succ (fun i : ℕ => (i : ℤ)) (n + 1), ih]\n    have h1 := h n\n    have h2 : 2 * (∑ i ∈ Finset.range (n + 1), (i : ℤ)) * ((n : ℤ) + 1)\n        = (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 1) := by rw [h1]\n    push_cast\n    nlinarith [h2]\n</proof>",
+  "prompt_tokens": 387,
+  "completion_tokens": 1360,
+  "cost_usd": 0.0158114,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 11.11935305595398
+ }
+}

@@ -59,8 +59,12 @@ python3 -m venv .venv
     --targets six_dvd_seven_pow_sub_one four_dvd_five_pow_sub_one ten_dvd_eleven_pow_sub_one
 
 # LLM generalization of manually chosen targets (calls the API; costs money)
-export OPENROUTER_API_KEY=...      # never stored by the tool
-.venv/bin/proofcompress ping
+# Default provider is Amazon Bedrock (configs/bedrock.yaml, configs/pilot_bedrock.yaml):
+export AWS_BEARER_TOKEN_BEDROCK=...   # never stored by the tool; bound to the region it was issued in
+.venv/bin/proofcompress ping --config configs/bedrock.yaml
+# OpenRouter still works with `provider: openrouter` configs (configs/default.yaml, configs/pilot.yaml)
+# and OPENROUTER_API_KEY. If a key expires mid-run the command exits with code 3; renew the key
+# and run the same command again: answered calls are replayed from OUT/llm_cache.
 .venv/bin/proofcompress generalize datasets/tiny/before/Tiny.lean \
     --targets six_dvd_seven_pow_sub_one four_dvd_five_pow_sub_one ten_dvd_eleven_pow_sub_one \
     --out results/tiny/llm_run1 [--model MODEL_ID] [--cost-limit-usd 0.5]
@@ -73,15 +77,21 @@ export OPENROUTER_API_KEY=...      # never stored by the tool
 
 ```bash
 # Generate a library: the LLM proposes statements, then proves each one in a fresh context
-.venv/bin/proofcompress generate --config configs/pilot.yaml --library dev_algebra --out datasets/pilot/dev_algebra
+C=configs/pilot_bedrock.yaml
+.venv/bin/proofcompress generate --config $C --library dev_algebra --out datasets/pilot2/dev_algebra
 # Per-theorem proof shortening without new declarations
-.venv/bin/proofcompress golf datasets/pilot/dev_algebra/DevAlgebra.lean --config configs/pilot.yaml --out results/pilot/dev_algebra/golf
+.venv/bin/proofcompress golf datasets/pilot2/dev_algebra/DevAlgebra.lean --config $C --out results/pilot2/dev_algebra/golf
 # Generalize candidate groups chosen by llm | syntactic | dependency | random
-.venv/bin/proofcompress search results/pilot/dev_algebra/golf/DevAlgebra.lean --method syntactic \
-    --config configs/pilot.yaml --out results/pilot/dev_algebra/golfed_syntactic
-# Everything, as a workflow
-snakemake -s experiments/pilot/Snakefile -j4 all
+.venv/bin/proofcompress search results/pilot2/dev_algebra/golf/DevAlgebra.lean --method syntactic \
+    --config $C --out results/pilot2/dev_algebra/golfed_syntactic
+# Everything, as a workflow (resumable: run the same command again after an interruption)
+snakemake -s experiments/pilot/Snakefile -j3 --keep-going --rerun-incomplete all \
+    --config tag=pilot2 pilot_config=configs/pilot_bedrock.yaml
 ```
+
+`pilot2` is the Amazon Bedrock run. `datasets/pilot/` and `results/pilot/` hold an earlier,
+incomplete run through OpenRouter with other models; it is kept as a preliminary experiment
+and is not pooled with `pilot2`.
 
 All three call the API and accept `--replay`. Every run writes `meta.json`, per-task records
 (including verified candidates that did not shorten the library) and `events.jsonl` with the

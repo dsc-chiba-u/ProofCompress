@@ -1,12 +1,17 @@
 # Phase 1 pilot (docs/experiment_design.md). Run from the repository root.
-#   snakemake -s experiments/pilot/Snakefile -j4 all --config libs=dev_algebra   (API; needs approved budget)
-#   snakemake -s experiments/pilot/Snakefile -j4 all --config replay=1           (recorded responses only)
-# Generated libraries under datasets/pilot/ are immutable: Snakemake never regenerates an
+#   Bedrock run (pilot2):   source ~/.bashrc; snakemake -s experiments/pilot/Snakefile -j3 --keep-going --rerun-incomplete all \
+#                             --config tag=pilot2 pilot_config=configs/pilot_bedrock.yaml
+#   recorded responses only: add replay=1
+#   OpenRouter preliminary run (pilot, incomplete): defaults (tag=pilot, configs/pilot.yaml)
+# A job that stops (expired key, no credits) leaves no meta.json; running the same command
+# again resumes it from the response cache.
+# Generated libraries under datasets/<tag>/ are immutable: Snakemake never regenerates an
 # existing one unless it is deleted by hand.
 import yaml
 
 CONFIG = config.get("pilot_config", "configs/pilot.yaml")
 CFG = yaml.safe_load(open(CONFIG))
+TAG = config.get("tag", "pilot")
 LIBS = config.get("libs", "nt,sums,ineq,ctrl").split(",")
 MOD = {k: v["module"] for k, v in CFG["libraries"].items()}
 METHODS = ["llm", "syntactic", "dependency", "random"]
@@ -14,39 +19,39 @@ REPLAY = "--replay" if config.get("replay") else ""
 PC = ".venv/bin/proofcompress"
 
 def lib_file(w):
-    return f"datasets/pilot/{w.lib}/{MOD[w.lib]}.lean"
+    return f"datasets/{TAG}/{w.lib}/{MOD[w.lib]}.lean"
 
 def golfed_file(w):
-    return f"results/pilot/{w.lib}/golf/{MOD[w.lib]}.lean"
+    return f"results/{TAG}/{w.lib}/golf/{MOD[w.lib]}.lean"
 
 rule all:
     input:
-        expand("results/pilot/{lib}/golfed_{method}/meta.json", lib=LIBS, method=METHODS),
-        expand("results/pilot/{lib}/raw_llm/meta.json", lib=LIBS),
+        expand("results/" + TAG + "/{lib}/golfed_{method}/meta.json", lib=LIBS, method=METHODS),
+        expand("results/" + TAG + "/{lib}/raw_llm/meta.json", lib=LIBS),
 
 rule generate:
-    output: "datasets/pilot/{lib}/meta.json"
-    params: out="datasets/pilot/{lib}"
-    log: "logs/pilot/{lib}_generate.log"
+    output: "datasets/" + TAG + "/{lib}/meta.json"
+    params: out="datasets/" + TAG + "/{lib}"
+    log: "logs/" + TAG + "/{lib}_generate.log"
     shell: "{PC} generate --config {CONFIG} --library {wildcards.lib} --mode independent --out {params.out} {REPLAY} > {log} 2>&1"
 
 rule golf:
-    input: "datasets/pilot/{lib}/meta.json"
-    output: "results/pilot/{lib}/golf/meta.json"
-    params: src=lib_file, out="results/pilot/{lib}/golf"
-    log: "logs/pilot/{lib}_golf.log"
+    input: "datasets/" + TAG + "/{lib}/meta.json"
+    output: "results/" + TAG + "/{lib}/golf/meta.json"
+    params: src=lib_file, out="results/" + TAG + "/{lib}/golf"
+    log: "logs/" + TAG + "/{lib}_golf.log"
     shell: "{PC} golf {params.src} --config {CONFIG} --out {params.out} {REPLAY} > {log} 2>&1"
 
 rule search_golfed:
-    input: "results/pilot/{lib}/golf/meta.json"
-    output: "results/pilot/{lib}/golfed_{method}/meta.json"
-    params: src=golfed_file, out="results/pilot/{lib}/golfed_{method}"
-    log: "logs/pilot/{lib}_golfed_{method}.log"
+    input: "results/" + TAG + "/{lib}/golf/meta.json"
+    output: "results/" + TAG + "/{lib}/golfed_{method}/meta.json"
+    params: src=golfed_file, out="results/" + TAG + "/{lib}/golfed_{method}"
+    log: "logs/" + TAG + "/{lib}_golfed_{method}.log"
     shell: "{PC} search {params.src} --method {wildcards.method} --config {CONFIG} --out {params.out} {REPLAY} > {log} 2>&1"
 
 rule search_raw:
-    input: "datasets/pilot/{lib}/meta.json"
-    output: "results/pilot/{lib}/raw_llm/meta.json"
-    params: src=lib_file, out="results/pilot/{lib}/raw_llm"
-    log: "logs/pilot/{lib}_raw_llm.log"
+    input: "datasets/" + TAG + "/{lib}/meta.json"
+    output: "results/" + TAG + "/{lib}/raw_llm/meta.json"
+    params: src=lib_file, out="results/" + TAG + "/{lib}/raw_llm"
+    log: "logs/" + TAG + "/{lib}_raw_llm.log"
     shell: "{PC} search {params.src} --method llm --config {CONFIG} --out {params.out} {REPLAY} > {log} 2>&1"

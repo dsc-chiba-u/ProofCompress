@@ -56,7 +56,7 @@ G の導入コストを含む**ライブラリ全体の純圧縮量**を測る�
 |---|---|
 | 定理・証明の抽出、依存関係、型比較、公理検査、カーネル再検査 | Lean (`lean/PCTool`) |
 | 依存グラフ、候補ランキング、圧縮量計算、採否判定、ファイル組立て | Python (`src/proofcompress`) |
-| 一般定理 G・その証明・元定理の再導出証明の生成 | LLM (OpenRouter) |
+| 一般定理 G・その証明・元定理の再導出証明の生成 | LLM (Amazon Bedrock。OpenRouter にも設定で切替可) |
 
 LLM は「G と補助宣言のコード」と「各対象定理の新しい証明本体」だけを返す。
 元定理の statement のテキストは Python が保持し、LLM には書き換えさせない。
@@ -88,7 +88,17 @@ LLM API の消費トークンは別指標として記録する(失敗試行・�
 
 ## 作業上の注意
 
-- **API キー** (`OPENROUTER_API_KEY`) を表示・記録・コード埋め込み・コミットしない。
+- **API キー** (`AWS_BEARER_TOKEN_BEDROCK`、`OPENROUTER_API_KEY`) を表示・記録・コード埋め込み・コミットしない。
+- LLM は 2026-12-10 から **Amazon Bedrock**(DSC 予算)を使う。OpenRouter(ユーザー個人負担)は
+  `provider: openrouter` の設定で引き続き使えるが、既定では使わない。両者の結果を同じ集計に混ぜない
+  (`pilot` = OpenRouter の予備実験、`pilot2` = Bedrock)。
+- Bedrock のキーは `~/.bashrc` にあり、12 時間で失効する短期キー。**発行したリージョン(現在 ap-northeast-1)でしか
+  使えない**。コマンドの前に `source ~/.bashrc` する。失効時は実行が終了コード 3 で止まるので、
+  キー更新後に同じコマンドを再実行すれば応答キャッシュから再開する。
+- DSC-AWS の SCP で使えるリージョンは ap-northeast-1 / ap-northeast-3 / ap-southeast-1 / us-east-1 /
+  us-east-2 / us-west-2 / eu-central-1。`global.` の推論プロファイルは使わない(クライアントが拒否する)。
+  `apac.` も許可外リージョンへ回るので使わない。`jp.` / `us.` 等の地域プロファイルか、リージョン内 on-demand を使う。
+  モデル ID・プロファイル ID は API で実在を確認してから設定する。
 - 本格的な API 実験は、費用見積りを提示しユーザーの予算承認を得てから。承認額を超えない。
 - モデル ID はハードコードしない(`configs/*.yaml` または CLI 引数)。
 - 圧縮前の証明群を上書きしない。失敗試行もすべて記録する。

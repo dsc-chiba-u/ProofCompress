@@ -7,10 +7,12 @@
 """
 import csv
 import json
+import os
 import sys
 from pathlib import Path
 
-DATA, RES = Path("datasets/pilot"), Path("results/pilot")
+TAG = os.environ.get("PILOT_TAG", "pilot")     # pilot = OpenRouter preliminary run; pilot2 = Bedrock
+DATA, RES = Path("datasets") / TAG, Path("results") / TAG
 
 
 def write(name, rows):

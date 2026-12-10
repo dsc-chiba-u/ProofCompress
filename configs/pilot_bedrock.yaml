@@ -1,0 +1,90 @@
+# Phase 1 pilot, Amazon Bedrock run (tag pilot2). Fixed on 2026-12-10 before any pilot2
+# library was generated (docs/experiment_design.md §11). Libraries, prompts, search
+# parameters and acceptance checks are the same as in configs/pilot.yaml; only the
+# provider, the models and the settings that the new models force are different.
+#
+# Region: ap-northeast-1 (the short-term API key is bound to the region it was issued in).
+# Inference profiles: jp.* only (ap-northeast-1 / ap-northeast-3). global.* is refused by
+# the client. All IDs below were confirmed with ListInferenceProfiles / ListFoundationModels
+# and a Converse call on 2026-12-10.
+# Prices: Bedrock reports tokens, not cost. Claude prices are the first-party list prices
+# plus 10% (assumed premium of a geographic profile; not confirmed on the AWS price page),
+# so recorded costs are estimates. The bill in AWS is authoritative.
+libraries:
+  dev_algebra:        # development only: prompts and pipeline may be tuned on this one
+    module: DevAlgebra
+    role: dev
+    topic: "elementary algebra: polynomial identities, factorizations, and equations over the integers, rationals and reals"
+    n_statements: 12
+  nt:
+    module: NumberTheory
+    role: pilot
+    topic: "elementary number theory: divisibility, gcd, congruences, primes"
+    n_statements: 30
+  sums:
+    module: FiniteSums
+    role: pilot
+    topic: "finite sums and sequences: closed forms of finite sums, arithmetic and geometric progressions, recurrences"
+    n_statements: 30
+  ineq:
+    module: Inequalities
+    role: pilot
+    topic: "elementary inequalities over the real numbers and the natural numbers"
+    n_statements: 30
+  ctrl:               # controlled families (statements written by hand; proofs by the prover)
+    module: Controlled
+    role: control
+    statements_file: datasets/controlled/statements.txt
+
+statement_generator:
+  provider: bedrock
+  region: ap-northeast-1
+  model: jp.anthropic.claude-sonnet-5-5
+  temperature: null          # the Claude 5.5 models reject the parameter
+  extra_body: {output_config: {effort: high}}     # the model default, stated explicitly
+  max_output_tokens: 16000   # includes thinking tokens
+  token_budget: 200000
+  cost_limit_usd: 1.0
+  price_in_per_m: 2.2
+  price_out_per_m: 11.0
+prover:
+  provider: bedrock
+  region: ap-northeast-1
+  model: jp.anthropic.claude-sonnet-5-5
+  temperature: null
+  extra_body: {output_config: {effort: high}}
+  max_output_tokens: 16000
+  max_attempts: 4          # per theorem
+  token_budget: 4000000    # per library
+  cost_limit_usd: 8.0      # per library
+  price_in_per_m: 2.2
+  price_out_per_m: 11.0
+compressor:
+  provider: bedrock
+  region: ap-northeast-1
+  model: jp.anthropic.claude-opus-5-5
+  temperature: null
+  extra_body: {output_config: {effort: medium}}   # the model default, stated explicitly
+  max_output_tokens: 16000
+  token_budget: 4000000    # per run (one golf pass or one search method on one library)
+  cost_limit_usd: 4.0      # per run; see experiment_design.md §11
+  price_in_per_m: 4.4
+  price_out_per_m: 22.0
+search:
+  k_groups: 8              # candidate groups per method and library
+  max_group_size: 4
+  max_attempts: 3          # generate + repair rounds per group
+  golf_max_attempts: 2
+  random_seed: 20261208
+lean_timeout_sec: 600
+primary_metric: tokens
+classifier:              # labels candidates (docs/experiment_design.md §6); another model family
+  provider: bedrock
+  region: ap-northeast-1
+  model: deepseek.v3.2     # on-demand in ap-northeast-1 (no inference profile)
+  temperature: 0.0
+  max_output_tokens: 4000
+  token_budget: 2000000
+  cost_limit_usd: 2.0
+  price_in_per_m: 0.74
+  price_out_per_m: 2.22

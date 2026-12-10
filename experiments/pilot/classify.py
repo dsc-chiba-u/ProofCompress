@@ -5,6 +5,7 @@ Usage: classify.py [--replay]
 import csv
 import difflib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -13,13 +14,13 @@ import yaml
 
 from proofcompress.llm import BudgetExceeded, LLMClient, LLMConfig
 
-RES = Path("results/pilot")
+RES = Path("results") / os.environ.get("PILOT_TAG", "pilot")
 FIELDS = ("primary", "secondary", "mathlib", "mathlib_name", "targets_are_instances",
           "interpretation")
 
 
 def main():
-    cfg = yaml.safe_load(open("configs/pilot.yaml"))
+    cfg = yaml.safe_load(open(os.environ.get("PILOT_CONFIG", "configs/pilot.yaml")))
     llm = LLMClient(LLMConfig.from_dict(cfg["classifier"]), RES / "labels" / "llm_cache",
                     "replay" if "--replay" in sys.argv else "live")
     system = Path("prompts/classify.md").read_text(encoding="utf-8")
