@@ -1,4 +1,8 @@
-# Phase 1 pilot 中間報告(未完了)
+# Phase 1 pilot 中間報告(未完了。OpenRouter での予備実験)
+
+> **2026-12-10 追記**: この実験は OpenRouter の残高不足で中断したまま終了とし、予備実験として保存する。
+> pilot は Amazon Bedrock 上で最初からやり直した。結果と判定は [`pilot_report.md`](pilot_report.md) にある。
+> 本文書の数値は別モデルによるもので、そちらと合算しない。
 
 作成: 2026-12-09。設計は `docs/experiment_design.md`(pilot データ生成前に固定)。
 

@@ -1,0 +1,32 @@
+{
+ "key": "47993739c572efd4fdc92e97",
+ "timestamp": "2026-12-10T14:39:04+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.coprime_succ_two_mul, NumberTheory.int_gcd_add_mul_self, NumberTheory.lcm_succ_eq_mul\n\n```diff\n--- before\n+++ after\n@@ -3,12 +3,23 @@\n namespace NumberTheory\n \n+theorem int_gcd_eq_of_dvd_sub (a b c : ℤ) (h : a ∣ c - b) : Int.gcd a c = Int.gcd a b := by\n+  obtain ⟨k, hk⟩ := h\n+  rw [show c = b + k * a by linear_combination hk]\n+  apply Nat.dvd_antisymm\n+  · have ha : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n+    have hb : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ b + k * a := Int.gcd_dvd_right ..\n+    have hb' : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ b := by\n+      have := dvd_sub hb (Dvd.dvd.mul_left ha k)\n+      simpa using this\n+    exact Int.dvd_gcd ha hb'\n+  · have ha : ((Int.gcd a b : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n+    have hb : ((Int.gcd a b : ℕ) : ℤ) ∣ b := Int.gcd_dvd_right ..\n+    exact Int.dvd_gcd ha (dvd_add hb (Dvd.dvd.mul_left ha k))\n+\n theorem coprime_succ_two_mul (n : ℕ) : Nat.gcd (2 * n + 1) (n + 1) = 1 := by\n-  have h1 : Nat.gcd (2 * n + 1) (n + 1) ∣ 2 * n + 1 := Nat.gcd_dvd_left _ _\n-  have h2 : Nat.gcd (2 * n + 1) (n + 1) ∣ n + 1 := Nat.gcd_dvd_right _ _\n-  have h3 : Nat.gcd (2 * n + 1) (n + 1) ∣ 2 * (n + 1) := Dvd.dvd.mul_left h2 2\n-  have h5 : 2 * (n + 1) = (2 * n + 1) + 1 := by ring\n-  rw [h5] at h3\n-  have h6 : Nat.gcd (2 * n + 1) (n + 1) ∣ 1 := (Nat.dvd_add_right h1).mp h3\n-  exact Nat.dvd_one.mp h6\n+  rw [Nat.gcd_comm]\n+  show Int.gcd ((n+1:ℕ):ℤ) ((2*n+1:ℕ):ℤ) = 1\n+  rw [int_gcd_eq_of_dvd_sub ((n+1:ℕ):ℤ) (-1) ((2*n+1:ℕ):ℤ) ⟨2, by push_cast; ring⟩]\n+  simp\n \n theorem six_dvd_cube_sub_self (n : ℤ) : 6 ∣ n ^ 3 - n := by\n@@ -83,17 +94,5 @@\n   rcases h with h | h | h <;> simp [Nat.mul_mod, Nat.add_mod, h]\n \n-theorem int_gcd_add_mul_self (a b k : ℤ) : Int.gcd a (b + k * a) = Int.gcd a b := by\n-  apply Nat.dvd_antisymm\n-  · have ha : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n-    have hb : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ b + k * a := Int.gcd_dvd_right ..\n-    have hb' : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ b := by\n-      have := dvd_sub hb (Dvd.dvd.mul_left ha k)\n-      simpa using this\n-    exact Int.dvd_gcd ha hb'\n-  · have ha : ((Int.gcd a b : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n-    have hb : ((Int.gcd a b : ℕ) : ℤ) ∣ b := Int.gcd_dvd_right ..\n-    have hb' : ((Int.gcd a b : ℕ) : ℤ) ∣ b + k * a :=\n-      dvd_add hb (Dvd.dvd.mul_left ha k)\n-    exact Int.dvd_gcd ha hb'\n+theorem int_gcd_add_mul_self (a b k : ℤ) : Int.gcd a (b + k * a) = Int.gcd a b := int_gcd_eq_of_dvd_sub a b _ ⟨k, by ring⟩\n \n theorem coprime_add_mul_of_coprime (a b : ℕ) (h : Nat.Coprime a b) : Nat.Coprime (a + b) (a * b) := by\n@@ -293,9 +292,8 @@\n \n theorem lcm_succ_eq_mul (n : ℕ) : Nat.lcm n (n + 1) = n * (n + 1) := by\n-  have h : Nat.Coprime n (n+1) := by\n-    have h1 : Nat.gcd n (n+1) ∣ n := Nat.gcd_dvd_left _ _\n-    have h2 : Nat.gcd n (n+1) ∣ n + 1 := Nat.gcd_dvd_right _ _\n-    have h3 : Nat.gcd n (n+1) ∣ 1 := (Nat.dvd_add_right h1).mp h2\n-    exact Nat.dvd_one.mp h3\n+  have h : Nat.gcd n (n+1) = 1 := by\n+    show Int.gcd ((n:ℕ):ℤ) ((n+1:ℕ):ℤ) = 1\n+    rw [int_gcd_eq_of_dvd_sub ((n:ℕ):ℤ) 1 ((n+1:ℕ):ℤ) ⟨1, by push_cast; ring⟩]\n+    simp\n   exact Nat.Coprime.lcm_eq_mul h\n \n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>E</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Int.gcd_eq_left_iff_dvd</mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new theorem `int_gcd_eq_of_dvd_sub` extracts a common proof pattern: if `a ∣ c - b` then `Int.gcd a c = Int.gcd a b`. This is used to simplify three existing proofs by reducing them to special cases of this lemma, though the lemma itself is not a direct instance of a single Mathlib theorem.</interpretation>",
+  "prompt_tokens": 1907,
+  "completion_tokens": 143,
+  "cost_usd": 0.00172864,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 2.6448395252227783
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "key": "efc11d97e2c1fc9e6c98fc55",
+ "timestamp": "2026-12-10T14:39:41+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.arithmetic_progression_sum_real, FiniteSums.geometric_sum_le_inv_one_sub, FiniteSums.sum_inv_squares_le_two_sub_inv, FiniteSums.geometric_sum_one_half\n\n```diff\n--- before\n+++ after\n@@ -39,6 +39,14 @@\n     ring\n \n+theorem tele_le (f g : ℕ → ℝ) (m n : ℕ) (hmn : m ≤ n) (h : ∀ i, m ≤ i → f i ≤ g (i+1) - g i) : ∑ i ∈ Finset.range n, f i ≤ ∑ i ∈ Finset.range m, f i + g n - g m := by\n+  induction n, hmn using Nat.le_induction with\n+  | base => simp\n+  | succ n hn ih => rw [Finset.sum_range_succ]; linarith [h n hn]\n+\n theorem arithmetic_progression_sum_real (a d : ℝ) (n : ℕ) : ∑ i ∈ Finset.range n, (a + (i : ℝ) * d) = (n : ℝ) * a + d * ((n : ℝ) * ((n : ℝ) - 1)) / 2 := by\n-  induction n <;> simp_all [Finset.sum_range_succ] <;> ring\n+  have h1 := tele_le (fun i : ℕ => a + (i:ℝ)*d) (fun n : ℕ => (n:ℝ)*a + d*((n:ℝ)*((n:ℝ)-1))/2) 0 n n.zero_le fun i _ => le_of_eq (by push_cast; ring)\n+  have h2 := tele_le (fun i : ℕ => -(a + (i:ℝ)*d)) (fun n : ℕ => -((n:ℝ)*a + d*((n:ℝ)*((n:ℝ)-1))/2)) 0 n n.zero_le fun i _ => le_of_eq (by push_cast; ring)\n+  simp only [Finset.sum_range_zero, Finset.sum_neg_distrib, Nat.cast_zero] at h1 h2\n+  linarith\n \n theorem sum_mul_factorial_add_one (n : ℕ) : (∑ i ∈ Finset.range n, i * Nat.factorial i) + 1 = Nat.factorial n := by\n@@ -93,18 +101,17 @@\n \n theorem geometric_sum_le_inv_one_sub (x : ℝ) (h0 : 0 ≤ x) (h1 : x < 1) (n : ℕ) : ∑ i ∈ Finset.range n, x ^ i ≤ 1 / (1 - x) := by\n-  rw [le_div_iff₀ (by linarith), geom_sum_mul_neg]\n-  linarith [pow_nonneg h0 n]\n+  have hx : (0:ℝ) < 1 - x := by linarith\n+  have h1 := tele_le (fun i => x^i) (fun n => -(x^n/(1-x))) 0 n n.zero_le fun i _ => le_of_eq (by field_simp; ring)\n+  simp only [Finset.sum_range_zero, pow_zero] at h1\n+  linarith [div_nonneg (pow_nonneg h0 n) hx.le]\n \n theorem sum_inv_squares_le_two_sub_inv (n : ℕ) (hn : 1 ≤ n) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) ^ 2) ≤ 2 - 1 / (n : ℝ) := by\n-  induction n, hn using Nat.le_induction with\n-  | base => norm_num\n-  | succ n hn ih =>\n-    have hnpos : (0:ℝ) < n := by exact_mod_cast hn\n-    have h : 1/((n:ℝ)+1)^2 ≤ 1/(n:ℝ) - 1/((n:ℝ)+1) := by\n-      rw [div_sub_div _ _ hnpos.ne' (by positivity), div_le_div_iff₀ (by positivity) (mul_pos hnpos (by linarith))]\n-      nlinarith\n-    rw [Finset.sum_range_succ]\n-    push_cast\n-    linarith\n+  refine (tele_le (fun i : ℕ => (1:ℝ)/((i:ℝ)+1)^2) (fun n : ℕ => -(1/(n:ℝ))) 1 n hn fun i hi => ?_).trans (le_of_eq (by norm_num <;> ring))\n+  have hp : (0:ℝ) < i := by exact_mod_cast hi\n+  have : 1/((i:ℝ)+1)^2 ≤ 1/(i:ℝ) - 1/((i:ℝ)+1) := by\n+    rw [div_sub_div _ _ hp.ne' (by positivity), div_le_div_iff₀ (by positivity) (mul_pos hp (by linarith))]\n+    nlinarith\n+  push_cast\n+  linarith\n \n theorem sum_first_even_numbers (n : ℕ) : ∑ i ∈ Finset.range (n + 1), 2 * i = n * (n + 1) := by\n@@ -116,7 +123,8 @@\n \n theorem geometric_sum_one_half (n : ℕ) : ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ i = 2 - 2 * ((1 : ℝ) / 2) ^ n := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih => rw [Finset.sum_range_succ, ih]; ring\n+  have h1 := tele_le (fun i => ((1:ℝ)/2)^i) (fun n => -2*((1:ℝ)/2)^n) 0 n n.zero_le fun i _ => le_of_eq (by ring)\n+  have h2 := tele_le (fun i => -((1:ℝ)/2)^i) (fun n => 2*((1:ℝ)/2)^n) 0 n n.zero_le fun i _ => le_of_eq (by ring)\n+  simp only [Finset.sum_range_zero, Finset.sum_neg_distrib, pow_zero] at h1 h2\n+  linarith\n \n theorem two_mul_sum_Icc_one_eq (n : ℕ) : 2 * (∑ i ∈ Finset.Icc 1 n, i) = n * (n + 1) := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem `tele_le` is a telescoping inequality that generalizes the structure common to all four target proofs: bounding a sum by the difference of a sequence at endpoints, using a stepwise inequality. Each target is obtained by instantiating `f` and `g` appropriately.</interpretation>",
+  "prompt_tokens": 1926,
+  "completion_tokens": 119,
+  "cost_usd": 0.00168942,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 2.515737295150757
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "key": "f19c4499f01dbf27e4e69b03",
+ "timestamp": "2026-12-10T14:39:27+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.telescoping_sum_inv_consecutive_products, FiniteSums.prod_succ_ratio_telescopes, FiniteSums.prod_one_sub_inv_telescopes\n\n```diff\n--- before\n+++ after\n@@ -30,12 +30,19 @@\n   induction n <;> simp [Finset.sum_range_succ, pow_succ] <;> omega\n \n+theorem range_induction_eq {α : Type*} (s F : ℕ → α) (h0 : s 0 = F 0)\n+    (h : ∀ n, s n = F n → s (n + 1) = F (n + 1)) : ∀ n, s n = F n := by\n+  intro n\n+  induction n with\n+  | zero => exact h0\n+  | succ n ih => exact h n ih\n+\n theorem telescoping_sum_inv_consecutive_products (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, ih]\n-    push_cast\n-    field_simp\n-    ring\n+  refine range_induction_eq (fun n : ℕ => ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)))\n+    (fun n : ℕ => (n : ℝ) / ((n : ℝ) + 1)) (by simp) (fun n ih => ?_) n\n+  try dsimp only at ih ⊢\n+  rw [Finset.sum_range_succ, ih]\n+  push_cast\n+  field_simp\n+  ring\n \n theorem arithmetic_progression_sum_real (a d : ℝ) (n : ℕ) : ∑ i ∈ Finset.range n, (a + (i : ℝ) * d) = (n : ℝ) * a + d * ((n : ℝ) * ((n : ℝ) - 1)) / 2 := by\n@@ -126,19 +133,19 @@\n \n theorem prod_succ_ratio_telescopes (n : ℕ) : ∏ i ∈ Finset.range n, (((i : ℝ) + 2) / ((i : ℝ) + 1)) = (n : ℝ) + 1 := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.prod_range_succ, ih]\n-    have hne : (n:ℝ) + 1 ≠ 0 := by positivity\n-    push_cast\n-    field_simp <;> ring\n+  refine range_induction_eq (fun n : ℕ => ∏ i ∈ Finset.range n, (((i : ℝ) + 2) / ((i : ℝ) + 1)))\n+    (fun n : ℕ => (n : ℝ) + 1) (by simp) (fun n ih => ?_) n\n+  try dsimp only at ih ⊢\n+  rw [Finset.prod_range_succ, ih]\n+  have hne : (n:ℝ) + 1 ≠ 0 := by positivity\n+  push_cast\n+  field_simp <;> ring\n \n theorem prod_one_sub_inv_telescopes (n : ℕ) : ∏ i ∈ Finset.range n, (1 - 1 / ((i : ℝ) + 2)) = 1 / ((n : ℝ) + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.prod_range_succ, ih]\n-    push_cast\n-    field_simp <;> ring_nf\n+  refine range_induction_eq (fun n : ℕ => ∏ i ∈ Finset.range n, (1 - 1 / ((i : ℝ) + 2)))\n+    (fun n : ℕ => 1 / ((n : ℝ) + 1)) (by simp) (fun n ih => ?_) n\n+  try dsimp only at ih ⊢\n+  rw [Finset.prod_range_succ, ih]\n+  push_cast\n+  field_simp <;> ring_nf\n \n theorem three_mul_sum_odd_squares_add (n : ℕ) : 3 * (∑ i ∈ Finset.range n, (2 * i + 1) ^ 2) + n = 4 * n ^ 3 := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>E</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Nat.rec_eq_of_cases</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new theorem `range_induction_eq` is a helper lemma that extracts the common induction pattern used in three target proofs. It's a specialized induction principle for sequences where you prove s n = F n by showing the base case and the step from n to n+1. The targets are not special cases of this lemma, but their proofs share the same induction structure which is now factored out.</interpretation>",
+  "prompt_tokens": 1500,
+  "completion_tokens": 147,
+  "cost_usd": 0.0014363400000000001,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 5.134316682815552
+ }
+}

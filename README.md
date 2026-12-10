@@ -13,10 +13,15 @@ The technical ingredients are known from prior work (DreamProver, VeriBase, Lean
 TacMiner, ...) and are not claimed as novel. We make no claim about the mathematical novelty or
 importance of any generated theorem.
 
-**Status (2026-12-08).** Research direction changed from algorithm development to an empirical
+**Status (2026-12-10).** Research direction changed from algorithm development to an empirical
 study. Done: a tiny, artificial positive control showing the instrument works (the general theorem
-found there already exists in Mathlib). Designed and implemented, not yet run: a pilot on naturally
-generated libraries (`docs/experiment_design.md`).
+found there already exists in Mathlib), and the Phase 1 pilot on naturally generated libraries
+(three domains of about 30 theorems plus a controlled library; Amazon Bedrock). Pilot outcome, by
+the pre-registered criteria: "intermediate". Per-proof shortening alone removed 26-51% of the
+tokens; cross-theorem generalization after that removed 0-2.6%, and non-trivial generalizations
+were adopted in one library only. Many verified generalizations exist but do not repay the cost
+of the new theorem at this size. See the [pilot report](docs/pilot_report.md). Phase 2
+(independent vs sequential generation) has not started.
 
 Documents (Japanese): [research plan](docs/research_plan.md) ·
 [experiment design (pre-registered pilot)](docs/experiment_design.md) ·

@@ -1,0 +1,32 @@
+{
+ "key": "2ada6577d965e1b68d5fbcfa",
+ "timestamp": "2026-12-10T14:37:38+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.sqrt_mul_le_arith_mean, Inequalities.nesbitt_inequality, Inequalities.two_le_add_inv_of_pos, Inequalities.sqrt_le_half_add_one\n\n```diff\n--- before\n+++ after\n@@ -5,5 +5,8 @@\n theorem two_mul_le_sq_add_sq (a b : ℝ) : 2 * a * b ≤ a ^ 2 + b ^ 2 := two_mul_le_add_sq a b\n \n-theorem sqrt_mul_le_arith_mean (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt (a * b) ≤ (a + b) / 2 := by rw [Real.sqrt_le_iff]; constructor <;> nlinarith [sq_nonneg (a - b)]\n+theorem weighted_two_mul_le_sq_add_sq (x y : ℝ) {t : ℝ} (ht : 0 ≤ t) : 2 * t * x * y ≤ t * (x ^ 2 + y ^ 2) := by\n+  nlinarith [mul_nonneg ht (sq_nonneg (x - y))]\n+\n+theorem sqrt_mul_le_arith_mean (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt (a * b) ≤ (a + b) / 2 := by rw [Real.sqrt_le_iff]; constructor <;> nlinarith [weighted_two_mul_le_sq_add_sq a b (zero_le_one : (0:ℝ) ≤ 1)]\n \n theorem cauchy_schwarz_two_terms (a b c d : ℝ) : (a * c + b * d) ^ 2 ≤ (a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2) := by\n@@ -55,7 +58,7 @@\n theorem nesbitt_inequality (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 3 / 2 ≤ a / (b + c) + b / (a + c) + c / (a + b) := by\n   rw [div_add_div _ _ (by positivity) (by positivity), div_add_div _ _ (by positivity) (by positivity), le_div_iff₀ (by positivity)]\n-  nlinarith [mul_nonneg (add_pos ha hb).le (sq_nonneg (a - b)),\n-    mul_nonneg (add_pos hb hc).le (sq_nonneg (b - c)),\n-    mul_nonneg (add_pos ha hc).le (sq_nonneg (a - c))]\n+  nlinarith [weighted_two_mul_le_sq_add_sq a b (add_pos ha hb).le,\n+    weighted_two_mul_le_sq_add_sq b c (add_pos hb hc).le,\n+    weighted_two_mul_le_sq_add_sq a c (add_pos ha hc).le]\n \n theorem sq_mul_add_le_cube_add (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a ^ 2 * b + a * b ^ 2 ≤ a ^ 3 + b ^ 3 := by nlinarith [mul_nonneg (add_nonneg ha hb) (sq_nonneg (a - b))]\n@@ -69,5 +72,5 @@\n theorem two_le_add_inv_of_pos (a : ℝ) (ha : 0 < a) : 2 ≤ a + 1 / a := by\n   rw [add_div' _ _ _ ha.ne', le_div_iff₀ ha]\n-  nlinarith [sq_nonneg (a - 1)]\n+  nlinarith [weighted_two_mul_le_sq_add_sq a 1 (zero_le_one : (0:ℝ) ≤ 1)]\n \n theorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by\n@@ -113,5 +116,5 @@\n \n theorem sqrt_le_half_add_one (x : ℝ) (hx : 0 ≤ x) : Real.sqrt x ≤ (x + 1) / 2 := by\n-  nlinarith [sq_nonneg (Real.sqrt x - 1), Real.sq_sqrt hx]\n+  nlinarith [weighted_two_mul_le_sq_add_sq (Real.sqrt x) 1 (zero_le_one : (0:ℝ) ≤ 1), Real.sq_sqrt hx]\n \n theorem abs_lt_abs_add_one_of_abs_sub_lt_one (x y : ℝ) (h : |x - y| < 1) : |x| < |y| + 1 := by linarith [abs_sub_abs_le_abs_sub x y]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>mul_nonneg, sq_nonneg, two_mul_le_add_sq</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma `weighted_two_mul_le_sq_add_sq` generalizes the inequality `2 * t * x * y ≤ t * (x^2 + y^2)` for nonnegative `t`, which is a weighted version of `2 * x * y ≤ x^2 + y^2`. All target proofs use this lemma with `t = 1` or `t = a + b` etc., making them special cases.</interpretation>",
+  "prompt_tokens": 1520,
+  "completion_tokens": 169,
+  "cost_usd": 0.00149998,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 3.3719427585601807
+ }
+}

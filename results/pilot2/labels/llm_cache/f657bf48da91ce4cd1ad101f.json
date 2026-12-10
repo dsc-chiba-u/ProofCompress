@@ -1,0 +1,32 @@
+{
+ "key": "f657bf48da91ce4cd1ad101f",
+ "timestamp": "2026-12-10T14:37:11+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.sum_inv_mul_succ_lt_one, Inequalities.sum_inv_sq_le_two_sub_inv, Inequalities.sum_range_cast_le_half_sq\n\n```diff\n--- before\n+++ after\n@@ -23,33 +23,22 @@\n     nlinarith [Nat.mul_le_mul_left k hk]\n \n-theorem sum_inv_mul_succ_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n-  have h : ∀ m : ℕ, ∑ i ∈ Finset.range m, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = 1 - 1 / ((m : ℝ) + 1) := by\n-    intro m\n-    induction m with\n-    | zero => simp\n-    | succ k ih =>\n-      rw [Finset.sum_range_succ, ih]\n-      push_cast\n-      field_simp\n-      ring\n-  rw [h]\n-  exact sub_lt_self _ (by positivity)\n+theorem telescope_sum_le (f g : ℕ → ℝ) {m n : ℕ} (hmn : m ≤ n)\n+    (h0 : ∑ i ∈ Finset.range m, f i ≤ g m)\n+    (h : ∀ i, m ≤ i → f i ≤ g (i + 1) - g i) :\n+    ∑ i ∈ Finset.range n, f i ≤ g n := by\n+  induction n, hmn using Nat.le_induction with\n+  | base => exact h0\n+  | succ k hk ih => rw [Finset.sum_range_succ]; linarith [h k hk]\n \n-theorem sum_inv_sq_le_two_sub_inv (n : ℕ) (hn : 1 ≤ n) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((i : ℝ) + 1) ^ 2 ≤ 2 - 1 / (n : ℝ) := by\n-  induction n, hn using Nat.le_induction with\n-  | base => norm_num\n-  | succ n hn ih =>\n-    rw [Finset.sum_range_succ]\n-    have hx : (0 : ℝ) < n := by exact_mod_cast hn\n-    push_cast\n-    have key : 1 / ((n : ℝ) + 1) ^ 2 ≤ 1 / (n : ℝ) - 1 / ((n : ℝ) + 1) := by\n-      have h1 : 1 / (n : ℝ) - 1 / ((n : ℝ) + 1) = 1 / ((n : ℝ) * ((n : ℝ) + 1)) := by\n-        field_simp\n-        ring\n-      rw [h1]\n-      apply one_div_le_one_div_of_le\n-      · positivity\n-      · nlinarith\n-    linarith\n+theorem sum_inv_mul_succ_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := lt_of_le_of_lt (telescope_sum_le _ (fun n => 1 - 1 / ((n : ℝ) + 1)) n.zero_le (by simp)\n+    fun i _ => le_of_eq (by push_cast; field_simp; ring)) (sub_lt_self _ (by positivity))\n+\n+theorem sum_inv_sq_le_two_sub_inv (n : ℕ) (hn : 1 ≤ n) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((i : ℝ) + 1) ^ 2 ≤ 2 - 1 / (n : ℝ) := telescope_sum_le _ (fun n => 2 - 1 / (n : ℝ)) hn (by norm_num) fun i hi => by\n+  have : (0 : ℝ) < i := by exact_mod_cast hi\n+  push_cast\n+  rw [show (2 : ℝ) - 1 / (i + 1) - (2 - 1 / i) = 1 / i - 1 / (i + 1) by ring,\n+    div_sub_div _ _ this.ne' (by positivity),\n+    div_le_div_iff₀ (by positivity) (mul_pos this (by positivity))]\n+  nlinarith\n \n theorem nesbitt_inequality (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 3 / 2 ≤ a / (b + c) + b / (a + c) + c / (a + b) := by\n@@ -97,6 +86,5 @@\n theorem div_one_add_self_lt_one (x : ℝ) (hx : 0 ≤ x) : x / (1 + x) < 1 := (div_lt_one (by linarith)).2 (by linarith)\n \n-theorem sum_range_cast_le_half_sq (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) ≤ (n : ℝ) ^ 2 / 2 := by\n-  induction n <;> simp [Finset.sum_range_succ] <;> nlinarith\n+theorem sum_range_cast_le_half_sq (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) ≤ (n : ℝ) ^ 2 / 2 := telescope_sum_le _ (fun n => (n : ℝ) ^ 2 / 2) n.zero_le (by simp) fun i _ => by push_cast; nlinarith\n \n theorem nat_two_mul_le_sq_add_one (n : ℕ) : 2 * n ≤ n ^ 2 + 1 := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Finset.sum_telescope</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem `telescope_sum_le` is a general telescoping inequality: if partial sums up to m are bounded by g(m) and increments f(i) are bounded by differences of g, then all partial sums are bounded by g(n). All three target inequalities are proved by instantiating this general scheme with specific f and g.</interpretation>",
+  "prompt_tokens": 1798,
+  "completion_tokens": 136,
+  "cost_usd": 0.00163244,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 2.5110981464385986
+ }
+}

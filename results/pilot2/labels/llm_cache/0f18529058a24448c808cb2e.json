@@ -1,0 +1,32 @@
+{
+ "key": "0f18529058a24448c808cb2e",
+ "timestamp": "2026-12-10T14:40:30+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_mul_factorial_add_one, FiniteSums.sum_fib_range_add_one, FiniteSums.prod_one_sub_inv_telescopes, FiniteSums.quadratic_recurrence_closed_form\n\n```diff\n--- before\n+++ after\n@@ -42,19 +42,20 @@\n   induction n <;> simp_all [Finset.sum_range_succ] <;> ring\n \n+theorem rec_unique {M : Type*} (op : M → ℕ → M) (F G : ℕ → M) (h0 : F 0 = G 0)\n+    (hF : ∀ n, F (n+1) = op (F n) n) (hG : ∀ n, G (n+1) = op (G n) n) : ∀ n, F n = G n\n+  | 0 => h0\n+  | n+1 => by rw [hF, hG, rec_unique op F G h0 hF hG n]\n+\n theorem sum_mul_factorial_add_one (n : ℕ) : (∑ i ∈ Finset.range n, i * Nat.factorial i) + 1 = Nat.factorial n := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, Nat.factorial_succ]\n-    nlinarith\n+  exact rec_unique (fun x i => x + i * Nat.factorial i)\n+    (fun n => (∑ i ∈ Finset.range n, i * Nat.factorial i) + 1) Nat.factorial (by simp)\n+    (fun n => by beta_reduce; rw [Finset.sum_range_succ]; ring)\n+    (fun n => by beta_reduce; rw [Nat.factorial_succ]; ring) n\n \n theorem sum_fib_range_add_one (n : ℕ) : (∑ i ∈ Finset.range n, Nat.fib i) + 1 = Nat.fib (n + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ]\n-    have := @Nat.fib_add_two n\n-    show _ = Nat.fib (n+2)\n-    omega\n+  exact rec_unique (fun x i => x + Nat.fib i)\n+    (fun n => (∑ i ∈ Finset.range n, Nat.fib i) + 1) (fun n => Nat.fib (n + 1)) (by simp)\n+    (fun n => by beta_reduce; rw [Finset.sum_range_succ]; ring)\n+    (fun n => by beta_reduce; rw [show n + 1 + 1 = n + 2 from rfl, Nat.fib_add_two]; ring) n\n \n theorem sum_fib_squares (n : ℕ) : ∑ i ∈ Finset.range (n + 1), (Nat.fib i) ^ 2 = Nat.fib n * Nat.fib (n + 1) := by\n@@ -135,10 +136,8 @@\n \n theorem prod_one_sub_inv_telescopes (n : ℕ) : ∏ i ∈ Finset.range n, (1 - 1 / ((i : ℝ) + 2)) = 1 / ((n : ℝ) + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.prod_range_succ, ih]\n-    push_cast\n-    field_simp <;> ring_nf\n+  exact rec_unique (fun x i => x * (1 - 1 / ((i : ℝ) + 2)))\n+    (fun n => ∏ i ∈ Finset.range n, (1 - 1 / ((i : ℝ) + 2))) (fun n => 1 / ((n : ℝ) + 1))\n+    (by simp) (fun n => Finset.prod_range_succ _ _)\n+    (fun n => by beta_reduce; push_cast; field_simp <;> ring_nf) n\n \n theorem three_mul_sum_odd_squares_add (n : ℕ) : 3 * (∑ i ∈ Finset.range n, (2 * i + 1) ^ 2) + n = 4 * n ^ 3 := by\n@@ -161,10 +160,8 @@\n \n theorem quadratic_recurrence_closed_form (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + (n : ℤ)) (n : ℕ) : 2 * a n = 2 * a 0 + (n : ℤ) * ((n : ℤ) - 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [h]\n-    push_cast\n-    linear_combination ih\n+  exact rec_unique (fun x i => x + 2 * (i : ℤ)) (fun n => 2 * a n)\n+    (fun n => 2 * a 0 + (n : ℤ) * ((n : ℤ) - 1)) (by simp)\n+    (fun n => by beta_reduce; rw [h]; ring)\n+    (fun n => by beta_reduce; push_cast; ring) n\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Nat.rec_eq_of_eq_succ</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem `rec_unique` captures a general pattern of proving uniqueness of sequences defined by a recurrence relation. All four target theorems are special cases where the recurrence relation and initial condition are instantiated appropriately.</interpretation>",
+  "prompt_tokens": 1661,
+  "completion_tokens": 108,
+  "cost_usd": 0.0014688999999999998,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 2.0824453830718994
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "key": "85f964f579deebcb93d15c7d",
+ "timestamp": "2026-12-10T14:38:52+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.coprime_succ_two_mul, NumberTheory.three_dvd_triple_product, NumberTheory.seven_dvd_pow_expression, NumberTheory.one_thirty_three_dvd_pow_expression\n\n```diff\n--- before\n+++ after\n@@ -3,8 +3,22 @@\n namespace NumberTheory\n \n-theorem coprime_succ_two_mul (n : ℕ) : Nat.gcd (2 * n + 1) (n + 1) = 1 := by\n-  have h := (Nat.gcd_dvd_right (2*n+1) (n+1)).mul_left 2\n-  rw [show 2*(n+1) = 2*n+1+1 by ring] at h\n-  exact Nat.dvd_one.mp ((Nat.dvd_add_right (Nat.gcd_dvd_left _ _)).mp h)\n+theorem pow_sum_dvd_general (a b m k n : ℕ) (h : b^2 = a + m) (h0 : m ∣ a^k + b) :\n+    m ∣ a^(n+k) + b^(2*n+1) := by\n+  induction n with\n+  | zero => simpa using h0\n+  | succ n ih =>\n+    rw [show a^(n+1+k) + b^(2*(n+1)+1) = a*(a^(n+k)+b^(2*n+1)) + m*b^(2*n+1) by\n+      rw [show 2*(n+1)+1 = 2+(2*n+1) by ring, pow_add b, h]; ring]\n+    exact (ih.mul_left a).add (dvd_mul_right _ _)\n+\n+theorem coprime_of_succ_eq_mul (a b c : ℕ) (h : a + 1 = c * b) : Nat.Coprime a b :=\n+  (by rw [← h]; simp : Nat.Coprime a (c * b)).coprime_mul_left_right\n+\n+theorem six_dvd_triple_product (n : ℕ) : 6 ∣ n * (n + 1) * (n + 2) := by\n+  apply Nat.dvd_of_mod_eq_zero\n+  have := Nat.mod_lt n (show 6 > 0 by norm_num)\n+  interval_cases h : n % 6 <;> simp [Nat.mul_mod, Nat.add_mod, h]\n+\n+theorem coprime_succ_two_mul (n : ℕ) : Nat.gcd (2 * n + 1) (n + 1) = 1 := coprime_of_succ_eq_mul (2*n+1) (n+1) 2 (by ring)\n \n theorem six_dvd_cube_sub_self (n : ℤ) : 6 ∣ n ^ 3 - n := by\n@@ -37,7 +51,5 @@\n   · have := h6.eq_one_or_self_of_dvd 3 h; omega\n \n-theorem three_dvd_triple_product (n : ℕ) : 3 ∣ n * (n + 1) * (n + 2) := by\n-  apply Nat.dvd_of_mod_eq_zero\n-  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h | h | h <;> simp [Nat.mul_mod, Nat.add_mod, h]\n+theorem three_dvd_triple_product (n : ℕ) : 3 ∣ n * (n + 1) * (n + 2) := Nat.dvd_trans (by norm_num) (six_dvd_triple_product n)\n \n theorem int_gcd_add_mul_self (a b k : ℤ) : Int.gcd a (b + k * a) = Int.gcd a b := Int.gcd_add_mul_right_right a b k\n@@ -58,16 +70,8 @@\n \n theorem seven_dvd_pow_expression (n : ℕ) : 7 ∣ 3 ^ (2 * n + 1) + 2 ^ (n + 2) := by\n-  induction n with\n-  | zero => norm_num\n-  | succ n ih =>\n-    rw [show 3^(2*(n+1)+1) = 9 * 3^(2*n+1) by ring, show 2^(n+1+2) = 2 * 2^(n+2) by ring]\n-    omega\n+  rw [add_comm]\n+  exact pow_sum_dvd_general 2 3 7 2 n (by norm_num) (by norm_num)\n \n-theorem one_thirty_three_dvd_pow_expression (n : ℕ) : 133 ∣ 11 ^ (n + 2) + 12 ^ (2 * n + 1) := by\n-  induction n with\n-  | zero => norm_num\n-  | succ n ih =>\n-    rw [show 11 ^ (n + 1 + 2) = 11 ^ (n + 2) * 11 by ring, show 12 ^ (2 * (n + 1) + 1) = 12 ^ (2 * n + 1) * 144 by ring]\n-    omega\n+theorem one_thirty_three_dvd_pow_expression (n : ℕ) : 133 ∣ 11 ^ (n + 2) + 12 ^ (2 * n + 1) := pow_sum_dvd_general 11 12 133 2 n (by norm_num) (by norm_num)\n \n theorem prime_iff_two_divisors (n : ℕ) : n.Prime ↔ (Nat.divisors n).card = 2 := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new theorem `pow_sum_dvd_general` generalizes two divisibility results about specific exponential sums to a pattern where the modulus satisfies a quadratic relation, with the original theorems becoming special cases by plugging in specific parameters.</interpretation>",
+  "prompt_tokens": 1714,
+  "completion_tokens": 106,
+  "cost_usd": 0.0015036799999999999,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 2.4060890674591064
+ }
+}

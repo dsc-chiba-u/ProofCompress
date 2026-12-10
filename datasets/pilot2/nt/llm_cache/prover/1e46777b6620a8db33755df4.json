@@ -1,0 +1,36 @@
+{
+ "key": "1e46777b6620a8db33755df4",
+ "timestamp": "2026-12-10T12:51:32+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem three_dvd_sum_squares_imp (a b : ℤ) (h : 3 ∣ a ^ 2 + b ^ 2) : 3 ∣ a ∧ 3 ∣ b\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The approach is to work modulo 3 and check every residue case.\n\nSquares mod 3 are 0 or 1, and the sum is 0 mod 3 only when both squares are 0, so both a and b are divisible by 3.\n\nLean version: reduce `a % 3` and `b % 3` to the cases 0, 1, 2. In each case compute `(a^2 + b^2) % 3` using `Int.emod_emod_of_dvd`, or more simply `Int.add_emod` and `Int.mul_emod`.\n\nSet `h' : (a^2+b^2) % 3 = 0` from `Int.emod_eq_zero_of_dvd h` (or `Int.emod_emod_of_dvd`). Then take `ha : a % 3 = 0 ∨ a % 3 = 1 ∨ a % 3 = 2` by omega, and the same for `b`. In each case, rewrite with `pow_two`, `Int.add_emod`, `Int.mul_emod`, and the case hypotheses, then simp at h'. For the goal, use `Int.dvd_of_emod_eq_zero`.\n\nTo structure it, first prove the key claim `a % 3 = 0 ∧ b % 3 = 0`. Then `constructor` and apply `Int.dvd_of_emod_eq_zero` to each component, or use omega, since omega understands `∣` with numeral divisors.\n\nFor the cases: `rcases ha with ha | ha | ha <;> rcases hb with hb | hb | hb <;> simp [pow_two, Int.add_emod, Int.mul_emod, ha, hb] at h' ⊢`. The goal after simp may be closed or left in a form omega can finish. It is safer to make the goal `a % 3 = 0 ∧ b % 3 = 0` and, in the contradictory cases, have h' become False. In the case where both are 0, the goal becomes true by `ha`, `hb` directly, so simp closes it. A potential problem is that simp could fail with \"no progress\" or leave unexpected forms, so I use `first | omega | simp ...` as a fallback.\n\nA more robust approach: for each case, derive the square residue explicitly. Write `a = 3k + r` via `a = 3*(a/3) + a%3`; then `a^2 + b^2` expanded is nonlinear, so omega can't do it directly. Instead, the `h'` rewrite with `Int.add_emod` and `Int.mul_emod` does the job: `(a*a + b*b) % 3 = ((a%3)*(a%3)%3 + (b%3)*(b%3)%3) % 3`, and with `ha`, `hb` substituted it becomes numerals that `norm_num` evaluates.\n\n<proof>\n:= by\n  have h' : (a ^ 2 + b ^ 2) % 3 = 0 := Int.emod_eq_zero_of_dvd h\n  have key : a % 3 = 0 ∧ b % 3 = 0 := by\n    have ha : a % 3 = 0 ∨ a % 3 = 1 ∨ a % 3 = 2 := by omega\n    have hb : b % 3 = 0 ∨ b % 3 = 1 ∨ b % 3 = 2 := by omega\n    rcases ha with ha | ha | ha <;> rcases hb with hb | hb | hb <;>\n      simp [pow_two, Int.add_emod, Int.mul_emod, ha, hb] at h' ⊢ <;> omega\n  constructor\n  · omega\n  · omega\n</proof>",
+  "prompt_tokens": 361,
+  "completion_tokens": 1178,
+  "cost_usd": 0.013752200000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 8.291969537734985
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "key": "e188b90d68de9c0242e94e5b",
+ "timestamp": "2026-12-10T14:37:49+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.nat_sq_le_two_pow, Inequalities.two_pow_le_factorial_succ, Inequalities.nat_sum_sq_le_cube, Inequalities.nat_two_mul_le_sq_add_one\n\n```diff\n--- before\n+++ after\n@@ -16,10 +16,15 @@\n theorem nat_lt_two_pow_self (n : ℕ) : n < 2 ^ n := by apply Nat.lt_two_pow_self\n \n-theorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n-  induction n, h using Nat.le_induction with\n-  | base => norm_num\n-  | succ k hk ih =>\n-    rw [pow_succ 2 k]\n-    nlinarith [Nat.mul_le_mul_left k hk]\n+theorem nat_le_induction_ineq {f g : ℕ → ℕ} (a : ℕ) (h0 : f a ≤ g a)\n+    (hs : ∀ n, a ≤ n → f n ≤ g n → f (n+1) ≤ g (n+1)) {n : ℕ} (hn : a ≤ n) : f n ≤ g n := by\n+  induction n, hn using Nat.le_induction with\n+  | base => exact h0\n+  | succ k hk ih => exact hs k hk ih\n+\n+theorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := nat_le_induction_ineq (f := fun n => n ^ 2) (g := fun n => 2 ^ n) 4 (by norm_num)\n+    (fun k hk ih => by\n+      try dsimp only at *\n+      rw [pow_succ 2 k]\n+      nlinarith [Nat.mul_le_mul_left k hk]) h\n \n theorem sum_inv_mul_succ_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n@@ -71,17 +76,16 @@\n   nlinarith [sq_nonneg (a - 1)]\n \n-theorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    rw [Nat.factorial_succ, pow_succ']\n-    exact Nat.mul_le_mul (by omega) ih\n+theorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := nat_le_induction_ineq (f := fun n => 2 ^ n) (g := fun n => (n + 1).factorial) 0 (by simp)\n+    (fun k _ ih => by\n+      try dsimp only at *\n+      rw [Nat.factorial_succ, pow_succ']\n+      exact Nat.mul_le_mul (by omega) ih) (Nat.zero_le n)\n \n-theorem nat_sum_sq_le_cube (n : ℕ) : ∑ i ∈ Finset.range (n + 1), i ^ 2 ≤ n ^ 3 := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    rw [Finset.sum_range_succ]\n-    nlinarith [Nat.zero_le (k * k), Nat.zero_le k]\n+theorem nat_sum_sq_le_cube (n : ℕ) : ∑ i ∈ Finset.range (n + 1), i ^ 2 ≤ n ^ 3 := nat_le_induction_ineq (f := fun n => ∑ i ∈ Finset.range (n + 1), i ^ 2) (g := fun n => n ^ 3) 0\n+    (by simp)\n+    (fun k _ ih => by\n+      try dsimp only at *\n+      rw [Finset.sum_range_succ]\n+      nlinarith [Nat.zero_le (k * k), Nat.zero_le k]) (Nat.zero_le n)\n \n theorem sq_add_self_add_one_pos (x : ℝ) : 0 < x ^ 2 + x + 1 := by\n@@ -100,6 +104,8 @@\n   induction n <;> simp [Finset.sum_range_succ] <;> nlinarith\n \n-theorem nat_two_mul_le_sq_add_one (n : ℕ) : 2 * n ≤ n ^ 2 + 1 := by\n-  cases n <;> nlinarith\n+theorem nat_two_mul_le_sq_add_one (n : ℕ) : 2 * n ≤ n ^ 2 + 1 := nat_le_induction_ineq (f := fun n => 2 * n) (g := fun n => n ^ 2 + 1) 0 (by norm_num)\n+    (fun k _ ih => by\n+      try dsimp only at *\n+      nlinarith) (Nat.zero_le n)\n \n theorem sum_geometric_half_lt_two (n : ℕ) : ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ i < 2 := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>E</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Nat.le_induction</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem `nat_le_induction_ineq` is a specialized induction principle for inequalities between two sequences, used to factor out the common induction pattern from all four target proofs. It's a variant of `Nat.le_induction` tailored for proving `f n ≤ g n` for all `n ≥ a`.</interpretation>",
+  "prompt_tokens": 1676,
+  "completion_tokens": 134,
+  "cost_usd": 0.00153772,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 2.9607603549957275
+ }
+}

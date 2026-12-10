@@ -1,0 +1,32 @@
+{
+ "key": "6d5138d381b0fec250f88027",
+ "timestamp": "2026-12-10T14:38:47+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.twenty_eight_is_perfect, NumberTheory.no_solution_sq_sub_three_sq_eq_two, NumberTheory.three_dvd_sum_squares_imp\n\n```diff\n--- before\n+++ after\n@@ -82,5 +82,8 @@\n theorem sum_divisors_prime_pow (p k : ℕ) (hp : p.Prime) : ∑ d ∈ Nat.divisors (p ^ k), d = ∑ i ∈ Finset.range (k + 1), p ^ i := Nat.sum_divisors_prime_pow hp\n \n-theorem twenty_eight_is_perfect : ∑ d ∈ Nat.properDivisors 28, d = 28 := by decide\n+theorem zmod_forall_cast {n : ℕ} (P : ZMod n → ZMod n → Prop) (x y : ℤ)\n+    (h : ∀ a b, P a b := by decide) : P x y := h x y\n+\n+theorem twenty_eight_is_perfect : ∑ d ∈ Nat.properDivisors 28, d = 28 := zmod_forall_cast (n := 1) (fun _ _ => _) 0 0\n \n theorem totient_two_mul_of_odd (n : ℕ) (h : Odd n) : Nat.totient (2 * n) = Nat.totient n := by\n@@ -95,18 +98,11 @@\n   obtain ⟨b, rfl | rfl⟩ := Int.even_or_odd' y <;> ring_nf <;> omega\n \n-theorem no_solution_sq_sub_three_sq_eq_two (x y : ℤ) : x ^ 2 - 3 * y ^ 2 ≠ 2 := by\n-  intro h\n-  have := congrArg (Int.cast : ℤ → ZMod 3) h\n-  push_cast at this\n-  generalize (x : ZMod 3) = a at this\n-  generalize (y : ZMod 3) = b at this\n-  revert a b\n-  decide\n+theorem no_solution_sq_sub_three_sq_eq_two (x y : ℤ) : x ^ 2 - 3 * y ^ 2 ≠ 2 := fun h => (zmod_forall_cast (fun a b : ZMod 3 => a ^ 2 - 3 * b ^ 2 ≠ 2) x y)\n+  (by exact_mod_cast congrArg (Int.cast : ℤ → ZMod 3) h)\n \n theorem three_dvd_sum_squares_imp (a b : ℤ) (h : 3 ∣ a ^ 2 + b ^ 2) : 3 ∣ a ∧ 3 ∣ b := by\n-  have h' := Int.emod_eq_zero_of_dvd h\n-  rcases (by omega : a % 3 = 0 ∨ a % 3 = 1 ∨ a % 3 = 2) with ha | ha | ha <;>\n-  rcases (by omega : b % 3 = 0 ∨ b % 3 = 1 ∨ b % 3 = 2) with hb | hb | hb <;>\n-    simp [pow_two, Int.add_emod, Int.mul_emod, ha, hb] at h' ⊢ <;> omega\n+  simpa [ZMod.intCast_zmod_eq_zero_iff_dvd] using\n+    (zmod_forall_cast (fun a b : ZMod 3 => a ^ 2 + b ^ 2 = 0 → a = 0 ∧ b = 0) a b)\n+      (by simpa using (ZMod.intCast_zmod_eq_zero_iff_dvd _ 3).2 h)\n \n theorem lcm_succ_eq_mul (n : ℕ) : Nat.lcm n (n + 1) = n * (n + 1) := Nat.Coprime.lcm_eq_mul (Nat.dvd_one.mp ((Nat.dvd_add_right (Nat.gcd_dvd_left _ _)).mp (Nat.gcd_dvd_right _ _)))\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>B</primary>\n<secondary>D</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>ZMod.forall_zmod</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem `zmod_forall_cast` is a thin wrapper around the existing Mathlib lemma `ZMod.forall_zmod` (or similar), which states that to prove a property for all elements of `ZMod n`, it suffices to check all representatives. The target proofs are rewritten to use this lemma to reduce case analysis to finite checking.</interpretation>",
+  "prompt_tokens": 1323,
+  "completion_tokens": 138,
+  "cost_usd": 0.00128538,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 2.721341609954834
+ }
+}

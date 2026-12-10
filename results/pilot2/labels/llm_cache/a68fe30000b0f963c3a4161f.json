@@ -1,0 +1,32 @@
+{
+ "key": "a68fe30000b0f963c3a4161f",
+ "timestamp": "2026-12-10T14:40:38+0900",
+ "request": {
+  "model": "deepseek.v3.2",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": 0.0,
+  "max_tokens": 4000,
+  "extra_body": {},
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_first_odd_numbers_eq_square, FiniteSums.six_mul_sum_squares, FiniteSums.three_mul_sum_odd_squares_add, FiniteSums.sum_choose_mul_two_pow\n\n```diff\n--- before\n+++ after\n@@ -6,13 +6,25 @@\n   rw [mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n \n+theorem telescope_gen (c : ℕ) (g e f : ℕ → ℕ) (n : ℕ)\n+    (h : ∀ i, c * g i + e (i + 1) + f i = f (i + 1) + e i) :\n+    c * (∑ i ∈ Finset.range n, g i) + e n + f 0 = f n + e 0 := by\n+  induction n with\n+  | zero => simp [add_comm]\n+  | succ n ih =>\n+    rw [Finset.sum_range_succ, mul_add]\n+    linarith [h n]\n+\n+theorem sum_choose_mul_pow (x n : ℕ) :\n+    ∑ i ∈ Finset.range (n + 1), n.choose i * x ^ i = (x + 1) ^ n := by\n+  rw [add_pow]\n+  simp [mul_comm]\n+\n theorem sum_first_odd_numbers_eq_square (n : ℕ) : ∑ i ∈ Finset.range n, (2 * i + 1) = n ^ 2 := by\n-  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n+  linarith [telescope_gen 1 (fun i => 2 * i + 1) (fun _ => 0) (fun m => m ^ 2) n (fun i => by ring)]\n \n theorem six_mul_sum_squares (n : ℕ) : 6 * (∑ i ∈ Finset.range (n + 1), i ^ 2) = n * (n + 1) * (2 * n + 1) := by\n-  induction n with\n-  | zero => rfl\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ]\n-    linarith\n+  rw [Finset.sum_range_succ']\n+  linarith [telescope_gen 6 (fun i => (i + 1) ^ 2) (fun _ => 0)\n+    (fun m => m * (m + 1) * (2 * m + 1)) n (fun i => by ring)]\n \n theorem sum_cubes_eq_square_of_sum (n : ℕ) : ∑ i ∈ Finset.range (n + 1), i ^ 3 = (∑ i ∈ Finset.range (n + 1), i) ^ 2 := by\n@@ -143,9 +155,6 @@\n \n theorem three_mul_sum_odd_squares_add (n : ℕ) : 3 * (∑ i ∈ Finset.range n, (2 * i + 1) ^ 2) + n = 4 * n ^ 3 := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ]\n-    nlinarith\n+  linarith [telescope_gen 3 (fun i => (2 * i + 1) ^ 2) (fun m => m) (fun m => 4 * m ^ 3) n\n+    (fun i => by ring)]\n \n theorem fib_cassini_identity (n : ℕ) : (Nat.fib (n + 2) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib (n + 1) : ℤ) ^ 2 = (-1) ^ (n + 1) := by\n@@ -156,7 +165,5 @@\n     linear_combination -ih\n \n-theorem sum_choose_mul_two_pow (n : ℕ) : ∑ i ∈ Finset.range (n + 1), n.choose i * 2 ^ i = 3 ^ n := by\n-  rw [show (3:ℕ)^n = (2+1)^n by norm_num, add_pow]\n-  simp [mul_comm]\n+theorem sum_choose_mul_two_pow (n : ℕ) : ∑ i ∈ Finset.range (n + 1), n.choose i * 2 ^ i = 3 ^ n := (sum_choose_mul_pow 2 n).trans (by norm_num)\n \n theorem quadratic_recurrence_closed_form (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + (n : ℤ)) (n : ℕ) : 2 * a n = 2 * a 0 + (n : ℤ) * ((n : ℤ) - 1) := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Nat.telescope_sum or similar telescoping lemmas exist</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem `telescope_gen` captures a general telescoping sum identity: c * Σ g_i + e_n + f_0 = f_n + e_0 given a recurrence relation c*g_i + e_{i+1} + f_i = f_{i+1} + e_i. The target formulas for sums of odd numbers, squares, and odd squares are all obtained by plugging specific sequences into this general identity.</interpretation>",
+  "prompt_tokens": 1572,
+  "completion_tokens": 162,
+  "cost_usd": 0.00152292,
+  "cached": false,
+  "model": "deepseek.v3.2",
+  "seconds": 3.283674716949463
+ }
+}
