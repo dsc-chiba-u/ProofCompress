@@ -149,6 +149,35 @@ def fig_curves(curves):
     plt.close(fig)
 
 
+def fig_breakeven(be):
+    """Break-even number of targets of every verified candidate (post-hoc analysis)."""
+    keys = [(lib, b) for lib in LIBS for b in ("raw", "golfed")]
+    fig, ax = plt.subplots(figsize=(7.4, 0.5 * len(keys) + 1.3))
+    ax.axvspan(2, 4, color="#f0f0f0", zorder=0)
+    ax.text(2.05, -0.75, "group sizes tried (2-4)", fontsize=8, color=INK2, va="center")
+    for i, (lib, b) in enumerate(keys):
+        sub = [r for r in be if r["library"] == lib and r["base"] == b]
+        xs = sorted(int(r["breakeven_targets"]) for r in sub if r["breakeven_targets"])
+        seen = defaultdict(int)
+        for x in xs:
+            ax.scatter(x, i - 0.1 * seen[x] + 0.15, s=20, facecolors=BASE[b], edgecolors="white",
+                       linewidths=0.6)
+            seen[x] += 1
+        ax.text(1.01, i, f"{len(sub) - len(xs)} of {len(sub)} never",
+                transform=ax.get_yaxis_transform(), va="center", fontsize=8, color=INK2)
+    ax.set_xscale("log")
+    ax.set_xticks([1, 2, 4, 8, 16, 32, 64], ["1", "2", "4", "8", "16", "32", "64"])
+    ax.set_ylim(len(keys) - 0.4, -1.1)
+    ax.set_yticks(range(len(keys)), [f"{LIB_NAMES.get(l, l)} · {'raw' if b == 'raw' else 'after golf'}"
+                                     for l, b in keys])
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("targets needed for net > 0 (introduction cost / mean saving per target; log scale)")
+    ax.set_title("Break-even size of verified generalizations; 'never' = derivations not shorter "
+                 "than the proofs", fontsize=10, loc="left")
+    fig.savefig(OUT / "breakeven.png")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     with open(RES / "generation.csv", encoding="utf-8") as f:
@@ -159,4 +188,6 @@ if __name__ == "__main__":
     fig_cost_saving(cands)
     fig_net_distribution(cands)
     fig_curves(curves)
+    if (RES / "breakeven.csv").exists():
+        fig_breakeven(rows("breakeven"))
     print("wrote", sorted(p.name for p in OUT.glob("*.png")))

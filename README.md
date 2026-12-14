@@ -20,11 +20,17 @@ found there already exists in Mathlib), and the Phase 1 pilot on naturally gener
 the pre-registered criteria: "intermediate". Per-proof shortening alone removed 26-51% of the
 tokens; cross-theorem generalization after that removed 0-2.6%, and non-trivial generalizations
 were adopted in one library only. Many verified generalizations exist but do not repay the cost
-of the new theorem at this size. See the [pilot report](docs/pilot_report.md). Phase 2
-(independent vs sequential generation) has not started.
+of the new theorem at this size. See the [pilot report](docs/pilot_report.md). A post-hoc
+analysis (2026-12-14, exploratory) found that 57 of the 93 verified candidates on golfed libraries
+can never pay off (the derivation is not shorter than the golfed proof) and the rest break even
+at a median of 6 targets, above the group size limit of 4; candidates found on raw libraries
+still verify after golf but lose their net gain. See the
+[post-hoc analysis](docs/posthoc_analysis.md). Follow-up experiments (processing order, scale,
+independent vs sequential generation) are [designed](docs/followup_design.md) but not run.
 
 Documents (Japanese): [research plan](docs/research_plan.md) ·
 [experiment design (pre-registered pilot)](docs/experiment_design.md) ·
+[follow-up design](docs/followup_design.md) ·
 related work: [algorithms](docs/related_work.md), [empirical question](docs/related_work_empirical.md) ·
 [implementation design](docs/implementation_design.md) · [tiny PoC summary](docs/PoC_summary.md) ·
 [previous plan (history)](docs/archive/research_plan_2026-12-07_algorithm.md)
