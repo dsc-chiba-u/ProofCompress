@@ -47,9 +47,9 @@ def label(llm, targets, before, after) -> dict:
     return out
 
 
-def clients(sub: str) -> dict:
+def clients(sub: str, key: str = "classifiers") -> dict:
     out = {}
-    for name, c in CFG["classifiers"].items():
+    for name, c in CFG[key].items():
         c = dict(c, cost_limit_usd=60.0, token_budget=10 ** 9)
         out[name] = LLMClient(LLMConfig.from_dict(c), RES / sub / "llm_cache" / name,
                               "replay" if "--replay" in sys.argv else "live")
@@ -80,7 +80,7 @@ def items_run():
 
 def main():
     mode = sys.argv[1]
-    cl = clients("labels_gold" if mode == "gold" else "labels")
+    cl = clients("labels_gold", "classifier_candidates") if mode == "gold" else clients("labels")
     items = list(items_gold() if mode == "gold" else items_run())
     rows = [dict(key) for key, *_ in items]
     for name, llm in cl.items():

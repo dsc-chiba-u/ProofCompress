@@ -165,6 +165,8 @@ class LLMClient:
                 r.seconds = time.time() - t0
                 return r
             if retry < 7:
+                import sys
+                print(f"[llm] transient error ({err}), retry {retry + 1}", file=sys.stderr, flush=True)
                 time.sleep(min(120, 5 * 2 ** retry))
         raise RuntimeError(f"LLM API failed after retries: {err}")
 

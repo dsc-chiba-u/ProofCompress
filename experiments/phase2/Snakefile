@@ -52,25 +52,35 @@ def k_groups(lib):
     kind = lib.split("_")[1]
     return (int(kind[1:]) if kind.startswith("n") else SIZES[0]) // 4
 
+LIBS = "|".join([f"{s}_n{n:03d}" for s in SETS + ["dev"] for n in SIZES + [8, 16]]
+                + [f"{s}_seq{o}" for s in SETS for o in ORDERS] + ["ctrl12"])
+T_DATA = [f"{D}/{s}/subsets.json" for s in SETS]
+T_S1 = [f"{R}/{s}_{N0}/golfed_{m}/meta.json" for s in SETS for m in METHODS]
+T_S2 = [f"{R}/{s}_{N0}/raw_llm_golf/meta.json" for s in SETS]
+T_S3 = [f"{R}/{s}_seq{o}/{r}/meta.json" for s in SETS for o in ORDERS
+        for r in ("golfed_llm", "golfed_dependency", "raw_llm")]
+T_S4 = [f"{R}/{s}_n{n:03d}/golfed_{m}/meta.json" for s in SETS for n in SIZES[1:]
+        for m in ("llm", "dependency")]
+T_S4_NT = [t for t in T_S4 if "/nt" in t]
+T_S5 = [f"{R}/{s}_n128/golfed_{m}/meta.json" for s in S5SETS for m in METHODS]
+T_CTRL = [f"{R}/ctrl12/golfed_{m}/meta.json" for m in METHODS]
+
 rule data:
-    input: expand(D + "/{set}/subsets.json", set=SETS)
+    input: T_DATA
 rule s1:
-    input: expand(R + "/{set}_" + N0 + "/golfed_{method}/meta.json", set=SETS, method=METHODS)
+    input: T_S1
 rule s2:
-    input: expand(R + "/{set}_" + N0 + "/raw_llm_golf/meta.json", set=SETS)
+    input: T_S2
 rule s3:
-    input: expand(R + "/{set}_seq{o}/{run}/meta.json", set=SETS, o=ORDERS,
-                  run=["golfed_llm", "golfed_dependency", "raw_llm"])
+    input: T_S3
 rule s4_nt:
-    input: expand(R + "/nt{i}_n{size:03d}/golfed_{method}/meta.json", i=range(1, 6),
-                  size=SIZES[1:], method=["llm", "dependency"])
+    input: T_S4_NT
 rule s4:
-    input: expand(R + "/{set}_n{size:03d}/golfed_{method}/meta.json", set=SETS,
-                  size=SIZES[1:], method=["llm", "dependency"])
+    input: T_S4
 rule s5:
-    input: expand(R + "/{set}_n128/golfed_{method}/meta.json", set=S5SETS, method=METHODS)
-rule ctrl:
-    input: expand(R + "/ctrl12/golfed_{method}/meta.json", method=METHODS)
+    input: T_S5
+rule positive_control:
+    input: T_CTRL
 
 # ---- data ------------------------------------------------------------------------------
 rule pool:
@@ -119,8 +129,7 @@ rule seq_golf:
 rule search:
     input: lib_dep
     output: R + "/{lib}/{base}_{method}/meta.json"
-    wildcard_constraints: lib="|".join([f"{s}_n{n:03d}" for s in SETS + ["dev"] for n in SIZES + [8, 16]]
-                                       + [f"{s}_seq{o}" for s in SETS for o in ORDERS] + ["ctrl12"])
+    wildcard_constraints: lib=LIBS
     params: src=lib_source, out=R + "/{lib}/{base}_{method}", k=lambda w: k_groups(w.lib)
     log: "logs/phase2/{lib}_{base}_{method}.log"
     threads: 4
@@ -129,6 +138,7 @@ rule search:
            "--cost-limit-usd {params.k} --config {CONFIG} --out {params.out} --workers 8 > {log} 2>&1"
 
 rule gen_then_golf:     # golf the library produced by the search on the generated library
+    wildcard_constraints: lib=LIBS
     input: R + "/{lib}/raw_llm/meta.json"
     output: R + "/{lib}/raw_llm_golf/meta.json"
     params: src=lambda w: f"{R}/{w.lib}/raw_llm/{lib_module(w.lib)}.lean", out=R + "/{lib}/raw_llm_golf"
