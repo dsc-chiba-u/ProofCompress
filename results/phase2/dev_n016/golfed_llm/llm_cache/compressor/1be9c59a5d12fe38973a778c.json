@@ -1,0 +1,52 @@
+{
+ "key": "1be9c59a5d12fe38973a778c",
+ "timestamp": "2026-12-15T22:50:48+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `DevAlgebra.cauchy_schwarz_two_variables`\n```lean\ntheorem cauchy_schwarz_two_variables (a b c d : ℝ) : (a * c + b * d) ^ 2 ≤ (a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2) := by\n  linear_combination sq_nonneg (a * d - b * c)\n```\n\nFull name: `DevAlgebra.brahmagupta_fibonacci_identity`\n```lean\ntheorem brahmagupta_fibonacci_identity (a b c d : ℤ) : (a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2) = (a * c - b * d) ^ 2 + (a * d + b * c) ^ 2 := by\n  ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is the two-square identity of Brahmagupta–Fibonacci, valid in any commutative ring. Stated over an arbitrary `CommRing`, the ℤ identity is the direct instance `R := ℤ`. The real Cauchy–Schwarz inequality is the instance `R := ℝ` with `d ↦ -d`. That instance writes `(a²+b²)(c²+d²)` as `(ac+bd)² + (bc-ad)²`, so the inequality follows from nonnegativity of the second square.\n</analysis>\n<new_declarations>\ntheorem two_squares_identity {R : Type*} [CommRing R] (a b c d : R) :\n    (a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2) = (a * c - b * d) ^ 2 + (a * d + b * c) ^ 2 := by\n  ring\n</new_declarations>\n<proof name=\"DevAlgebra.cauchy_schwarz_two_variables\">\n:= by\n  nlinarith [two_squares_identity a b c (-d), sq_nonneg (a * -d + b * c)]\n</proof>\n<proof name=\"DevAlgebra.brahmagupta_fibonacci_identity\">\n:= two_squares_identity a b c d\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: DevAlgebra.cauchy_schwarz_two_variables\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is the Brahmagupta–Fibonacci two-square identity, which holds in any commutative ring. Stated over an arbitrary `CommRing`, the ℤ identity is the direct instance `R := ℤ`. The real Cauchy–Schwarz inequality is the instance `R := ℝ` with `d ↦ -d`. That instance writes `(a²+b²)(c²+d²)` as `(ac+bd)²` plus a square, so the inequality follows because a square is nonnegative. The Cauchy–Schwarz proof is now an explicit `calc` chain that uses the general identity as one of its steps, so the dependence on G is visible in the proof term.\n</analysis>\n<new_declarations>\ntheorem two_squares_identity {R : Type*} [CommRing R] (a b c d : R) :\n    (a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2) = (a * c - b * d) ^ 2 + (a * d + b * c) ^ 2 := by\n  ring\n</new_declarations>\n<proof name=\"DevAlgebra.cauchy_schwarz_two_variables\">\n:= by\n  calc (a * c + b * d) ^ 2 = (a * c - b * (-d)) ^ 2 := by ring\n    _ ≤ (a * c - b * (-d)) ^ 2 + (a * (-d) + b * c) ^ 2 := le_add_of_nonneg_right (sq_nonneg _)\n    _ = (a ^ 2 + b ^ 2) * (c ^ 2 + (-d) ^ 2) := (two_squares_identity a b c (-d)).symm\n    _ = (a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2) := by ring\n</proof>\n<proof name=\"DevAlgebra.brahmagupta_fibonacci_identity\">\n:= two_squares_identity a b c d\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=124 after=328\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is the two-square identity (a²+b²)(c²+d²) = (ac+bd)² + (ad−bc)², which holds in any commutative ring. Cauchy–Schwarz over ℝ is this identity at `R := ℝ`. Rewriting with it turns the inequality into \"x ≤ x + (nonnegative square)\", which `le_add_of_nonneg_right` closes. The Brahmagupta–Fibonacci identity over ℤ is the instance `d ↦ -d`, matched up to ring normalization by `linear_combination`.\n</analysis>\n<new_declarations>\ntheorem sq_id {R : Type*} [CommRing R] (a b c d : R) :\n    (a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2) = (a * c + b * d) ^ 2 + (a * d - b * c) ^ 2 := by\n  ring\n</new_declarations>\n<proof name=\"DevAlgebra.cauchy_schwarz_two_variables\">\n:= by\n  rw [sq_id]; exact le_add_of_nonneg_right (sq_nonneg _)\n</proof>\n<proof name=\"DevAlgebra.brahmagupta_fibonacci_identity\">\n:= by\n  linear_combination sq_id a b c (-d)\n</proof>",
+  "prompt_tokens": 2529,
+  "completion_tokens": 951,
+  "cost_usd": 0.0320496,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 8.609884023666382
+ }
+}

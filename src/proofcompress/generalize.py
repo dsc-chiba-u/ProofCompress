@@ -139,6 +139,7 @@ class Attempt:
     report: dict | None = None
     compression: dict | None = None
     new_decls: list[dict] | None = None    # [{name, kind, type, tokens}] of a compiled candidate
+    target_tokens: dict | None = None      # {target: tokens of the rewritten theorem}
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cost_usd: float = 0.0
@@ -207,6 +208,8 @@ def generalize(lib: Library, targets: list[str], llm, workdir: Path,
             att.new_decls = [{"name": n, "kind": d.kind, "type": d.type_pp,
                               "tokens": d.stats["tokens"]}
                              for n in rep.new_decls if (d := rep.after.decls.get(n))]
+            att.target_tokens = {t: rep.after.decls[t].stats["tokens"] for t in targets
+                                 if t in rep.after.decls}
         if not rep.accepted:
             if rep.after is None:
                 att.status, att.detail = "compile_error", rep.compile_output

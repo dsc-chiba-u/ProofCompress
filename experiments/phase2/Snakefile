@@ -1,0 +1,138 @@
+# Phase 2 (docs/phase2_design.md). Run from the repository root:
+#   source ~/.bashrc; export AWS_BEARER_TOKEN_BEDROCK="$AWS_BEARER_TOKEN"; export PATH=$HOME/.elan/bin:$PATH
+#   snakemake -s experiments/phase2/Snakefile --cores 32 --resources api=40 --keep-going --rerun-incomplete s1
+# Targets: data (pools, golf, subsets), s1 ... s5, ctrl (stages of the design document).
+# Every LLM response is cached; a stopped job leaves no meta.json and resumes from the cache.
+import yaml
+
+CONFIG = "configs/phase2.yaml"
+CFG = yaml.safe_load(open(CONFIG))
+PC = ".venv/bin/proofcompress"
+GUARD = ".venv/bin/python experiments/phase2/budget.py guard"
+D, R = "datasets/phase2", "results/phase2"
+
+DOMAINS = ["nt", "sums", "ineq"]
+SETS = [f"{d}{i}" for d in DOMAINS for i in range(1, 6)]
+MOD = {k: v["module"] for k, v in CFG["libraries"].items()}
+SIZES = CFG["pool"]["sizes"]
+METHODS = ["random", "syntactic", "dependency", "llm", "semantic", "antiunif", "dep_syn", "dep_sem"]
+ORDERS = [1, 2, 3]
+N0 = f"n{SIZES[0]:03d}"
+S5SETS = [f"{d}{i}" for d in DOMAINS for i in (1, 2)]
+
+wildcard_constraints:
+    set="|".join(SETS + ["dev"]), size=r"\d{3}", o=r"\d", method="|".join(METHODS), base="raw|golfed"
+
+def lib_module(lib):
+    return "Controlled" if lib == "ctrl12" else MOD[lib.split("_")[0]]
+
+def lib_source(w):
+    """Lean file a search run reads: generated (raw) or golfed version of a library."""
+    lib, m = w.lib, lib_module(w.lib)
+    if lib == "ctrl12":
+        return {"raw": "datasets/followup/ctrl12/Controlled.lean",
+                "golfed": "results/followup/ctrl12/golf/Controlled.lean"}[w.base]
+    s, kind = lib.split("_")
+    if w.base == "golfed":
+        return f"{R}/{lib}/golf/{m}.lean"
+    return f"{D}/{s}/{kind}/{m}.lean" if kind.startswith("n") else f"{D}/{lib}/{m}.lean"
+
+def lib_dep(w):
+    lib = w.lib
+    if lib == "ctrl12":
+        return []
+    s, kind = lib.split("_")
+    if kind.startswith("n"):
+        return f"{D}/{s}/subsets.json"
+    return f"{R}/{lib}/golf/meta.json" if w.base == "golfed" else f"{D}/{lib}/meta.json"
+
+def k_groups(lib):
+    if lib == "ctrl12":
+        return 14
+    kind = lib.split("_")[1]
+    return (int(kind[1:]) if kind.startswith("n") else SIZES[0]) // 4
+
+rule data:
+    input: expand(D + "/{set}/subsets.json", set=SETS)
+rule s1:
+    input: expand(R + "/{set}_" + N0 + "/golfed_{method}/meta.json", set=SETS, method=METHODS)
+rule s2:
+    input: expand(R + "/{set}_" + N0 + "/raw_llm_golf/meta.json", set=SETS)
+rule s3:
+    input: expand(R + "/{set}_seq{o}/{run}/meta.json", set=SETS, o=ORDERS,
+                  run=["golfed_llm", "golfed_dependency", "raw_llm"])
+rule s4_nt:
+    input: expand(R + "/nt{i}_n{size:03d}/golfed_{method}/meta.json", i=range(1, 6),
+                  size=SIZES[1:], method=["llm", "dependency"])
+rule s4:
+    input: expand(R + "/{set}_n{size:03d}/golfed_{method}/meta.json", set=SETS,
+                  size=SIZES[1:], method=["llm", "dependency"])
+rule s5:
+    input: expand(R + "/{set}_n128/golfed_{method}/meta.json", set=S5SETS, method=METHODS)
+rule ctrl:
+    input: expand(R + "/ctrl12/golfed_{method}/meta.json", method=METHODS)
+
+# ---- data ------------------------------------------------------------------------------
+rule pool:
+    output: D + "/{set}/pool/meta.json"
+    params: out=D + "/{set}/pool"
+    log: "logs/phase2/{set}_pool.log"
+    threads: 8
+    resources: api=12
+    shell: "{GUARD} && {PC} pool --config {CONFIG} --library {wildcards.set} --out {params.out} --workers 12 > {log} 2>&1"
+
+rule pool_golf:
+    input: D + "/{set}/pool/meta.json"
+    output: R + "/{set}_pool/golf/meta.json"
+    params: src=lambda w: f"{D}/{w.set}/pool/{MOD[w.set]}.lean", out=R + "/{set}_pool/golf"
+    log: "logs/phase2/{set}_pool_golf.log"
+    threads: 8
+    resources: api=12
+    shell: "{GUARD} && PC_LEAN_JOBS=8 {PC} golf2 {params.src} --config {CONFIG} --out {params.out} --workers 12 --cost-limit-usd 45 > {log} 2>&1"
+
+rule subsets:
+    input: R + "/{set}_pool/golf/meta.json"
+    output: D + "/{set}/subsets.json"
+    log: "logs/phase2/{set}_subsets.log"
+    threads: 2
+    shell: ".venv/bin/python experiments/phase2/subset.py {wildcards.set} > {log} 2>&1"
+
+rule seqgen:
+    input: D + "/{set}/subsets.json"
+    output: D + "/{set}_seq{o}/meta.json"
+    params: out=D + "/{set}_seq{o}", stmts=D + "/{set}/seq_o{o}.txt", mod=lambda w: MOD[w.set]
+    log: "logs/phase2/{set}_seq{o}_generate.log"
+    threads: 1
+    resources: api=1
+    shell: "{GUARD} && {PC} seqgen --config {CONFIG} --statements {params.stmts} --module {params.mod} --mode sequential2 --out {params.out} > {log} 2>&1"
+
+rule seq_golf:
+    input: D + "/{set}_seq{o}/meta.json"
+    output: R + "/{set}_seq{o}/golf/meta.json"
+    params: src=lambda w: f"{D}/{w.set}_seq{w.o}/{MOD[w.set]}.lean", out=R + "/{set}_seq{o}/golf"
+    log: "logs/phase2/{set}_seq{o}_golf.log"
+    threads: 4
+    resources: api=8
+    shell: "{GUARD} && {PC} golf2 {params.src} --config {CONFIG} --out {params.out} --workers 8 --cost-limit-usd 8 > {log} 2>&1"
+
+# ---- generalization search -------------------------------------------------------------
+rule search:
+    input: lib_dep
+    output: R + "/{lib}/{base}_{method}/meta.json"
+    wildcard_constraints: lib="|".join([f"{s}_n{n:03d}" for s in SETS + ["dev"] for n in SIZES + [8, 16]]
+                                       + [f"{s}_seq{o}" for s in SETS for o in ORDERS] + ["ctrl12"])
+    params: src=lib_source, out=R + "/{lib}/{base}_{method}", k=lambda w: k_groups(w.lib)
+    log: "logs/phase2/{lib}_{base}_{method}.log"
+    threads: 4
+    resources: api=8
+    shell: "{GUARD} && {PC} search2 {params.src} --method {wildcards.method} --k-groups {params.k} "
+           "--cost-limit-usd {params.k} --config {CONFIG} --out {params.out} --workers 8 > {log} 2>&1"
+
+rule gen_then_golf:     # golf the library produced by the search on the generated library
+    input: R + "/{lib}/raw_llm/meta.json"
+    output: R + "/{lib}/raw_llm_golf/meta.json"
+    params: src=lambda w: f"{R}/{w.lib}/raw_llm/{lib_module(w.lib)}.lean", out=R + "/{lib}/raw_llm_golf"
+    log: "logs/phase2/{lib}_raw_llm_golf.log"
+    threads: 4
+    resources: api=8
+    shell: "{GUARD} && {PC} golf2 {params.src} --config {CONFIG} --out {params.out} --workers 8 --cost-limit-usd 8 > {log} 2>&1"

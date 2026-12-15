@@ -10,7 +10,7 @@ from pathlib import Path
 from .library import Library
 
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
-METHODS = ("llm", "syntactic", "dependency", "random")
+METHODS = ("llm", "syntactic", "dependency", "random", "semantic", "antiunif", "dep_syn", "dep_sem")
 
 
 def eligible(lib: Library) -> list[str]:
@@ -119,6 +119,138 @@ def groups_llm(lib: Library, names: list[str], llm, k: int, max_size: int = 4) -
     r = llm.chat([{"role": "system", "content": system},
                   {"role": "user", "content": f"```lean\n{lib.source}\n```"}])
     return parse_groups(r.text, lib, names, k, max_size)
+
+
+# ---- phase 2 methods (docs/phase2_design.md §3.4) ------------------------------------------
+def _sexp(text: str):
+    """Parse the S-expression serialization of an elaborated type into nested tuples."""
+    stack, cur = [], []
+    for tok in re.findall(r"\(|\)|[^\s()]+", text):
+        if tok == "(":
+            stack.append(cur)
+            cur = []
+        elif tok == ")":
+            done, cur = tuple(cur), stack.pop()
+            cur.append(done)
+        else:
+            cur.append(tok)
+    return cur[0]
+
+
+def _size(t) -> int:
+    n, todo = 0, [t]
+    while todo:
+        x = todo.pop()
+        if isinstance(x, tuple):
+            todo.extend(x)
+        else:
+            n += 1
+    return n
+
+
+def _shared(a, b) -> int:
+    """Number of leaves of the least general generalization of two terms (first-order
+    anti-unification; a mismatch becomes a hole and contributes nothing). Binder names
+    are ignored."""
+    n, todo = 0, [(a, b)]
+    while todo:
+        x, y = todo.pop()
+        if isinstance(x, tuple) and isinstance(y, tuple):
+            if len(x) == len(y) and x and x[0] == y[0]:
+                n += 1
+                binder = x[0] in ("P", "L", "Let")      # element 1 is the binder name
+                todo.extend(zip(x[2 if binder else 1:], y[2 if binder else 1:]))
+        elif x == y:
+            n += 1
+    return n
+
+
+def similarity_antiunif(lib: Library, names: list[str]) -> dict:
+    """2 * |lgg| / (|a| + |b|) on the fully elaborated statements. Type arguments are
+    explicit in elaborated terms, so the skeleton is shared only at equal types; holes are
+    not type-checked (an approximation of typed anti-unification)."""
+    types = {c["name"]: c["typeRepr"] for c in lib.extract["constants"]}
+    trees = {n: _sexp(types[n]) for n in names}
+    size = {n: _size(t) for n, t in trees.items()}
+    return {(x, y): 2 * _shared(trees[x], trees[y]) / (size[x] + size[y])
+            for i, x in enumerate(names) for y in names[i + 1:]}
+
+
+def describe(lib: Library, names: list[str], llm, workers: int = 8) -> dict[str, str]:
+    """One natural-language description per theorem (DreamProver's annotation step)."""
+    from concurrent.futures import ThreadPoolExecutor
+    prompt = (PROMPTS / "describe_theorem.md").read_text(encoding="utf-8")
+
+    def one(n):
+        d = lib.decls[n]
+        r = llm.chat([{"role": "user", "content": prompt.format(theorem=f"{d.statement} {d.proof}")}])
+        m = re.search(r"<description>\s*(.*?)\s*</description>", r.text, re.S)
+        return n, (m.group(1) if m else r.text).strip()
+
+    with ThreadPoolExecutor(workers) as ex:
+        return dict(ex.map(one, names))
+
+
+EMBED_MODEL = "sentence-transformers/all-mpnet-base-v2"     # as in the DreamProver code
+EMBED_REVISION = "e8c3b32edf5434bc2275fc9bab85f82640a19130"
+
+
+def embed(texts: list[str]):
+    from sentence_transformers import SentenceTransformer
+    model = SentenceTransformer(EMBED_MODEL, revision=EMBED_REVISION, device="cpu")
+    return model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
+
+
+def kmeans_elbow(x, max_clusters: int = 12, seed: int = 0):
+    """K-Means on unit vectors; k by the elbow rule of the DreamProver code (largest
+    distance below the chord of the normalized inertia curve)."""
+    import numpy as np
+    from sklearn.cluster import KMeans
+    limit = min(max_clusters, len(x), len(np.unique(np.round(x, 6), axis=0)))
+    if limit <= 2:
+        return [0] * len(x), 1
+    fits = [KMeans(n_clusters=k, n_init=10, random_state=seed).fit(x) for k in range(1, limit + 1)]
+    inertia = np.array([f.inertia_ for f in fits])
+    y = (inertia - inertia.min()) / max(inertia.max() - inertia.min(), 1e-12)
+    k = int(np.argmax((1 - np.linspace(0, 1, limit)) - y)) + 1
+    return [int(v) for v in fits[k - 1].labels_], k
+
+
+def similarity_semantic(names: list[str], desc: dict[str, str], clustered: bool):
+    """Cosine similarity of description embeddings; with `clustered`, pairs in different
+    K-Means clusters get similarity 0, so groups are formed inside clusters only."""
+    x = embed([desc[n] for n in names])
+    labels, k = kmeans_elbow(x) if clustered else ([0] * len(names), 1)
+    cos = x @ x.T
+    sim = {(a, b): (max(0.0, float(cos[i, j])) if labels[i] == labels[j] else 0.0)
+           for i, a in enumerate(names) for j, b in enumerate(names) if i < j}
+    return sim, {"clusters": k, "labels": dict(zip(names, labels))}
+
+
+def _mean_normalized(s1: dict, s2: dict) -> dict:
+    m1, m2 = max(s1.values(), default=0) or 1.0, max(s2.values(), default=0) or 1.0
+    return {p: (s1[p] / m1 + s2[p] / m2) / 2 for p in s1}
+
+
+def make_groups2(method: str, lib: Library, k: int, max_size: int, seed: int, llm=None,
+                 info: dict | None = None) -> list[list[str]]:
+    """Phase 2 methods; falls back to make_groups for the pilot methods. `info` receives
+    method-specific data (descriptions, cluster labels)."""
+    names = eligible(lib)
+    info = info if info is not None else {}
+    if method in ("semantic", "dep_sem"):
+        info["descriptions"] = desc = describe(lib, names, llm)
+        sim, extra = similarity_semantic(names, desc, clustered=method == "semantic")
+        info.update(extra)
+        if method == "dep_sem":
+            sim = _mean_normalized(similarity_dependency(lib, names), sim)
+    elif method == "antiunif":
+        sim = similarity_antiunif(lib, names)
+    elif method == "dep_syn":
+        sim = _mean_normalized(similarity_dependency(lib, names), similarity_syntactic(lib, names))
+    else:
+        return make_groups(method, lib, k, max_size, seed, llm)
+    return groups_from_similarity(names, sim, k, max_size)
 
 
 def make_groups(method: str, lib: Library, k: int, max_size: int, seed: int, llm=None) -> list[list[str]]:

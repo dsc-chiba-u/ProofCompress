@@ -217,6 +217,113 @@ def cmd_search(args) -> int:
     return 0
 
 
+def cmd_pool(args) -> int:
+    """Phase 2: a pool of valid statements, each proved independently."""
+    from . import generate as gen
+    out = Path(args.out)
+    prover, cfg = _client(args, "prover", out)
+    sg, _ = _client(args, "statement_generator", out)
+    spec = cfg["libraries"][args.library]
+    pc = spec.get("pool", cfg["pool"])
+    module = spec["module"]
+    with tempfile.TemporaryDirectory() as tmp:
+        records = gen.propose_statement_pool(spec["topic"], module, pc["n_valid"], pc["batch"],
+                                             pc["max_batches"], sg, Path(tmp) / "pool", args.workers)
+        lib = gen.generate_library(module, records, prover, Path(tmp), "independent",
+                                   prover.config.max_attempts, workers=args.workers,
+                                   lean_timeout=cfg.get("lean_timeout_sec", 600))
+        meta = {"library": args.library, "mode": "independent", "spec": spec, "pool": pc,
+                "statement_generator": _usage(sg), "prover": _usage(prover),
+                "prompts": {n: _sha(f"prompts/{n}") for n in
+                            ("generate_statements.md", "generate_statements_more.md", "prove.md")}}
+        gen.save_generation(out, module, lib, records, meta)
+    counts = json.loads((out / "meta.json").read_text())["status_counts"]
+    print(f"{args.library}: {counts}; totals {lib.totals()}; prover ${prover.usage.cost_usd:.4f}")
+    return 0
+
+
+def cmd_seqgen(args) -> int:
+    """Phase 2: prove a fixed list of statements in order (sequential2: lemmas allowed)."""
+    from . import generate as gen
+    out = Path(args.out)
+    prover, cfg = _client(args, "prover", out)
+    records = gen.parse_statements(Path(args.statements).read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = gen.generate_library(args.module, records, prover, Path(tmp), args.mode,
+                                   prover.config.max_attempts, workers=args.workers,
+                                   lean_timeout=cfg.get("lean_timeout_sec", 600))
+        meta = {"library": out.name, "mode": args.mode, "statements": args.statements,
+                "spec": {"module": args.module, "role": args.mode}, "prover": _usage(prover),
+                "prompts": {n: _sha(f"prompts/{n}") for n in ("prove.md", "prove_sequential_v2.md")}}
+        gen.save_generation(out, args.module, lib, records, meta)
+    counts = json.loads((out / "meta.json").read_text())["status_counts"]
+    print(f"{out}: {counts}; totals {lib.totals()}; prover ${prover.usage.cost_usd:.4f}")
+    return 0
+
+
+def cmd_golf2(args) -> int:
+    from .phase2 import golf_parallel
+    out = Path(args.out)
+    llm, cfg = _client(args, "compressor", out)
+    t0 = time.time()
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = _load(args.file, Path(tmp) / "before")
+        after, info = golf_parallel(lib, llm, Path(tmp) / "work", out,
+                                    max_attempts=cfg["search"]["golf_max_attempts"],
+                                    workers=args.workers, timeout=cfg.get("lean_timeout_sec", 600))
+        _run_meta(out, args, llm, lib, after, {"stage": "golf", "prompt": _sha("prompts/golf.md"),
+                                               "wall_seconds": round(time.time() - t0, 1), **info})
+    return 0
+
+
+def cmd_search2(args) -> int:
+    from .candidates import make_groups2
+    from .phase2 import TaskLLM, search_parallel
+    out = Path(args.out)
+    llm, cfg = _client(args, "compressor", out)
+    sc = dict(cfg["search"])
+    for k in ("k_groups", "max_group_size"):
+        if getattr(args, k, None) is not None:
+            sc[k] = getattr(args, k)
+    t0 = time.time()
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = _load(args.file, Path(tmp) / "before")
+        info, tl = {}, TaskLLM(llm)
+        if args.groups:
+            groups = [[lib.resolve(t) for t in g]
+                      for g in json.loads(Path(args.groups).read_text(encoding="utf-8"))]
+        else:
+            groups = make_groups2(args.method, lib, sc["k_groups"], sc["max_group_size"],
+                                  sc["random_seed"], tl, info)
+        if info:
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "grouping.json").write_text(json.dumps(info, ensure_ascii=False, indent=1),
+                                               encoding="utf-8")
+        gu = dict(tl.usage(), seconds=round(time.time() - t0, 1))
+        summ = search_parallel(lib, groups, llm, Path(tmp) / "work", out, args.method,
+                               max_attempts=sc["max_attempts"], extend=not args.no_extend,
+                               m_ext=sc.get("m_ext", 12), workers=args.workers,
+                               timeout=cfg.get("lean_timeout_sec", 600), grouping_usage=gu)
+        b = lib.totals()
+        vc = summ["variants"]["c"]
+        meta = {"stage": f"search:{args.method}", "method": args.method, "search": sc,
+                "n_groups": len(groups), "n_theorems": len(lib.decls),
+                "input": args.file, "input_sha256": _sha(args.file), "llm": _usage(llm),
+                "grouping_usage": gu, "before": b, "after": vc["after"],
+                "net_tokens": vc["net_tokens"], "ratio_tokens": round(vc["net_tokens"] / b["tokens"], 4),
+                "variants": summ["variants"], "usage": summ["usage"],
+                "wall_seconds": round(time.time() - t0, 1),
+                "prompts": {n: _sha(f"prompts/{n}") for n in
+                            ("generalize_v2.md", "propose_groups.md", "extend_retrieve.md",
+                             "extend_derive.md", "describe_theorem.md")},
+                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+        (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"search:{args.method}: {len(groups)} groups; net a/b/c = "
+              + "/".join(str(summ['variants'][v]['net_tokens']) for v in "abc")
+              + f" of {b['tokens']}; LLM ${llm.usage.cost_usd:.4f}")
+    return 0
+
+
 def cmd_ping(args) -> int:
     llm_cfg, _ = _llm_config(args, args.role)
     llm_cfg.max_output_tokens = 64
@@ -287,6 +394,47 @@ def main(argv: list[str] | None = None) -> int:
     se.add_argument("--replay", action="store_true")
     llm_opts(se)
     se.set_defaults(fn=cmd_search)
+
+    po = sub.add_parser("pool", help="phase 2: statement pool with independent proofs")
+    po.add_argument("--library", required=True)
+    po.add_argument("--out", required=True)
+    po.add_argument("--workers", type=int, default=8)
+    po.add_argument("--replay", action="store_true")
+    llm_opts(po)
+    po.set_defaults(fn=cmd_pool)
+
+    sq = sub.add_parser("seqgen", help="phase 2: prove a fixed statement list")
+    sq.add_argument("--statements", required=True)
+    sq.add_argument("--module", required=True)
+    sq.add_argument("--mode", default="sequential2", choices=["independent", "sequential", "sequential2"])
+    sq.add_argument("--out", required=True)
+    sq.add_argument("--workers", type=int, default=8)
+    sq.add_argument("--replay", action="store_true")
+    llm_opts(sq)
+    sq.set_defaults(fn=cmd_seqgen)
+
+    g2 = sub.add_parser("golf2", help="phase 2: parallel golf on projections")
+    g2.add_argument("file")
+    g2.add_argument("--out", required=True)
+    g2.add_argument("--workers", type=int, default=8)
+    g2.add_argument("--replay", action="store_true")
+    llm_opts(g2)
+    g2.set_defaults(fn=cmd_golf2)
+
+    s2 = sub.add_parser("search2", help="phase 2: parallel search with extension")
+    s2.add_argument("file")
+    s2.add_argument("--method", default="llm",
+                    choices=["llm", "syntactic", "dependency", "random", "semantic", "antiunif",
+                             "dep_syn", "dep_sem"])
+    s2.add_argument("--groups")
+    s2.add_argument("--k-groups", dest="k_groups", type=int)
+    s2.add_argument("--max-group-size", dest="max_group_size", type=int)
+    s2.add_argument("--no-extend", dest="no_extend", action="store_true")
+    s2.add_argument("--out", required=True)
+    s2.add_argument("--workers", type=int, default=8)
+    s2.add_argument("--replay", action="store_true")
+    llm_opts(s2)
+    s2.set_defaults(fn=cmd_search2)
 
     pg = sub.add_parser("ping", help="minimal API connectivity check")
     pg.add_argument("--role", default="compressor", choices=["compressor", "prover", "statement_generator", "classifier"])

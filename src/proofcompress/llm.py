@@ -159,12 +159,12 @@ class LLMClient:
         assert self.config.provider in ("openrouter", "bedrock"), self.config.provider
         call = self._bedrock_once if self.config.provider == "bedrock" else self._openai_once
         t0 = time.time()
-        for retry in range(6):
+        for retry in range(8):
             r, err = call(messages)        # AuthError and request errors propagate at once
             if r is not None:
                 r.seconds = time.time() - t0
                 return r
-            if retry < 5:
+            if retry < 7:
                 time.sleep(min(120, 5 * 2 ** retry))
         raise RuntimeError(f"LLM API failed after retries: {err}")
 

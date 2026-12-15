@@ -55,17 +55,52 @@ def propose_statements(topic: str, n: int, llm) -> tuple[list[dict], str]:
     return parse_statements(r.text), r.text
 
 
+def propose_statement_pool(topic: str, module: str, n_valid: int, batch: int, max_batches: int,
+                           llm, workdir: Path, workers: int = 6) -> list[dict]:
+    """Collect at least `n_valid` statements that elaborate and are pairwise different, in
+    batches of `batch`. From the second batch on the model is shown the statements proposed
+    so far and asked for different ones. Records carry `batch`; invalid ones are kept."""
+    first = (PROMPTS / "generate_statements.md").read_text(encoding="utf-8")
+    more = (PROMPTS / "generate_statements_more.md").read_text(encoding="utf-8")
+    records: list[dict] = []
+    for b in range(1, max_batches + 1):
+        if b == 1:
+            content = first.format(topic=topic, n=batch)
+        else:
+            existing = "\n".join(r["statement"] for r in records if r["name"])
+            content = more.format(topic=topic, n=batch, existing=existing)
+        r = llm.chat([{"role": "user", "content": content}])
+        names = {x["name"] for x in records}
+        new = parse_statements(r.text)
+        for x in new:
+            x["batch"] = b
+            if x["status"] is None and x["name"] in names:
+                x.update(status="format_invalid", detail="repeated name")
+        records += new
+        # validity and duplicates are decided over everything proposed so far
+        for x in records:
+            if x["status"] in ("duplicate",):
+                x.update(status=None, detail="")
+        check_statements(records, module, Path(workdir) / f"batch{b}", workers, recheck=True)
+        if sum(x["status"] is None for x in records) >= n_valid:
+            break
+    return records
+
+
 def _skeleton(prefix: str, rec: dict, module: str) -> str:
     return f"{prefix}{rec['statement']} := by sorry\n{footer(module)}"
 
 
 def check_statements(records: list[dict], module: str, workdir: Path,
-                     workers: int = 6) -> None:
+                     workers: int = 6, recheck: bool = False) -> None:
     """Elaborate every statement on its own (proof replaced by sorry); mark invalid ones
-    and statements whose elaborated type duplicates an earlier one."""
+    and statements whose elaborated type duplicates an earlier one. With `recheck`, the
+    elaborated type is remembered in the record, so repeated calls compile only new ones."""
     todo = [r for r in records if r["status"] is None]
 
     def one(rec):
+        if recheck and rec.get("type_hash"):
+            return rec["type_hash"], ""
         try:
             lib = analyze(_skeleton(header(module), rec, module), module,
                           Path(workdir) / "statements" / rec["name"])
@@ -75,7 +110,7 @@ def check_statements(records: list[dict], module: str, workdir: Path,
         if d is None or d.kind != "theorem" or len(lib.decls) != 1:
             return None, "not exactly one theorem with the given name"
         c = next(c for c in lib.extract["constants"] if c["name"] == d.name)
-        return c["typeRepr"], ""
+        return hashlib.sha1(c["typeRepr"].encode()).hexdigest(), ""
 
     with ThreadPoolExecutor(workers) as ex:
         results = list(ex.map(one, todo))
@@ -83,7 +118,9 @@ def check_statements(records: list[dict], module: str, workdir: Path,
     for rec, (type_repr, err) in zip(todo, results):
         if type_repr is None:
             rec.update(status="statement_invalid", detail=err)
-        elif type_repr in seen:
+            continue
+        rec["type_hash"] = type_repr       # sha1 of the elaborated type
+        if type_repr in seen:
             rec.update(status="duplicate", detail=f"same elaborated type as {seen[type_repr]}")
         else:
             seen[type_repr] = rec["name"]
@@ -99,8 +136,17 @@ def parse_proof(text: str) -> str | None:
     return body if body.startswith(":=") else None
 
 
+def parse_lemmas(text: str) -> str:
+    m = re.search(r"<lemmas>\s*(.*?)\s*</lemmas>", text, re.S)
+    if not m:
+        return ""
+    body = m.group(1)
+    f = re.fullmatch(r"```[a-zA-Z0-9]*\n(.*?)\n?```", body, re.S)
+    return (f.group(1) if f else body).strip()
+
+
 def prove(rec: dict, prefix: str, module: str, llm, workdir: Path, system_prompt: str,
-          max_attempts: int, lean_timeout: float = 600) -> None:
+          max_attempts: int, lean_timeout: float = 600, allow_aux: bool = False) -> None:
     """Fill rec['proof'] (and status) for one statement. `prefix` is the file content
     before the statement: the bare header (independent generation) or the header plus
     the theorems proved so far (sequential generation)."""
@@ -130,12 +176,18 @@ def prove(rec: dict, prefix: str, module: str, llm, workdir: Path, system_prompt
             att["status"] = "format_error"
             fb = "Your answer did not contain a <proof> block starting with `:=`."
         else:
-            src = f"{prefix}{rec['statement']} {body}\n{footer(module)}"
+            aux = parse_lemmas(r.text) if allow_aux else ""
+            src = f"{prefix}{aux + chr(10) + chr(10) if aux else ''}{rec['statement']} {body}\n{footer(module)}"
             rep = verify_compression(skel, src, workdir / f"attempt{i}", timeout=lean_timeout)
-            extra = [n for n in rep.new_decls]
+            extra = [] if allow_aux else [n for n in rep.new_decls]
+            if allow_aux and rep.after is not None:      # auxiliary declarations: theorems only
+                extra = [n for n in rep.new_decls if rep.after.decls.get(n) is None
+                         or rep.after.decls[n].kind != "theorem"]
             if rep.accepted and not extra:
                 att["status"] = "accepted"
                 rec.update(status="accepted", proof=body)
+                if aux:
+                    rec.update(aux=aux, aux_names=list(rep.new_decls))
                 return
             if rep.after is None:
                 att["status"] = "compile_error"
@@ -151,8 +203,8 @@ def prove(rec: dict, prefix: str, module: str, llm, workdir: Path, system_prompt
 
 
 def assemble(records: list[dict], module: str) -> str:
-    body = "\n\n".join(f"{r['statement']} {r['proof']}" for r in records
-                       if r["status"] == "accepted")
+    body = "\n\n".join((r["aux"] + "\n\n" if r.get("aux") else "") + f"{r['statement']} {r['proof']}"
+                       for r in records if r["status"] == "accepted")
     return f"{header(module)}{body}\n{footer(module)}"
 
 
@@ -160,9 +212,9 @@ def generate_library(module: str, records: list[dict], prover, workdir: Path, mo
                      max_attempts: int, workers: int = 6, lean_timeout: float = 600) -> Library:
     """Prove the valid statements. mode: 'independent' (each theorem in a fresh context,
     in parallel) or 'sequential' (in order, earlier theorems visible and usable)."""
-    assert mode in ("independent", "sequential")
+    assert mode in ("independent", "sequential", "sequential2")
     workdir = Path(workdir)
-    check_statements(records, module, workdir, workers)
+    check_statements(records, module, workdir, workers, recheck=True)
     todo = [r for r in records if r["status"] is None]
     if mode == "independent":
         system = (PROMPTS / "prove.md").read_text(encoding="utf-8")
@@ -171,13 +223,16 @@ def generate_library(module: str, records: list[dict], prover, workdir: Path, mo
                                         workdir / "proofs" / r["name"], system, max_attempts,
                                         lean_timeout), todo))
     else:
-        system = (PROMPTS / "prove_sequential.md").read_text(encoding="utf-8")
+        v2 = mode == "sequential2"       # v2: auxiliary lemmas may be added
+        system = (PROMPTS / ("prove_sequential_v2.md" if v2 else "prove_sequential.md")
+                  ).read_text(encoding="utf-8")
         prefix = header(module)
         for r in todo:
             prove(r, prefix, module, prover, workdir / "proofs" / r["name"], system,
-                  max_attempts, lean_timeout)
+                  max_attempts, lean_timeout, allow_aux=v2)
             if r["status"] == "accepted":
-                prefix += f"{r['statement']} {r['proof']}\n\n"
+                prefix += (r["aux"] + "\n\n" if r.get("aux") else "") \
+                    + f"{r['statement']} {r['proof']}\n\n"
     return analyze(assemble(records, module), module, workdir / "library", timeout=lean_timeout)
 
 
