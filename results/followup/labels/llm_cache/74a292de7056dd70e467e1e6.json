@@ -1,0 +1,36 @@
+{
+ "key": "74a292de7056dd70e467e1e6",
+ "timestamp": "2026-12-15T20:06:13+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.sum_inv_mul_succ_lt_one, Inequalities.sum_inv_sq_le_two_sub_inv\n\n```diff\n--- before\n+++ after\n@@ -27,27 +27,19 @@\n     nlinarith\n \n-theorem sum_inv_mul_succ_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n-  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+2)) = 1 - 1/((n:ℝ)+1) := by\n-    intro n\n-    induction n with\n-    | zero => simp\n-    | succ k ih =>\n-      rw [Finset.sum_range_succ, ih]\n-      push_cast\n-      field_simp\n-      ring\n-  rw [h]\n-  linarith [show 0 < 1/((n:ℝ)+1) by positivity]\n+theorem sum_le_telescope (f g : ℕ → ℝ) (m n : ℕ) (hmn : m ≤ n) (h : ∀ i ≥ m, f i ≤ g i - g (i+1)) :\n+    ∑ i ∈ Finset.range n, f i ≤ ∑ i ∈ Finset.range m, f i + g m - g n := by\n+  induction n, hmn using Nat.le_induction with\n+  | base => simp\n+  | succ n hn ih => rw [Finset.sum_range_succ]; linarith [h n hn]\n \n-theorem sum_inv_sq_le_two_sub_inv (n : ℕ) (hn : 1 ≤ n) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((i : ℝ) + 1) ^ 2 ≤ 2 - 1 / (n : ℝ) := by\n-  induction n, hn using Nat.le_induction with\n-  | base => norm_num\n-  | succ n hn ih =>\n-    rw [Finset.sum_range_succ, Nat.cast_succ]\n-    have hn' : (0:ℝ) < n := Nat.cast_pos.mpr (by omega)\n-    have : (1:ℝ)/((n:ℝ)+1)^2 ≤ 1/n - 1/((n:ℝ)+1) := by\n-      rw [div_sub_div _ _ hn'.ne' (by positivity), div_le_div_iff₀ (by positivity) (by nlinarith)]\n-      nlinarith\n-    linarith\n+theorem sum_inv_mul_succ_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := (sum_le_telescope (fun i : ℕ => (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2))) (fun i : ℕ => 1/((i:ℝ)+1)) 0 n\n+    (Nat.zero_le n) fun i _ => le_of_eq (by push_cast; field_simp; ring)).trans_lt\n+    (by norm_num; positivity)\n+\n+theorem sum_inv_sq_le_two_sub_inv (n : ℕ) (hn : 1 ≤ n) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((i : ℝ) + 1) ^ 2 ≤ 2 - 1 / (n : ℝ) := (sum_le_telescope (fun i : ℕ => (1 : ℝ) / ((i : ℝ) + 1) ^ 2) (fun i : ℕ => 1/(i:ℝ)) 1 n hn fun i hi => by\n+    have hi' : (0:ℝ) < i := Nat.cast_pos.mpr hi\n+    rw [Nat.cast_succ, div_sub_div _ _ hi'.ne' (by positivity),\n+      div_le_div_iff₀ (by positivity) (mul_pos hi' (by positivity))]\n+    nlinarith).trans (by norm_num)\n \n theorem nesbitt_inequality (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 3 / 2 ≤ a / (b + c) + b / (a + c) + c / (a + b) := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>Both targets are bounds on partial sums of a sequence f that is dominated by a telescoping difference g i - g (i+1). The new lemma sum_le_telescope states this bound for arbitrary f, g, m, n, and each target is recovered by choosing specific f and g (with m = 0 or m = 1).</interpretation>",
+  "prompt_tokens": 2231,
+  "completion_tokens": 620,
+  "cost_usd": 0.00058641,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 2.6692769527435303
+ }
+}

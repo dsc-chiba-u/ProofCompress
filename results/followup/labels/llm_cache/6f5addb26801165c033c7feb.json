@@ -1,0 +1,36 @@
+{
+ "key": "6f5addb26801165c033c7feb",
+ "timestamp": "2026-12-15T20:10:23+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.coprime_succ_two_mul, NumberTheory.int_gcd_add_mul_self, NumberTheory.coprime_add_mul_of_coprime, NumberTheory.lcm_succ_eq_mul\n\n```diff\n--- before\n+++ after\n@@ -3,12 +3,20 @@\n namespace NumberTheory\n \n+theorem gcd_eq_of_eq_add_mul (a b c k : ℤ) (hc : c = b + k * a) : Int.gcd a c = Int.gcd a b := by\n+  subst hc\n+  apply Nat.dvd_antisymm\n+  · have h1 : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n+    have h2 : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ b + k * a := Int.gcd_dvd_right ..\n+    have h3 := dvd_sub h2 (dvd_mul_of_dvd_right h1 k)\n+    have h4 : b + k * a - k * a = b := by ring\n+    rw [h4] at h3\n+    exact Int.dvd_gcd h1 h3\n+  · have h1 : ((Int.gcd a b : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n+    have h2 : ((Int.gcd a b : ℕ) : ℤ) ∣ b := Int.gcd_dvd_right ..\n+    exact Int.dvd_gcd h1 (dvd_add h2 (dvd_mul_of_dvd_right h1 k))\n+\n theorem coprime_succ_two_mul (n : ℕ) : Nat.gcd (2 * n + 1) (n + 1) = 1 := by\n-  have h1 : Nat.gcd (2 * n + 1) (n + 1) ∣ 2 * n + 1 := Nat.gcd_dvd_left _ _\n-  have h2 : Nat.gcd (2 * n + 1) (n + 1) ∣ n + 1 := Nat.gcd_dvd_right _ _\n-  have h3 : Nat.gcd (2 * n + 1) (n + 1) ∣ 2 * (n + 1) := Dvd.dvd.mul_left h2 2\n-  have h5 : 2 * (n + 1) = 2 * n + 1 + 1 := by ring\n-  rw [h5] at h3\n-  have h4 : Nat.gcd (2 * n + 1) (n + 1) ∣ 1 := (Nat.dvd_add_right h1).mp h3\n-  exact Nat.dvd_one.mp h4\n+  rw [Nat.gcd_comm]\n+  exact (gcd_eq_of_eq_add_mul ((n + 1 : ℕ) : ℤ) (-1) ((2 * n + 1 : ℕ) : ℤ) 2 (by push_cast; ring)).trans (by simp)\n \n theorem six_dvd_cube_sub_self (n : ℤ) : 6 ∣ n ^ 3 - n := by\n@@ -63,31 +71,13 @@\n     exact (Dvd.dvd.mul_left h3 n).mul_right (n + 2)\n \n-theorem int_gcd_add_mul_self (a b k : ℤ) : Int.gcd a (b + k * a) = Int.gcd a b := by\n-  apply Nat.dvd_antisymm\n-  · have h1 : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n-    have h2 : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ b + k * a := Int.gcd_dvd_right ..\n-    have h3 := dvd_sub h2 (dvd_mul_of_dvd_right h1 k)\n-    have h4 : b + k * a - k * a = b := by ring\n-    rw [h4] at h3\n-    exact Int.dvd_gcd h1 h3\n-  · have h1 : ((Int.gcd a b : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n-    have h2 : ((Int.gcd a b : ℕ) : ℤ) ∣ b := Int.gcd_dvd_right ..\n-    exact Int.dvd_gcd h1 (dvd_add h2 (dvd_mul_of_dvd_right h1 k))\n+theorem int_gcd_add_mul_self (a b k : ℤ) : Int.gcd a (b + k * a) = Int.gcd a b := gcd_eq_of_eq_add_mul a b _ k rfl\n \n theorem coprime_add_mul_of_coprime (a b : ℕ) (h : Nat.Coprime a b) : Nat.Coprime (a + b) (a * b) := by\n   have ha : Nat.Coprime (a + b) a := by\n-    have h1 : Nat.gcd (a + b) a ∣ a + b := Nat.gcd_dvd_left _ _\n-    have h2 : Nat.gcd (a + b) a ∣ a := Nat.gcd_dvd_right _ _\n-    have h3 : Nat.gcd (a + b) a ∣ b := (Nat.dvd_add_right h2).mp h1\n-    have h4 : Nat.gcd (a + b) a ∣ Nat.gcd a b := Nat.dvd_gcd h2 h3\n-    rw [Nat.Coprime.gcd_eq_one h] at h4\n-    exact Nat.dvd_one.mp h4\n+    rw [Nat.coprime_comm]\n+    exact (gcd_eq_of_eq_add_mul (a : ℤ) (b : ℤ) ((a + b : ℕ) : ℤ) 1 (by push_cast; ring)).trans h\n   have hb : Nat.Coprime (a + b) b := by\n-    have h1 : Nat.gcd (a + b) b ∣ a + b := Nat.gcd_dvd_left _ _\n-    have h2 : Nat.gcd (a + b) b ∣ b := Nat.gcd_dvd_right _ _\n-    have h3 : Nat.gcd (a + b) b ∣ a := (Nat.dvd_add_left h2).mp h1\n-    have h4 : Nat.gcd (a + b) b ∣ Nat.gcd a b := Nat.dvd_gcd h3 h2\n-    rw [Nat.Coprime.gcd_eq_one h] at h4\n-    exact Nat.dvd_one.mp h4\n+    rw [Nat.coprime_comm]\n+    exact (gcd_eq_of_eq_add_mul (b : ℤ) (a : ℤ) ((a + b : ℕ) : ℤ) 1 (by push_cast; ring)).trans h.symm\n   exact Nat.Coprime.mul_right ha hb\n \n@@ -254,9 +244,6 @@\n \n theorem lcm_succ_eq_mul (n : ℕ) : Nat.lcm n (n + 1) = n * (n + 1) := by\n-  have hc : Nat.Coprime n (n + 1) := by\n-    have h1 : Nat.gcd n (n + 1) ∣ n := Nat.gcd_dvd_left _ _\n-    have h2 : Nat.gcd n (n + 1) ∣ n + 1 := Nat.gcd_dvd_right _ _\n-    have h3 : Nat.gcd n (n + 1) ∣ 1 := (Nat.dvd_add_right h1).mp h2\n-    exact Nat.dvd_one.mp h3\n+  have hc : Nat.Coprime n (n + 1) :=\n+    (gcd_eq_of_eq_add_mul (n : ℤ) 1 ((n + 1 : ℕ) : ℤ) 1 (by push_cast; ring)).trans (by simp)\n   exact Nat.Coprime.lcm_eq_mul hc\n \n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Int.gcd_add_mul_right_right</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma says that gcd(a, c) equals gcd(a, b) whenever c = b + k·a, a general fact about integer gcds under adding multiples. Each target is a specialization of it (for example k = 1, b = -1, or c written in the right form), and the targets' proofs now reuse it instead of repeating the divisibility argument. Mathlib already has the integer gcd-invariance lemmas, so the statement itself is largely known.</interpretation>",
+  "prompt_tokens": 3447,
+  "completion_tokens": 760,
+  "cost_usd": 0.00079717,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.736929416656494
+ }
+}

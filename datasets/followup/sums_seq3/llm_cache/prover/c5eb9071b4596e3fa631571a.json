@@ -1,0 +1,36 @@
+{
+ "key": "c5eb9071b4596e3fa631571a",
+ "timestamp": "2026-12-15T16:46:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are building a Lean 4 library one theorem\nat a time. You are shown the library so far and the next theorem. Prove the next theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- You may use any theorem that already appears in the library so far.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\nnamespace FiniteSums\n\ntheorem two_mul_sum_range_succ_id (n : ℕ) : 2 * (∑ i ∈ Finset.range (n + 1), i) = n * (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n\ntheorem sum_first_odd_numbers_eq_square (n : ℕ) : ∑ i ∈ Finset.range n, (2 * i + 1) = n ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    ring\n\ntheorem six_mul_sum_squares (n : ℕ) : 6 * (∑ i ∈ Finset.range (n + 1), i ^ 2) = n * (n + 1) * (2 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n\ntheorem sum_cubes_eq_square_of_sum (n : ℕ) : ∑ i ∈ Finset.range (n + 1), i ^ 3 = (∑ i ∈ Finset.range (n + 1), i) ^ 2\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on `n`, using `two_mul_sum_range_succ_id` to avoid division.\n\nWrite S = ∑ i ∈ range (n+1), i. The step needs ∑ i ∈ range (n+2), i^3 = (∑ i ∈ range (n+2), i)^2.\n\nInductive step: after `Finset.sum_range_succ` on both sides, the goal is\n(∑ i^3 over range (n+1)) + (n+1)^3 = (S + (n+1))^2.\nRewrite with ih to get S^2 + (n+1)^3 = (S + (n+1))^2.\nThis holds iff (n+1)^3 = 2S(n+1) + (n+1)^2. Using 2S = n(n+1), the right side is n(n+1)^2 + (n+1)^2 = (n+1)^3. ✓.\n\nIn Lean, `rw [Finset.sum_range_succ, ih, Finset.sum_range_succ (fun i => i)]` could fail to match because the first rewrite rewrites the first matching pattern. Instead, use `have h := two_mul_sum_range_succ_id n` and set S generalized.\n\nThe first `rw [Finset.sum_range_succ]` would rewrite the pattern instance found first, which is the cubes sum on the LHS (with `f` unified to the cubes function). It then rewrites all instances of that exact instantiation only. So the RHS sum is not rewritten. A second `Finset.sum_range_succ` then matches the remaining sum, since the LHS now has `range (n+1)` sums that could also match. To be safe I use `simp only [Finset.sum_range_succ _ (n+1)]`, which has `n+1` explicitly as the bound. Both sums over `range (n+1+1)` get rewritten, and the `range (n+1)` sums are untouched because the pattern requires `range (n+1+1)`.\n\nThen `rw [ih]`, where ih : ∑ i^3 over range (n+1) = (∑ i)^2. After that, generalize the sum and use `nlinarith` or a direct computation. With h : 2 * S = n * (n+1), the goal is S^2 + (n+1)^3 = (S + (n+1))^2. Over ℕ, `nlinarith [h]` should work, since it is linear in h times (n+1): the difference is (n+1)^3 − 2S(n+1) − (n+1)^2 = (n+1)(n(n+1) − 2S), which is h multiplied by (n+1). I supply that product directly: `have h2 := congrArg (· * (n+1)) h`, then `nlinarith`. Simpler is to compute `calc`, but `nlinarith [h, h2]` should be fine.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have h := two_mul_sum_range_succ_id n\n    simp only [Finset.sum_range_succ _ (n+1)]\n    rw [ih]\n    generalize (∑ i ∈ Finset.range (n + 1), i) = S at h ⊢\n    have h2 : 2 * S * (n+1) = n * (n+1) * (n+1) := by rw [h]\n    nlinarith [h, h2]\n</proof>",
+  "prompt_tokens": 793,
+  "completion_tokens": 1081,
+  "cost_usd": 0.013635600000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.814976930618286
+ }
+}

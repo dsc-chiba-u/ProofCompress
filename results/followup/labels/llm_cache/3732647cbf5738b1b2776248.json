@@ -1,0 +1,36 @@
+{
+ "key": "3732647cbf5738b1b2776248",
+ "timestamp": "2026-12-15T20:12:31+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.geometric_sum_real_closed_form, FiniteSums.sum_powers_of_two_add_one, FiniteSums.geometric_sum_one_half\n\n```diff\n--- before\n+++ after\n@@ -20,8 +20,20 @@\n     nlinarith [two_mul_sum_range_succ_id n, show 2 * (∑ i ∈ Finset.range (n + 1), i) * (n + 1) = n * (n + 1) * (n + 1) by rw [two_mul_sum_range_succ_id n]]\n \n-theorem geometric_sum_real_closed_form (x : ℝ) (hx : x ≠ 1) (n : ℕ) : ∑ i ∈ Finset.range n, x ^ i = (x ^ n - 1) / (x - 1) := geom_sum_eq hx n\n+theorem geom_sum_succ_mul_add_one {α : Type*} [CommSemiring α] (y : α) (n : ℕ) :\n+    (∑ i ∈ Finset.range n, (y + 1) ^ i) * y + 1 = (y + 1) ^ n := by\n+  induction n with\n+  | zero => simp\n+  | succ n ih => rw [Finset.sum_range_succ, add_mul, add_right_comm, ih, pow_succ]; ring\n+\n+theorem geometric_sum_real_closed_form (x : ℝ) (hx : x ≠ 1) (n : ℕ) : ∑ i ∈ Finset.range n, x ^ i = (x ^ n - 1) / (x - 1) := by\n+  have h := geom_sum_succ_mul_add_one (x - 1) n\n+  simp only [sub_add_cancel] at h\n+  rw [eq_div_iff (sub_ne_zero.mpr hx)]\n+  linear_combination h\n \n theorem sum_powers_of_two_add_one (n : ℕ) : (∑ i ∈ Finset.range n, 2 ^ i) + 1 = 2 ^ n := by\n-  induction n <;> simp [Finset.sum_range_succ, pow_succ] at * <;> omega\n+  have h := geom_sum_succ_mul_add_one (1 : ℕ) n\n+  rw [one_add_one_eq_two, mul_one] at h\n+  exact h\n \n theorem telescoping_sum_inv_consecutive_products (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n@@ -111,7 +123,7 @@\n \n theorem geometric_sum_one_half (n : ℕ) : ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ i = 2 - 2 * ((1 : ℝ) / 2) ^ n := by\n-  induction n with\n-  | zero => norm_num\n-  | succ n ih => rw [Finset.sum_range_succ, ih]; ring\n+  have h := geom_sum_succ_mul_add_one (-(1/2) : ℝ) n\n+  rw [show -(1/2:ℝ) + 1 = 1/2 by norm_num] at h\n+  linear_combination (-2) * h\n \n theorem two_mul_sum_Icc_one_eq (n : ℕ) : 2 * (∑ i ∈ Finset.Icc 1 n, i) = n * (n + 1) := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact</mathlib>\n<mathlib_name>geom_sum_mul_add</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma states the identity (∑_{i<n} (y+1)^i)·y + 1 = (y+1)^n over any commutative semiring. Each target is a specialization: y = x−1 gives the real closed form, y = 1 gives the powers of two, and y = −1/2 gives the geometric sum at 1/2. The lemma is essentially Mathlib's `geom_sum_mul_add`, reproved here by induction.</interpretation>",
+  "prompt_tokens": 1874,
+  "completion_tokens": 791,
+  "cost_usd": 0.00064119,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.326075553894043
+ }
+}

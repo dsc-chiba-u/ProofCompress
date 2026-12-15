@@ -1,0 +1,36 @@
+{
+ "key": "5bc805a13c2ffb6d49dba59e",
+ "timestamp": "2026-12-15T20:11:56+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.arithmetic_recurrence_closed_form, FiniteSums.geometric_recurrence_closed_form, FiniteSums.recurrence_double_plus_one_closed_form\n\n```diff\n--- before\n+++ after\n@@ -76,9 +76,12 @@\n     exact (add_comm _ _).trans (Nat.choose_succ_succ _ _).symm\n \n-theorem arithmetic_recurrence_closed_form (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n = a 0 + (n : ℝ) * d := by\n-  induction n <;> simp [*] <;> ring\n+theorem G {α} {g : α → α} {a f : ℕ → α} (ha : ∀ n, a (n + 1) = g (a n))\n+    (hf : ∀ n, f (n + 1) = g (f n)) (h0 : a 0 = f 0) : ∀ n, a n = f n\n+  | 0 => h0\n+  | n + 1 => by rw [ha, hf, G ha hf h0 n]\n \n-theorem geometric_recurrence_closed_form (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n = a 0 * r ^ n := by\n-  induction n <;> simp [*, pow_succ] <;> ring\n+theorem arithmetic_recurrence_closed_form (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n = a 0 + (n : ℝ) * d := G (g := (· + d)) (f := fun n => a 0 + (n : ℝ) * d) h (fun n => by push_cast; ring) (by simp) n\n+\n+theorem geometric_recurrence_closed_form (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n = a 0 * r ^ n := G (g := (r * ·)) (f := fun n => a 0 * r ^ n) h (fun n => by beta_reduce; ring) (by simp) n\n \n theorem linear_recurrence_two_three_closed_form (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = 5 * a (n + 1) - 6 * a n) (n : ℕ) : a n = 2 ^ n + 3 ^ n := by\n@@ -90,8 +93,5 @@\n   exact (key n).1\n \n-theorem recurrence_double_plus_one_closed_form (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 1) (n : ℕ) : a n = 2 ^ n - 1 := by\n-  induction n with\n-  | zero => simp [h0]\n-  | succ k ih => rw [h, ih]; ring\n+theorem recurrence_double_plus_one_closed_form (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 1) (n : ℕ) : a n = 2 ^ n - 1 := G (g := (2 * · + 1)) (f := fun n => 2 ^ n - 1) h (fun n => by beta_reduce; ring) (by simp [h0]) n\n \n theorem sum_mul_two_pow_closed_form (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 2) * 2 ^ n + 2 := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>H</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma G says that any two sequences with the same starting value that obey the same one-step recurrence x(n+1) = g(x n) agree everywhere. Each target is an instance of G with a specific step map g (adding d, multiplying by r, or 2x+1) and a specific closed-form sequence f, so the three closed-form recurrences are proved by specializing this uniqueness principle.</interpretation>",
+  "prompt_tokens": 1989,
+  "completion_tokens": 445,
+  "cost_usd": 0.00046354,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 2.197864532470703
+ }
+}

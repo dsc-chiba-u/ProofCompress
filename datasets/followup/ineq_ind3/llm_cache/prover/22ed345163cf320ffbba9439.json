@@ -1,0 +1,44 @@
+{
+ "key": "22ed345163cf320ffbba9439",
+ "timestamp": "2026-12-15T16:49:15+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "Induction from n = 4 using `Nat.le_induction`.\n\nBase case: 16 ≤ 16, which `norm_num` closes.\n\nInductive step: assume 4 ≤ n and n² ≤ 2ⁿ. Then (n+1)² = n² + 2n + 1 ≤ 2n² exactly when 2n + 1 ≤ n², which holds for n ≥ 3 (and in particular n ≥ 4). Since n * n ≥ 4n, we get n² ≥ 4n ≥ 2n + 1. Combined with the hypothesis, (n+1)² ≤ 2n² ≤ 2·2ⁿ = 2^(n+1).\n\nIn Lean, `pow_succ` rewrites 2^(n+1) as 2^n * 2. The goal (n+1)^2 ≤ 2^n * 2 is then closed by `nlinarith` using ih and the fact 4 ≤ n. Concretely, (n+1)² = n² + 2n + 1 ≤ 2·2ⁿ needs n² + 2n + 1 ≤ 2n², i.e. 2n + 1 ≤ n². The product hn * hn gives (n-4)² ≥ 0 style terms, but a direct hint is better: `Nat.mul_le_mul_right n hn : 4 * n ≤ n * n`. I pass this as a hint to `nlinarith`.\n\n<proof>\n:= by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    have h1 : 4 * n ≤ n * n := Nat.mul_le_mul_right n hn\n    rw [pow_succ]\n    nlinarith [h1, ih, hn]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile your proof:\n\nInequalities.lean:11:4: error: linarith failed to find a contradiction\ncase succ\nn✝ n : ℕ\nhn : 4 ≤ n\nih : n ^ 2 ≤ 2 ^ n\nh1 : 4 * n ≤ n * n\na✝ : 2 ^ (n + 1) < (n + 1) ^ 1 * (n + 1)\n⊢ False\nfailed\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first attempt failed because `rw [pow_succ]` rewrote `(n+1)^2` (the first match) instead of `2^(n+1)`. This version states `2^(n+1) = 2^n * 2` as a separate fact and passes it to `nlinarith`, so no rewriting of the goal is needed. I have not compiled this version.\n\nThe remaining arithmetic is linear in the atoms `n^2`, `n` and `2^n`:\n- From `ih`, `2 * 2^n ≥ 2 * n^2`.\n- From `h1` and `hn`, `n^2 ≥ 4n ≥ 2n + 1`.\n- So `(n+1)^2 = n^2 + 2n + 1 ≤ 2 * n^2 ≤ 2 * 2^n = 2^(n+1)`.\n\n<proof>\n:= by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    have h1 : 4 * n ≤ n * n := Nat.mul_le_mul_right n hn\n    have h2 : 2 ^ (n + 1) = 2 ^ n * 2 := by ring\n    nlinarith [h1, ih, hn, h2]\n</proof>",
+  "prompt_tokens": 1096,
+  "completion_tokens": 817,
+  "cost_usd": 0.0113982,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.2171032428741455
+ }
+}

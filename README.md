@@ -25,12 +25,17 @@ analysis (2026-12-14, exploratory) found that 57 of the 93 verified candidates o
 can never pay off (the derivation is not shorter than the golfed proof) and the rest break even
 at a median of 6 targets, above the group size limit of 4; candidates found on raw libraries
 still verify after golf but lose their net gain. See the
-[post-hoc analysis](docs/posthoc_analysis.md). Follow-up experiments (processing order, scale,
-independent vs sequential generation) are [designed](docs/followup_design.md) but not run.
+[post-hoc analysis](docs/posthoc_analysis.md). Follow-up experiments (2026-12-15,
+[design](docs/followup_design.md), [report](docs/followup_report.md)): with the same candidate
+groups, golf did not reduce the discovery of verified generalizations (21 of 21 groups before and
+after) but reduced those with a net gain from 12 to 2; generalizing before golf gave longer
+libraries than golf alone; controlled families paid off at size 12 (4 of 4) but only 2 of 4 at
+size 6; independent and sequential proof generation did not differ beyond replicate variation,
+while the difference between domains was stable across six libraries each.
 
 Documents (Japanese): [research plan](docs/research_plan.md) ·
 [experiment design (pre-registered pilot)](docs/experiment_design.md) ·
-[follow-up design](docs/followup_design.md) ·
+[follow-up design](docs/followup_design.md) · [follow-up report](docs/followup_report.md) ·
 related work: [algorithms](docs/related_work.md), [empirical question](docs/related_work_empirical.md) ·
 [implementation design](docs/implementation_design.md) · [tiny PoC summary](docs/PoC_summary.md) ·
 [previous plan (history)](docs/archive/research_plan_2026-12-07_algorithm.md)

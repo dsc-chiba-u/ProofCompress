@@ -1,0 +1,36 @@
+{
+ "key": "538729b3ef65dda10b75be64",
+ "timestamp": "2026-12-15T18:15:10+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem coprime_add_mul_of_coprime (a b : ℕ) (h : Nat.Coprime a b) : Nat.Coprime (a + b) (a * b)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We need gcd(a+b, ab) = 1. Use `Nat.Coprime.mul_right`: it suffices that (a+b) is coprime to a and to b.\n\nCoprime (a+b) a: `Nat.coprime_add_self_left` states `Coprime (m + n) n ↔ Coprime m n`, but the exact forms are risky, so I avoid relying on them and use a direct approach instead.\n\nDirect approach: `Nat.Coprime (a+b) a`. The gcd of (a+b) and a equals the gcd of b and a, via `Nat.gcd_add_self_left`, whose form I'm unsure of. A more robust route is `Nat.Coprime.gcd_eq_one` together with `Nat.coprime_of_dvd`-style reasoning, but the simplest is to use `simp` with the coprime lemmas.\n\nTry: `Nat.Coprime (a+b) a`, unfolded with `Nat.Coprime`, `Nat.gcd_comm`, `Nat.gcd_add_self_right`... I'll let `simpa` search for it:\n\nhave h1 : Nat.Coprime (a+b) a := by\n  have : Nat.Coprime b a := h.symm\n  simpa [Nat.coprime_add_self_left] using this\n\nThat depends on the exact form. A safer alternative uses `Nat.Coprime` through `Nat.coprime_of_dvd'`, or `Nat.Coprime.gcd_eq_one` with the ring-style lemma `Nat.gcd_add_self_left`... Still uncertain.\n\nThe most robust option is to prove it by hand with primes: use `Nat.Coprime.symm` and `Nat.coprime_of_dvd`:\n\n`Nat.Coprime.coprime_dvd_left`... also uncertain.\n\nHand proof of h1: let d = gcd (a+b) a. Then d ∣ a+b and d ∣ a, so d ∣ b by `(Nat.dvd_add_right hda).mp`. So d ∣ gcd a b = 1. In Lean:\n\nhave h1 : Nat.Coprime (a+b) a := by\n  have hd1 : Nat.gcd (a+b) a ∣ a+b := Nat.gcd_dvd_left _ _\n  have hd2 : Nat.gcd (a+b) a ∣ a := Nat.gcd_dvd_right _ _\n  have hd3 : Nat.gcd (a+b) a ∣ b := (Nat.dvd_add_right hd2).mp hd1\n  have : Nat.gcd (a+b) a ∣ Nat.gcd a b := Nat.dvd_gcd hd2 hd3\n  rw [h] at this   -- h : Nat.Coprime a b, which unfolds to gcd a b = 1\n  exact Nat.dvd_one.mp this\n\n`rw [h]` might fail because h is `Coprime`, not syntactically an equation. Use `Nat.Coprime.gcd_eq_one h` instead. The `Nat.Coprime` goal is closed by `exact` of an equality, since it is defeq by reducible unfolding.\n\nFor b the argument is symmetric: d ∣ a+b and d ∣ b gives d ∣ a by `(Nat.dvd_add_left hd2).mp`, where `Nat.dvd_add_left : k ∣ n → (k ∣ m + n ↔ k ∣ m)`. For the first case, `Nat.dvd_add_right : k ∣ m → (k ∣ m + n ↔ k ∣ n)`. Both match.\n\n<proof>\n:= by\n  have g : Nat.gcd a b = 1 := Nat.Coprime.gcd_eq_one h\n  have h1 : Nat.Coprime (a+b) a := by\n    have hd1 : Nat.gcd (a+b) a ∣ a+b := Nat.gcd_dvd_left _ _\n    have hd2 : Nat.gcd (a+b) a ∣ a := Nat.gcd_dvd_right _ _\n    have hd3 : Nat.gcd (a+b) a ∣ b := (Nat.dvd_add_right hd2).mp hd1\n    have h4 : Nat.gcd (a+b) a ∣ Nat.gcd a b := Nat.dvd_gcd hd2 hd3\n    rw [g] at h4\n    exact Nat.dvd_one.mp h4\n  have h2 : Nat.Coprime (a+b) b := by\n    have hd1 : Nat.gcd (a+b) b ∣ a+b := Nat.gcd_dvd_left _ _\n    have hd2 : Nat.gcd (a+b) b ∣ b := Nat.gcd_dvd_right _ _\n    have hd3 : Nat.gcd (a+b) b ∣ a := (Nat.dvd_add_left hd2).mp hd1\n    have h4 : Nat.gcd (a+b) b ∣ Nat.gcd a b := Nat.dvd_gcd hd3 hd2\n    rw [g] at h4\n    exact Nat.dvd_one.mp h4\n  exact Nat.Coprime.mul_right h1 h2\n</proof>",
+  "prompt_tokens": 348,
+  "completion_tokens": 1750,
+  "cost_usd": 0.020015599999999998,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 11.216520071029663
+ }
+}

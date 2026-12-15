@@ -1,0 +1,36 @@
+{
+ "key": "f2c29d649c8ce082a1afed83",
+ "timestamp": "2026-12-15T20:04:23+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.sum_inv_mul_succ_lt_one, Inequalities.sum_inv_sq_le_two_sub_inv, Inequalities.sum_geometric_half_lt_two\n\n```diff\n--- before\n+++ after\n@@ -21,28 +21,24 @@\n   | succ n hn ih => nlinarith [Nat.mul_le_mul_right n hn, pow_succ 2 n]\n \n-theorem sum_inv_mul_succ_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n-  have h : ∀ m : ℕ, ∑ i ∈ Finset.range m, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = 1 - 1 / ((m : ℝ) + 1) := by\n-    intro m\n-    induction m with\n-    | zero => simp\n-    | succ n ih =>\n-      rw [Finset.sum_range_succ, ih]\n+theorem telescope_sum_le (f g : ℕ → ℝ) (h : ∀ i, f i ≤ g i - g (i + 1)) (n : ℕ) :\n+    ∑ i ∈ Finset.range n, f i ≤ g 0 - g n := by\n+  induction n with\n+  | zero => simp\n+  | succ n ih => rw [Finset.sum_range_succ]; linarith [h n]\n+\n+theorem sum_inv_mul_succ_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := (telescope_sum_le (fun i => (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)))\n+    (fun i => 1 / ((i : ℝ) + 1)) (fun i => by\n       push_cast\n-      field_simp\n-      ring\n-  rw [h]\n-  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n+      rw [div_sub_div _ _ (by positivity) (by positivity)]\n+      exact le_of_eq (by congr 1 <;> ring)) n).trans_lt (by norm_num <;> positivity)\n \n-theorem sum_inv_sq_le_two_sub_inv (n : ℕ) (hn : 1 ≤ n) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((i : ℝ) + 1) ^ 2 ≤ 2 - 1 / (n : ℝ) := by\n-  induction n, hn using Nat.le_induction with\n-  | base => norm_num\n-  | succ n hn ih =>\n-    rw [Finset.sum_range_succ]\n-    have hn' : (0:ℝ) < n := by exact_mod_cast hn\n-    have h : 1/((n:ℝ)+1)^2 ≤ 1/(n:ℝ) - 1/((n:ℝ)+1) := by\n-      rw [div_sub_div _ _ hn'.ne' (by positivity), div_le_div_iff₀ (by positivity) (by positivity)]\n-      nlinarith\n-    push_cast\n-    linarith\n+theorem sum_inv_sq_le_two_sub_inv (n : ℕ) (hn : 1 ≤ n) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((i : ℝ) + 1) ^ 2 ≤ 2 - 1 / (n : ℝ) := (telescope_sum_le (fun i => (1 : ℝ) / ((i : ℝ) + 1) ^ 2)\n+    (fun i => if i = 0 then 2 else 1 / (i : ℝ)) (fun i => by\n+      rcases i with _ | i\n+      · norm_num\n+      · rw [if_neg (by omega), if_neg (by omega), div_sub_div _ _ (by positivity) (by positivity),\n+          div_le_div_iff₀ (by positivity) (by positivity)]\n+        push_cast\n+        nlinarith) n).trans (by simp [show n ≠ 0 by omega])\n \n theorem nesbitt_inequality (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 3 / 2 ≤ a / (b + c) + b / (a + c) + c / (a + b) := by\n@@ -91,11 +87,6 @@\n theorem nat_two_mul_le_sq_add_one (n : ℕ) : 2 * n ≤ n ^ 2 + 1 := by cases n <;> nlinarith\n \n-theorem sum_geometric_half_lt_two (n : ℕ) : ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ i < 2 := by\n-  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ i = 2 - 2 * ((1:ℝ)/2) ^ n := fun n => by\n-    induction n with\n-    | zero => simp\n-    | succ k ih => rw [Finset.sum_range_succ, ih, pow_succ]; ring\n-  rw [h]\n-  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]\n+theorem sum_geometric_half_lt_two (n : ℕ) : ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ i < 2 := (telescope_sum_le (fun i => ((1 : ℝ) / 2) ^ i) (fun i => 2 * ((1 : ℝ) / 2) ^ i)\n+    (fun i => le_of_eq (by ring)) n).trans_lt (by norm_num <;> positivity)\n \n theorem sqrt_sub_sqrt_le_sqrt_sub (a b : ℝ) (ha : 0 ≤ a) (hab : a ≤ b) : Real.sqrt b - Real.sqrt a ≤ Real.sqrt (b - a) := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_identical>\n<interpretation>The new lemma `telescope_sum_le` is a general telescoping bound: if f i ≤ g i − g (i+1) for all i, then the partial sum of f over range n is at most g 0 − g n. Each of the three targets is recovered by choosing a specific f and g (for example g i = 1/(i+1) for the 1/((i+1)(i+2)) sum, and g i = 2·(1/2)^i for the geometric sum), followed by a short bound on the boundary term.</interpretation>\n\nNote: the `<targets_are_instances>` value should read `all` exactly as in the allowed options; the correct filled-in line is:\n\n<targets_are_instances>all</targets_are_instances>",
+  "prompt_tokens": 2848,
+  "completion_tokens": 638,
+  "cost_usd": 0.0006641800000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.4990265369415283
+ }
+}

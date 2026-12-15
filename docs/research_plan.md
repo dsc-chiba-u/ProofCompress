@@ -1,6 +1,6 @@
 # 研究計画
 
-最終更新: 2026-12-14(事後分析と研究対象の拡張を反映)
+最終更新: 2026-12-15(追加実験の結果を反映)
 
 旧計画(アルゴリズム開発中心、2026-12-07 時点)は履歴として
 [`archive/research_plan_2026-12-07_algorithm.md`](archive/research_plan_2026-12-07_algorithm.md) に保存してある。
@@ -80,7 +80,8 @@ RQ8・RQ9 は、pilot の結果(`docs/pilot_report.md`、`docs/posthoc_analysis.
 | 0 | 研究計画・文書の更新、追加先行研究調査 | 完了(本文書、`docs/related_work_empirical.md`) |
 | 1 | 自然な AI 生成ライブラリでの現象の存在確認(pilot) | **完了**(`docs/pilot_report.md`、Amazon Bedrock で再実行)。事前に固定した判定は「中間」: golf だけで 26–51% 縮む一方、golf 後の定理横断の一般化による純圧縮は 0–2.6%、非自明な一般化は整数論の 1 ライブラリのみ。OpenRouter での途中までの実行は予備実験として保存(`docs/pilot_report_interim.md`) |
 | 1b | 既存データの事後分析(損益分岐点、golf の影響の切り分け) | **完了**(`docs/posthoc_analysis.md`、API 不使用、探索的)。golf 後の検証済み候補 93 件中 57 件は対象を増やしても回収不能、残りの損益分岐点は中央値 6 定理。raw で見つけた候補 36 件は golf 後もすべて検証を通るが、純圧縮が正なのは 1 件 |
-| 2 | 追加実験: 処理順序(E1)、規模(E3a・E3b)、独立生成 vs 逐次生成(E2、statement 固定、反復つき) | 設計済み(`docs/followup_design.md`)。実行は**未承認** |
+| 2 | 追加実験: 処理順序(E1)、規模(E3a・E3b)、独立生成 vs 逐次生成(E2、statement 固定、反復つき) | **完了**(`docs/followup_report.md`)。golf は発見ではなく採算を変える(同じ 21 グループで発見 21 → 21、採算 12 → 2)。「一般化 → golf」は golf のみより長くなる。controlled family は大きさ 12 で 4/4 採択(6 では 2/4、予測外れ)。独立と逐次の差は反復の範囲内(逐次でも再利用は 267 定理中 5)。分野差は 6 ライブラリずつで再現 |
+| 2b | statement の提案も逐次にした生成(主実験 B)ほか | 未着手・**未承認**。候補は `docs/followup_report.md` §10 |
 | 3 | 探索手法の比較(発見の重複・固有性) | 未着手 |
 | 4 | ライブラリ規模との関係 | 未着手 |
 | 5 | 人間作成ライブラリとの比較(副次) | 未着手 |
@@ -126,7 +127,7 @@ RQ8・RQ9 は、pilot の結果(`docs/pilot_report.md`、`docs/posthoc_analysis.
 | 極小 PoC | 実測 $0.056(承認上限 $5、2026-12-07 承認。この承認は極小 PoC 限定) |
 | Phase 1 pilot(予備、OpenRouter) | 上限 $30 を承認(2026-12-09)。実績 $9.58 で中断(個人負担のアカウントの残高不足) |
 | Phase 1 pilot(再実行、Amazon Bedrock) | 2026-12-10 にユーザーの指示で実施(DSC の AWS 予算)。見積り $13–21 に対し推定実績 $34.31 |
-| 追加実験(E1・E3a・E3b・E2) | 見積り計 $91、実験ごとの上限 計 $117(`docs/followup_design.md` §6)。**未承認** |
+| 追加実験(E1・E3a・E3b・E2) | 2026-12-15 にユーザーが承認(実験ごとの上限 計 $117)。見積り $91 に対し推定実績 $78.89 |
 | それ以降 | **未承認** |
 
 ## 8. Discussion で扱う論点(メモ)

@@ -1,0 +1,36 @@
+{
+ "key": "7a92b7e5076a5563df06a205",
+ "timestamp": "2026-12-15T16:44:35+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem bernoulli_real_nat_pow (x : ℝ) (hx : -1 ≤ x) (n : ℕ) : 1 + (n : ℝ) * x ≤ (1 + x) ^ n\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "This is Bernoulli's inequality. Mathlib has `one_add_mul_le_pow : -2 ≤ a → ∀ n, 1 + n * a ≤ (1 + a) ^ n`, so the cleanest route is to apply it with `-2 ≤ x`, which follows from `-1 ≤ x` by `linarith`.\n\nTo be safe against a change in the signature, I add an induction fallback via `first`. The induction step: assume `1 + n*x ≤ (1+x)^n`, and note `1 + x ≥ 0`. Then\n`(1+x)^(n+1) = (1+x)^n * (1+x) ≥ (1 + n x)(1 + x) = 1 + (n+1)x + n x² ≥ 1 + (n+1)x`.\n\nIn Lean:\n- `pow_succ` gives `(1+x)^(n+1) = (1+x)^n * (1+x)`.\n- `mul_le_mul_of_nonneg_right ih h` gives `(1 + n*x) * (1+x) ≤ (1+x)^n * (1+x)`.\n- `nlinarith [sq_nonneg x, Nat.cast_nonneg n]` closes the rest, using `n * x² ≥ 0`, which is supplied by `mul_nonneg (Nat.cast_nonneg n) (sq_nonneg x)`.\n\n<proof>\n:= by\n  first\n  | exact one_add_mul_le_pow (by linarith) n\n  | induction n with\n    | zero => simp\n    | succ n ih =>\n      have h : (0:ℝ) ≤ 1 + x := by linarith\n      have h2 := mul_le_mul_of_nonneg_right ih h\n      have h3 := mul_nonneg (Nat.cast_nonneg n : (0:ℝ) ≤ n) (sq_nonneg x)\n      rw [pow_succ]\n      push_cast\n      nlinarith\n</proof>",
+  "prompt_tokens": 363,
+  "completion_tokens": 652,
+  "cost_usd": 0.0079706,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.905344247817993
+ }
+}

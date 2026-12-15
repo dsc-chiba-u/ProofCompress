@@ -97,8 +97,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("-j", type=int, default=12)
     a = ap.parse_args()
-    roles = {r["library"]: r["role"] for r in csv.DictReader(open(RES / "generation.csv"))}
-    libs = [l for l, role in roles.items() if role != "dev"]
+    libs = sorted(d.name for d in RES.iterdir()
+                  if d.is_dir() and any(d.glob("*/meta.json")) and not d.name.startswith("dev_"))
 
     tasks, size_jobs = [], {}
     for lib in libs:
@@ -162,7 +162,7 @@ def main():
     tjobs, index = [], {}
     for lib in libs:
         raw = [(task, module, r) for l, run, task, module, r in tasks if l == lib and run == "raw_llm"]
-        if not raw:
+        if not raw or not (RES / lib / "golf" / f"{raw[0][1]}.lean").exists():
             continue
         module = raw[0][1]
         golf_src = (RES / lib / "golf" / f"{module}.lean").read_text(encoding="utf-8")
@@ -213,7 +213,7 @@ def main():
     gen = {r["library"]: int(r["tokens"]) for r in csv.DictReader(open(RES / "generation.csv"))}
     orders = []
     for lib in libs:
-        if f"all:{lib}" not in tres:
+        if f"all:{lib}" not in tres or (lib, "golfed_llm") not in runs or lib not in gen:
             continue
         g, x = gen[lib], lambda run, k: int(runs[(lib, run)][k])
         al, ga = tres[f"all:{lib}"], tres[f"gain:{lib}"]

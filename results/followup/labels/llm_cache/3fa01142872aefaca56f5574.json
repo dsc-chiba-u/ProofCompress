@@ -1,0 +1,36 @@
+{
+ "key": "3fa01142872aefaca56f5574",
+ "timestamp": "2026-12-15T20:09:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.int_gcd_add_mul_self, NumberTheory.gcd_eq_of_modeq\n\n```diff\n--- before\n+++ after\n@@ -67,21 +67,17 @@\n theorem three_dvd_triple_product (n : ℕ) : 3 ∣ n * (n + 1) * (n + 2) := by exact_mod_cast dvd_three_consec_of_dvd_six 3 n (by norm_num)\n \n-theorem int_gcd_add_mul_self (a b k : ℤ) : Int.gcd a (b + k * a) = Int.gcd a b := by\n-  apply Nat.dvd_antisymm\n-  · have h1 : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n-    have h2 : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ b + k * a := Int.gcd_dvd_right ..\n-    have h3 : ((Int.gcd a (b + k * a) : ℕ) : ℤ) ∣ b := by\n-      have := dvd_sub h2 (dvd_mul_of_dvd_right h1 k)\n+theorem int_gcd_eq_of_dvd_sub (a b c : ℤ) (h : a ∣ c - b) : Int.gcd a b = Int.gcd a c := by\n+  have key : ∀ b c : ℤ, a ∣ c - b → Int.gcd a b ∣ Int.gcd a c := fun b c h => by\n+    have h1 : ((Int.gcd a b : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n+    have h2 : ((Int.gcd a b : ℕ) : ℤ) ∣ b := Int.gcd_dvd_right ..\n+    have h3 : ((Int.gcd a b : ℕ) : ℤ) ∣ c := by\n+      have := dvd_add h2 (h1.trans h)\n       simpa using this\n     first\n       | exact Int.dvd_gcd h1 h3\n       | exact Int.natCast_dvd_natCast.mp (Int.dvd_gcd h1 h3)\n-  · have h1 : ((Int.gcd a b : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n-    have h2 : ((Int.gcd a b : ℕ) : ℤ) ∣ b := Int.gcd_dvd_right ..\n-    have h3 : ((Int.gcd a b : ℕ) : ℤ) ∣ b + k * a :=\n-      dvd_add h2 (dvd_mul_of_dvd_right h1 k)\n-    first\n-      | exact Int.dvd_gcd h1 h3\n-      | exact Int.natCast_dvd_natCast.mp (Int.dvd_gcd h1 h3)\n+  exact Nat.dvd_antisymm (key b c h) (key c b (by rw [← neg_sub]; exact h.neg_right))\n+\n+theorem int_gcd_add_mul_self (a b k : ℤ) : Int.gcd a (b + k * a) = Int.gcd a b := (int_gcd_eq_of_dvd_sub a b (b + k * a) ⟨k, by ring⟩).symm\n \n theorem gcd_two_pow_sub_one (m n : ℕ) : Nat.gcd (2 ^ m - 1) (2 ^ n - 1) = 2 ^ (Nat.gcd m n) - 1 := by\n@@ -211,9 +207,8 @@\n \n theorem gcd_eq_of_modeq (a b n : ℕ) (h : Nat.ModEq n a b) : Nat.gcd a n = Nat.gcd b n := by\n-  first\n-  | exact Nat.ModEq.gcd_eq h\n-  | (rw [Nat.gcd_comm a n, Nat.gcd_comm b n, Nat.gcd_rec n a, Nat.gcd_rec n b]\n-     unfold Nat.ModEq at h\n-     rw [h])\n+  have := int_gcd_eq_of_dvd_sub n a b (Nat.modEq_iff_dvd.mp h)\n+  rw [Int.gcd_natCast_natCast, Int.gcd_natCast_natCast] at this\n+  rw [Nat.gcd_comm a, Nat.gcd_comm b]\n+  exact this\n \n theorem sum_two_squares_mod_four_ne_three (x y : ℤ) : (x ^ 2 + y ^ 2) % 4 ≠ 3 := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Nat.ModEq.gcd_eq</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma states that Int.gcd a b = Int.gcd a c whenever a divides c - b. Both targets are special cases: int_gcd_add_mul_self takes c = b + k*a, and gcd_eq_of_modeq takes the natural-number congruence a ≡ b mod n as the divisibility hypothesis. The change generalizes the targets to a common divisibility-based statement and proves them from it.</interpretation>",
+  "prompt_tokens": 2269,
+  "completion_tokens": 694,
+  "cost_usd": 0.0006312900000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 2.962414264678955
+ }
+}

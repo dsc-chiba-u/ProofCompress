@@ -1,0 +1,36 @@
+{
+ "key": "bfe8a1940bf38c650fbbc29d",
+ "timestamp": "2026-12-15T20:10:02+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.sq_mod_four_zero_or_one, NumberTheory.sum_two_squares_mod_four_ne_three, NumberTheory.no_solution_sq_sub_three_sq_eq_two\n\n```diff\n--- before\n+++ after\n@@ -15,7 +15,18 @@\n   rcases h with h | h | h | h | h | h <;> simp [h, pow_succ, Int.sub_emod, Int.mul_emod]\n \n+theorem sq_mod_twelve_cases (x : ℤ) :\n+    x ^ 2 % 12 = 0 ∨ x ^ 2 % 12 = 1 ∨ x ^ 2 % 12 = 4 ∨ x ^ 2 % 12 = 9 := by\n+  have e : x ^ 2 % 12 = (x % 12) ^ 2 % 12 := by simp [pow_two, Int.mul_emod]\n+  have h0 : 0 ≤ x % 12 := Int.emod_nonneg x (by norm_num)\n+  have h1 : x % 12 < 12 := Int.emod_lt_of_pos x (by norm_num)\n+  rw [e]\n+  generalize x % 12 = r at *\n+  interval_cases r <;> norm_num\n+\n theorem sq_mod_four_zero_or_one (n : ℕ) : n ^ 2 % 4 = 0 ∨ n ^ 2 % 4 = 1 := by\n-  have h : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3 := by omega\n-  rcases h with h | h | h | h <;> simp [h, pow_succ, Nat.mul_mod]\n+  have h := sq_mod_twelve_cases n\n+  zify\n+  generalize (n : ℤ) ^ 2 = a at *\n+  omega\n \n theorem odd_pow_two_pow_dvd (n : ℤ) (h : Odd n) (k : ℕ) :\n@@ -224,20 +235,13 @@\n \n theorem sum_two_squares_mod_four_ne_three (x y : ℤ) : (x ^ 2 + y ^ 2) % 4 ≠ 3 := by\n-  have key : ∀ x : ℤ, x ^ 2 % 4 = 0 ∨ x ^ 2 % 4 = 1 := by\n-    intro x\n-    have h : x % 4 = 0 ∨ x % 4 = 1 ∨ x % 4 = 2 ∨ x % 4 = 3 := by omega\n-    rcases h with h | h | h | h <;> simp [h, pow_two, Int.mul_emod]\n-  have hx := key x\n-  have hy := key y\n+  have hx := sq_mod_twelve_cases x\n+  have hy := sq_mod_twelve_cases y\n+  generalize x ^ 2 = a at *\n+  generalize y ^ 2 = b at *\n   omega\n \n theorem no_solution_sq_sub_three_sq_eq_two (x y : ℤ) : x ^ 2 - 3 * y ^ 2 ≠ 2 := by\n-  have key : ∀ x : ℤ, x ^ 2 % 3 = 0 ∨ x ^ 2 % 3 = 1 := by\n-    intro x\n-    have h : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n-    rcases h with h | h | h <;> simp [h, pow_two, Int.mul_emod]\n   intro h\n-  have hx := key x\n-  clear key\n+  have hx := sq_mod_twelve_cases x\n   generalize x ^ 2 = a at *\n   generalize y ^ 2 = b at *\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>H</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `sq_mod_twelve_cases` records that every integer square is congruent to 0, 1, 4 or 9 mod 12, and this fact is extracted once and reused by the three targets. The targets are not special cases of it: they are consequences about residues mod 4 and mod 3 that are derived from the shared mod-12 fact, so this is a shared-fragment extraction rather than a generalization.</interpretation>",
+  "prompt_tokens": 1961,
+  "completion_tokens": 507,
+  "cost_usd": 0.00049456,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 2.2324821949005127
+ }
+}

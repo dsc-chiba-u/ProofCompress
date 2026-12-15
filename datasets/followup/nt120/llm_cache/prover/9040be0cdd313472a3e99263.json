@@ -1,0 +1,36 @@
+{
+ "key": "9040be0cdd313472a3e99263",
+ "timestamp": "2026-12-15T18:16:57+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem int_fourth_pow_mod_sixteen (x : ℤ) : x ^ 4 % 16 = 0 ∨ x ^ 4 % 16 = 1\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Since x^4 mod 16 depends only on x mod 16, I check all residues. The step that needs care is reducing `x ^ 4 % 16` to a function of `x % 16`.\n\nOne route is `Int.emod_emod_of_dvd` together with `Int.pow_mod`-style lemmas, but a simpler one avoids them. Write x = 16q + r with r = x % 16. Then x^4 = (16q + r)^4, and expanding gives x^4 ≡ r^4 mod 16. Lean would need to be convinced of this, so I use `Int.ModEq` instead.\n\n`Int.ModEq.pow` gives, from `h : x ≡ x % 16 [ZMOD 16]`, that `x^4 ≡ (x % 16)^4 [ZMOD 16]`. Here `h` is `(Int.mod_modEq x 16).symm`, since `Int.mod_modEq a n : a % n ≡ a [ZMOD n]`. Unfolding `Int.ModEq` gives `x^4 % 16 = (x % 16)^4 % 16`.\n\nNext, set r = x % 16, with `0 ≤ r` and `r < 16`. Then `interval_cases r` leaves 16 cases, each closed by `simp` or `decide` after rewriting with the equality.\n\nConcretely:\n```lean\nhave h : x ^ 4 % 16 = (x % 16) ^ 4 % 16 := ((Int.mod_modEq x 16).symm.pow 4)\nhave h0 : 0 ≤ x % 16 := Int.emod_nonneg _ (by norm_num)\nhave h1 : x % 16 < 16 := Int.emod_lt_of_pos _ (by norm_num)\nrw [h]\ngeneralize x % 16 = r at h0 h1 ⊢\ninterval_cases r <;> simp\n```\nThe `simp` calls should evaluate the numerals, and `decide` or `norm_num` could be a fallback. I use `omega` as a further alternative in the `first` combinator, since the goals are closed numerals.\n\n<proof>\n:= by\n  have h : x ^ 4 % 16 = (x % 16) ^ 4 % 16 := ((Int.mod_modEq x 16).symm.pow 4)\n  have h0 : 0 ≤ x % 16 := Int.emod_nonneg _ (by norm_num)\n  have h1 : x % 16 < 16 := Int.emod_lt_of_pos _ (by norm_num)\n  rw [h]\n  generalize x % 16 = r at h0 h1 ⊢\n  interval_cases r <;> first | (norm_num) | decide | omega\n</proof>",
+  "prompt_tokens": 350,
+  "completion_tokens": 893,
+  "cost_usd": 0.010593,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.980107545852661
+ }
+}

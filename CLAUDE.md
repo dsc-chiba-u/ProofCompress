@@ -91,9 +91,10 @@ LLM API の消費トークンは別指標として記録する(失敗試行・�
 - **API キー** (`AWS_BEARER_TOKEN_BEDROCK`、`OPENROUTER_API_KEY`) を表示・記録・コード埋め込み・コミットしない。
 - LLM は 2026-12-10 から **Amazon Bedrock**(DSC 予算)を使う。OpenRouter(ユーザー個人負担)は
   `provider: openrouter` の設定で引き続き使えるが、既定では使わない。両者の結果を同じ集計に混ぜない
-  (`pilot` = OpenRouter の予備実験、`pilot2` = Bedrock)。
+  (`pilot` = OpenRouter の予備実験、`pilot2` = Bedrock、`followup` = 追加実験)。
 - Bedrock のキーは `~/.bashrc` にあり、12 時間で失効する短期キー。**発行したリージョン(現在 ap-northeast-1)でしか
-  使えない**。コマンドの前に `source ~/.bashrc` する。失効時は実行が終了コード 3 で止まるので、
+  使えない**。コマンドの前に `source ~/.bashrc` する。2026-12-15 時点で有効なキーは `AWS_BEARER_TOKEN` に入っているので、
+  `export AWS_BEARER_TOKEN_BEDROCK="$AWS_BEARER_TOKEN"` としてから実行する(boto3 が読むのは後者)。失効時は実行が終了コード 3 で止まるので、
   キー更新後に同じコマンドを再実行すれば応答キャッシュから再開する。
 - DSC-AWS の SCP で使えるリージョンは ap-northeast-1 / ap-northeast-3 / ap-southeast-1 / us-east-1 /
   us-east-2 / us-west-2 / eu-central-1。`global.` の推論プロファイルは使わない(クライアントが拒否する)。

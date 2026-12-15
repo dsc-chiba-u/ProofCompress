@@ -1,0 +1,36 @@
+{
+ "key": "3b6fc9f583f17dd02703e636",
+ "timestamp": "2026-12-15T16:49:11+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sum_inv_sq_le_two_sub_inv (n : ℕ) (hn : 1 ≤ n) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((i : ℝ) + 1) ^ 2 ≤ 2 - 1 / (n : ℝ)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n starting from 1.\n\nBase: n=1: sum = 1/(0+1)^2 = 1 ≤ 2 - 1 = 1.\n\nStep: assume sum over range n ≤ 2 - 1/n. Then sum over range (n+1) = sum + 1/(n+1)^2 ≤ 2 - 1/n + 1/(n+1)^2. We need ≤ 2 - 1/(n+1), i.e. 1/(n+1)^2 + 1/(n+1) ≤ 1/n. Indeed 1/(n+1)^2 + 1/(n+1) = (n+2)/(n+1)^2, and 1/n ≥ that iff (n+1)^2 ≥ n(n+2) = n^2+2n, true since n^2+2n+1 ≥ n^2+2n.\n\nIn Lean: use `Nat.le_induction`. The goal after `Finset.sum_range_succ` is: sum + 1/((n:ℝ)+1)^2 ≤ 2 - 1/((n+1:ℕ):ℝ). Push the cast, then prove the key inequality: 1/(n+1)^2 ≤ 1/n - 1/(n+1). Prove it with `rw [div_add_div _ _, div_le_div_iff]` — it's simpler to show 1/n - 1/(n+1) = 1/(n(n+1)) via field_simp, then use one_div_le_one_div_of_le with n(n+1) ≤ (n+1)^2.\n\nWrite the key: have h : 1/((n:ℝ)+1)^2 ≤ 1/n - 1/((n:ℝ)+1). Have hn' : (0:ℝ) < n. Have e : 1/(n:ℝ) - 1/((n:ℝ)+1) = 1/((n:ℝ)*((n:ℝ)+1)) := by field_simp; ring. The field_simp may close the goal itself, making `ring` error; use `by field_simp <;> ring_nf` — also risky if no goals remain; `<;>` handles zero goals fine. But ring_nf might fail to close; the likely result after field_simp is either closed or something like n+1-n = 1, which ring_nf closes. Fine.\n\nThen rw [e]; apply one_div_le_one_div_of_le (by positivity); nlinarith.\n\n<proof>\n:= by\n  induction n, hn using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [Finset.sum_range_succ]\n    have hn' : (0:ℝ) < n := by exact_mod_cast hn\n    have e : 1/(n:ℝ) - 1/((n:ℝ)+1) = 1/((n:ℝ)*((n:ℝ)+1)) := by\n      field_simp <;> ring_nf\n    have h : 1/((n:ℝ)+1)^2 ≤ 1/(n:ℝ) - 1/((n:ℝ)+1) := by\n      rw [e]\n      apply one_div_le_one_div_of_le (by positivity)\n      nlinarith\n    push_cast\n    linarith\n</proof>",
+  "prompt_tokens": 397,
+  "completion_tokens": 1056,
+  "cost_usd": 0.0124894,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.107391119003296
+ }
+}

@@ -15,13 +15,14 @@ import yaml
 from proofcompress.llm import BudgetExceeded, LLMClient, LLMConfig
 
 RES = Path("results") / os.environ.get("PILOT_TAG", "pilot")
+NAME = os.environ.get("LABELS_NAME", "labels")    # output table and cache name
 FIELDS = ("primary", "secondary", "mathlib", "mathlib_name", "targets_are_instances",
           "interpretation")
 
 
 def main():
     cfg = yaml.safe_load(open(os.environ.get("PILOT_CONFIG", "configs/pilot.yaml")))
-    llm = LLMClient(LLMConfig.from_dict(cfg["classifier"]), RES / "labels" / "llm_cache",
+    llm = LLMClient(LLMConfig.from_dict(cfg["classifier"]), RES / NAME / "llm_cache",
                     "replay" if "--replay" in sys.argv else "live")
     system = Path("prompts/classify.md").read_text(encoding="utf-8")
     rows = []
@@ -47,7 +48,7 @@ def main():
             m = re.search(rf"<{f}>\s*(.*?)\s*</{f}>", r.text, re.S)
             row[f] = m.group(1).replace("\n", " ") if m else ""
         rows.append(row)
-    with open(RES / "labels.csv", "w", newline="", encoding="utf-8") as f:
+    with open(RES / f"{NAME}.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)

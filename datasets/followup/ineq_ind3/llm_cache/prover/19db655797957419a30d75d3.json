@@ -1,0 +1,36 @@
+{
+ "key": "19db655797957419a30d75d3",
+ "timestamp": "2026-12-15T16:49:41+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem two_le_add_inv_of_pos (a : ℝ) (ha : 0 < a) : 2 ≤ a + 1 / a\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Since a > 0, the claim 2 ≤ a + 1/a is equivalent to 2a ≤ a² + 1, which is (a − 1)² ≥ 0.\n\nTo get there in Lean, rewrite a + 1/a − 2 as (a − 1)²/a:\n- `have h : a + 1/a - 2 = (a-1)^2 / a := by field_simp; ring`\n- `(a-1)^2 / a ≥ 0` follows from `div_nonneg (sq_nonneg _) ha.le`.\n- Then `linarith` closes the goal.\n\nThe `field_simp; ring` step might fail if `field_simp` already closes the goal, which would make `ring` error with \"no goals\". To avoid this, I use the other route:\n- `rw [ge_iff_le, ← sub_nonneg]`\n- Then `have : a + 1/a - 2 = (a-1)^2/a := by field_simp; ring`.\n\nThat has the same risk. A safer option is `le_div_iff₀`: first rewrite `a + 1/a = (a*a+1)/a` by `field_simp`, which has the same issue again.\n\nInstead, avoid `field_simp` entirely. Let `h : a * (1/a) = 1 := by rw [mul_one_div, div_self ha.ne']`. Set b = 1/a, which is positive by `one_div_pos.mpr ha`. We have a·b = 1 and want a + b ≥ 2. Since (a − b)² ≥ 0, we get a² + b² ≥ 2ab = 2. Then (a + b)² = a² + b² + 2 ≥ 4, so a + b ≥ 2. `nlinarith` should do this with hints: the goal negation is a + b < 2, with a + b > 0. Multiplying (2 − (a+b)) > 0 by (2 + (a+b)) > 0 gives 4 − (a+b)² > 0, which contradicts (a+b)² ≥ 4. The needed facts are `sq_nonneg (a-b)`, h, and that product, so I give these as hints.\n\n<proof>\n:= by\n  have hb : 0 < 1 / a := one_div_pos.mpr ha\n  have h : a * (1 / a) = 1 := by rw [mul_one_div, div_self ha.ne']\n  generalize 1 / a = b at hb h ⊢\n  nlinarith [sq_nonneg (a - b), sq_nonneg (a + b - 2), mul_pos ha hb]\n</proof>",
+  "prompt_tokens": 338,
+  "completion_tokens": 833,
+  "cost_usd": 0.0099066,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.884583950042725
+ }
+}

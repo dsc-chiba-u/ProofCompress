@@ -1,0 +1,36 @@
+{
+ "key": "c47867609b0ca3698d301bdb",
+ "timestamp": "2026-12-15T18:14:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem gcd_add_self_right_eq (a b : ℕ) : Nat.gcd (a + b) b = Nat.gcd a b\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The statement is `Nat.gcd (a + b) b = Nat.gcd a b`, which should already be in the library as `Nat.gcd_add_self_left`. I am not certain of that name or of which side it acts on, so the proof tries several routes with `first`.\n\nThe lemma `Nat.gcd_add_self_left : gcd (m + n) n = gcd m n` is what I expect. In core, `Nat.gcd_add_self_right` is `gcd m (n + m) = gcd m n`, and the left version is `gcd (m + n) n = gcd m n`.\n\nAs a fallback, I use `Nat.gcd_rec`: `gcd m n = gcd (n % m) m`. Rewriting with it gives `gcd (a + b) b = gcd (b % (a + b)) (a + b)`, which is awkward. `simp` should handle the goal instead, and the expected simp lemma `Nat.gcd_add_self_left` is probably tagged simp.\n\nThe last fallback is `Nat.gcd_add_mul_right_left`-style lemmas, which I did not use. Instead the final alternative is a direct proof by `Nat.dvd_antisymm`, using `Nat.dvd_gcd` and `(Nat.dvd_add_right h).mp` to show each gcd divides the other.\n\n<proof>\n:= by\n  first\n    | exact Nat.gcd_add_self_left a b\n    | simp\n    | (apply Nat.dvd_antisymm\n       · apply Nat.dvd_gcd\n         · have h1 : Nat.gcd (a + b) b ∣ a + b := Nat.gcd_dvd_left _ _\n           have h2 : Nat.gcd (a + b) b ∣ b := Nat.gcd_dvd_right _ _\n           exact (Nat.dvd_add_left h2).mp h1\n         · exact Nat.gcd_dvd_right _ _\n       · apply Nat.dvd_gcd\n         · exact Nat.dvd_add (Nat.gcd_dvd_left _ _) (Nat.gcd_dvd_right _ _)\n         · exact Nat.gcd_dvd_right _ _)\n</proof>",
+  "prompt_tokens": 337,
+  "completion_tokens": 727,
+  "cost_usd": 0.0087384,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.180922746658325
+ }
+}

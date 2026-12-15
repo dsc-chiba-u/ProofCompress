@@ -1,0 +1,36 @@
+{
+ "key": "125c91a400099f4a5bfa9c0e",
+ "timestamp": "2026-12-15T18:19:21+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem zmod_eight_unit_sq_eq_one (x : ZMod 8) (h : IsUnit x) : x ^ 2 = 1\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The statement is a finite check over `ZMod 8`. The plan is to enumerate all 8 elements with `fin_cases`, then dispatch each case.\n\nFor `x = 0, 2, 4, 6`, the hypothesis `IsUnit x` is false, so these cases need a contradiction. For odd `x`, `x^2 = 1` holds by `decide`.\n\nA uniform way to handle all cases is to revert the hypothesis and decide the whole statement: `∀ x : ZMod 8, IsUnit x → x^2 = 1`. This needs `IsUnit x` to be decidable, which is unclear for `ZMod 8`, so I avoid it.\n\nInstead, obtain `⟨u, rfl⟩ := h`, so `x = ↑u` with `u : (ZMod 8)ˣ`. Then `(u : ZMod 8)^2 = 1` follows by `fin_cases` on `u`, which needs a `Fintype` instance on `(ZMod 8)ˣ`. That is available but may be awkward to evaluate.\n\nA more robust alternative is to use the unit equation directly. From `h`, get `⟨u, hu⟩` and `y = ↑u⁻¹` with `x * y = 1`. Then `fin_cases x` gives 8 cases, and in each case `y` is also an element of `ZMod 8`. So I state `∃ y, x * y = 1` and revert both.\n\nThe decidable statement is `∀ x y : ZMod 8, x * y = 1 → x^2 = 1`, which `decide` can check over 64 cases.\n\nSo:\n```lean\nobtain ⟨u, rfl⟩ := h\nhave key : ∀ x y : ZMod 8, x * y = 1 → x ^ 2 = 1 := by decide\nexact key _ (↑u⁻¹) (by simp)\n```\nHere `u * u⁻¹ = 1` is `Units.mul_inv`, and `simp` should close it. I use `Units.mul_inv u` directly to be safe.\n\n<proof>\n:= by\n  obtain ⟨u, rfl⟩ := h\n  have key : ∀ x y : ZMod 8, x * y = 1 → x ^ 2 = 1 := by decide\n  exact key _ (↑u⁻¹) (Units.mul_inv u)\n</proof>",
+  "prompt_tokens": 340,
+  "completion_tokens": 777,
+  "cost_usd": 0.009295,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.581941604614258
+ }
+}

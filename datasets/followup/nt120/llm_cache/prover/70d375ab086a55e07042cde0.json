@@ -1,0 +1,36 @@
+{
+ "key": "70d375ab086a55e07042cde0",
+ "timestamp": "2026-12-15T18:16:13+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem gcd_dvd_nat_sub (a b : ℕ) : Nat.gcd a b ∣ a - b\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Use `Nat.dvd_sub`, whose signature has changed across Mathlib versions, so I avoid depending on it.\n\nWrite `g = gcd a b`. We have `g ∣ a` and `g ∣ b`. Older versions of `Nat.dvd_sub` take an `h : n ≤ m` argument, newer ones don't, so I use `Nat.dvd_sub'`, which has the form `(h₁ : k ∣ m) (h₂ : k ∣ n) : k ∣ m - n`. It may be deprecated or removed in a recent version, so I avoid it too.\n\nA robust alternative is to case split on `b ≤ a`.\n- If `b ≤ a`, take `obtain ⟨x, hx⟩ := Nat.gcd_dvd_left a b` and `obtain ⟨y, hy⟩ := Nat.gcd_dvd_right a b`. Then `a - b = g*x - g*y = g*(x-y)` by `Nat.mul_sub`, which is `Nat.mul_sub_le`-style naming I would rather not rely on. Instead I use `(Nat.dvd_add_right h).mp`.\n- Concretely, `Nat.dvd_add_right {m k : ℕ} (h : k ∣ m) : k ∣ m + n ↔ k ∣ n`. The statement has `a = (a - b) + b`, so `g ∣ (a-b) + b` and `g ∣ b` give `g ∣ a - b` via `(Nat.dvd_add_left hb).mp`, where `Nat.dvd_add_left (h : k ∣ n) : k ∣ m + n ↔ k ∣ m`. The implicit-argument forms of these lemmas also vary, so I use `(Nat.dvd_add_iff_left hb).mpr`, which is equally uncertain.\n\nThe most version-independent route is `Dvd.dvd.sub`-free: `omega` can't handle divisibility by a variable, so I use `Nat.dvd_sub'` with `first` combinators to try several forms.\n\n- If `a ≤ b`, then `a - b = 0`, and `simp` closes it.\n\n<proof>\n:= by\n  have h1 := Nat.gcd_dvd_left a b\n  have h2 := Nat.gcd_dvd_right a b\n  by_cases h : b ≤ a\n  · first\n      | exact Nat.dvd_sub' h1 h2\n      | exact Nat.dvd_sub h h1 h2\n      | exact Nat.dvd_sub h1 h2\n  · have : a - b = 0 := by omega\n    rw [this]\n    exact dvd_zero _\n</proof>",
+  "prompt_tokens": 331,
+  "completion_tokens": 892,
+  "cost_usd": 0.010540200000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.733708620071411
+ }
+}

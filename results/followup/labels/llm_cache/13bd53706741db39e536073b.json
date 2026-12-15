@@ -1,0 +1,36 @@
+{
+ "key": "13bd53706741db39e536073b",
+ "timestamp": "2026-12-15T20:07:21+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nLabels:\nA  syntactic shortening / proof golfing only (the new declaration plays no real role)\nB  lookup and reuse of an existing Mathlib theorem (the new declaration is a thin wrapper\n   around one Mathlib theorem, proved by directly applying it)\nC  rediscovery of a theorem that essentially already exists in Mathlib (same statement up\n   to trivial reformulation), but proved from scratch here\nD  extraction of a proof fragment shared by several proofs: a helper lemma used inside the\n   target proofs, where the targets are NOT special cases of the new statement\nE  statement-level generalization: the new theorem has the targets as special cases\n   (instances obtained by specializing parameters, possibly after a short rewrite)\nF  generalization that introduces a new auxiliary concept or definition\nG  generalization by removing or weakening hypotheses\nH  inessential transformation: packaging (conjunction, case split listing the targets),\n   alias, renaming, or a \"generalization\" whose parameters merely enumerate the targets\n\nGive exactly one primary label and any number of secondary labels. Judge the relation to\nMathlib from your knowledge of Mathlib; name the Mathlib theorem if you know one.\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.six_dvd_seven_pow_sub_one, NumberTheory.seven_dvd_eight_pow_sub_one, NumberTheory.nine_dvd_ten_pow_sub_one, NumberTheory.five_dvd_two_pow_four_mul_sub_one, NumberTheory.ten_pow_modEq_one_mod_nine\n\n```diff\n--- before\n+++ after\n@@ -115,46 +115,24 @@\n   omega\n \n+theorem succ_pow_sub_one_dvd (a n : ℕ) : a ∣ (a + 1) ^ n - 1 := by\n+  have h : (a + 1) ^ n ≡ 1 ^ n [MOD a] := Nat.ModEq.pow n (Nat.add_mod_left a 1)\n+  rw [one_pow] at h\n+  exact (Nat.modEq_iff_dvd' (Nat.one_le_pow _ _ (by omega))).mp h.symm\n+\n theorem six_dvd_seven_pow_sub_one (n : ℕ) : 6 ∣ 7 ^ n - 1 := by\n-  first\n-  | (have h := nat_sub_dvd_pow_sub_pow 7 1 n\n-     simpa using h)\n-  | (have h1 : 1 ≤ 7 ^ n := Nat.one_le_pow _ _ (by norm_num)\n-     have h2 : 7 ^ n ≡ 1 ^ n [MOD 6] := Nat.ModEq.pow n (by decide)\n-     rw [one_pow] at h2\n-     exact (Nat.modEq_iff_dvd' h1).mp h2.symm)\n+  simpa using succ_pow_sub_one_dvd 6 n\n \n theorem seven_dvd_eight_pow_sub_one (n : ℕ) : 7 ∣ 8 ^ n - 1 := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    have h1 : 1 ≤ 8 ^ k := Nat.one_le_pow _ _ (by norm_num)\n-    obtain ⟨m, hm⟩ := ih\n-    have h2 : 8 ^ k = 7 * m + 1 := by omega\n-    rw [pow_succ, h2]\n-    omega\n+  simpa using succ_pow_sub_one_dvd 7 n\n \n theorem nine_dvd_ten_pow_sub_one (n : ℕ) : 9 ∣ 10 ^ n - 1 := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    have h1 : 10 ^ (k + 1) = 10 * 10 ^ k := by ring\n-    have h2 : 1 ≤ 10 ^ k := Nat.one_le_pow k 10 (by norm_num)\n-    omega\n+  simpa using succ_pow_sub_one_dvd 9 n\n \n theorem five_dvd_two_pow_four_mul_sub_one (n : ℕ) : 5 ∣ 2 ^ (4 * n) - 1 := by\n-  have h2 : (2:ℕ)^(4*n) = 16^n := by\n+  have h : (2:ℕ) ^ (4 * n) = (15 + 1) ^ n := by\n     rw [pow_mul]\n     norm_num\n-  have key : ∀ m : ℕ, 5 ∣ (16:ℕ)^m - 1 := by\n-    intro m\n-    induction m with\n-    | zero => simp\n-    | succ k ih =>\n-      have pos : 1 ≤ (16:ℕ)^k := Nat.one_le_pow _ _ (by norm_num)\n-      rw [pow_succ]\n-      generalize (16:ℕ)^k = x at *\n-      omega\n-  rw [h2]\n-  exact key n\n+  rw [h]\n+  exact Nat.dvd_trans (by norm_num) (succ_pow_sub_one_dvd 15 n)\n \n theorem four_dvd_five_pow_add_three (n : ℕ) : 4 ∣ 5 ^ n + 3 := by\n@@ -558,7 +536,6 @@\n \n theorem ten_pow_modEq_one_mod_nine (n : ℕ) : Nat.ModEq 9 (10 ^ n) 1 := by\n-  have h : Nat.ModEq 9 10 1 := by decide\n-  have := h.pow n\n-  rwa [one_pow] at this\n+  exact ((Nat.modEq_iff_dvd' (Nat.one_le_pow _ _ (by norm_num))).mpr\n+    (by simpa using succ_pow_sub_one_dvd 9 n)).symm\n \n theorem ten_pow_modEq_neg_one_pow_mod_eleven (n : ℕ) : Int.ModEq 11 ((10 : ℤ) ^ n) ((-1) ^ n) := by\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>C</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>nat_sub_dvd_pow_sub_pow</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma states that a divides (a+1)^n - 1 for every a and n. Each target is this fact at a specific base (6, 7, 9, and 15 for the 16^n case, with a short dvd_trans step), so they are all specializations of one general statement. Mathlib's nat_sub_dvd_pow_sub_pow gives a closely related divisibility fact, which the original six_dvd proof already used.</interpretation>",
+  "prompt_tokens": 2367,
+  "completion_tokens": 942,
+  "cost_usd": 0.0007784700000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 4.497331142425537
+ }
+}

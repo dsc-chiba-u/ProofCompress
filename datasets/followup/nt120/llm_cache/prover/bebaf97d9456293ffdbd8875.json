@@ -1,0 +1,36 @@
+{
+ "key": "bebaf97d9456293ffdbd8875",
+ "timestamp": "2026-12-15T18:15:49+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem linear_diophantine_solvable_iff (a b c : ℤ) : (∃ x y : ℤ, a * x + b * y = c) ↔ (Int.gcd a b : ℤ) ∣ c\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The forward direction uses that gcd divides both a and b. The backward direction uses Bézout's identity.\n\nForward: given x, y with a*x + b*y = c, we have `Int.gcd_dvd_left` and `Int.gcd_dvd_right`. Depending on the Mathlib version, these take explicit or implicit arguments. To be robust I use `Int.gcd_dvd_left (a := a) (b := b)`; that works only if the arguments are named a and b in both versions. Safer is `Int.gcd_dvd_left ..`, or just `by exact Int.gcd_dvd_left ..`. I take `have h1 : (Int.gcd a b : ℤ) ∣ a := Int.gcd_dvd_left ..`, where `..` fills in the explicit arguments if any (and is fine with none).\n\nThen `rw [← h]` and `exact dvd_add (dvd_mul_of_dvd_left h1 x) (dvd_mul_of_dvd_left h2 y)`.\n\nBackward: given c = g * k, with `Int.gcd_eq_gcd_ab : (gcd x y : ℤ) = x * gcdA x y + y * gcdB x y`, take x = gcdA a b * k and y = gcdB a b * k. Then a*(A*k) + b*(B*k) = (a*A + b*B)*k = g*k = c.\n\nThe proof: `obtain ⟨k, hk⟩ := h`, then `refine ⟨Int.gcdA a b * k, Int.gcdB a b * k, ?_⟩`, then `have e := Int.gcd_eq_gcd_ab a b`, then `rw [hk, e]; ring`. Here `rw [e]` would rewrite occurrences of `(Int.gcd a b : ℤ)` in the goal; after `rw [hk]` the goal is `a * (A*k) + b*(B*k) = ↑(gcd a b) * k`. Rewriting with e turns the cast into `a*A + b*B`, but the right side of e also contains gcdA, not the gcd cast, so there is no loop. Then `ring` closes it. One concern is that `rw [hk]` could rewrite c inside other terms, but c appears only on the right side, so this is fine.\n\n<proof>\n:= by\n  constructor\n  · rintro ⟨x, y, h⟩\n    have h1 : (Int.gcd a b : ℤ) ∣ a := Int.gcd_dvd_left ..\n    have h2 : (Int.gcd a b : ℤ) ∣ b := Int.gcd_dvd_right ..\n    rw [← h]\n    exact dvd_add (dvd_mul_of_dvd_left h1 x) (dvd_mul_of_dvd_left h2 y)\n  · intro h\n    obtain ⟨k, hk⟩ := h\n    refine ⟨Int.gcdA a b * k, Int.gcdB a b * k, ?_⟩\n    have e := Int.gcd_eq_gcd_ab a b\n    rw [hk, e]\n    ring\n</proof>",
+  "prompt_tokens": 363,
+  "completion_tokens": 1028,
+  "cost_usd": 0.0121066,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.712100028991699
+ }
+}
