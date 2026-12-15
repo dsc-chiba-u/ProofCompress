@@ -193,16 +193,25 @@ def cmd_search(args) -> int:
     from .compress import search
     out = Path(args.out)
     llm, cfg = _client(args, "compressor", out)
-    sc = cfg["search"]
+    sc = dict(cfg["search"])
+    for k in ("k_groups", "max_group_size"):       # per-run overrides, recorded in meta.json
+        if getattr(args, k, None) is not None:
+            sc[k] = getattr(args, k)
+    method = "fixed" if args.groups else args.method
     with tempfile.TemporaryDirectory() as tmp:
         lib = _load(args.file, Path(tmp) / "before")
-        groups = make_groups(args.method, lib, sc["k_groups"], sc["max_group_size"],
-                             sc["random_seed"], llm)
-        after = search(lib, groups, llm, Path(tmp) / "work", out, args.method,
+        if args.groups:      # groups chosen elsewhere (e.g. by a search on another version)
+            sc["groups_file"] = args.groups
+            groups = [[lib.resolve(t) for t in g]
+                      for g in json.loads(Path(args.groups).read_text(encoding="utf-8"))]
+        else:
+            groups = make_groups(args.method, lib, sc["k_groups"], sc["max_group_size"],
+                                 sc["random_seed"], llm)
+        after = search(lib, groups, llm, Path(tmp) / "work", out, method,
                        max_attempts=sc["max_attempts"],
                        lean_timeout=cfg.get("lean_timeout_sec", 600))
         _run_meta(out, args, llm, lib, after,
-                  {"stage": f"search:{args.method}", "search": sc, "n_groups": len(groups),
+                  {"stage": f"search:{method}", "search": sc, "n_groups": len(groups),
                    "prompts": {n: _sha(f"prompts/{n}") for n in
                                ("generalize_v2.md", "propose_groups.md")}})
     return 0
@@ -270,7 +279,10 @@ def main(argv: list[str] | None = None) -> int:
 
     se = sub.add_parser("search", help="generalize candidate groups of a whole library")
     se.add_argument("file")
-    se.add_argument("--method", required=True, choices=["llm", "syntactic", "dependency", "random"])
+    se.add_argument("--method", default="llm", choices=["llm", "syntactic", "dependency", "random"])
+    se.add_argument("--groups", help="JSON file with the candidate groups (overrides --method)")
+    se.add_argument("--k-groups", dest="k_groups", type=int)
+    se.add_argument("--max-group-size", dest="max_group_size", type=int)
     se.add_argument("--out", required=True)
     se.add_argument("--replay", action="store_true")
     llm_opts(se)

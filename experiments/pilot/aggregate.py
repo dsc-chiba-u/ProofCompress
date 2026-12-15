@@ -61,7 +61,7 @@ def main():
                "seconds": events[-1]["cum_seconds"] if events else 0}
         llm_tok = row["prompt_tokens"] + row["completion_tokens"]
         row["net_per_1k_llm_tokens"] = round(1000 * row["net_tokens"] / llm_tok, 3) if llm_tok else ""
-        if run != "golf":
+        if m["stage"] != "golf":
             row["targets_generalized"] = sum(len(e["targets"]) for e in events if e["accepted"])
             row["tasks_declined"] = sum(e.get("stop_reason") == "declined" for e in events)
             row["tasks_verified_no_gain"] = sum(

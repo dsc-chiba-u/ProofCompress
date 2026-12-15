@@ -1,0 +1,118 @@
+# Follow-up experiments after pilot2 (docs/followup_design.md). Run from the repository root:
+#   source ~/.bashrc; export PATH=$HOME/.elan/bin:$PATH
+#   snakemake -s experiments/followup/Snakefile -j6 --keep-going --rerun-incomplete e1
+# Targets: e1 (processing order), e3a (controlled family size), e2 (independent vs
+# sequential), e3b (library scale). Every job first checks the experiment's spend against
+# its cap (experiments/followup/budget.py). A stopped job leaves no meta.json; the same
+# command resumes it from the response cache. Generated libraries are immutable.
+import yaml
+
+CONFIG = "configs/followup.yaml"
+CFG = yaml.safe_load(open(CONFIG))
+PCFG = yaml.safe_load(open("configs/pilot_bedrock.yaml"))
+MOD = {k: v["module"] for k, v in CFG["libraries"].items()}
+PMOD = {k: v["module"] for k, v in PCFG["libraries"].items()}
+PC = ".venv/bin/proofcompress"
+BUD = ".venv/bin/python experiments/followup/budget.py"
+D, R = "datasets/followup", "results/followup"
+
+P2 = ["nt", "sums", "ineq", "ctrl"]                                   # pilot2 libraries (E1)
+E3A = ["ctrl6", "ctrl12"]
+E2 = [f"{d}_{r}" for d in ("nt", "sums", "ineq") for r in ("ind2", "ind3", "seq1", "seq2", "seq3")]
+SUB = {"nt120_s30": 30, "nt120_s60": 60}                              # nested subsets of nt120
+
+def exp(lib):
+    return "E3a" if lib.startswith("ctrl") else "E3b" if lib.startswith("nt120") else "E2"
+
+def mode(lib):
+    return "sequential" if "_seq" in lib else "independent"
+
+def search_opts(lib):
+    """Group limits and per-run cost cap. E2: as in pilot2. E3: groups of up to 12;
+    the number of groups grows with the library (8 per 30 theorems)."""
+    if lib.startswith("ctrl"):
+        return "--max-group-size 12"
+    if lib == "nt120":
+        return "--max-group-size 12 --k-groups 32 --cost-limit-usd 10"
+    if lib == "nt120_s60":
+        return "--max-group-size 12 --k-groups 16 --cost-limit-usd 6"
+    if lib == "nt120_s30":
+        return "--max-group-size 12 --k-groups 8"
+    return ""
+
+rule e1:
+    input: expand(R + "/e1_{lib}/{run}/meta.json", lib=P2, run=["gen_then_golf", "golfed_rawgroups"])
+rule e3a:
+    input: expand(R + "/{lib}/{run}/meta.json", lib=E3A, run=["raw_llm", "golfed_llm"])
+rule e2:
+    input: expand(R + "/{lib}/{run}/meta.json", lib=E2, run=["raw_llm", "golfed_llm"])
+rule e3b:
+    input: R + "/nt120/raw_llm/meta.json",
+           expand(R + "/{lib}/golfed_llm/meta.json", lib=["nt120"] + list(SUB))
+
+# ---- E1: existing pilot2 libraries ------------------------------------------------------
+rule e1_gen_then_golf:      # O2: golf the library produced by the search on the raw library
+    output: R + "/e1_{lib}/gen_then_golf/meta.json"
+    params: src=lambda w: f"results/pilot2/{w.lib}/raw_llm/{PMOD[w.lib]}.lean",
+            out=R + "/e1_{lib}/gen_then_golf"
+    log: "logs/followup/e1_{lib}_gen_then_golf.log"
+    shell: "{BUD} E1 && {PC} golf {params.src} --config {CONFIG} --out {params.out} > {log} 2>&1"
+
+rule e1_golfed_rawgroups:   # O4: golfed library, the groups of the raw-library search
+    output: R + "/e1_{lib}/golfed_rawgroups/meta.json"
+    params: src=lambda w: f"results/pilot2/{w.lib}/golf/{PMOD[w.lib]}.lean",
+            groups="results/pilot2/{lib}/raw_llm/groups.json",
+            out=R + "/e1_{lib}/golfed_rawgroups"
+    log: "logs/followup/e1_{lib}_golfed_rawgroups.log"
+    shell: "{BUD} E1 && {PC} search {params.src} --groups {params.groups} --config {CONFIG} --out {params.out} > {log} 2>&1"
+
+# ---- new libraries ----------------------------------------------------------------------
+rule generate:
+    output: D + "/{lib}/meta.json"
+    wildcard_constraints: lib="|".join(E3A + E2 + ["nt120"])
+    params: out=D + "/{lib}", mode=lambda w: mode(w.lib), exp=lambda w: exp(w.lib)
+    log: "logs/followup/{lib}_generate.log"
+    shell: "{BUD} {params.exp} && {PC} generate --config {CONFIG} --library {wildcards.lib} --mode {params.mode} --out {params.out} > {log} 2>&1"
+
+rule golf:
+    input: D + "/{lib}/meta.json"
+    output: R + "/{lib}/golf/meta.json"
+    wildcard_constraints: lib="|".join(E3A + E2 + ["nt120"])
+    params: src=lambda w: f"{D}/{w.lib}/{MOD[w.lib]}.lean", out=R + "/{lib}/golf",
+            exp=lambda w: exp(w.lib), cap=lambda w: "--cost-limit-usd 8" if w.lib == "nt120" else ""
+    log: "logs/followup/{lib}_golf.log"
+    shell: "{BUD} {params.exp} && {PC} golf {params.src} --config {CONFIG} --out {params.out} {params.cap} > {log} 2>&1"
+
+rule search_raw:
+    input: D + "/{lib}/meta.json"
+    output: R + "/{lib}/raw_llm/meta.json"
+    wildcard_constraints: lib="|".join(E3A + E2 + ["nt120"])
+    params: src=lambda w: f"{D}/{w.lib}/{MOD[w.lib]}.lean", out=R + "/{lib}/raw_llm",
+            exp=lambda w: exp(w.lib), opts=lambda w: search_opts(w.lib)
+    log: "logs/followup/{lib}_raw_llm.log"
+    shell: "{BUD} {params.exp} && {PC} search {params.src} --method llm --config {CONFIG} --out {params.out} {params.opts} > {log} 2>&1"
+
+rule search_golfed:
+    input: R + "/{lib}/golf/meta.json"
+    output: R + "/{lib}/golfed_llm/meta.json"
+    wildcard_constraints: lib="|".join(E3A + E2 + ["nt120"])
+    params: src=lambda w: f"{R}/{w.lib}/golf/{MOD[w.lib]}.lean", out=R + "/{lib}/golfed_llm",
+            exp=lambda w: exp(w.lib), opts=lambda w: search_opts(w.lib)
+    log: "logs/followup/{lib}_golfed_llm.log"
+    shell: "{BUD} {params.exp} && {PC} search {params.src} --method llm --config {CONFIG} --out {params.out} {params.opts} > {log} 2>&1"
+
+# ---- E3b: nested sub-libraries of nt120 (no API) ---------------------------------------
+rule subsets:
+    input: R + "/nt120/golf/meta.json"
+    output: R + "/nt120_subsets/subsets.json",
+            expand(R + "/nt120_subsets/s{n}/golfed/NumberTheory.lean", n=[30, 60])
+    shell: ".venv/bin/python experiments/followup/subset.py {D}/nt120/NumberTheory.lean "
+           "{R}/nt120/golf/NumberTheory.lean {R}/nt120_subsets 30 60"
+
+rule search_golfed_subset:
+    input: lambda w: f"{R}/nt120_subsets/s{SUB[w.lib]}/golfed/NumberTheory.lean"
+    output: R + "/{lib}/golfed_llm/meta.json"
+    wildcard_constraints: lib="|".join(SUB)
+    params: out=R + "/{lib}/golfed_llm", opts=lambda w: search_opts(w.lib)
+    log: "logs/followup/{lib}_golfed_llm.log"
+    shell: "{BUD} E3b && {PC} search {input} --method llm --config {CONFIG} --out {params.out} {params.opts} > {log} 2>&1"

@@ -1,0 +1,137 @@
+# Follow-up experiments after pilot2 (docs/followup_design.md), tag `followup`. Fixed on
+# 2026-12-15 before any follow-up library was generated. Models, prompts, acceptance checks
+# and search parameters are those of configs/pilot_bedrock.yaml, except:
+#   - classifier: jp.anthropic.claude-haiku-5-5 (user instruction 2026-12-15: jp.* IDs only)
+#   - statement_generator output cap 32000 (one call proposes 120 statements for nt120)
+#   - k_groups / max_group_size / per-run cost cap are overridden per run on the command
+#     line by experiments/followup/Snakefile and recorded in each meta.json
+# Region ap-northeast-1; jp.* inference profiles only. Prices: list price + 10% (assumed), so
+# recorded costs are estimates.
+libraries:
+  ctrl6:              # E3a: controlled families of size 6 (hand-written statements)
+    module: Controlled
+    role: control
+    statements_file: datasets/controlled/statements_m6.txt
+  ctrl12:             # E3a: size 12
+    module: Controlled
+    role: control
+    statements_file: datasets/controlled/statements_m12.txt
+  nt120:              # E3b: same topic as pilot2 `nt`, 120 statements
+    module: NumberTheory
+    role: scale
+    topic: "elementary number theory: divisibility, gcd, congruences, primes"
+    n_statements: 120
+  nt_ind2:
+    module: NumberTheory
+    role: independent
+    statements_file: datasets/followup/statements/nt.txt
+  nt_ind3:
+    module: NumberTheory
+    role: independent
+    statements_file: datasets/followup/statements/nt.txt
+  nt_seq1:
+    module: NumberTheory
+    role: sequential
+    statements_file: datasets/followup/statements/nt.txt
+  nt_seq2:
+    module: NumberTheory
+    role: sequential
+    statements_file: datasets/followup/statements/nt.txt
+  nt_seq3:
+    module: NumberTheory
+    role: sequential
+    statements_file: datasets/followup/statements/nt.txt
+  sums_ind2:
+    module: FiniteSums
+    role: independent
+    statements_file: datasets/followup/statements/sums.txt
+  sums_ind3:
+    module: FiniteSums
+    role: independent
+    statements_file: datasets/followup/statements/sums.txt
+  sums_seq1:
+    module: FiniteSums
+    role: sequential
+    statements_file: datasets/followup/statements/sums.txt
+  sums_seq2:
+    module: FiniteSums
+    role: sequential
+    statements_file: datasets/followup/statements/sums.txt
+  sums_seq3:
+    module: FiniteSums
+    role: sequential
+    statements_file: datasets/followup/statements/sums.txt
+  ineq_ind2:
+    module: Inequalities
+    role: independent
+    statements_file: datasets/followup/statements/ineq.txt
+  ineq_ind3:
+    module: Inequalities
+    role: independent
+    statements_file: datasets/followup/statements/ineq.txt
+  ineq_seq1:
+    module: Inequalities
+    role: sequential
+    statements_file: datasets/followup/statements/ineq.txt
+  ineq_seq2:
+    module: Inequalities
+    role: sequential
+    statements_file: datasets/followup/statements/ineq.txt
+  ineq_seq3:
+    module: Inequalities
+    role: sequential
+    statements_file: datasets/followup/statements/ineq.txt
+
+statement_generator:
+  provider: bedrock
+  region: ap-northeast-1
+  model: jp.anthropic.claude-sonnet-5-5
+  temperature: null          # the Claude 5.5 models reject the parameter
+  extra_body: {output_config: {effort: high}}     # the model default, stated explicitly
+  max_output_tokens: 32000   # includes thinking tokens
+  token_budget: 200000
+  cost_limit_usd: 1.0
+  price_in_per_m: 2.2
+  price_out_per_m: 11.0
+prover:
+  provider: bedrock
+  region: ap-northeast-1
+  model: jp.anthropic.claude-sonnet-5-5
+  temperature: null
+  extra_body: {output_config: {effort: high}}
+  max_output_tokens: 16000
+  max_attempts: 4          # per theorem
+  token_budget: 4000000    # per library
+  cost_limit_usd: 8.0      # per library
+  price_in_per_m: 2.2
+  price_out_per_m: 11.0
+compressor:
+  provider: bedrock
+  region: ap-northeast-1
+  model: jp.anthropic.claude-opus-5-5
+  temperature: null
+  extra_body: {output_config: {effort: medium}}   # the model default, stated explicitly
+  max_output_tokens: 16000
+  token_budget: 4000000    # per run (one golf pass or one search method on one library)
+  cost_limit_usd: 4.0      # per run; see experiment_design.md §11
+  price_in_per_m: 4.4
+  price_out_per_m: 22.0
+search:
+  k_groups: 8              # candidate groups per method and library
+  max_group_size: 4
+  max_attempts: 3          # generate + repair rounds per group
+  golf_max_attempts: 2
+  random_seed: 20261208
+lean_timeout_sec: 600
+primary_metric: tokens
+classifier:              # labels candidates (docs/experiment_design.md §6)
+  provider: bedrock
+  region: ap-northeast-1
+  model: jp.anthropic.claude-haiku-5-5
+  temperature: null
+  extra_body: {output_config: {effort: medium}}   # the model default, stated explicitly
+  max_output_tokens: 8000
+  token_budget: 4000000
+  cost_limit_usd: 3.0
+  price_in_per_m: 0.11
+  price_out_per_m: 0.55
