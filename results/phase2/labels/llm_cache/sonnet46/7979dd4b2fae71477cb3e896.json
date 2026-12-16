@@ -1,0 +1,36 @@
+{
+ "key": "7979dd4b2fae71477cb3e896",
+ "timestamp": "2026-12-17T02:24:06+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.linear_diophantine_solvable_iff_gcd_dvd, NumberTheory.gcd_add_sub_dvd_two, NumberTheory.sq_modEq_sq_prime, NumberTheory.linear_congruence_solvable_iff\n\n```diff\n--- before\n+++ after\n@@ -3,8 +3,11 @@\n namespace NumberTheory\n \n+theorem dvd_lin_comb {R : Type*} [CommRing R] {d u v : R} (hu : d ∣ u) (hv : d ∣ v) (x y : R) : d ∣ u * x + v * y :=\n+  (hu.mul_right x).add (hv.mul_right y)\n+\n theorem linear_diophantine_solvable_iff_gcd_dvd (a b c : ℤ) : (∃ x y : ℤ, a * x + b * y = c) ↔ (Int.gcd a b : ℤ) ∣ c := by\n   constructor\n   · rintro ⟨x, y, rfl⟩\n-    exact ((Int.gcd_dvd_left ..).mul_right x).add ((Int.gcd_dvd_right ..).mul_right y)\n+    exact dvd_lin_comb (Int.gcd_dvd_left ..) (Int.gcd_dvd_right ..) x y\n   · rintro ⟨k, rfl⟩\n     exact ⟨Int.gcdA a b * k, Int.gcdB a b * k, by rw [Int.gcd_eq_gcd_ab]; ring⟩\n@@ -14,5 +17,5 @@\n   have hr : ((Int.gcd (a+b) (a-b) : ℕ) : ℤ) ∣ a - b := Int.gcd_dvd_right ..\n   have h3 : Int.gcd (a+b) (a-b) ∣ Int.gcd (2*a) (2*b) :=\n-    Int.dvd_gcd (by convert dvd_add hl hr using 1; ring) (by convert dvd_sub hl hr using 1; ring)\n+    Int.dvd_gcd ((dvd_lin_comb hl hr 1 1).trans (dvd_of_eq (by ring))) ((dvd_lin_comb hl hr 1 (-1)).trans (dvd_of_eq (by ring)))\n   rw [Int.gcd_mul_left, h] at h3\n   simpa using h3\n@@ -21,10 +24,13 @@\n   rcases (Nat.prime_iff_prime_int.mp hp).dvd_or_dvd ((Int.modEq_iff_dvd.mp h).trans (dvd_of_eq (by ring : b ^ 2 - a ^ 2 = (b - a) * (b + a)))) with h3 | h3\n   · exact .inl (Int.modEq_iff_dvd.mpr h3)\n-  · exact .inr (Int.modEq_iff_dvd.mpr ((dvd_neg.mpr h3).trans (dvd_of_eq (by ring))))\n+  · exact .inr (Int.modEq_iff_dvd.mpr ((dvd_lin_comb h3 h3 (-1) 0).trans (dvd_of_eq (by ring))))\n \n theorem linear_congruence_solvable_iff (a b n : ℤ) : (∃ x : ℤ, a * x ≡ b [ZMOD n]) ↔ (Int.gcd a n : ℤ) ∣ b := by\n   constructor\n   · rintro ⟨x, hx⟩\n-    simpa using (dvd_add ((Int.gcd_dvd_right ..).trans (Int.modEq_iff_dvd.mp hx)) ((Int.gcd_dvd_left ..).mul_right x) : (Int.gcd a n : ℤ) ∣ b - a * x + a * x)\n+    obtain ⟨k, hk⟩ := Int.modEq_iff_dvd.mp hx\n+    have h1 : (Int.gcd a n : ℤ) ∣ n := Int.gcd_dvd_right ..\n+    have h2 : (Int.gcd a n : ℤ) ∣ a := Int.gcd_dvd_left ..\n+    exact (dvd_lin_comb h1 h2 k x).trans (dvd_of_eq (by linarith))\n   · rintro ⟨k, hk⟩\n     exact ⟨Int.gcdA a n * k, Int.modEq_iff_dvd.mpr ⟨Int.gcdB a n * k, by linear_combination hk + k * Int.gcd_eq_gcd_ab a n⟩⟩\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Dvd.dvd.add</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `dvd_lin_comb` captures the shared proof step \"if d divides u and v then d divides any linear combination u·x + v·y\", which appears as a repeated intermediate computation in multiple targets but does not directly yield their final conclusions.</interpretation>",
+  "prompt_tokens": 2011,
+  "completion_tokens": 131,
+  "cost_usd": 0.0087978,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.6594812870025635
+ }
+}

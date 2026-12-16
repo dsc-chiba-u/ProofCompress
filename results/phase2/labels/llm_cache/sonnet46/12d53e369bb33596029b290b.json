@@ -1,0 +1,36 @@
+{
+ "key": "12d53e369bb33596029b290b",
+ "timestamp": "2026-12-17T02:21:12+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.nat_sq_le_two_pow, Inequalities.nat_two_mul_add_one_le_three_pow, Inequalities.nat_two_pow_le_central_binom, Inequalities.nat_choose_le_two_pow\n\n```diff\n--- before\n+++ after\n@@ -3,27 +3,28 @@\n namespace Inequalities\n \n-theorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n-  induction n, h using Nat.le_induction with\n-  | base => norm_num\n-  | succ n hn ih => rw [pow_succ 2 n]; nlinarith\n+theorem ratio_le (f g : ℕ → ℕ) (c m : ℕ) (h0 : f m ≤ g m)\n+    (hf : ∀ n, m ≤ n → f (n+1) ≤ c * f n) (hg : ∀ n, m ≤ n → c * g n ≤ g (n+1)) :\n+    ∀ n, m ≤ n → f n ≤ g n := by\n+  intro n hn\n+  induction n, hn using Nat.le_induction with\n+  | base => exact h0\n+  | succ n hn ih => exact (hf n hn).trans ((Nat.mul_le_mul_left c ih).trans (hg n hn))\n \n-theorem nat_two_mul_add_one_le_three_pow (n : ℕ) : 2 * n + 1 ≤ 3 ^ n := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih => rw [pow_succ]; omega\n+theorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := ratio_le (fun x => x ^ 2) (fun x => 2 ^ x) 2 4 (by norm_num)\n+    (fun n hn => by nlinarith) (fun n _ => (pow_succ' 2 n).ge) n h\n \n-theorem nat_two_pow_le_central_binom (n : ℕ) : 2 ^ n ≤ (2 * n).choose n := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [← Nat.centralBinom_eq_two_mul_choose] at *\n-    have h := Nat.succ_mul_centralBinom_succ n\n-    have h2 : (n+1) * (2 * n.centralBinom) ≤ (n+1) * (n+1).centralBinom := by\n-      nlinarith\n-    have := Nat.le_of_mul_le_mul_left h2 n.succ_pos\n-    rw [pow_succ]\n-    omega\n+theorem nat_two_mul_add_one_le_three_pow (n : ℕ) : 2 * n + 1 ≤ 3 ^ n := ratio_le (fun x => 2 * x + 1) (fun x => 3 ^ x) 3 0 (by simp)\n+    (fun n _ => by omega) (fun n _ => (pow_succ' 3 n).ge) n (Nat.zero_le n)\n \n-theorem nat_choose_le_two_pow (n k : ℕ) : n.choose k ≤ 2 ^ n := by exact Nat.choose_le_two_pow ..\n+theorem nat_two_pow_le_central_binom (n : ℕ) : 2 ^ n ≤ (2 * n).choose n := ratio_le (fun x => 2 ^ x) (fun x => (2 * x).choose x) 2 0 (by simp)\n+    (fun n _ => (pow_succ' 2 n).le)\n+    (fun n _ => by\n+      simp only [← Nat.centralBinom_eq_two_mul_choose]\n+      have h := Nat.succ_mul_centralBinom_succ n\n+      have h2 : (n+1) * (2 * n.centralBinom) ≤ (n+1) * (n+1).centralBinom := by nlinarith\n+      exact Nat.le_of_mul_le_mul_left h2 n.succ_pos) n (Nat.zero_le n)\n+\n+theorem nat_choose_le_two_pow (n k : ℕ) : n.choose k ≤ 2 ^ n := ratio_le (fun _ => n.choose k) (fun _ => 2 ^ n) 1 0 (Nat.choose_le_two_pow ..)\n+    (fun _ _ => by simp) (fun _ _ => by simp) 0 le_rfl\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new `ratio_le` lemma captures the common inductive proof pattern: if f(m) ≤ g(m) and f grows by at most factor c while g grows by at least factor c, then f(n) ≤ g(n) for all n ≥ m. The targets are recast as applications of this helper, though some (like `nat_choose_le_two_pow`) require a trivial/degenerate instantiation rather than being natural instances.</interpretation>",
+  "prompt_tokens": 2030,
+  "completion_tokens": 175,
+  "cost_usd": 0.0095865,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 2.05067777633667
+ }
+}

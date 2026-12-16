@@ -1,0 +1,36 @@
+{
+ "key": "6306b2c53c07697ed6c8ff0a",
+ "timestamp": "2026-12-17T02:23:27+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.int_sq_ne_five_mul_sq_add_two, NumberTheory.int_sq_mod_nine, NumberTheory.four_dvd_sum_three_squares_imp, NumberTheory.int_sq_sub_sq_ne_four_mul_add_two\n\n```diff\n--- before\n+++ after\n@@ -3,31 +3,26 @@\n namespace NumberTheory\n \n+theorem sq_emod_cases (n m : ℤ) (hm : 0 < m := by norm_num) :\n+    ∃ r, r = n % m ∧ 0 ≤ r ∧ r < m ∧ n ^ 2 % m = r * r % m :=\n+  ⟨n % m, rfl, Int.emod_nonneg _ hm.ne', Int.emod_lt_of_pos _ hm, by rw [sq, Int.mul_emod]⟩\n+\n theorem int_sq_sub_sq_ne_four_mul_add_two (x y k : ℤ) : x ^ 2 - y ^ 2 ≠ 4 * k + 2 := by\n-  have sq : ∀ z : ℤ, z ^ 2 % 4 = 0 ∨ z ^ 2 % 4 = 1 := fun z => by\n-    obtain h | h | h | h : z % 4 = 0 ∨ z % 4 = 1 ∨ z % 4 = 2 ∨ z % 4 = 3 := by omega\n-    all_goals simp [pow_two, Int.mul_emod, h]\n-  have := sq x\n-  have := sq y\n-  omega\n+  obtain ⟨r, hr, h0, h4, hx⟩ := sq_emod_cases x 4\n+  obtain ⟨s, hs, h0', h4', hy⟩ := sq_emod_cases y 4\n+  interval_cases r <;> interval_cases s <;> omega\n \n theorem int_sq_ne_five_mul_sq_add_two (x y : ℤ) : x ^ 2 ≠ 5 * y ^ 2 + 2 := by\n-  intro h\n-  have h2 : x^2 % 5 = (x%5)*(x%5) % 5 := by rw [pow_two, Int.mul_emod]\n-  rcases (by omega : x%5=0 ∨ x%5=1 ∨ x%5=2 ∨ x%5=3 ∨ x%5=4) with h3|h3|h3|h3|h3 <;> rw [h3] at h2 <;> omega\n+  obtain ⟨r, _, _, _, _⟩ := sq_emod_cases x 5\n+  interval_cases r <;> omega\n \n theorem int_sq_mod_nine (n : ℤ) : n ^ 2 % 9 = 0 ∨ n ^ 2 % 9 = 1 ∨ n ^ 2 % 9 = 4 ∨ n ^ 2 % 9 = 7 := by\n-  rw [pow_two, Int.mul_emod]\n-  have : 0 ≤ n % 9 := by omega\n-  have : n % 9 < 9 := by omega\n-  interval_cases n % 9 <;> omega\n+  obtain ⟨r, _, _, _, _⟩ := sq_emod_cases n 9\n+  interval_cases r <;> omega\n \n theorem four_dvd_sum_three_squares_imp (x y z : ℤ) (h : 4 ∣ x ^ 2 + y ^ 2 + z ^ 2) : 2 ∣ x ∧ 2 ∣ y ∧ 2 ∣ z := by\n-  have key : ∀ a : ℤ, 2 ∣ a ∧ a^2 % 4 = 0 ∨ a^2 % 4 = 1 := by\n-    intro a\n-    rcases Int.even_or_odd' a with ⟨k, rfl | rfl⟩ <;> ring_nf <;> omega\n-  have := key x\n-  have := key y\n-  have := key z\n-  omega\n+  obtain ⟨a, _, _, _, _⟩ := sq_emod_cases x 4\n+  obtain ⟨b, _, _, _, _⟩ := sq_emod_cases y 4\n+  obtain ⟨c, _, _, _, _⟩ := sq_emod_cases z 4\n+  interval_cases a <;> interval_cases b <;> interval_cases c <;> omega\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma packages the fact that a square mod m equals (n%m)² mod m with bounds on the remainder; each target still needs case analysis and omega reasoning after invoking it.</interpretation>",
+  "prompt_tokens": 2481,
+  "completion_tokens": 147,
+  "cost_usd": 0.017688,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.049633502960205
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "b9486612be01cfe80a3440d0",
+ "timestamp": "2026-12-17T02:27:40+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.geometric_sum_real_closed_form, FiniteSums.tsum_succ_mul_geometric_half, FiniteSums.tsum_geometric_even_powers_half, FiniteSums.tsum_geometric_shift_general\n\n```diff\n--- before\n+++ after\n@@ -3,18 +3,33 @@\n namespace FiniteSums\n \n-theorem geometric_sum_real_closed_form (x : ℝ) (hx : x ≠ 1) (n : ℕ) : ∑ i ∈ Finset.range n, x ^ i = (x ^ n - 1) / (x - 1) := geom_sum_eq hx n\n+theorem hasSum_geom_affine (r : ℝ) (hr : |r| < 1) (k m : ℕ) (hk : 0 < k) :\n+    HasSum (fun n : ℕ => r ^ (k * n + m)) (r ^ m / (1 - r ^ k)) := by\n+  have := (hasSum_geometric_of_abs_lt_one\n+    (by rw [abs_pow]; exact pow_lt_one₀ (abs_nonneg r) hr hk.ne')).mul_left (r ^ m)\n+  convert this using 1\n+  · ext n; rw [pow_add, pow_mul, mul_comm]\n+  · exact div_eq_mul_inv _ _\n+\n+theorem geom_sum_affine (r : ℝ) (k m n : ℕ) (h : r ^ k ≠ 1) :\n+    ∑ i ∈ Finset.range n, r ^ (k * i + m) = r ^ m * ((r ^ k) ^ n - 1) / (r ^ k - 1) := by\n+  simp_rw [pow_add, pow_mul, ← Finset.sum_mul, geom_sum_eq h]\n+  ring\n+\n+theorem geometric_sum_real_closed_form (x : ℝ) (hx : x ≠ 1) (n : ℕ) : ∑ i ∈ Finset.range n, x ^ i = (x ^ n - 1) / (x - 1) := by\n+  have := geom_sum_affine x 1 0 n (by rwa [pow_one])\n+  simp only [one_mul, add_zero, pow_one, pow_zero] at this\n+  exact this\n \n theorem tsum_succ_mul_geometric_half : ∑' n : ℕ, ((n : ℝ) + 1) * (1 / 2 : ℝ) ^ n = 4 := by\n-  have h3 := (hasSum_coe_mul_geometric_of_norm_lt_one (by norm_num : ‖(1/2:ℝ)‖ < 1)).add (hasSum_geometric_of_lt_one (r := (1/2:ℝ)) (by norm_num) (by norm_num))\n+  have h3 := (hasSum_coe_mul_geometric_of_norm_lt_one (by norm_num : ‖(1/2:ℝ)‖ < 1)).add (hasSum_geom_affine (1/2) (by rw [abs_of_pos] <;> norm_num) 1 0 one_pos)\n   convert h3.tsum_eq using 1\n-  · congr 1; ext n; ring\n+  · congr 1; ext n; simp only [one_mul, add_zero]; ring\n   · norm_num\n \n theorem tsum_geometric_even_powers_half : ∑' n : ℕ, (1 / 2 : ℝ) ^ (2 * n) = 4 / 3 := by\n-  simp_rw [pow_mul]\n-  rw [tsum_geometric_of_lt_one] <;> norm_num\n+  convert (hasSum_geom_affine (1/2) (by rw [abs_of_pos] <;> norm_num) 2 0 two_pos).tsum_eq using 1 <;> norm_num\n \n theorem tsum_geometric_shift_general (r : ℝ) (hr : |r| < 1) : ∑' n : ℕ, r ^ (n + 1) = r / (1 - r) := by\n-  simp_rw [pow_succ', tsum_mul_left, tsum_geometric_of_abs_lt_one hr, div_eq_mul_inv]\n+  convert (hasSum_geom_affine r hr 1 1 one_pos).tsum_eq using 1 <;> simp\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemmas generalize geometric series and finite geometric sums from exponent `n` to the affine exponent `k*n + m`, with the ratio `r` as a parameter. Each target is the special case with the constants fixed (k=1 or 2, m=0 or 1, r=x or 1/2), and the targets' proofs now go through these general versions.</interpretation>",
+  "prompt_tokens": 2459,
+  "completion_tokens": 1040,
+  "cost_usd": 0.00084249,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 4.6207334995269775
+ }
+}

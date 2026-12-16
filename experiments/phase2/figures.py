@@ -325,7 +325,7 @@ def fig_categories(c):
     c = c.copy()
     c["majority"] = c.majority.fillna("")
     cats = [k for k in CAT if (c.majority == k).any()]
-    fig, axes = plt.subplots(1, 3, figsize=(11, 3.3), sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(12.5, 3.4), sharey=True)
     n_all = c.groupby("majority").size()
     n_pos = c[c.net_c > 0].groupby("majority").size()
     y = np.arange(len(cats))
@@ -333,19 +333,21 @@ def fig_categories(c):
     axes[0].barh(y, [n_pos.get(k, 0) for k in cats], height=0.6, color="#257de0", label="net > 0 (rule c)")
     for i, k in enumerate(cats):
         axes[0].text(n_all.get(k, 0), i, f" {n_all.get(k, 0)} / {n_pos.get(k, 0)}", va="center", fontsize=7.5)
-    axes[0].set_xlabel("verified candidates (majority label of 3 LLM classifiers)")
+    axes[0].set_xlabel("verified candidates\n(majority label of 3 LLM classifiers)")
     axes[0].legend(fontsize=7, loc="lower right")
     for i, k in enumerate(cats):
         x = c[c.majority == k]
         axes[1].scatter(x.net_c.clip(-150, 300), i + RNG.uniform(-0.2, 0.2, len(x)), s=5, color="#257de0", alpha=0.35, lw=0)
         axes[1].plot([x.net_c.median()] * 2, [i - 0.3, i + 0.3], color=INK, lw=2)
         if "inst_fraction" in x:
-            f = x.inst_fraction.dropna()
-            axes[2].barh(i, 100 * (f >= 0.5).mean() if len(f) else 0, height=0.6, color="#00b894")
-            axes[2].text(100 * (f >= 0.5).mean() if len(f) else 0, i, f" {int((f >= 0.5).sum())}/{len(f)}", va="center", fontsize=7.5)
-    axes[1].set_xlabel("net tokens removed per candidate (rule c; clipped to −150…300)")
+            f = x[x.judged == True].inst_fraction.dropna()      # noqa: E712
+            v = 100 * (f > 0.5).mean() if len(f) else 0
+            axes[2].barh(i, v, height=0.6, color="#00b894")
+            axes[2].text(v, i, f" {int((f > 0.5).sum())}/{len(f)}", va="center", fontsize=7.5)
+    axes[1].set_xlabel("net tokens removed per candidate\n(rule c; clipped to −150…300; bar = median)")
     zero(axes[1], False)
-    axes[2].set_xlabel("candidates whose targets are instances of G\n(Lean test, ≥ half of the targets) (%)")
+    axes[2].set_xlabel("targets are instances of G: Lean test passes for\nmore than half of the targets (% of judged candidates)")
+    axes[2].set_xlim(0, 100)
     axes[0].set_yticks(y, [CAT[k] for k in cats])
     axes[0].invert_yaxis()
     for ax in axes:
@@ -358,16 +360,11 @@ def load_candidates(runs):
     c = c[~c.library.str.startswith(("dev", "ctrl"))].copy()
     c["saving_c"] = c.net_c + c.intro_cost
     c["task"] = c["rank"].map(lambda r: f"task{r:03d}")
-    for name in ("labels.csv", "judge.csv"):
-        p = RES / name
-        if p.exists():
-            x = pd.read_csv(p)
-            keep = [k for k in ("library", "run", "task", "majority", "n_agree", "inst_fraction", "mathlib_exact",
-                                "mathlib_auto") if k in x]
-            c = c.merge(x[keep], on=["library", "run", "task"], how="left")
-    p = RES / "nontrivial.csv"
+    p = RES / "nontrivial.csv"              # written by classes.py: labels and Lean judgments combined
     if p.exists():
-        c = c.merge(pd.read_csv(p)[["library", "run", "task", "nontrivial"]], on=["library", "run", "task"], how="left")
+        x = pd.read_csv(p)
+        c = c.merge(x[["library", "run", "task", "majority", "n_agree", "inst_fraction", "judged", "nontrivial"]],
+                    on=["library", "run", "task"], how="left")
     return c
 
 

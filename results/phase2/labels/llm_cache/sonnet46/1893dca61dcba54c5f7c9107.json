@@ -1,0 +1,36 @@
+{
+ "key": "1893dca61dcba54c5f7c9107",
+ "timestamp": "2026-12-17T02:23:40+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.prime_sq_mod_twelve, NumberTheory.twentyfour_dvd_prime_sq_sub_one, NumberTheory.prime_sq_mod_eight_of_ne_two, NumberTheory.prime_sq_add_two_prime_eq_three, NumberTheory.prime_sq_add_eight_eq_three\n\n```diff\n--- before\n+++ after\n@@ -3,38 +3,40 @@\n namespace NumberTheory\n \n+theorem sq_mod_24_of_dvd_trivial (p : ℕ) (hd : ∀ q, q ∣ p → q = 1 ∨ q = p) (h : 3 < p) :\n+    p ^ 2 % 24 = 1 := by\n+  have := hd 2\n+  have := hd 3\n+  have h : p % 24 < 24 := Nat.mod_lt _ (by norm_num)\n+  rw [Nat.pow_mod]\n+  interval_cases hr : p % 24 <;> first | omega | norm_num\n+\n theorem prime_sq_mod_twelve (p : ℕ) (hp : p.Prime) (h : 3 < p) : p ^ 2 % 12 = 1 := by\n-  have := hp.eq_one_or_self_of_dvd 2\n-  have := hp.eq_one_or_self_of_dvd 3\n-  have : p % 12 = 1 ∨ p % 12 = 5 ∨ p % 12 = 7 ∨ p % 12 = 11 := by omega\n-  rcases this with h | h | h | h <;> simp [Nat.pow_mod, h]\n+  have := sq_mod_24_of_dvd_trivial p hp.eq_one_or_self_of_dvd h\n+  omega\n \n theorem twentyfour_dvd_prime_sq_sub_one (p : ℕ) (hp : p.Prime) (h : 3 < p) : 24 ∣ p ^ 2 - 1 := by\n-  have h2 : ¬ 2 ∣ p := fun hd => by have := hp.eq_one_or_self_of_dvd 2 hd; omega\n-  have h3 : ¬ 3 ∣ p := fun hd => by have := hp.eq_one_or_self_of_dvd 3 hd; omega\n-  have h : p % 24 < 24 := Nat.mod_lt _ (by norm_num)\n-  have key : p ^ 2 % 24 = 1 := by\n-    rw [Nat.pow_mod]\n-    interval_cases hr : p % 24 <;> first | omega | norm_num\n+  have := sq_mod_24_of_dvd_trivial p hp.eq_one_or_self_of_dvd h\n   omega\n \n theorem prime_sq_mod_eight_of_ne_two (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : p ^ 2 % 8 = 1 := by\n-  have := Nat.odd_iff.mp (hp.odd_of_ne_two h)\n-  have h8 : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by omega\n-  rcases h8 with h8 | h8 | h8 | h8 <;> simp [Nat.pow_mod, h8]\n+  have := hp.two_le\n+  by_cases h3 : p = 3\n+  · subst h3; rfl\n+  · have := sq_mod_24_of_dvd_trivial p (fun q => (Nat.dvd_prime hp).mp) (by omega)\n+    omega\n \n theorem prime_sq_add_two_prime_eq_three (p : ℕ) (hp : p.Prime) (h : (p ^ 2 + 2).Prime) : p = 3 := by\n   by_contra hne\n-  have h3 : ¬ 3 ∣ p := fun hd => hne ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp hd).symm\n-  have hm : p % 3 = 1 ∨ p % 3 = 2 := by omega\n-  have h4 := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h).mp (by\n-    apply Nat.dvd_of_mod_eq_zero\n-    rcases hm with hmod | hmod <;> simp [Nat.add_mod, Nat.pow_mod, hmod])\n+  rcases eq_or_ne p 2 with rfl | h2\n+  · norm_num at h\n+  have := sq_mod_24_of_dvd_trivial p (fun q => (Nat.dvd_prime hp).mp) (by have := hp.two_le; omega)\n+  have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h).mp (by omega)\n   nlinarith [hp.two_le]\n \n theorem prime_sq_add_eight_eq_three (p : ℕ) (hp : p.Prime) (h : (p ^ 2 + 8).Prime) : p = 3 := by\n   by_contra hne\n-  have h3 : ¬ 3 ∣ p := fun hd => hne ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp hd).symm\n-  have : p ^ 2 % 3 = 1 := by\n-    rcases (by omega : p % 3 = 1 ∨ p % 3 = 2) with h0 | h0 <;> simp [Nat.pow_mod, h0]\n+  rcases eq_or_ne p 2 with rfl | h2\n+  · norm_num at h\n+  have := sq_mod_24_of_dvd_trivial p (fun q => (Nat.dvd_prime hp).mp) (by have := hp.two_le; omega)\n   have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h).mp (by omega)\n   omega\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma `sq_mod_24_of_dvd_trivial` extracts the key shared computation—that for a number with no non-trivial divisors 2 or 3, its square is 1 mod 24—which is used as a common proof fragment across all five targets, each of which still needs additional reasoning after invoking it.</interpretation>",
+  "prompt_tokens": 2399,
+  "completion_tokens": 144,
+  "cost_usd": 0.0102927,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.8698861598968506
+ }
+}

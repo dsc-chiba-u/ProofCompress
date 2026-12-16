@@ -1,0 +1,36 @@
+{
+ "key": "4cd20c163a8f7fb52573a48d",
+ "timestamp": "2026-12-17T02:18:48+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.mul_le_max_sq, Inequalities.min_le_sqrt_mul_le_max, Inequalities.pow_three_le_sq_le_self\n\n```diff\n--- before\n+++ after\n@@ -3,14 +3,17 @@\n namespace Inequalities\n \n-theorem mul_le_max_sq (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a * b ≤ (max a b) ^ 2 := (mul_le_mul (le_max_left a b) (le_max_right a b) hb (ha.trans (le_max_left a b))).trans_eq (sq _).symm\n+theorem mul_le_mul_of_nonneg_bounds {x y a b : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) (h1 : x ≤ a) (h2 : y ≤ b) : x * y ≤ a * b :=\n+  mul_le_mul h1 h2 hy (hx.trans h1)\n+\n+theorem mul_le_max_sq (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a * b ≤ (max a b) ^ 2 := (mul_le_mul_of_nonneg_bounds ha hb (le_max_left a b) (le_max_right a b)).trans_eq (sq _).symm\n \n theorem pow_three_le_sq_le_self (x : ℝ) (h0 : 0 ≤ x) (h1 : x ≤ 1) : x ^ 3 ≤ x ^ 2 ∧ x ^ 2 ≤ x := by\n-  constructor <;> nlinarith [mul_nonneg (mul_nonneg h0 h0) (sub_nonneg.2 h1)]\n+  constructor <;> nlinarith [mul_le_mul_of_nonneg_bounds (sq_nonneg x) h0 le_rfl h1]\n \n theorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n   constructor\n-  · have := Real.sqrt_le_sqrt (mul_le_mul (min_le_left a b) (min_le_right a b) (le_min ha hb) ha)\n+  · have := Real.sqrt_le_sqrt (mul_le_mul_of_nonneg_bounds (le_min ha hb) (le_min ha hb) (min_le_left a b) (min_le_right a b))\n     rwa [Real.sqrt_mul_self (le_min ha hb)] at this\n-  · have := Real.sqrt_le_sqrt (mul_le_mul (le_max_left a b) (le_max_right a b) hb (ha.trans (le_max_left a b)))\n+  · have := Real.sqrt_le_sqrt (mul_le_mul_of_nonneg_bounds ha hb (le_max_left a b) (le_max_right a b))\n     rwa [Real.sqrt_mul_self (ha.trans (le_max_left a b))] at this\n \n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>B</primary>\n<secondary>D</secondary>\n<mathlib>exact</mathlib>\n<mathlib_name>mul_le_mul</mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma `mul_le_mul_of_nonneg_bounds` is a thin wrapper around Mathlib's `mul_le_mul`: from 0 ≤ x, 0 ≤ y, x ≤ a and y ≤ b it concludes x * y ≤ a * b. The three targets, which bound products by squares or by square roots of products, all reuse this one monotonicity step, so it works as a shared helper.</interpretation>",
+  "prompt_tokens": 2065,
+  "completion_tokens": 1217,
+  "cost_usd": 0.0008965,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 5.475781202316284
+ }
+}

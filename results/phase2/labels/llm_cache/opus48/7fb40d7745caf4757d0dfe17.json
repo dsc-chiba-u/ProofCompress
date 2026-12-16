@@ -1,0 +1,36 @@
+{
+ "key": "7fb40d7745caf4757d0dfe17",
+ "timestamp": "2026-12-17T02:26:11+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_mul_factorial_add_one, FiniteSums.geometric_progression_sum_formula, FiniteSums.recurrence_add_three_pow, FiniteSums.geometric_sum_le_inv\n\n```diff\n--- before\n+++ after\n@@ -3,19 +3,27 @@\n namespace FiniteSums\n \n+theorem tel {M : Type*} [AddCommMonoid M] (f g : ℕ → M) (h : ∀ i, f i + g i = f (i+1)) : ∀ n, f 0 + ∑ i ∈ Finset.range n, g i = f n\n+  | 0 => by simp\n+  | n+1 => by rw [Finset.sum_range_succ, ← add_assoc, tel f g h n, h]\n+\n theorem sum_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, i * Nat.factorial i + 1 = Nat.factorial n := by\n-  induction n <;> simp_all [Finset.sum_range_succ, Nat.factorial_succ] <;> nlinarith\n+  linarith [tel Nat.factorial (fun i => i * Nat.factorial i) (fun i => by simp only [Nat.factorial_succ]; ring) n, Nat.factorial_zero]\n \n theorem geometric_progression_sum_formula (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n   have hc : ∀ i, a i = a 0 * r ^ i := fun i => by\n     induction i <;> simp_all [pow_succ', mul_left_comm]\n-  induction n with\n-  | zero => simp\n-  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, hc n]; ring\n+  rw [Finset.mul_sum]\n+  linear_combination tel a (fun i => (r - 1) * a i) (fun i => by simp only [h]; ring) n + hc n\n \n-theorem recurrence_add_three_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 3 ^ n) : ∀ n, 2 * a n = 3 ^ n - 1 := fun n => by induction n <;> simp [*, pow_succ] <;> linarith\n+theorem recurrence_add_three_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 3 ^ n) : ∀ n, 2 * a n = 3 ^ n - 1 := fun n => by\n+  have := tel (fun i => 2 * a i - 3 ^ i) 0 (fun i => by simp only [h, pow_succ, Pi.zero_apply]; ring) n\n+  simp [h0] at this\n+  linarith\n \n theorem geometric_sum_le_inv (r : ℝ) (h0 : 0 ≤ r) (h1 : r < 1) (n : ℕ) : ∑ i ∈ Finset.range n, r ^ i ≤ 1 / (1 - r) := by\n-  rw [le_div_iff₀ (by linarith), geom_sum_mul_neg]\n-  linarith [pow_nonneg h0 n]\n+  have hr : 1 - r ≠ 0 := by linarith\n+  have := tel (fun i => -(r ^ i / (1 - r))) (fun i => r ^ i) (fun i => by field_simp; ring) n\n+  simp only [pow_zero] at this\n+  linarith [div_nonneg (pow_nonneg h0 n) (by linarith : (0:ℝ) ≤ 1 - r)]\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `tel` is a telescoping sum lemma. Each target uses it but then needs further reasoning (linarith, linear_combination, etc.). The targets are not special cases of `tel` by parameter choice.\n\n<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Finset.sum_range_succ_comm</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `tel` is a general telescoping-sum identity used as a helper; each target applies it and then does additional algebraic manipulation to reach its own conclusion.</interpretation>",
+  "prompt_tokens": 2310,
+  "completion_tokens": 229,
+  "cost_usd": 0.0190025,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.908363103866577
+ }
+}

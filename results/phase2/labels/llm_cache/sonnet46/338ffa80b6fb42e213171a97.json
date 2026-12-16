@@ -1,0 +1,36 @@
+{
+ "key": "338ffa80b6fb42e213171a97",
+ "timestamp": "2026-12-17T02:22:58+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.sum_divisors_prime, NumberTheory.sum_divisors_prime_pow, NumberTheory.sum_divisors_twenty_eight, NumberTheory.sum_totient_divisors\n\n```diff\n--- before\n+++ after\n@@ -3,11 +3,26 @@\n namespace NumberTheory\n \n-theorem sum_divisors_prime (p : ℕ) (hp : p.Prime) : ∑ d ∈ Nat.divisors p, d = p + 1 := hp.sum_divisors\n+theorem sum_divisors_prime_pow_gen {p : ℕ} (k : ℕ) (hp : p.Prime) (f : ℕ → ℕ) :\n+    ∑ d ∈ (p ^ k).divisors, f d = ∑ i ∈ Finset.range (k + 1), f (p ^ i) :=\n+  Nat.sum_divisors_prime_pow hp\n \n-theorem sum_divisors_prime_pow (p k : ℕ) (hp : p.Prime) : ∑ d ∈ Nat.divisors (p ^ k), d = ∑ i ∈ Finset.range (k + 1), p ^ i := Nat.sum_divisors_prime_pow hp\n+theorem sum_divisors_reflect_gen (n : ℕ) (f : ℕ → ℕ) :\n+    ∑ d ∈ n.divisors, f (n / d) = ∑ d ∈ n.divisors, f d :=\n+  Nat.sum_div_divisors n f\n \n-theorem sum_divisors_twenty_eight : ∑ d ∈ Nat.divisors 28, d = 56 := rfl\n+theorem sum_divisors_prime (p : ℕ) (hp : p.Prime) : ∑ d ∈ Nat.divisors p, d = p + 1 := by\n+  have h := sum_divisors_prime_pow_gen 1 hp id\n+  simp [Finset.sum_range_succ] at h\n+  omega\n \n-theorem sum_totient_divisors (n : ℕ) : ∑ d ∈ n.divisors, Nat.totient d = n := Nat.sum_totient n\n+theorem sum_divisors_prime_pow (p k : ℕ) (hp : p.Prime) : ∑ d ∈ Nat.divisors (p ^ k), d = ∑ i ∈ Finset.range (k + 1), p ^ i := sum_divisors_prime_pow_gen k hp fun d => d\n+\n+theorem sum_divisors_twenty_eight : ∑ d ∈ Nat.divisors 28, d = 56 := by\n+  rw [← sum_divisors_reflect_gen]\n+  rfl\n+\n+theorem sum_totient_divisors (n : ℕ) : ∑ d ∈ n.divisors, Nat.totient d = n := by\n+  rw [← sum_divisors_reflect_gen]\n+  exact (sum_divisors_reflect_gen n _).trans (Nat.sum_totient n)\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Looking at the diff:\n\n- `sum_divisors_prime_pow_gen` generalizes `sum_divisors_prime_pow` by abstracting the summand function `id`/`fun d => d` into a parameter `f`.\n- `sum_divisors_reflect_gen` is a new helper used in the proofs of `sum_divisors_twenty_eight` and `sum_totient_divisors`.\n\nThe targets `sum_divisors_prime` and `sum_divisors_prime_pow` are special cases of `sum_divisors_prime_pow_gen` (with `k=1, f=id` and `k=k, f=id` respectively).\n\nHowever, `sum_divisors_twenty_eight` and `sum_totient_divisors` are NOT special cases of `sum_divisors_prime_pow_gen` — they use `sum_divisors_reflect_gen` instead. So the new theorems serve as helpers but not all targets are instances of a single new theorem.\n\nSince only some targets are instances of `sum_divisors_prime_pow_gen`, and `sum_divisors_reflect_gen` is a separate helper lemma used in the proofs, this is best characterized as a shared proof fragment / helper lemma situation for the targets that aren't direct instances. But for `sum_divisors_prime` and `sum_divisors_prime_pow`, they ARE special cases of `sum_divisors_prime_pow_gen`.\n\nSince the question asks about the primary classification: `sum_divisors_prime_pow_gen` generalizes the concrete summand to an abstract `f`, which is a statement-level generalization (E). The targets `sum_divisors_prime` and `sum_divisors_prime_pow` are indeed special cases of it.\n\n<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The concrete summand (identity function) in divisor sums over prime powers is abstracted to a general function `f`, making `sum_divisors_prime` and `sum_divisors_prime_pow` special cases; a separate reflection lemma `sum_divisors_reflect_gen` serves as a helper for the remaining targets.</interpretation>",
+  "prompt_tokens": 1550,
+  "completion_tokens": 547,
+  "cost_usd": 0.0141405,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 4.917184114456177
+ }
+}

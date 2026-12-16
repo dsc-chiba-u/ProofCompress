@@ -1,0 +1,36 @@
+{
+ "key": "01dfb8ed6feb7bae504121c8",
+ "timestamp": "2026-12-17T02:22:57+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.sq_mul_add_mul_sq_le_cube_add_cube, Inequalities.sum_mul_sum_sq_le_three_mul_sum_cubes, Inequalities.nat_sq_mul_add_mul_sq_le_cube_add_cube\n\n```diff\n--- before\n+++ after\n@@ -3,12 +3,17 @@\n namespace Inequalities\n \n-theorem sq_mul_add_mul_sq_le_cube_add_cube (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a ^ 2 * b + a * b ^ 2 ≤ a ^ 3 + b ^ 3 := by\n-  nlinarith [sq_nonneg (a - b)]\n+theorem sq_mul_add_mul_sq_le_cube_add_cube_of_add_nonneg (a b : ℝ) (h : 0 ≤ a + b) :\n+    a ^ 2 * b + a * b ^ 2 ≤ a ^ 3 + b ^ 3 := by\n+  nlinarith [mul_nonneg (sq_nonneg (a - b)) h]\n+\n+theorem sq_mul_add_mul_sq_le_cube_add_cube (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a ^ 2 * b + a * b ^ 2 ≤ a ^ 3 + b ^ 3 := sq_mul_add_mul_sq_le_cube_add_cube_of_add_nonneg a b (by linarith)\n \n theorem sum_mul_sum_sq_le_three_mul_sum_cubes (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) : (a + b + c) * (a ^ 2 + b ^ 2 + c ^ 2) ≤ 3 * (a ^ 3 + b ^ 3 + c ^ 3) := by\n-  nlinarith [sq_nonneg (a-b), sq_nonneg (b-c), sq_nonneg (a-c), ha, hb, hc]\n+  nlinarith [sq_mul_add_mul_sq_le_cube_add_cube_of_add_nonneg a b (by linarith),\n+    sq_mul_add_mul_sq_le_cube_add_cube_of_add_nonneg b c (by linarith),\n+    sq_mul_add_mul_sq_le_cube_add_cube_of_add_nonneg a c (by linarith)]\n \n theorem nat_sq_mul_add_mul_sq_le_cube_add_cube (a b : ℕ) : a ^ 2 * b + a * b ^ 2 ≤ a ^ 3 + b ^ 3 := by\n-  nlinarith [mul_nonneg (by positivity : (0:ℤ) ≤ a + b) (sq_nonneg ((a:ℤ) - b))]\n+  exact_mod_cast sq_mul_add_mul_sq_le_cube_add_cube_of_add_nonneg a b (by positivity)\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem weakens the hypotheses `0 ≤ a, 0 ≤ b` to `0 ≤ a + b`. Let me check the targets.\n\nTarget 1 `sq_mul_add_mul_sq_le_cube_add_cube`: same statement but with `0 ≤ a`, `0 ≤ b`. New theorem has `0 ≤ a + b`. Constants/conclusion unchanged, hypotheses weakened. That's G.\n\nTarget 2: a sum over three variables — not an instance, needs further reasoning (uses the new lemma three times). D.\n\nTarget 3: ℕ version, proved via cast. Not directly an instance over same structure.\n\nSo primary is D (helper lemma for target 2, which still needs more reasoning), with G as secondary for target 1.\n\n<primary>D</primary>\n<secondary>G</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma proves the two-variable cubic inequality under the weaker hypothesis that a+b ≥ 0; it serves directly as the real target (a hypothesis-weakening) and the ℕ target, but the three-variable target still requires combining three instances of it.</interpretation>",
+  "prompt_tokens": 2044,
+  "completion_tokens": 435,
+  "cost_usd": 0.0232045,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 5.1433422565460205
+ }
+}

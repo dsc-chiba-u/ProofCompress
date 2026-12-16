@@ -1,0 +1,36 @@
+{
+ "key": "168170971fb7aca313b8684c",
+ "timestamp": "2026-12-17T02:24:50+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.not_seven_dvd_sq_add_one, NumberTheory.no_sq_modeq_neg_one_mod_three, NumberTheory.exists_sq_modeq_neg_one_of_mod_four_eq_one, NumberTheory.not_eleven_dvd_sq_add_one\n\n```diff\n--- before\n+++ after\n@@ -3,29 +3,26 @@\n namespace NumberTheory\n \n+theorem sq_neg_one_zmod_prime_iff (p : ℕ) (hp : p.Prime) :\n+    (∃ x : ZMod p, x ^ 2 = -1) ↔ p % 4 ≠ 3 := by\n+  haveI := Fact.mk hp\n+  rw [← ZMod.exists_sq_eq_neg_one_iff]\n+  exact ⟨fun ⟨x, h⟩ => ⟨x, by rw [← h, sq]⟩, fun ⟨x, h⟩ => ⟨x, by rw [h, sq]⟩⟩\n+\n theorem not_seven_dvd_sq_add_one (n : ℤ) : ¬ (7 : ℤ) ∣ n ^ 2 + 1 := by\n-  intro hd\n-  have h1 : (n ^ 2 + 1) % 7 = ((n % 7) * (n % 7) % 7 + 1 % 7) % 7 := by\n-    rw [pow_two, Int.add_emod, Int.mul_emod]\n-  have h : n % 7 = 0 ∨ n % 7 = 1 ∨ n % 7 = 2 ∨ n % 7 = 3 ∨ n % 7 = 4 ∨ n % 7 = 5 ∨ n % 7 = 6 := by omega\n-  rcases h with h | h | h | h | h | h | h <;> rw [h] at h1 <;> omega\n+  intro h\n+  exact (sq_neg_one_zmod_prime_iff 7 (by norm_num)).mp ⟨n, by simpa [add_eq_zero_iff_eq_neg] using (ZMod.intCast_zmod_eq_zero_iff_dvd _ 7).mpr h⟩ rfl\n \n theorem no_sq_modeq_neg_one_mod_three : ¬ ∃ x : ℤ, x ^ 2 ≡ -1 [ZMOD 3] := by\n   rintro ⟨x, hx⟩\n-  unfold Int.ModEq at hx\n-  obtain h | h | h : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n-  all_goals rw [pow_two, Int.mul_emod, h] at hx <;> norm_num at hx\n+  exact (sq_neg_one_zmod_prime_iff 3 Nat.prime_three).mp ⟨x, by simpa using (ZMod.intCast_eq_intCast_iff _ _ 3).mpr hx⟩ rfl\n \n theorem exists_sq_modeq_neg_one_of_mod_four_eq_one (p : ℕ) (hp : p.Prime) (h : p % 4 = 1) : ∃ x : ℤ, x ^ 2 ≡ -1 [ZMOD p] := by\n-  haveI := Fact.mk hp\n   haveI : NeZero p := ⟨hp.ne_zero⟩\n-  obtain ⟨y, hy⟩ := (ZMod.exists_sq_eq_neg_one_iff (p := p)).mpr (by omega)\n-  exact ⟨y.val, by rw [← ZMod.intCast_eq_intCast_iff]; simp [sq, hy]⟩\n+  obtain ⟨y, hy⟩ := (sq_neg_one_zmod_prime_iff p hp).mpr (by omega)\n+  exact ⟨y.val, by rw [← ZMod.intCast_eq_intCast_iff]; simp [hy]⟩\n \n theorem not_eleven_dvd_sq_add_one (n : ℤ) : ¬ (11 : ℤ) ∣ n ^ 2 + 1 := by\n   intro h\n-  have h2 : (n^2+1) % 11 = ((n%11)^2 + 1) % 11 := by simp [pow_two, Int.add_emod, Int.mul_emod]\n-  have := Int.emod_nonneg n (by norm_num : (11:ℤ) ≠ 0)\n-  have := Int.emod_lt_of_pos n (by norm_num : (0:ℤ) < 11)\n-  interval_cases n % 11 <;> omega\n+  exact (sq_neg_one_zmod_prime_iff 11 (by norm_num)).mp ⟨n, by simpa [add_eq_zero_iff_eq_neg] using (ZMod.intCast_zmod_eq_zero_iff_dvd _ 11).mpr h⟩ rfl\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>ZMod.exists_sq_eq_neg_one_iff</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma states a general criterion for -1 being a square mod a prime p (p%4≠3), abstracting the concrete primes; each target still requires its own further reasoning (casting ℤ facts into ZMod and discharging modular arithmetic) rather than being direct instantiations.</interpretation>",
+  "prompt_tokens": 2676,
+  "completion_tokens": 201,
+  "cost_usd": 0.0202455,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.62615704536438
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "ec6f17854e697c24feb85677",
+ "timestamp": "2026-12-17T02:25:07+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.five_dvd_fifth_pow_sub_self, NumberTheory.pythagorean_three_dvd_product, NumberTheory.int_fourth_pow_mod_three, NumberTheory.int_fourth_pow_mod_eight\n\n```diff\n--- before\n+++ after\n@@ -3,25 +3,27 @@\n namespace NumberTheory\n \n+theorem emod_cases (m : ℤ) (hm : 0 < m) {P : Prop} (n : ℤ)\n+    (h : ∀ r, 0 ≤ r → r < m → n % m = r → P) : P :=\n+  h _ (Int.emod_nonneg _ hm.ne') (Int.emod_lt_of_pos _ hm) rfl\n+\n theorem five_dvd_fifth_pow_sub_self (n : ℤ) : (5 : ℤ) ∣ n ^ 5 - n := by\n   rw [Int.dvd_iff_emod_eq_zero]\n-  rcases (by omega : n % 5 = 0 ∨ n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4) with h | h | h | h | h <;>\n-    simp [h, pow_succ, Int.sub_emod, Int.mul_emod]\n+  refine emod_cases 5 (by norm_num) n fun r h0 h1 h => ?_\n+  interval_cases r <;> simp [h, pow_succ, Int.sub_emod, Int.mul_emod]\n \n theorem pythagorean_three_dvd_product (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : (3 : ℤ) ∣ a * b := by\n   apply Int.dvd_of_emod_eq_zero\n   have h1 : (a^2 + b^2) % 3 = c^2 % 3 := by rw [h]\n-  have ha : a % 3 = 0 ∨ a % 3 = 1 ∨ a % 3 = 2 := by omega\n-  have hb : b % 3 = 0 ∨ b % 3 = 1 ∨ b % 3 = 2 := by omega\n-  have hc : c % 3 = 0 ∨ c % 3 = 1 ∨ c % 3 = 2 := by omega\n-  rcases ha with ha | ha | ha <;> rcases hb with hb | hb | hb <;> rcases hc with hc | hc | hc <;>\n+  refine emod_cases 3 (by norm_num) a fun r r0 r1 ha => emod_cases 3 (by norm_num) b fun s s0 s1 hb => emod_cases 3 (by norm_num) c fun t t0 t1 hc => ?_\n+  interval_cases r <;> interval_cases s <;> interval_cases t <;>\n     simp [pow_two, Int.add_emod, Int.mul_emod, ha, hb, hc] at h1 ⊢\n \n theorem int_fourth_pow_mod_three (n : ℤ) : n ^ 4 % 3 = 0 ∨ n ^ 4 % 3 = 1 := by\n-  have h3 : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2 := by omega\n-  rcases h3 with h | h | h <;> simp [pow_succ, Int.mul_emod, h]\n+  refine emod_cases 3 (by norm_num) n fun r h0 h1 h => ?_\n+  interval_cases r <;> simp [pow_succ, Int.mul_emod, h]\n \n theorem int_fourth_pow_mod_eight (n : ℤ) : n ^ 4 % 8 = 0 ∨ n ^ 4 % 8 = 1 := by\n-  rcases (by omega : n % 8 = 0 ∨ n % 8 = 1 ∨ n % 8 = 2 ∨ n % 8 = 3 ∨ n % 8 = 4 ∨ n % 8 = 5 ∨ n % 8 = 6 ∨ n % 8 = 7) with h | h | h | h | h | h | h | h <;>\n-    simp [pow_succ, Int.mul_emod, h]\n+  refine emod_cases 8 (by norm_num) n fun r h0 h1 h => ?_\n+  interval_cases r <;> simp [pow_succ, Int.mul_emod, h]\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new helper `emod_cases` packages the residue case split: for a positive modulus m, to prove P for an integer n it suffices to prove P for each residue r in [0, m) with n % m = r. Each target then reuses this helper in place of an ad hoc `omega` disjunction and still needs its own `interval_cases` and `simp` computation, so the helper is a shared proof fragment rather than a special case of any target.</interpretation>",
+  "prompt_tokens": 2499,
+  "completion_tokens": 522,
+  "cost_usd": 0.0005619900000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 2.8169760704040527
+ }
+}

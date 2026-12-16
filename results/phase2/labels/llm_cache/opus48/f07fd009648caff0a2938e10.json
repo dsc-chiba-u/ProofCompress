@@ -1,0 +1,36 @@
+{
+ "key": "f07fd009648caff0a2938e10",
+ "timestamp": "2026-12-17T02:25:18+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.int_bezout_exists, NumberTheory.int_linear_diophantine_solvable_iff, NumberTheory.not_exists_six_mul_add_nine_mul_eq_one, NumberTheory.exists_twelve_eighteen_combination_eq_six\n\n```diff\n--- before\n+++ after\n@@ -3,18 +3,19 @@\n namespace NumberTheory\n \n-theorem int_bezout_exists (a b : ℤ) : ∃ x y : ℤ, (Int.gcd a b : ℤ) = a * x + b * y := ⟨_, _, Int.gcd_eq_gcd_ab a b⟩\n-\n-theorem int_linear_diophantine_solvable_iff (a b c : ℤ) : (∃ x y : ℤ, a * x + b * y = c) ↔ (Int.gcd a b : ℤ) ∣ c := by\n+theorem lin_comb_iff_dvd {R : Type*} [CommRing R] (a b c d u v : R) (ha : d ∣ a) (hb : d ∣ b)\n+    (hd : d = a * u + b * v) : (∃ x y : R, a * x + b * y = c) ↔ d ∣ c := by\n   constructor\n   · rintro ⟨x, y, rfl⟩\n-    exact dvd_add ((Int.gcd_dvd_left ..).mul_right x) ((Int.gcd_dvd_right ..).mul_right y)\n+    exact dvd_add (ha.mul_right x) (hb.mul_right y)\n   · rintro ⟨k, rfl⟩\n-    exact ⟨Int.gcdA a b * k, Int.gcdB a b * k, by rw [Int.gcd_eq_gcd_ab]; ring⟩\n+    exact ⟨u * k, v * k, by rw [hd]; ring⟩\n \n-theorem not_exists_six_mul_add_nine_mul_eq_one : ¬ ∃ x y : ℤ, 6 * x + 9 * y = 1 := by\n-  rintro ⟨x, y, h⟩\n-  omega\n+theorem int_bezout_exists (a b : ℤ) : ∃ x y : ℤ, (Int.gcd a b : ℤ) = a * x + b * y := let ⟨x, y, h⟩ := (lin_comb_iff_dvd a b _ _ _ _ (Int.gcd_dvd_left ..) (Int.gcd_dvd_right ..) (Int.gcd_eq_gcd_ab a b)).2 dvd_rfl; ⟨x, y, h.symm⟩\n \n-theorem exists_twelve_eighteen_combination_eq_six : ∃ x y : ℤ, 12 * x + 18 * y = 6 := ⟨-1, 1, rfl⟩\n+theorem int_linear_diophantine_solvable_iff (a b c : ℤ) : (∃ x y : ℤ, a * x + b * y = c) ↔ (Int.gcd a b : ℤ) ∣ c := lin_comb_iff_dvd a b c _ _ _ (Int.gcd_dvd_left ..) (Int.gcd_dvd_right ..) (Int.gcd_eq_gcd_ab a b)\n+\n+theorem not_exists_six_mul_add_nine_mul_eq_one : ¬ ∃ x y : ℤ, 6 * x + 9 * y = 1 := fun h => absurd ((lin_comb_iff_dvd (6 : ℤ) 9 1 3 2 (-1) (by norm_num) (by norm_num) (by norm_num)).1 h) (by norm_num)\n+\n+theorem exists_twelve_eighteen_combination_eq_six : ∃ x y : ℤ, 12 * x + 18 * y = 6 := (lin_comb_iff_dvd (12 : ℤ) 18 6 6 (-1) 1 (by norm_num) (by norm_num) (by norm_num)).2 dvd_rfl\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>G</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma generalizes the gcd-based linear combination criterion to any commutative ring with an arbitrary divisor d expressed as a linear combination, and the specific integer targets become instances by plugging in concrete values.</interpretation>",
+  "prompt_tokens": 2355,
+  "completion_tokens": 159,
+  "cost_usd": 0.017325,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 1.8359768390655518
+ }
+}

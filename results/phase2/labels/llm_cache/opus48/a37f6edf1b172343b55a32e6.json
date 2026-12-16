@@ -1,0 +1,36 @@
+{
+ "key": "a37f6edf1b172343b55a32e6",
+ "timestamp": "2026-12-17T02:28:33+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_mul_factorial_add_one, FiniteSums.geom_sum_four_nat, FiniteSums.sum_succ_mul_factorial_succ, FiniteSums.sum_arith_nat_two_mul\n\n```diff\n--- before\n+++ after\n@@ -3,27 +3,20 @@\n namespace FiniteSums\n \n+theorem telescope_gen (c : ℕ) (g f h : ℕ → ℕ) (H : ∀ i, c * g i + h (i+1) + f i = f (i+1) + h i) (n : ℕ) : c * ∑ i ∈ Finset.range n, g i + h n + f 0 = f n + h 0 := by\n+  induction n with\n+  | zero => simp [add_comm]\n+  | succ n ih => rw [Finset.sum_range_succ]; linarith [H n]\n+\n theorem sum_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, i * Nat.factorial i + 1 = Nat.factorial n := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, Nat.factorial_succ]\n-    linarith\n+  simpa using telescope_gen 1 (fun i => i * Nat.factorial i) Nat.factorial (fun _ => 0) (fun i => by simp only [Nat.factorial_succ]; ring) n\n \n theorem geom_sum_four_nat (n : ℕ) : 3 * ∑ i ∈ Finset.range n, 4 ^ i + 1 = 4 ^ n := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, pow_succ]\n-    linarith\n+  simpa using telescope_gen 3 (fun i => 4 ^ i) (fun i => 4 ^ i) (fun _ => 0) (fun i => by ring) n\n \n theorem sum_succ_mul_factorial_succ (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * Nat.factorial (i + 1) + 1 = Nat.factorial (n + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, Nat.factorial_succ (n+1)]\n-    nlinarith\n+  simpa using telescope_gen 1 (fun i => (i + 1) * Nat.factorial (i + 1)) (fun i => Nat.factorial (i + 1)) (fun _ => 0) (fun i => by simp only [Nat.factorial_succ]; ring) n\n \n theorem sum_arith_nat_two_mul (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * i) + d * n = n * (2 * a + d * n) := by\n-  induction n <;> simp [Finset.sum_range_succ] <;> nlinarith\n+  simpa using telescope_gen 2 (fun i => a + d * i) (fun n => n * (2 * a + d * n)) (fun n => d * n) (fun i => by ring) n\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>A general telescoping-sum identity is introduced, and each target is derived by instantiating its functions and constants (with per-case ring/simp rewrites to match the exact form).</interpretation>",
+  "prompt_tokens": 2082,
+  "completion_tokens": 142,
+  "cost_usd": 0.015356,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.126380443572998
+ }
+}

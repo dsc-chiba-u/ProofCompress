@@ -1,0 +1,36 @@
+{
+ "key": "0ac8771d0e2699c54ada1b18",
+ "timestamp": "2026-12-17T02:20:41+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.am_gm_two_sqrt, Inequalities.arith_mean_le_quadratic_mean, Inequalities.harmonic_le_geometric_mean, Inequalities.sq_add_sq_ge_half_sq_sum, Inequalities.add_mul_inv_add_inv_ge_four, Inequalities.log_add_log_le_two_log_avg, Inequalities.mul_le_quarter_of_add_eq_one, Inequalities.two_le_add_of_mul_eq_one, Inequalities.four_div_sq_le_inv_mul\n\n```diff\n--- before\n+++ after\n@@ -3,15 +3,14 @@\n namespace Inequalities\n \n-theorem am_gm_two_sqrt (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt (a * b) ≤ (a + b) / 2 := by\n-  rw [Real.sqrt_le_iff]\n-  constructor\n-  · positivity\n-  · nlinarith [sq_nonneg (a - b)]\n+theorem mul_le_half_add_sq (a b : ℝ) : a * b ≤ ((a + b) / 2) ^ 2 := by\n+  nlinarith [sq_nonneg (a - b)]\n+\n+theorem am_gm_two_sqrt (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt (a * b) ≤ (a + b) / 2 := Real.sqrt_le_iff.mpr ⟨by positivity, mul_le_half_add_sq a b⟩\n \n theorem add_mul_inv_add_inv_ge_four (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 4 ≤ (a + b) * (1 / a + 1 / b) := by\n   rw [div_add_div _ _ ha.ne' hb.ne', mul_div_assoc', le_div_iff₀ (mul_pos ha hb)]\n-  nlinarith [sq_nonneg (a - b)]\n+  nlinarith [mul_le_half_add_sq a b]\n \n-theorem arith_mean_le_quadratic_mean (a b : ℝ) : (a + b) / 2 ≤ Real.sqrt ((a ^ 2 + b ^ 2) / 2) := (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq_nonneg (a - b)]))\n+theorem arith_mean_le_quadratic_mean (a b : ℝ) : (a + b) / 2 ≤ Real.sqrt ((a ^ 2 + b ^ 2) / 2) := (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [mul_le_half_add_sq a b]))\n \n theorem harmonic_le_geometric_mean (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 2 * a * b / (a + b) ≤ Real.sqrt (a * b) := by\n@@ -19,21 +18,21 @@\n   have hss := Real.mul_self_sqrt (mul_pos ha hb).le\n   have h : √(a * b) ≤ (a + b) / 2 :=\n-    Real.sqrt_le_iff.mpr ⟨by positivity, by nlinarith [sq_nonneg (a - b)]⟩\n+    Real.sqrt_le_iff.mpr ⟨by positivity, mul_le_half_add_sq a b⟩\n   rw [div_le_iff₀ (by positivity)]\n   nlinarith [mul_le_mul_of_nonneg_left h hs]\n \n theorem sq_add_sq_ge_half_sq_sum (a b : ℝ) : (a + b) ^ 2 / 2 ≤ a ^ 2 + b ^ 2 := by\n-  nlinarith [sq_nonneg (a - b)]\n+  nlinarith [mul_le_half_add_sq a b]\n \n theorem log_add_log_le_two_log_avg (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : Real.log a + Real.log b ≤ 2 * Real.log ((a + b) / 2) := by\n   rw [← Real.log_mul ha.ne' hb.ne', ← Real.log_rpow (by positivity : (0:ℝ) < (a+b)/2), Real.rpow_two]\n-  exact Real.log_le_log (by positivity) (by nlinarith [sq_nonneg (a-b)])\n+  exact Real.log_le_log (by positivity) (mul_le_half_add_sq a b)\n \n-theorem mul_le_quarter_of_add_eq_one (x y : ℝ) (h : x + y = 1) : x * y ≤ 1 / 4 := by nlinarith [sq_nonneg (x - y)]\n+theorem mul_le_quarter_of_add_eq_one (x y : ℝ) (h : x + y = 1) : x * y ≤ 1 / 4 := by nlinarith [mul_le_half_add_sq x y]\n \n theorem two_le_add_of_mul_eq_one (x y : ℝ) (hx : 0 < x) (hy : 0 < y) (h : x * y = 1) : 2 ≤ x + y := by\n-  nlinarith [sq_nonneg (x - y)]\n+  nlinarith [mul_le_half_add_sq x y]\n \n-theorem four_div_sq_le_inv_mul (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 4 / (a + b) ^ 2 ≤ 1 / (a * b) := by rw [div_le_div_iff₀ (by positivity) (by positivity)]; nlinarith [sq_nonneg (a - b)]\n+theorem four_div_sq_le_inv_mul (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 4 / (a + b) ^ 2 ≤ 1 / (a * b) := by rw [div_le_div_iff₀ (by positivity) (by positivity)]; nlinarith [mul_le_half_add_sq a b]\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>A helper lemma `mul_le_half_add_sq` stating `a*b ≤ ((a+b)/2)^2` is extracted from the common `sq_nonneg (a-b)` step, and each target still needs its own further reasoning after using it.</interpretation>",
+  "prompt_tokens": 3128,
+  "completion_tokens": 169,
+  "cost_usd": 0.0218515,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.2762255668640137
+ }
+}

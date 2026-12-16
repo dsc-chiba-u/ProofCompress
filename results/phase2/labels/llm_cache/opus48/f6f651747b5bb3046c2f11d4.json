@@ -1,0 +1,36 @@
+{
+ "key": "f6f651747b5bb3046c2f11d4",
+ "timestamp": "2026-12-17T02:23:38+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.prime_mod_three_cases, NumberTheory.odd_prime_mod_eight_cases, NumberTheory.three_dvd_prime_sq_add_two, NumberTheory.prime_triple_p_add_two_add_four, NumberTheory.prime_sq_add_two_prime_eq_three, NumberTheory.prime_sq_mod_twelve\n\n```diff\n--- before\n+++ after\n@@ -3,9 +3,10 @@\n namespace NumberTheory\n \n+theorem prime_mod_cases_gen (p d : ℕ) (hp : p.Prime) : p % d ≠ 0 ∨ d = 1 ∨ d = p :=\n+  (em (p % d = 0)).elim (fun h => .inr (hp.eq_one_or_self_of_dvd d (Nat.dvd_of_mod_eq_zero h))) .inl\n+\n theorem three_dvd_prime_sq_add_two (p : ℕ) (hp : p.Prime) (h : 3 < p) : 3 ∣ p ^ 2 + 2 := by\n-  have := hp.eq_one_or_self_of_dvd 3\n   have h0 : p % 3 = 1 ∨ p % 3 = 2 := by\n-    by_contra h'\n-    rcases this (by omega) with h2 | h2 <;> omega\n+    rcases prime_mod_cases_gen p 3 hp with h | h | h <;> omega\n   apply Nat.dvd_of_mod_eq_zero\n   rw [Nat.add_mod, Nat.pow_mod]\n@@ -14,12 +15,9 @@\n theorem prime_triple_p_add_two_add_four (p : ℕ) (hp : p.Prime) (h2 : (p + 2).Prime) (h4 : (p + 4).Prime) : p = 3 := by\n   have := hp.two_le\n-  rcases (by omega : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2) with h | h | h\n-  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).1 (by omega); omega\n-  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h2).1 (by omega); omega\n-  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h4).1 (by omega); omega\n+  rcases prime_mod_cases_gen p 3 hp with a | a | a <;> rcases prime_mod_cases_gen (p + 2) 3 h2 with b | b | b <;> rcases prime_mod_cases_gen (p + 4) 3 h4 with c | c | c <;> omega\n \n theorem prime_sq_add_two_prime_eq_three (p : ℕ) (hp : p.Prime) (h : (p ^ 2 + 2).Prime) : p = 3 := by\n   by_contra hne\n-  have h3 : ¬ 3 ∣ p := fun hd => hne ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp hd).symm\n+  have h3 := (prime_mod_cases_gen p 3 hp).resolve_right (by omega)\n   have hsq : p ^ 2 % 3 = 1 := by\n     rw [Nat.pow_mod]\n@@ -29,18 +27,12 @@\n \n theorem prime_sq_mod_twelve (p : ℕ) (hp : p.Prime) (h : 3 < p) : p ^ 2 % 12 = 1 := by\n-  have h2 := hp.eq_one_or_self_of_dvd 2\n-  have h3 := hp.eq_one_or_self_of_dvd 3\n   have : p % 12 = 1 ∨ p % 12 = 5 ∨ p % 12 = 7 ∨ p % 12 = 11 := by\n-    by_cases a : 2 ∣ p <;> by_cases b : 3 ∣ p <;> simp_all <;> omega\n+    rcases prime_mod_cases_gen p 2 hp with a | a | a <;> rcases prime_mod_cases_gen p 3 hp with b | b | b <;> omega\n   rw [Nat.pow_mod]\n   rcases this with h | h | h | h <;> simp [h]\n \n-theorem prime_mod_three_cases (p : ℕ) (hp : p.Prime) (h : p ≠ 3) : p % 3 = 1 ∨ p % 3 = 2 := by\n-  have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).not.2 (Ne.symm h)\n-  omega\n+theorem prime_mod_three_cases (p : ℕ) (hp : p.Prime) (h : p ≠ 3) : p % 3 = 1 ∨ p % 3 = 2 := by have := prime_mod_cases_gen p 3 hp; omega\n \n-theorem odd_prime_mod_eight_cases (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by\n-  have := Nat.odd_iff.1 (hp.odd_of_ne_two h)\n-  omega\n+theorem odd_prime_mod_eight_cases (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by have := prime_mod_cases_gen p 2 hp; omega\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma states that for a prime p and any d, either d doesn't divide p, or d=1, or d=p; it is a shared helper used within each target proof, which still require further case analysis and omega reasoning.</interpretation>",
+  "prompt_tokens": 2940,
+  "completion_tokens": 154,
+  "cost_usd": 0.020405,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.3946945667266846
+ }
+}

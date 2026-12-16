@@ -1,0 +1,36 @@
+{
+ "key": "2ea7fcd52cce8b403715cc7d",
+ "timestamp": "2026-12-17T02:24:21+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_Icc_squares_rat, FiniteSums.mean_first_naturals_rat, FiniteSums.geometric_sum_third_rat, FiniteSums.recurrence_averaging_invariant\n\n```diff\n--- before\n+++ after\n@@ -3,27 +3,33 @@\n namespace FiniteSums\n \n+theorem eq_of_same_increments {α : Type*} [AddCommGroup α] (S F : ℕ → α) (h0 : S 0 = F 0)\n+    (h : ∀ n, S (n + 1) - S n = F (n + 1) - F n) : ∀ n, S n = F n := by\n+  intro n\n+  induction n with\n+  | zero => exact h0\n+  | succ n ih =>\n+    have := h n\n+    rw [ih, sub_left_inj] at this\n+    exact this\n+\n theorem sum_Icc_squares_rat (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℚ) ^ 2 = (n : ℚ) * ((n : ℚ) + 1) * (2 * (n : ℚ) + 1) / 6 := by\n-  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n+  exact eq_of_same_increments (fun n => ∑ i ∈ Finset.Icc 1 n, (i : ℚ) ^ 2)\n+    (fun n => (n : ℚ) * ((n : ℚ) + 1) * (2 * (n : ℚ) + 1) / 6) (by simp)\n+    (fun n => by simp [Finset.sum_Icc_succ_top] <;> ring) n\n \n theorem mean_first_naturals_rat (n : ℕ) (hn : n ≠ 0) : (∑ i ∈ Finset.range n, (i : ℚ)) / (n : ℚ) = ((n : ℚ) - 1) / 2 := by\n-  have h : ∀ m : ℕ, ∑ i ∈ Finset.range m, (i : ℚ) = m * (m - 1) / 2 := by\n-    intro m\n-    induction m with\n-    | zero => simp\n-    | succ k ih => rw [Finset.sum_range_succ, ih]; push_cast; ring\n+  have h : ∀ m : ℕ, ∑ i ∈ Finset.range m, (i : ℚ) = m * (m - 1) / 2 :=\n+    eq_of_same_increments (fun m => ∑ i ∈ Finset.range m, (i : ℚ)) (fun m => (m : ℚ) * (m - 1) / 2)\n+      (by simp) (fun n => by simp [Finset.sum_range_succ] <;> ring)\n   rw [h, mul_div_assoc, mul_div_cancel_left₀ _ (by exact_mod_cast hn)]\n \n theorem geometric_sum_third_rat (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (1 / 3 : ℚ) ^ i = 3 - 3 * (1 / 3 : ℚ) ^ n := by\n-  induction n with\n-  | zero => norm_num\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, mul_add, ih]\n-    ring\n+  exact eq_of_same_increments (fun n => 2 * ∑ i ∈ Finset.range n, (1 / 3 : ℚ) ^ i)\n+    (fun n => 3 - 3 * (1 / 3 : ℚ) ^ n) (by norm_num)\n+    (fun n => by simp [Finset.sum_range_succ, mul_add] <;> ring) n\n \n theorem recurrence_averaging_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := by\n-  intro n\n-  induction n with\n-  | zero => rfl\n-  | succ n ih => linarith [(h n : a (n+1+1) = _)]\n+  exact eq_of_same_increments (fun n => 2 * a (n + 1) + a n) (fun _ => 2 * a 1 + a 0) rfl\n+    (fun n => by linarith [(h n : a (n+1+1) = _)])\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `eq_of_same_increments` captures the inductive argument that two sequences agreeing at 0 and having equal successive differences must be equal everywhere. Each target still needs its own work to verify the base case and increment equality, so the targets are not direct instances but share this proof fragment.</interpretation>",
+  "prompt_tokens": 2070,
+  "completion_tokens": 131,
+  "cost_usd": 0.0089925,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.7411255836486816
+ }
+}

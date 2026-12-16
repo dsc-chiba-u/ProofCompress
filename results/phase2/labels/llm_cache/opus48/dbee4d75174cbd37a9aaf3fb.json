@@ -1,0 +1,36 @@
+{
+ "key": "dbee4d75174cbd37a9aaf3fb",
+ "timestamp": "2026-12-17T02:21:27+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.abs_sin_add_cos_le_sqrt_two, Inequalities.sqrt_add_sqrt_le_sqrt_two_mul, Inequalities.sin_pow_four_add_cos_pow_four_le_one, Inequalities.abs_sin_add_abs_cos_le_sqrt_two\n\n```diff\n--- before\n+++ after\n@@ -3,13 +3,21 @@\n namespace Inequalities\n \n+theorem abs_add_le_sqrt_two_mul_of_sq (u v s : ℝ) (h : u ^ 2 + v ^ 2 ≤ s) : |u + v| ≤ Real.sqrt (2 * s) :=\n+  Real.abs_le_sqrt (by nlinarith [sq_nonneg (u - v)])\n+\n theorem abs_sin_add_cos_le_sqrt_two (x : ℝ) : |Real.sin x + Real.cos x| ≤ Real.sqrt 2 := by\n-  apply Real.abs_le_sqrt\n-  nlinarith [sq_nonneg (Real.sin x - Real.cos x), Real.sin_sq_add_cos_sq x]\n+  have := abs_add_le_sqrt_two_mul_of_sq _ _ _ (Real.sin_sq_add_cos_sq x).le\n+  rwa [mul_one] at this\n \n-theorem sqrt_add_sqrt_le_sqrt_two_mul (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt a + Real.sqrt b ≤ Real.sqrt (2 * (a + b)) := (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [Real.sq_sqrt ha, Real.sq_sqrt hb, sq_nonneg (Real.sqrt a - Real.sqrt b)]))\n+theorem sqrt_add_sqrt_le_sqrt_two_mul (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt a + Real.sqrt b ≤ Real.sqrt (2 * (a + b)) := (le_abs_self _).trans (abs_add_le_sqrt_two_mul_of_sq _ _ _ (by rw [Real.sq_sqrt ha, Real.sq_sqrt hb]))\n \n-theorem sin_pow_four_add_cos_pow_four_le_one (x : ℝ) : Real.sin x ^ 4 + Real.cos x ^ 4 ≤ 1 := by nlinarith [Real.sin_sq_add_cos_sq x, sq_nonneg (Real.sin x * Real.cos x)]\n+theorem sin_pow_four_add_cos_pow_four_le_one (x : ℝ) : Real.sin x ^ 4 + Real.cos x ^ 4 ≤ 1 := by\n+  have h := abs_add_le_sqrt_two_mul_of_sq _ _ _ (Real.sin_sq_add_cos_sq x).le\n+  exact (fun _ => by nlinarith [Real.sin_sq_add_cos_sq x, sq_nonneg (Real.sin x * Real.cos x)]) h\n \n-theorem abs_sin_add_abs_cos_le_sqrt_two (x : ℝ) : |Real.sin x| + |Real.cos x| ≤ Real.sqrt 2 := Real.le_sqrt_of_sq_le (by nlinarith [sq_abs (Real.sin x), sq_abs (Real.cos x), Real.sin_sq_add_cos_sq x, sq_nonneg (|Real.sin x| - |Real.cos x|)])\n+theorem abs_sin_add_abs_cos_le_sqrt_two (x : ℝ) : |Real.sin x| + |Real.cos x| ≤ Real.sqrt 2 := by\n+  have := abs_add_le_sqrt_two_mul_of_sq |Real.sin x| |Real.cos x| 1 (by rw [sq_abs, sq_abs, Real.sin_sq_add_cos_sq])\n+  rw [mul_one] at this\n+  exact (le_abs_self _).trans this\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Let me analyze. The new theorem `abs_add_le_sqrt_two_mul_of_sq` states |u+v| ≤ √(2s) given u²+v²≤s.\n\nTargets: most are instances. But `sin_pow_four_add_cos_pow_four_le_one` uses it trivially (the `fun _ => ...` just ignores h and proves with nlinarith). So that target is NOT an instance—it's irrelevant to the helper.\n\nSo targets are not all instances. Let me check each:\n- abs_sin_add_cos: instance with u=sin, v=cos, s=1.\n- sqrt_add_sqrt: instance with u=√a, v=√b, s=a+b, combined with le_abs_self (trivial step after).\n- sin_pow_four: NOT really—uses nlinarith independently.\n- abs_sin_add_abs_cos: instance plus le_abs_self.\n\nSo some targets are instances, but with extra trivial steps (le_abs_self). The helper drops to a general shared lemma.\n\nPrimary: targets are special cases? For most yes but need extra reasoning (le_abs_self). That's a trivial rewrite-ish, but actually le_abs_self is a further step. For sin_pow_four it's genuinely helper-ignored (label A for that one).\n\nThis is E — abstraction of constants into parameters (sin/cos → u/v, 1 → s). Most are instances up to trivial step.\n\n<primary>E</primary>\n<secondary>A</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>A general lemma bounding |u+v| by √(2s) when u²+v²≤s was extracted; the specific trig/sqrt inequalities are instances obtained by choosing u, v, s (sometimes with a trivial extra step), while one target uses the lemma spuriously.</interpretation>",
+  "prompt_tokens": 2452,
+  "completion_tokens": 647,
+  "cost_usd": 0.0312785,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 8.245848655700684
+ }
+}

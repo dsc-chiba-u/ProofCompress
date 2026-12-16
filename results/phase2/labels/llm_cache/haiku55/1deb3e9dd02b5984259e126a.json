@@ -1,0 +1,36 @@
+{
+ "key": "1deb3e9dd02b5984259e126a",
+ "timestamp": "2026-12-17T02:22:26+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.six_dvd_three_consecutive_product, NumberTheory.twin_prime_six_dvd_succ, NumberTheory.nat_pow_five_mod_ten, NumberTheory.prime_sq_sub_one_dvd_twentyfour\n\n```diff\n--- before\n+++ after\n@@ -3,8 +3,11 @@\n namespace NumberTheory\n \n+theorem mod_cases_of_lt (m : ℕ) (hm : 0 < m) (P : ℕ → Prop) (h : ∀ r < m, P r) (n : ℕ) :\n+    P (n % m) := h _ (Nat.mod_lt _ hm)\n+\n theorem six_dvd_three_consecutive_product (n : ℕ) : 6 ∣ n * (n + 1) * (n + 2) := by\n-  apply Nat.dvd_of_mod_eq_zero\n-  have : n % 6 < 6 := by omega\n-  interval_cases h : n % 6 <;> simp [Nat.mul_mod, Nat.add_mod, h]\n+  have h : n % 6 ≡ n [MOD 6] := Nat.mod_modEq n 6\n+  exact (((h.mul (h.add_right 1)).mul (h.add_right 2)).dvd_iff dvd_rfl).1\n+    (mod_cases_of_lt 6 (by norm_num) (fun r => 6 ∣ r * (r + 1) * (r + 2)) (by decide) n)\n \n theorem twin_prime_six_dvd_succ (p : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime (p + 2)) (h : 3 < p) : 6 ∣ p + 1 := by\n@@ -18,26 +21,24 @@\n     have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hq).1 (Nat.dvd_of_mod_eq_zero hd)\n     omega\n-  obtain ⟨k, r, hr, rfl⟩ : ∃ k r, r < 6 ∧ p = 6 * k + r :=\n-    ⟨p / 6, p % 6, Nat.mod_lt _ (by norm_num), (Nat.div_add_mod p 6).symm⟩\n-  interval_cases r <;> omega\n+  have := mod_cases_of_lt 6 (by norm_num)\n+    (fun r => r % 2 ≠ 0 → r % 3 ≠ 0 → (r + 2) % 3 ≠ 0 → 6 ∣ r + 1) (by decide) p\n+    (by omega) (by omega) (by omega)\n+  omega\n \n theorem nat_pow_five_mod_ten (n : ℕ) : n ^ 5 % 10 = n % 10 := by\n   rw [Nat.pow_mod]\n-  have h : n % 10 < 10 := by omega\n-  interval_cases n % 10 <;> rfl\n+  exact mod_cases_of_lt 10 (by norm_num) (fun r => r ^ 5 % 10 = r) (by decide) n\n \n theorem prime_sq_sub_one_dvd_twentyfour (p : ℕ) (hp : Nat.Prime p) (h : 5 ≤ p) : 24 ∣ p ^ 2 - 1 := by\n-  have h2 : p % 2 ≠ 0 := by\n-    intro h0\n+  have h2 : p % 2 ≠ 0 := fun h0 => by\n     have := hp.eq_one_or_self_of_dvd 2 (Nat.dvd_of_mod_eq_zero h0)\n     omega\n-  have h3 : p % 3 ≠ 0 := by\n-    intro h0\n+  have h3 : p % 3 ≠ 0 := fun h0 => by\n     have := hp.eq_one_or_self_of_dvd 3 (Nat.dvd_of_mod_eq_zero h0)\n     omega\n   have key : p ^ 2 % 24 = 1 := by\n     rw [Nat.pow_mod]\n-    have hr : p % 24 < 24 := Nat.mod_lt _ (by norm_num)\n-    interval_cases h : p % 24 <;> first | omega | simp_all\n+    exact mod_cases_of_lt 24 (by norm_num) (fun r => r % 2 ≠ 0 → r % 3 ≠ 0 → r ^ 2 % 24 = 1)\n+      (by decide) p (by omega) (by omega)\n   omega\n \n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `mod_cases_of_lt` is a reusable case-split principle: if a property holds for every residue r below m, it holds for n % m. Each target then needs further reasoning after this step (transferring divisibility via congruences, or closing with omega), so the lemma is a shared proof fragment rather than a generalization of the targets.</interpretation>",
+  "prompt_tokens": 2517,
+  "completion_tokens": 557,
+  "cost_usd": 0.0005832200000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 2.993206024169922
+ }
+}

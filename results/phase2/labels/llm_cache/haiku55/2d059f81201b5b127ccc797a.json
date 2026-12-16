@@ -1,0 +1,36 @@
+{
+ "key": "2d059f81201b5b127ccc797a",
+ "timestamp": "2026-12-17T02:34:21+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.telescoping_sum_inv_sub_inv, FiniteSums.arithmetic_sequence_partial_sum_two_mul, FiniteSums.recurrence_double_root_general, FiniteSums.tendsto_telescoping_inv_sub_inv\n\n```diff\n--- before\n+++ after\n@@ -3,45 +3,29 @@\n namespace FiniteSums\n \n+theorem two_step {P : ℕ → Prop} (z : P 0) (o : P 1) (s : ∀ n, P n → P (n + 1) → P (n + 2)) (n : ℕ) : P n :=\n+  (Nat.rec (motive := fun n => P n ∧ P (n + 1)) ⟨z, o⟩ (fun k ih => ⟨ih.2, s k ih.1 ih.2⟩) n).1\n+\n theorem telescoping_sum_inv_sub_inv (n : ℕ) : ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, ih]\n-    push_cast\n-    ring\n+  induction n using two_step with\n+  | z | o => norm_num\n+  | s k _ e => rw [Finset.sum_range_succ, e]; push_cast; ring\n \n theorem arithmetic_sequence_partial_sum_two_mul (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n   have hform : ∀ i : ℕ, a i = a 0 + (i : ℝ) * d := fun i => by\n     induction i <;> simp [h, *] <;> ring\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    rw [Finset.sum_range_succ, mul_add, ih, hform k]\n+  induction n using two_step with\n+  | z | o => simp\n+  | s k _ e => rw [Finset.sum_range_succ, mul_add, e, hform (k + 1)]; push_cast; ring\n+\n+theorem recurrence_double_root_general (a : ℕ → ℝ) (p : ℝ) (h : ∀ n, a (n + 2) = 2 * p * a (n + 1) - p ^ 2 * a n) (n : ℕ) : p * a n = p ^ n * (p * a 0 + (n : ℝ) * (a 1 - p * a 0)) := by\n+  induction n using two_step with\n+  | z | o => simp <;> ring\n+  | s k e1 e2 =>\n+    rw [show p * a (k + 2) = 2 * p * (p * a (k + 1)) - p ^ 2 * (p * a k) by rw [h k]; ring, e2, e1]\n     push_cast\n     ring\n \n-theorem recurrence_double_root_general (a : ℕ → ℝ) (p : ℝ) (h : ∀ n, a (n + 2) = 2 * p * a (n + 1) - p ^ 2 * a n) (n : ℕ) : p * a n = p ^ n * (p * a 0 + (n : ℝ) * (a 1 - p * a 0)) := by\n-  have key : ∀ n : ℕ, p * a n = p ^ n * (p * a 0 + n * (a 1 - p * a 0)) ∧\n-      p * a (n + 1) = p ^ (n + 1) * (p * a 0 + (n + 1) * (a 1 - p * a 0)) := by\n-    intro n\n-    induction n with\n-    | zero => constructor <;> simp <;> ring\n-    | succ k ih =>\n-      refine ⟨by push_cast; exact ih.2, ?_⟩\n-      rw [show p * a (k + 1 + 1) = 2 * p * (p * a (k + 1)) - p ^ 2 * (p * a k) by rw [h k]; ring, ih.2, ih.1]\n-      push_cast\n-      ring\n-  exact (key n).1\n-\n theorem tendsto_telescoping_inv_sub_inv : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2))) Filter.atTop (nhds 1) := by\n-  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n-    intro n\n-    induction n with\n-    | zero => simp\n-    | succ n ih =>\n-      rw [Finset.sum_range_succ, ih]\n-      push_cast\n-      ring\n-  simp only [h]\n+  simp only [telescoping_sum_inv_sub_inv]\n   simpa using tendsto_one_div_add_atTop_nhds_zero_nat.const_sub (1 : ℝ)\n \n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>C</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Nat.twoStepInduction</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new declaration is a two-step induction principle: to prove P n for all n it suffices to give P 0, P 1, and a step showing P n and P (n+1) imply P (n+2). Each rewritten target still needs its own further algebra after this induction, so the lemma is a shared proof fragment rather than a generalization of the targets. It closely resembles Mathlib's Nat.twoStepInduction, but it is reproved here from Nat.rec.</interpretation>",
+  "prompt_tokens": 2811,
+  "completion_tokens": 940,
+  "cost_usd": 0.0008262100000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 4.3571531772613525
+ }
+}

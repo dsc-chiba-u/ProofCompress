@@ -1,0 +1,36 @@
+{
+ "key": "e187462a2a32c7f7aeb63417",
+ "timestamp": "2026-12-17T02:26:11+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.telescoping_sum_Icc_reciprocal, FiniteSums.telescoping_sum_odd_reciprocals, FiniteSums.telescoping_sum_three_consecutive_reciprocal, FiniteSums.telescoping_sum_four_consecutive_reciprocal\n\n```diff\n--- before\n+++ after\n@@ -3,9 +3,18 @@\n namespace FiniteSums\n \n+theorem telescope_general (S F : ℕ → ℝ) (h0 : S 0 = F 0)\n+    (h : ∀ k, S (k + 1) - S k = F (k + 1) - F k) : ∀ n, S n = F n := by\n+  intro n\n+  induction n with\n+  | zero => exact h0\n+  | succ n ih => linarith [h n]\n+\n theorem telescoping_sum_Icc_reciprocal (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_Icc_succ_top (by omega), ih]\n+  revert n\n+  apply telescope_general\n+  · norm_num\n+  · intro k\n+    beta_reduce\n+    rw [Finset.sum_Icc_succ_top (by omega), add_sub_cancel_left]\n     push_cast\n     field_simp\n@@ -13,8 +22,10 @@\n \n theorem telescoping_sum_odd_reciprocals (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((2 * (i : ℝ) + 1) * (2 * (i : ℝ) + 3)) = (n : ℝ) / (2 * (n : ℝ) + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, ih]\n+  revert n\n+  apply telescope_general\n+  · norm_num\n+  · intro k\n+    beta_reduce\n+    rw [Finset.sum_range_succ, add_sub_cancel_left]\n     push_cast\n     field_simp\n@@ -22,8 +33,10 @@\n \n theorem telescoping_sum_three_consecutive_reciprocal (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2) * ((i : ℝ) + 3)) = (n : ℝ) * ((n : ℝ) + 3) / (4 * ((n : ℝ) + 1) * ((n : ℝ) + 2)) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, ih]\n+  revert n\n+  apply telescope_general\n+  · norm_num\n+  · intro k\n+    beta_reduce\n+    rw [Finset.sum_range_succ, add_sub_cancel_left]\n     push_cast\n     field_simp\n@@ -31,8 +44,10 @@\n \n theorem telescoping_sum_four_consecutive_reciprocal (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2) * ((i : ℝ) + 3) * ((i : ℝ) + 4)) = 1 / 18 - 1 / (3 * ((n : ℝ) + 1) * ((n : ℝ) + 2) * ((n : ℝ) + 3)) := by\n-  induction n with\n-  | zero => norm_num\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, ih]\n+  revert n\n+  apply telescope_general\n+  · norm_num\n+  · intro k\n+    beta_reduce\n+    rw [Finset.sum_range_succ, add_sub_cancel_left]\n     push_cast\n     field_simp\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>A general telescoping induction principle is extracted; each target still requires its own algebraic computation (push_cast/field_simp) after invoking it, so it's a shared helper lemma rather than a case the targets instantiate directly.</interpretation>",
+  "prompt_tokens": 2391,
+  "completion_tokens": 159,
+  "cost_usd": 0.017523,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 1.8716237545013428
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "67d536ab75378dda824af600",
+ "timestamp": "2026-12-17T02:23:04+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.exists_nat_three_five_sum, NumberTheory.prime_sq_mod_eight, NumberTheory.prime_sq_sub_sq_eq_succ\n\n```diff\n--- before\n+++ after\n@@ -3,21 +3,34 @@\n namespace NumberTheory\n \n-theorem exists_nat_three_five_sum (n : ℕ) (h : 8 ≤ n) : ∃ a b : ℕ, 3 * a + 5 * b = n := by\n-  induction n, h using Nat.le_induction with\n-  | base => exact ⟨1, 1, rfl⟩\n-  | succ n hn ih =>\n-    obtain ⟨a, _ | b, hab⟩ := ih\n-    exacts [⟨a - 3, 2, by omega⟩, ⟨a + 2, b, by omega⟩]\n+theorem coin_sum_of_window (a b c : ℕ) (ha : 0 < a)\n+    (h : ∀ m, c ≤ m → m < c + a → ∃ x y : ℕ, a * x + b * y = m) :\n+    ∀ n, c ≤ n → ∃ x y : ℕ, a * x + b * y = n := by\n+  intro n\n+  induction n using Nat.strong_induction_on with\n+  | _ n ih =>\n+    intro hn\n+    by_cases hn' : n < c + a\n+    · exact h n hn hn'\n+    · obtain ⟨x, y, e⟩ := ih (n - a) (by omega) (by omega)\n+      exact ⟨x + 1, y, by rw [mul_add, mul_one]; omega⟩\n \n-theorem prime_sq_mod_eight (p : ℕ) (hp : Nat.Prime p) (h : p ≠ 2) : p ^ 2 % 8 = 1 := by\n+theorem odd_sq_mod_eight (n : ℕ) (h : n % 2 = 1) : n ^ 2 % 8 = 1 := by\n   rw [Nat.pow_mod]\n-  obtain h | h | h | h : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by\n-    have := hp.eq_two_or_odd\n-    omega\n+  obtain h | h | h | h : n % 8 = 1 ∨ n % 8 = 3 ∨ n % 8 = 5 ∨ n % 8 = 7 := by omega\n   all_goals simp [h]\n+\n+theorem prime_mul_sub_eq_succ (x a b : ℕ) (h : Nat.Prime (x * (a - b)))\n+    (hx : a - b ≤ x) : a = b + 1 := by\n+  rcases Nat.prime_mul_iff.mp h with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> have := h1.two_le <;> omega\n+\n+theorem exists_nat_three_five_sum (n : ℕ) (h : 8 ≤ n) : ∃ a b : ℕ, 3 * a + 5 * b = n := coin_sum_of_window 3 5 8 (by norm_num) (fun m h1 h2 => by\n+    interval_cases m\n+    exacts [⟨1, 1, rfl⟩, ⟨3, 0, rfl⟩, ⟨0, 2, rfl⟩]) n h\n+\n+theorem prime_sq_mod_eight (p : ℕ) (hp : Nat.Prime p) (h : p ≠ 2) : p ^ 2 % 8 = 1 := odd_sq_mod_eight p (by have := hp.eq_two_or_odd; omega)\n \n theorem prime_sq_sub_sq_eq_succ (a b : ℕ) (h : Nat.Prime (a ^ 2 - b ^ 2)) : a = b + 1 := by\n   rw [Nat.sq_sub_sq] at h\n-  rcases Nat.prime_mul_iff.mp h with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> have := h1.two_le <;> omega\n+  exact prime_mul_sub_eq_succ _ a b h (by omega)\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Looking at the diff:\n\n1. Three new theorems are introduced: `coin_sum_of_window`, `odd_sq_mod_eight`, and `prime_mul_sub_eq_succ`. Each target is rewritten to use one of these new lemmas.\n\n2. Each target is a special case of one of the new theorems:\n   - `exists_nat_three_five_sum` is obtained from `coin_sum_of_window` with specific parameters (a=3, b=5, c=8)\n   - `prime_sq_mod_eight` is obtained from `odd_sq_mod_eight` by extracting the oddness of an odd prime\n   - `prime_sq_sub_sq_eq_succ` uses `prime_mul_sub_eq_succ` as a direct helper\n\nFor `coin_sum_of_window` and `odd_sq_mod_eight`, the targets are indeed special cases obtained by choosing specific values. For `prime_mul_sub_eq_succ`, the target is essentially the same after `rw [Nat.sq_sub_sq]`, making it a special case too.\n\nThe new theorems generalize the concrete constants (3, 5, 8 for the coin problem; \"prime odd\" to \"any odd number\") into parameters.\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>Three concrete theorems about specific numbers/primes are generalized: the coin-sum result is abstracted to arbitrary denominations with a window argument, the prime-square-mod-8 result is lifted to any odd number, and the prime-square-difference result is extracted as a lemma about prime products.</interpretation>",
+  "prompt_tokens": 1965,
+  "completion_tokens": 429,
+  "cost_usd": 0.013563,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 4.163109302520752
+ }
+}

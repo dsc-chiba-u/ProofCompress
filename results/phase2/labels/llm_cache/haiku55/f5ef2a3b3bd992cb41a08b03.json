@@ -1,0 +1,36 @@
+{
+ "key": "f5ef2a3b3bd992cb41a08b03",
+ "timestamp": "2026-12-17T02:27:01+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.recurrence_arithmetic_strict_mono, FiniteSums.arithmetic_progression_add_index, FiniteSums.recurrence_arithmetic_strict_anti, FiniteSums.one_add_sum_le_prod_one_add\n\n```diff\n--- before\n+++ after\n@@ -3,19 +3,30 @@\n namespace FiniteSums\n \n-theorem recurrence_arithmetic_strict_mono (a : ℕ → ℝ) (d : ℝ) (hd : 0 < d) (h : ∀ n, a (n + 1) = a n + d) : StrictMono a := strictMono_nat_of_lt_succ fun n => by linarith [h n]\n+theorem ap_closed_form (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n = a 0 + n * d := by\n+  induction n with\n+  | zero => simp\n+  | succ k ih => rw [h, ih]; push_cast; ring\n+\n+theorem seq_le_of_increment_le (u v : ℕ → ℝ) (h0 : u 0 ≤ v 0) (hs : ∀ n, u n ≤ v n → u (n + 1) - u n ≤ v (n + 1) - v n) (n : ℕ) : u n ≤ v n := by\n+  induction n with\n+  | zero => exact h0\n+  | succ k ih => linarith [hs k ih]\n+\n+theorem recurrence_arithmetic_strict_mono (a : ℕ → ℝ) (d : ℝ) (hd : 0 < d) (h : ∀ n, a (n + 1) = a n + d) : StrictMono a := fun m n hmn => by\n+  rw [ap_closed_form a d h m, ap_closed_form a d h n]\n+  have : (m : ℝ) < n := by exact_mod_cast hmn\n+  nlinarith\n \n theorem arithmetic_progression_add_index (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (m n : ℕ) : a (m + n) + a 0 = a m + a n := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih => rw [← add_assoc, h, h]; linarith\n+  rw [ap_closed_form a d h (m + n), ap_closed_form a d h m, ap_closed_form a d h n]; push_cast; ring\n \n-theorem recurrence_arithmetic_strict_anti (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := strictAnti_nat_of_succ_lt fun n => by linarith [h n]\n+theorem recurrence_arithmetic_strict_anti (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := fun m n hmn => by\n+  rw [ap_closed_form a d h m, ap_closed_form a d h n]\n+  have : (m : ℝ) < n := by exact_mod_cast hmn\n+  nlinarith\n \n-theorem one_add_sum_le_prod_one_add (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : 1 + ∑ i ∈ Finset.range n, f i ≤ ∏ i ∈ Finset.range n, (1 + f i) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, Finset.prod_range_succ]\n-    nlinarith [mul_nonneg (sub_nonneg.2 ih) (hf n), mul_nonneg (Finset.sum_nonneg (s := Finset.range n) fun i _ => hf i) (hf n)]\n+theorem one_add_sum_le_prod_one_add (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : 1 + ∑ i ∈ Finset.range n, f i ≤ ∏ i ∈ Finset.range n, (1 + f i) := seq_le_of_increment_le (fun n => 1 + ∑ i ∈ Finset.range n, f i) (fun n => ∏ i ∈ Finset.range n, (1 + f i)) (by simp) (fun n ih => by\n+    simp only [Finset.sum_range_succ, Finset.prod_range_succ] at *\n+    nlinarith [mul_nonneg (sub_nonneg.2 ih) (hf n), mul_nonneg (Finset.sum_nonneg (s := Finset.range n) fun i _ => hf i) (hf n)]) n\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemmas are helper facts: a closed form for arithmetic sequences (a n = a 0 + n·d), reused by three targets, and a general induction principle for comparing sequences via increments, used by the product bound. Each target still needs its own further reasoning (nlinarith, ring, or the increment argument), so the helpers are shared proof fragments rather than special cases.</interpretation>",
+  "prompt_tokens": 2660,
+  "completion_tokens": 607,
+  "cost_usd": 0.0006264500000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 2.670659065246582
+ }
+}

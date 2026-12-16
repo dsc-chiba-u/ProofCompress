@@ -1,0 +1,36 @@
+{
+ "key": "fb1775257b699fa48f0ff82a",
+ "timestamp": "2026-12-17T02:24:58+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.nine_dvd_ten_pow_sub_one, NumberTheory.nat_pow_sub_one_dvd_pow_sub_one, NumberTheory.prime_sq_sub_one_forces_two, NumberTheory.prime_pow_sub_one_forces_base_two\n\n```diff\n--- before\n+++ after\n@@ -3,21 +3,18 @@\n namespace NumberTheory\n \n-theorem nine_dvd_ten_pow_sub_one (n : ℕ) : 9 ∣ 10 ^ n - 1 := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [pow_succ]\n+theorem sub_one_dvd_pow_sub_one' (a n : ℕ) : a - 1 ∣ a ^ n - 1 := by\n+  simpa using Nat.sub_dvd_pow_sub_pow a 1 n\n+\n+theorem nine_dvd_ten_pow_sub_one (n : ℕ) : 9 ∣ 10 ^ n - 1 := sub_one_dvd_pow_sub_one' 10 n\n+\n+theorem prime_sq_sub_one_forces_two (n : ℕ) (h2 : 2 ≤ n) (h : Nat.Prime (n ^ 2 - 1)) : n = 2 := by\n+  rcases h.eq_one_or_self_of_dvd _ (sub_one_dvd_pow_sub_one' n 2) with h1 | h1\n+  · omega\n+  · have h3 : 2 * n ≤ n * n := Nat.mul_le_mul_right n h2\n+    rw [pow_two] at h1\n     omega\n \n-theorem prime_sq_sub_one_forces_two (n : ℕ) (h2 : 2 ≤ n) (h : Nat.Prime (n ^ 2 - 1)) : n = 2 := by\n-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩\n-  have e : (m+2)^2 - 1 = (m+1)*(m+3) := by\n-    have : (m+2)^2 = (m+1)*(m+3)+1 := by ring\n-    omega\n-  rw [e] at h\n-  rcases Nat.prime_mul_iff.mp h with ⟨_, h1⟩ | ⟨_, h1⟩ <;> omega\n-\n theorem prime_pow_sub_one_forces_base_two (a n : ℕ) (ha : 2 ≤ a) (hn : 2 ≤ n) (h : Nat.Prime (a ^ n - 1)) : a = 2 := by\n-  rcases h.eq_one_or_self_of_dvd _ (by simpa using Nat.sub_dvd_pow_sub_pow a 1 n) with h1 | h1\n+  rcases h.eq_one_or_self_of_dvd _ (sub_one_dvd_pow_sub_one' a n) with h1 | h1\n   · omega\n   · have h2 : a ^ 2 ≤ a ^ n := Nat.pow_le_pow_right (by omega) hn\n@@ -28,5 +25,6 @@\n theorem nat_pow_sub_one_dvd_pow_sub_one (a m n : ℕ) (h : m ∣ n) : a ^ m - 1 ∣ a ^ n - 1 := by\n   obtain ⟨k, rfl⟩ := h\n-  simpa [pow_mul] using Nat.sub_dvd_pow_sub_pow (a ^ m) 1 k\n+  rw [pow_mul]\n+  exact sub_one_dvd_pow_sub_one' _ k\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>B</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Nat.sub_dvd_pow_sub_pow</mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma says that a - 1 divides a^n - 1 for natural numbers, the standard fact that a - 1 divides a^n - 1. It is a shared helper: 9 ∣ 10^n - 1 and a^m - 1 ∣ a^(mk) - 1 are direct instances, while the two primality results use it as a first step and then need further argument.</interpretation>",
+  "prompt_tokens": 2251,
+  "completion_tokens": 861,
+  "cost_usd": 0.0007211600000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.426527976989746
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "69e000623fe2bcaa58e7fb5c",
+ "timestamp": "2026-12-17T02:22:12+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.abs_max_sub_max_le, Inequalities.abs_min_sub_min_le_max, Inequalities.max_add_le_max_add_max\n\n```diff\n--- before\n+++ after\n@@ -3,9 +3,27 @@\n namespace Inequalities\n \n-theorem abs_max_sub_max_le (a b c d : ℝ) : |max a b - max c d| ≤ max |a - c| |b - d| := abs_max_sub_max_le_max a b c d\n+theorem shift_mono_le (f : ℝ → ℝ → ℝ) (hm : ∀ a b c d : ℝ, a ≤ c → b ≤ d → f a b ≤ f c d)\n+    (ht : ∀ a b t : ℝ, f (a + t) (b + t) = f a b + t) (a b c d : ℝ) :\n+    f (a + b) (c + d) ≤ f a c + max b d := by\n+  rw [← ht]\n+  exact hm _ _ _ _ (by linarith [le_max_left b d]) (by linarith [le_max_right b d])\n \n-theorem abs_min_sub_min_le_max (a b c d : ℝ) : |min a b - min c d| ≤ max |a - c| |b - d| := _root_.abs_min_sub_min_le_max a b c d\n+theorem shift_mono_lip (f : ℝ → ℝ → ℝ) (hm : ∀ a b c d : ℝ, a ≤ c → b ≤ d → f a b ≤ f c d)\n+    (ht : ∀ a b t : ℝ, f (a + t) (b + t) = f a b + t) (a b c d : ℝ) :\n+    |f a b - f c d| ≤ max |a - c| |b - d| := by\n+  have h1 := shift_mono_le f hm ht c (a - c) d (b - d)\n+  have h2 := shift_mono_le f hm ht a (c - a) b (d - b)\n+  simp only [add_sub_cancel] at h1 h2\n+  rw [abs_sub_le_iff]\n+  constructor\n+  · linarith [max_le_max (le_abs_self (a - c)) (le_abs_self (b - d))]\n+  · rw [abs_sub_comm a c, abs_sub_comm b d]\n+    linarith [max_le_max (le_abs_self (c - a)) (le_abs_self (d - b))]\n \n-theorem max_add_le_max_add_max (a b c d : ℝ) : max (a + b) (c + d) ≤ max a c + max b d := max_add_add_le_max_add_max\n+theorem abs_max_sub_max_le (a b c d : ℝ) : |max a b - max c d| ≤ max |a - c| |b - d| := shift_mono_lip max (fun _ _ _ _ => max_le_max) (fun a b t => max_add_add_right a b t) a b c d\n+\n+theorem abs_min_sub_min_le_max (a b c d : ℝ) : |min a b - min c d| ≤ max |a - c| |b - d| := shift_mono_lip min (fun _ _ _ _ => min_le_min) (fun a b t => min_add_add_right a b t) a b c d\n+\n+theorem max_add_le_max_add_max (a b c d : ℝ) : max (a + b) (c + d) ≤ max a c + max b d := shift_mono_le max (fun _ _ _ _ => max_le_max) (fun a b t => max_add_add_right a b t) a b c d\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemmas abstract max/min into a general function f that is monotone and translation-equivariant, so that each original inequality about max and min becomes an instance by instantiating f and supplying the hypotheses.</interpretation>",
+  "prompt_tokens": 2162,
+  "completion_tokens": 153,
+  "cost_usd": 0.0160985,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.057098150253296
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "83f79882da461e0381df48d9",
+ "timestamp": "2026-12-17T02:27:13+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.strictAnti_of_arith_recurrence, FiniteSums.tendsto_zero_of_geom_recurrence, FiniteSums.recurrence_sqrt_two_add_le_two, FiniteSums.tendsto_affine_recurrence\n\n```diff\n--- before\n+++ after\n@@ -3,30 +3,35 @@\n namespace FiniteSums\n \n-theorem strictAnti_of_arith_recurrence (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := strictAnti_nat_of_succ_lt fun n => by linarith [h n]\n+theorem rec_invariant (a : ℕ → ℝ) (f : ℕ → ℝ → ℝ) (P : ℕ → ℝ → Prop) (h0 : P 0 (a 0)) (h : ∀ n, a (n + 1) = f n (a n)) (hs : ∀ n x, P n x → P (n + 1) (f n x)) : ∀ n, P n (a n) := by\n+  intro n\n+  induction n with\n+  | zero => exact h0\n+  | succ n ih => rw [h n]; exact hs n _ ih\n+\n+theorem strictAnti_of_arith_recurrence (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := by\n+  have key : ∀ n : ℕ, a n = a 0 + n * d := rec_invariant a (fun _ x => x + d) (fun n x => x = a 0 + n * d) (by simp) h (fun n x (hx : x = a 0 + n * d) => by\n+    show x + d = a 0 + ((n + 1 : ℕ) : ℝ) * d\n+    rw [hx]; push_cast; ring)\n+  refine strictAnti_nat_of_succ_lt fun n => ?_\n+  have h1 := key (n + 1)\n+  have h2 := key n\n+  push_cast at h1 h2\n+  linarith\n \n theorem tendsto_zero_of_geom_recurrence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : Filter.Tendsto a Filter.atTop (nhds 0) := by\n-  have h1 : ∀ n, a n = a 0 * r ^ n := by\n-    intro n\n-    induction n with\n-    | zero => simp\n-    | succ n ih => rw [h, ih]; ring\n+  have h1 : ∀ n, a n = a 0 * r ^ n := rec_invariant a (fun _ x => r * x) (fun n x => x = a 0 * r ^ n) (by simp) h (fun n x (hx : x = a 0 * r ^ n) => by\n+    show r * x = a 0 * r ^ (n + 1)\n+    rw [hx]; ring)\n   rw [funext h1]\n   simpa using (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0)\n \n-theorem recurrence_sqrt_two_add_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = Real.sqrt (2 + a n)) : ∀ n, a n ≤ 2 := by\n-  intro n\n-  induction n with\n-  | zero => exact h0\n-  | succ n ih => rw [h n, Real.sqrt_le_iff]; constructor <;> nlinarith\n+theorem recurrence_sqrt_two_add_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = Real.sqrt (2 + a n)) : ∀ n, a n ≤ 2 := rec_invariant a (fun _ x => Real.sqrt (2 + x)) (fun _ x => x ≤ 2) h0 h (fun _ x (hx : x ≤ 2) => Real.sqrt_le_iff.mpr ⟨by norm_num, by nlinarith⟩)\n \n theorem tendsto_affine_recurrence (a : ℕ → ℝ) (r c : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n + c) : Filter.Tendsto a Filter.atTop (nhds (c / (1 - r))) := by\n   have h1 : (1 - r) ≠ 0 := ne_of_gt (by linarith [(abs_lt.mp hr).2])\n-  have key : ∀ n, a n = (a 0 - c / (1 - r)) * r ^ n + c / (1 - r) := by\n-    intro n\n-    induction n with\n-    | zero => simp\n-    | succ n ih =>\n-      rw [h n, ih, pow_succ]\n-      linear_combination -(div_mul_cancel₀ c h1)\n+  have key : ∀ n, a n = (a 0 - c / (1 - r)) * r ^ n + c / (1 - r) := rec_invariant a (fun _ x => r * x + c) (fun n x => x = (a 0 - c / (1 - r)) * r ^ n + c / (1 - r)) (by simp) h (fun n x (hx : x = (a 0 - c / (1 - r)) * r ^ n + c / (1 - r)) => by\n+    show r * x + c = (a 0 - c / (1 - r)) * r ^ (n + 1) + c / (1 - r)\n+    rw [hx, pow_succ]\n+    linear_combination -(div_mul_cancel₀ c h1))\n   have := ((tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0 - c / (1 - r))).add_const (c / (1 - r))\n   rw [mul_zero, zero_add] at this\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `rec_invariant` is a general induction principle for recurrence-defined sequences; each target uses it to establish an invariant but then requires further reasoning (limits, monotonicity) to conclude.</interpretation>",
+  "prompt_tokens": 3037,
+  "completion_tokens": 156,
+  "cost_usd": 0.0209935,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.1750922203063965
+ }
+}

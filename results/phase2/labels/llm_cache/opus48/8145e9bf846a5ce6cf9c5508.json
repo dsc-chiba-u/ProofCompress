@@ -1,0 +1,36 @@
+{
+ "key": "8145e9bf846a5ce6cf9c5508",
+ "timestamp": "2026-12-17T02:25:24+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.sum_three_squares_mod_eight_ne_seven, NumberTheory.int_fourth_pow_mod_three, NumberTheory.int_fourth_pow_mod_eight\n\n```diff\n--- before\n+++ after\n@@ -3,10 +3,14 @@\n namespace NumberTheory\n \n+theorem pow_mod_residue_check (m : ℤ) (hm : 0 < m) (k : ℕ) (P : ℤ → ℤ → Prop)\n+    (h : ∀ r, 0 ≤ r → r < m → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n+  have e : (n % m) ^ k % m = n ^ k % m := (Int.mod_modEq n m).pow k\n+  rw [← e]\n+  exact h _ (Int.emod_nonneg n hm.ne') (Int.emod_lt_of_pos n hm)\n+\n theorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by\n-  have sq : ∀ x : ℤ, x ^ 2 % 8 = 0 ∨ x ^ 2 % 8 = 1 ∨ x ^ 2 % 8 = 4 := fun x => by\n-    rw [pow_two, Int.mul_emod]\n-    have := Int.emod_nonneg x (by decide : (8:ℤ) ≠ 0)\n-    have := Int.emod_lt_of_pos x (by decide : (0:ℤ) < 8)\n-    interval_cases x % 8 <;> omega\n+  have sq : ∀ x : ℤ, x ^ 2 % 8 = 0 ∨ x ^ 2 % 8 = 1 ∨ x ^ 2 % 8 = 4 := fun x =>\n+    pow_mod_residue_check 8 (by norm_num) 2 (fun _ s => s = 0 ∨ s = 1 ∨ s = 4)\n+      (by intro r h1 h2; interval_cases r <;> omega) x\n   have := sq x\n   have := sq y\n@@ -14,11 +18,7 @@\n   omega\n \n-theorem int_fourth_pow_mod_three (n : ℤ) : n ^ 4 % 3 = 0 ∨ n ^ 4 % 3 = 1 := by\n-  have h3 : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2 := by omega\n-  rcases h3 with h | h | h <;> simp [pow_succ, Int.mul_emod, h]\n+theorem int_fourth_pow_mod_three (n : ℤ) : n ^ 4 % 3 = 0 ∨ n ^ 4 % 3 = 1 := pow_mod_residue_check 3 (by norm_num) 4 (fun _ y => y = 0 ∨ y = 1) (fun r a b => by interval_cases r <;> simp) n\n \n-theorem int_fourth_pow_mod_eight (n : ℤ) : n ^ 4 % 8 = 0 ∨ n ^ 4 % 8 = 1 := by\n-  rcases (by omega : n % 8 = 0 ∨ n % 8 = 1 ∨ n % 8 = 2 ∨ n % 8 = 3 ∨ n % 8 = 4 ∨ n % 8 = 5 ∨ n % 8 = 6 ∨ n % 8 = 7) with h | h | h | h | h | h | h | h <;>\n-    simp [pow_succ, Int.mul_emod, h]\n+theorem int_fourth_pow_mod_eight (n : ℤ) : n ^ 4 % 8 = 0 ∨ n ^ 4 % 8 = 1 := pow_mod_residue_check 8 (by norm_num) 4 (fun _ y => y = 0 ∨ y = 1) (fun r a b => by interval_cases r <;> simp) n\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `pow_mod_residue_check` abstracts the modulus, exponent, and predicate as parameters. Each target is obtained by choosing specific values but still needs the predicate-specific reasoning (the `interval_cases` discharges hypotheses). Let me check: the targets are statements like `n^4 % 3 = 0 ∨ ...`, which are obtained by plugging in m, k, P. The predicate P here is `fun _ y => y=0∨y=1`, and P(n%m)(n^k%m) gives the statement up to the first argument being ignored. So yes they are instances with hypotheses discharged.\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma abstracts \"to check a property of n^k mod m, it suffices to check it on residues 0..m-1\" with the modulus, exponent, and property as parameters; each target is this lemma instantiated with specific values and its residue hypothesis discharged.</interpretation>",
+  "prompt_tokens": 2378,
+  "completion_tokens": 379,
+  "cost_usd": 0.0235015,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 4.697073698043823
+ }
+}

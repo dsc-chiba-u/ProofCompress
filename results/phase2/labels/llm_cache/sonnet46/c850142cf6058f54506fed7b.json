@@ -1,0 +1,36 @@
+{
+ "key": "c850142cf6058f54506fed7b",
+ "timestamp": "2026-12-17T02:20:44+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.two_pow_le_factorial_succ, Inequalities.two_pow_le_factorial_of_four_le, Inequalities.le_fib_succ, Inequalities.two_mul_factorial_le_factorial_succ\n\n```diff\n--- before\n+++ after\n@@ -3,29 +3,41 @@\n namespace Inequalities\n \n-theorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by\n+theorem le_of_succ_step (u v : ℕ → ℕ) (h0 : u 0 ≤ v 0)\n+    (hs : ∀ n, u n ≤ v n → u (n+1) ≤ v (n+1)) : ∀ n, u n ≤ v n := by\n+  intro n\n   induction n with\n-  | zero => simp\n+  | zero => exact h0\n+  | succ n ih => exact hs n ih\n+\n+theorem pow_mul_le_factorial_add (c a x : ℕ) (hc : c ≤ a + 1) (hx : x ≤ a.factorial) :\n+    ∀ n, c ^ n * x ≤ (n + a).factorial := by\n+  intro n\n+  induction n with\n+  | zero => simpa using hx\n   | succ n ih =>\n-    rw [Nat.factorial_succ (n+1), pow_succ']\n+    rw [pow_succ', mul_assoc, show n + 1 + a = (n + a) + 1 by omega, Nat.factorial_succ]\n     exact Nat.mul_le_mul (by omega) ih\n \n+theorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by\n+  have := pow_mul_le_factorial_add 2 1 1 (by norm_num) (by decide) n\n+  rwa [mul_one] at this\n+\n theorem two_pow_le_factorial_of_four_le (n : ℕ) (hn : 4 ≤ n) : 2 ^ n ≤ n.factorial := by\n-  induction n, hn using Nat.le_induction with\n-  | base => decide\n-  | succ n hn ih =>\n-    rw [pow_succ', Nat.factorial_succ]\n-    exact Nat.mul_le_mul (by omega) ih\n+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn\n+  calc 2 ^ (m + 4) = 2 ^ m * 16 := by ring\n+    _ ≤ _ := pow_mul_le_factorial_add 2 4 16 (by norm_num) (by decide) m\n \n theorem le_fib_succ (n : ℕ) : n ≤ Nat.fib (n + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    have h : Nat.fib (n+1+1) = Nat.fib n + Nat.fib (n+1) := Nat.fib_add_two\n-    rcases n with _ | m\n-    · simp\n-    · have : 0 < Nat.fib (m+1) := Nat.fib_pos.mpr (by omega)\n-      omega\n+  refine le_of_succ_step (fun n => n) (fun n => Nat.fib (n+1)) (by simp) (fun n ih => ?_) n\n+  try dsimp only at ih ⊢\n+  have h : Nat.fib (n+1+1) = Nat.fib n + Nat.fib (n+1) := Nat.fib_add_two\n+  rcases n with _ | m\n+  · simp\n+  · have : 0 < Nat.fib (m+1) := Nat.fib_pos.mpr (by omega)\n+    omega\n \n-theorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := Nat.mul_le_mul_right _ (by omega)\n+theorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := by\n+  have := pow_mul_le_factorial_add 2 n n.factorial (by omega) le_rfl 1\n+  rwa [pow_one, Nat.add_comm] at this\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemmas `pow_mul_le_factorial_add` and `le_of_succ_step` are helper lemmas that provide shared proof structure (induction steps) used by multiple targets, but the targets still require additional arithmetic rewrites after invoking them.</interpretation>",
+  "prompt_tokens": 1981,
+  "completion_tokens": 123,
+  "cost_usd": 0.0085668,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.5891971588134766
+ }
+}

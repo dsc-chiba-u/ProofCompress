@@ -1,0 +1,36 @@
+{
+ "key": "9cee4ae3863352836ec50729",
+ "timestamp": "2026-12-17T02:25:04+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.fib_add_four_int, FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one\n\n```diff\n--- before\n+++ after\n@@ -3,13 +3,18 @@\n namespace FiniteSums\n \n+theorem dvd_seq_of_step (m c : ℤ) (f : ℕ → ℤ) (h0 : m ∣ f 0)\n+    (h : ∀ n, m ∣ f (n + 1) - c * f n) : ∀ n, m ∣ f n := by\n+  intro n\n+  induction n with\n+  | zero => exact h0\n+  | succ n ih => simpa using dvd_add (h n) (dvd_mul_of_dvd_right ih c)\n+\n theorem fib_add_four_int (n : ℕ) : (Nat.fib (n + 4) : ℤ) = 3 * (Nat.fib (n + 2) : ℤ) - (Nat.fib n : ℤ) := by\n-  have a : Nat.fib (n + 2) = Nat.fib n + Nat.fib (n + 1) := Nat.fib_add_two\n-  have b : Nat.fib (n + 3) = Nat.fib (n + 1) + Nat.fib (n + 2) := Nat.fib_add_two\n-  have c : Nat.fib (n + 4) = Nat.fib (n + 2) + Nat.fib (n + 3) := Nat.fib_add_two\n-  omega\n+  have := dvd_seq_of_step 0 0 (fun k => (Nat.fib (k + 4) : ℤ) - 3 * Nat.fib (k + 2) + Nat.fib k)\n+    (by norm_num [Nat.fib_add_two]) (fun k => by simp [Nat.fib_add_two]; ring) n\n+  simp at this\n+  linarith\n \n-theorem thirteen_dvd_three_pow_three_mul_sub_one (n : ℕ) : (13 : ℤ) ∣ 3 ^ (3 * n) - 1 := by\n-  rw [pow_mul]\n-  exact (by norm_num : (13:ℤ) ∣ 27 - 1).trans (by simpa using sub_dvd_pow_sub_pow (27:ℤ) 1 n)\n+theorem thirteen_dvd_three_pow_three_mul_sub_one (n : ℕ) : (13 : ℤ) ∣ 3 ^ (3 * n) - 1 := dvd_seq_of_step 13 27 (fun n => 3 ^ (3 * n) - 1) (by norm_num) (fun n => Dvd.intro 2 (by ring)) n\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Looking at this diff:\n\n1. The new theorem `dvd_seq_of_step` is used to prove both targets. The targets are obtained by instantiating `dvd_seq_of_step` with specific values of `m`, `c`, and `f`, then discharging the hypotheses. So the targets are special cases of the new theorem.\n\n2. Is `dvd_seq_of_step` essentially an existing Mathlib theorem? It's an induction principle saying: if `m ∣ f 0` and `m ∣ f(n+1) - c·f(n)` for all n, then `m ∣ f(n)` for all n. This is a fairly specific helper; I'm not aware of an exact match in Mathlib.\n\n3. No new definitions introduced.\n\n4. The targets are special cases (instances) of the new theorem with specific parameters.\n\n5. No hypothesis weakening or generalization of structure — the new theorem abstracts the constants `m`, `c`, and `f` that were concrete in the targets.\n\nThis is an E — statement-level generalization where the concrete values in the targets are abstracted into parameters.\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem abstracts a divisibility-by-induction principle: if m divides f(0) and m divides f(n+1) - c·f(n) for all n, then m divides every f(n). Both targets are obtained by choosing specific values of m, c, and f.</interpretation>",
+  "prompt_tokens": 1509,
+  "completion_tokens": 403,
+  "cost_usd": 0.011629200000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 3.606475353240967
+ }
+}

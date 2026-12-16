@@ -1,0 +1,36 @@
+{
+ "key": "4f59876d76fe36fa2bc6c6ba",
+ "timestamp": "2026-12-17T02:24:11+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.pythagorean_three_dvd_mul, NumberTheory.int_sum_two_cubes_emod_nine_ne_four, NumberTheory.five_dvd_fifth_power_sub_self, NumberTheory.no_int_cube_modEq_three_mod_seven\n\n```diff\n--- before\n+++ after\n@@ -3,35 +3,31 @@\n namespace NumberTheory\n \n-theorem pythagorean_three_dvd_mul (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : (3 : ℤ) ∣ a * b := by\n-  have := congrArg (Int.cast : ℤ → ZMod 3) h\n-  refine (ZMod.intCast_zmod_eq_zero_iff_dvd _ 3).1 ?_\n-  push_cast at *\n-  revert this\n-  generalize (a : ZMod 3) = x\n-  generalize (b : ZMod 3) = y\n-  generalize (c : ZMod 3) = z\n-  revert x y z\n-  decide\n+theorem zmod_transfer (n : ℕ) (f g : ℤ → ℤ → ℤ → ℤ) (F G : ZMod n → ZMod n → ZMod n → ZMod n)\n+    (hf : ∀ a b c, ((f a b c : ℤ) : ZMod n) = F a b c)\n+    (hg : ∀ a b c, ((g a b c : ℤ) : ZMod n) = G a b c)\n+    (h : ∀ x y z, F x y z = 0 → G x y z = 0) (a b c : ℤ) (hfa : (n : ℤ) ∣ f a b c) :\n+    (n : ℤ) ∣ g a b c := by\n+  rw [← ZMod.intCast_zmod_eq_zero_iff_dvd, hg]\n+  rw [← ZMod.intCast_zmod_eq_zero_iff_dvd, hf] at hfa\n+  exact h _ _ _ hfa\n+\n+theorem pythagorean_three_dvd_mul (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : (3 : ℤ) ∣ a * b := zmod_transfer 3 (fun a b c => a^2+b^2-c^2) (fun a b _ => a*b) (fun a b c => a^2+b^2-c^2)\n+    (fun a b _ => a*b) (by simp) (by simp) (by decide) a b c (by simp [h])\n \n theorem int_sum_two_cubes_emod_nine_ne_four (x y : ℤ) : (x ^ 3 + y ^ 3) % 9 ≠ 4 := by\n   intro h\n-  have h2 := ZMod.intCast_mod (x^3+y^3) 9\n-  rw [show ((9:ℕ):ℤ) = 9 from rfl, h] at h2\n-  push_cast at h2\n-  exact (by decide : ∀ a b : ZMod 9, a^3 + b^3 ≠ 4) _ _ h2.symm\n+  have := zmod_transfer 9 (fun x y _ => x^3+y^3-4) (fun _ _ _ => 1) (fun x y _ => x^3+y^3-4)\n+    (fun _ _ _ => 1) (by simp) (by simp) (by decide) x y 0\n+    ((by simp [Int.ModEq, h] : (4:ℤ) ≡ x^3+y^3 [ZMOD 9]).dvd)\n+  norm_num at this\n \n-theorem five_dvd_fifth_power_sub_self (n : ℤ) : (5 : ℤ) ∣ n ^ 5 - n := (ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).1 (by\n-    push_cast\n-    generalize (n : ZMod 5) = x\n-    revert x\n-    decide)\n+theorem five_dvd_fifth_power_sub_self (n : ℤ) : (5 : ℤ) ∣ n ^ 5 - n := zmod_transfer 5 (fun _ _ _ => 0) (fun n _ _ => n^5-n) (fun _ _ _ => 0) (fun x _ _ => x^5-x)\n+    (by simp) (by simp) (by decide) n 0 0 (dvd_zero _)\n \n theorem no_int_cube_modEq_three_mod_seven : ¬ ∃ x : ℤ, x ^ 3 ≡ 3 [ZMOD 7] := by\n   rintro ⟨x, h⟩\n-  have := (ZMod.intCast_eq_intCast_iff _ _ 7).2 h\n-  push_cast at this\n-  generalize (x : ZMod 7) = y at this\n-  revert y\n-  decide\n+  have := zmod_transfer 7 (fun x _ _ => x^3-3) (fun _ _ _ => 1) (fun x _ _ => x^3-3)\n+    (fun _ _ _ => 1) (by simp) (by simp) (by decide) x 0 0 (Int.ModEq.dvd h.symm)\n+  norm_num at this\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new `zmod_transfer` lemma is a generic helper that transfers divisibility facts through reduction mod n; each target still requires choosing specific functions and providing its own `decide`/`simp` reasoning, so they are not plain instances but uses of a shared proof tool.</interpretation>",
+  "prompt_tokens": 2756,
+  "completion_tokens": 177,
+  "cost_usd": 0.0200255,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.7660646438598633
+ }
+}

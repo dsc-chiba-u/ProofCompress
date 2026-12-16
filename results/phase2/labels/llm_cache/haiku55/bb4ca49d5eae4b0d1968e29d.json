@@ -1,0 +1,36 @@
+{
+ "key": "bb4ca49d5eae4b0d1968e29d",
+ "timestamp": "2026-12-17T02:25:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.prime_not_perfect_square, NumberTheory.prime_eight_sq_add_one_eq_three, NumberTheory.eq_two_of_prime_pow_sub_one, NumberTheory.prime_eq_of_dvd_prime_pow, NumberTheory.prime_pow_eq_prime_pow_imp\n\n```diff\n--- before\n+++ after\n@@ -3,24 +3,20 @@\n namespace NumberTheory\n \n+theorem dvd_prime_eq {q d : ℕ} (hq : q.Prime) (hd : d ∣ q) (h1 : d ≠ 1) : d = q :=\n+  (hq.eq_one_or_self_of_dvd d hd).resolve_left h1\n+\n theorem prime_not_perfect_square (p : ℕ) (hp : Nat.Prime p) : ¬ ∃ r : ℕ, r ^ 2 = p := by\n-  rintro ⟨r, h⟩\n-  subst h\n-  have hd : r ∣ r ^ 2 := ⟨r, by ring⟩\n-  rcases hp.eq_one_or_self_of_dvd r hd with h | h\n-  · subst h\n-    norm_num at hp\n-  · have h2 := hp.two_le\n-    have hr : 2 ≤ r := by\n-      rw [h] at *\n-      omega\n-    nlinarith [hr, h, h2]\n+  rintro ⟨r, rfl⟩\n+  have h := dvd_prime_eq hp (dvd_pow_self r two_ne_zero) (by rintro rfl; norm_num at hp)\n+  rw [← h] at hp\n+  nlinarith [hp.two_le]\n \n theorem prime_eight_sq_add_one_eq_three (p : ℕ) (hp : Nat.Prime p) (h : Nat.Prime (8 * p ^ 2 + 1)) : p = 3 := by\n   by_contra hne\n-  have h3 : ¬ 3 ∣ p := fun hd => hne ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp hd).symm\n+  have h3 : ¬ 3 ∣ p := fun hd => hne (dvd_prime_eq hp hd (by norm_num)).symm\n   have hdiv : 3 ∣ 8 * p ^ 2 + 1 := by\n     have : p % 3 = 1 ∨ p % 3 = 2 := by omega\n     rcases this with h1 | h1 <;> simp [Nat.dvd_iff_mod_eq_zero, Nat.add_mod, Nat.mul_mod, Nat.pow_mod, h1]\n-  have h4 := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h).mp hdiv\n+  have h4 := dvd_prime_eq h hdiv (by norm_num)\n   nlinarith [hp.two_le]\n \n@@ -34,16 +30,16 @@\n     have := (Nat.modEq_iff_dvd' hle).mp (e.pow n)\n     rwa [one_pow] at this\n-  rcases (Nat.dvd_prime h).mp h1 with h2 | h2\n-  · omega\n-  · have := h.two_le\n-    have : a ^ 2 ≤ a ^ n := Nat.pow_le_pow_right (by omega) hn\n-    have : a ^ n = a := by omega\n-    have : 3 ≤ a := by omega\n-    nlinarith\n+  by_contra hne\n+  have h2 := dvd_prime_eq h h1 (by omega)\n+  have := h.two_le\n+  have : a ^ 2 ≤ a ^ n := Nat.pow_le_pow_right (by omega) hn\n+  have : a ^ n = a := by omega\n+  have : 3 ≤ a := by omega\n+  nlinarith\n \n-theorem prime_eq_of_dvd_prime_pow (p q k : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime q) (h : p ∣ q ^ k) : p = q := (Nat.prime_dvd_prime_iff_eq hp hq).1 (hp.dvd_of_dvd_pow h)\n+theorem prime_eq_of_dvd_prime_pow (p q k : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime q) (h : p ∣ q ^ k) : p = q := dvd_prime_eq hq (hp.dvd_of_dvd_pow h) hp.ne_one\n \n theorem prime_pow_eq_prime_pow_imp (p q a b : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime q) (ha : 0 < a) (hb : 0 < b) (h : p ^ a = q ^ b) : p = q ∧ a = b := by\n-  have h3 : p = q := (Nat.prime_dvd_prime_iff_eq hp hq).mp (hp.dvd_of_dvd_pow (h ▸ dvd_pow_self p ha.ne'))\n+  have h3 : p = q := dvd_prime_eq hq (hp.dvd_of_dvd_pow (h ▸ dvd_pow_self p ha.ne')) hp.ne_one\n   subst h3\n   exact ⟨rfl, Nat.pow_right_injective hp.two_le h⟩\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>B</primary>\n<secondary>D</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Nat.dvd_prime</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The only new declaration is a helper saying that a divisor d of a prime q with d ≠ 1 must equal q. This is a one-directional reformulation of Mathlib's Nat.dvd_prime (equivalently Nat.Prime.eq_one_or_self_of_dvd), and the five targets are rewritten to use it. None of the targets is a special case of it.</interpretation>",
+  "prompt_tokens": 2825,
+  "completion_tokens": 1278,
+  "cost_usd": 0.00101365,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 5.403611660003662
+ }
+}

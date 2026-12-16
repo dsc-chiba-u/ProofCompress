@@ -1,0 +1,36 @@
+{
+ "key": "b7ab986028e0b25341d1cd52",
+ "timestamp": "2026-12-17T02:25:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.prime_dvd_lcm_iff, NumberTheory.coprime_lcm_of_coprime, NumberTheory.lcm_eighty_four_ninety, NumberTheory.modEq_lcm_of_modEq_of_modEq\n\n```diff\n--- before\n+++ after\n@@ -3,11 +3,17 @@\n namespace NumberTheory\n \n-theorem prime_dvd_lcm_iff (p a b : ℕ) (hp : Nat.Prime p) : p ∣ Nat.lcm a b ↔ p ∣ a ∨ p ∣ b := ⟨fun h => hp.dvd_mul.1 (h.trans (Dvd.intro_left _ (Nat.gcd_mul_lcm a b))), fun h => h.elim (·.trans (Nat.dvd_lcm_left a b)) (·.trans (Nat.dvd_lcm_right a b))⟩\n+theorem lcm_dvd_iff_general (a b k : ℕ) : Nat.lcm a b ∣ k ↔ a ∣ k ∧ b ∣ k :=\n+  ⟨fun h => ⟨(Nat.dvd_lcm_left a b).trans h, (Nat.dvd_lcm_right a b).trans h⟩, fun h => Nat.lcm_dvd h.1 h.2⟩\n \n-theorem coprime_lcm_of_coprime (a b c : ℕ) (ha : Nat.Coprime a c) (hb : Nat.Coprime b c) : Nat.Coprime (Nat.lcm a b) c := Nat.Coprime.coprime_dvd_left (Nat.lcm_dvd (Dvd.intro b rfl) (Dvd.intro_left a rfl)) (Nat.coprime_mul_iff_left.mpr ⟨ha, hb⟩)\n+theorem prime_dvd_lcm_iff (p a b : ℕ) (hp : Nat.Prime p) : p ∣ Nat.lcm a b ↔ p ∣ a ∨ p ∣ b := ⟨fun h => hp.dvd_mul.1 (h.trans ((lcm_dvd_iff_general a b _).2 ⟨Dvd.intro b rfl, Dvd.intro_left a rfl⟩)), fun h => h.elim (·.trans (Nat.dvd_lcm_left a b)) (·.trans (Nat.dvd_lcm_right a b))⟩\n \n-theorem lcm_eighty_four_ninety : Nat.lcm 84 90 = 1260 := rfl\n+theorem coprime_lcm_of_coprime (a b c : ℕ) (ha : Nat.Coprime a c) (hb : Nat.Coprime b c) : Nat.Coprime (Nat.lcm a b) c := Nat.Coprime.coprime_dvd_left ((lcm_dvd_iff_general a b _).2 ⟨Dvd.intro b rfl, Dvd.intro_left a rfl⟩) (Nat.coprime_mul_iff_left.mpr ⟨ha, hb⟩)\n \n-theorem modEq_lcm_of_modEq_of_modEq (a b m n : ℕ) (hm : a ≡ b [MOD m]) (hn : a ≡ b [MOD n]) : a ≡ b [MOD Nat.lcm m n] := Nat.modEq_and_modEq_iff_modEq_lcm.1 ⟨hm, hn⟩\n+theorem lcm_eighty_four_ninety : Nat.lcm 84 90 = 1260 := Nat.dvd_antisymm ((lcm_dvd_iff_general 84 90 1260).2 ⟨⟨15, rfl⟩, ⟨14, rfl⟩⟩) ⟨1, rfl⟩\n+\n+theorem modEq_lcm_of_modEq_of_modEq (a b m n : ℕ) (hm : a ≡ b [MOD m]) (hn : a ≡ b [MOD n]) : a ≡ b [MOD Nat.lcm m n] := by\n+  rcases le_total a b with h | h\n+  · exact (Nat.modEq_iff_dvd' h).2 ((lcm_dvd_iff_general m n _).2 ⟨(Nat.modEq_iff_dvd' h).1 hm, (Nat.modEq_iff_dvd' h).1 hn⟩)\n+  · exact ((Nat.modEq_iff_dvd' h).2 ((lcm_dvd_iff_general m n _).2 ⟨(Nat.modEq_iff_dvd' h).1 hm.symm, (Nat.modEq_iff_dvd' h).1 hn.symm⟩)).symm\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `lcm_dvd_iff_general` is used in each target but each target needs further reasoning. It's essentially `Nat.lcm_dvd_iff` in Mathlib.\n\n<primary>D</primary>\n<secondary>B</secondary>\n<mathlib>exact</mathlib>\n<mathlib_name>Nat.lcm_dvd_iff</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>A helper lemma characterizing when an lcm divides a number (as both divide it) is introduced and used as a shared fragment in each target proof, which still require their own additional reasoning.</interpretation>",
+  "prompt_tokens": 2619,
+  "completion_tokens": 223,
+  "cost_usd": 0.020537,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 3.2079060077667236
+ }
+}

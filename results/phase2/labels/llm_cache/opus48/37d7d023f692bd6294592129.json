@@ -1,0 +1,36 @@
+{
+ "key": "37d7d023f692bd6294592129",
+ "timestamp": "2026-12-17T02:24:43+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.prime_sq_mod_eight_of_ne_two, NumberTheory.odd_sq_add_odd_sq_mod_eight, NumberTheory.four_dvd_sq_add_sq_imp_even\n\n```diff\n--- before\n+++ after\n@@ -3,27 +3,28 @@\n namespace NumberTheory\n \n+theorem int_odd_sq_mod_eight (x : ℤ) (hx : Odd x) : x ^ 2 % 8 = 1 := by\n+  have := Int.odd_iff.mp hx\n+  rw [pow_two, Int.mul_emod]\n+  rcases (by omega : x % 8 = 1 ∨ x % 8 = 3 ∨ x % 8 = 5 ∨ x % 8 = 7) with h | h | h | h <;> rw [h] <;> norm_num\n+\n theorem prime_sq_mod_eight_of_ne_two (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : p ^ 2 % 8 = 1 := by\n-  have := Nat.odd_iff.mp (hp.odd_of_ne_two h)\n-  have h8 : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by omega\n-  rcases h8 with h8 | h8 | h8 | h8 <;> simp [Nat.pow_mod, h8]\n+  have := int_odd_sq_mod_eight p (hp.odd_of_ne_two h).natCast\n+  exact_mod_cast this\n \n theorem odd_sq_add_odd_sq_mod_eight (a b : ℤ) (ha : Odd a) (hb : Odd b) : (a ^ 2 + b ^ 2) % 8 = 2 := by\n-  have h : ∀ x : ℤ, Odd x → x ^ 2 % 8 = 1 := by\n-    intro x hx\n-    have := Int.odd_iff.mp hx\n-    rw [pow_two, Int.mul_emod]\n-    rcases (by omega : x % 8 = 1 ∨ x % 8 = 3 ∨ x % 8 = 5 ∨ x % 8 = 7) with h | h | h | h <;> rw [h] <;> norm_num\n-  have := h a ha\n-  have := h b hb\n+  have := int_odd_sq_mod_eight a ha\n+  have := int_odd_sq_mod_eight b hb\n   omega\n \n theorem four_dvd_sq_add_sq_imp_even (a b : ℤ) (h : (4 : ℤ) ∣ a ^ 2 + b ^ 2) : Even a ∧ Even b := by\n-  have h' : (a ^ 2 + b ^ 2) % 4 = 0 := by omega\n-  rw [Int.add_emod, pow_two, pow_two, Int.mul_emod a a, Int.mul_emod b b] at h'\n-  have ha : a % 4 = 0 ∨ a % 4 = 1 ∨ a % 4 = 2 ∨ a % 4 = 3 := by omega\n-  have hb : b % 4 = 0 ∨ b % 4 = 1 ∨ b % 4 = 2 ∨ b % 4 = 3 := by omega\n-  rw [Int.even_iff, Int.even_iff]\n-  rcases ha with h1 | h1 | h1 | h1 <;> rcases hb with h2 | h2 | h2 | h2 <;>\n-    simp [h1, h2] at h' <;> omega\n+  have e : ∀ x : ℤ, Even x → (4:ℤ) ∣ x^2 := fun x h => by\n+    obtain ⟨r, rfl⟩ := h\n+    exact ⟨r^2, by ring⟩\n+  rcases Int.even_or_odd a with ha | ha <;> rcases Int.even_or_odd b with hb | hb\n+  · exact ⟨ha, hb⟩\n+  all_goals exfalso\n+  all_goals first | have := e a ha | have := int_odd_sq_mod_eight a ha\n+  all_goals first | have := e b hb | have := int_odd_sq_mod_eight b hb\n+  all_goals omega\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>A helper lemma stating that an odd integer's square is 1 mod 8 is extracted and used within the proofs of each target, but each target still requires additional reasoning (casting, omega, case splits) afterward.</interpretation>",
+  "prompt_tokens": 2440,
+  "completion_tokens": 155,
+  "cost_usd": 0.0176825,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.0326006412506104
+ }
+}

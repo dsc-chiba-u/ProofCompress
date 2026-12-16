@@ -1,0 +1,36 @@
+{
+ "key": "f940a2709dd821e0cedba862",
+ "timestamp": "2026-12-17T02:23:07+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.two_dvd_mul_succ, NumberTheory.six_dvd_three_consecutive_product, NumberTheory.twin_prime_six_dvd_succ, NumberTheory.six_dvd_mul_succ_two_mul_add_one\n\n```diff\n--- before\n+++ after\n@@ -3,10 +3,13 @@\n namespace NumberTheory\n \n-theorem two_dvd_mul_succ (n : ℕ) : 2 ∣ n * (n + 1) := (Nat.even_mul_succ_self n).two_dvd\n+theorem dvd_of_mod_cases (m n : ℕ) (f : ℕ → ℕ) (hm : 0 < m)\n+    (h : ∀ r < m, n % m = r → f n % m = 0) : m ∣ f n :=\n+  Nat.dvd_of_mod_eq_zero (h _ (Nat.mod_lt n hm) rfl)\n \n-theorem six_dvd_three_consecutive_product (n : ℕ) : 6 ∣ n * (n + 1) * (n + 2) := by\n-  apply Nat.dvd_of_mod_eq_zero\n-  have : n % 6 < 6 := by omega\n-  interval_cases h : n % 6 <;> simp [Nat.mul_mod, Nat.add_mod, h]\n+theorem two_dvd_mul_succ (n : ℕ) : 2 ∣ n * (n + 1) := dvd_of_mod_cases 2 n (fun n => n * (n + 1)) (by norm_num) fun r hr h => by\n+  interval_cases r <;> simp [Nat.mul_mod, Nat.add_mod, h]\n+\n+theorem six_dvd_three_consecutive_product (n : ℕ) : 6 ∣ n * (n + 1) * (n + 2) := dvd_of_mod_cases 6 n (fun n => n * (n + 1) * (n + 2)) (by norm_num) fun r hr h => by\n+  interval_cases r <;> simp [Nat.mul_mod, Nat.add_mod, h]\n \n theorem twin_prime_six_dvd_succ (p : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime (p + 2)) (h : 3 < p) : 6 ∣ p + 1 := by\n@@ -20,12 +23,10 @@\n     have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hq).1 (Nat.dvd_of_mod_eq_zero hd)\n     omega\n-  obtain ⟨k, r, hr, rfl⟩ : ∃ k r, r < 6 ∧ p = 6 * k + r :=\n-    ⟨p / 6, p % 6, Nat.mod_lt _ (by norm_num), (Nat.div_add_mod p 6).symm⟩\n-  interval_cases r <;> omega\n+  exact dvd_of_mod_cases 6 p (fun x => x + 1) (by norm_num) fun r hr h => by\n+    show (p + 1) % 6 = 0\n+    interval_cases r <;> omega\n \n-theorem six_dvd_mul_succ_two_mul_add_one (n : ℕ) : 6 ∣ n * (n + 1) * (2 * n + 1) := by\n-  apply Nat.dvd_of_mod_eq_zero\n-  have := Nat.mod_lt n (show 6 > 0 by norm_num)\n-  interval_cases h : n % 6 <;> simp [Nat.mul_mod, Nat.add_mod, h]\n+theorem six_dvd_mul_succ_two_mul_add_one (n : ℕ) : 6 ∣ n * (n + 1) * (2 * n + 1) := dvd_of_mod_cases 6 n (fun n => n * (n + 1) * (2 * n + 1)) (by norm_num) fun r hr h => by\n+  interval_cases r <;> simp [Nat.mul_mod, Nat.add_mod, h]\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new helper `dvd_of_mod_cases` factors out the common pattern of proving divisibility by exhausting residue classes modulo m, but each target still needs its own `interval_cases`/`omega`/`simp` reasoning after applying it, so the targets are not direct instantiations.</interpretation>",
+  "prompt_tokens": 1881,
+  "completion_tokens": 132,
+  "cost_usd": 0.0083853,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.6660785675048828
+ }
+}

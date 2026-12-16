@@ -1,0 +1,36 @@
+{
+ "key": "b86db1ef07d0025d3918ae67",
+ "timestamp": "2026-12-17T02:22:09+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.nat_sq_le_two_pow, Inequalities.two_pow_le_choose_two_mul, Inequalities.four_mul_sum_cubes_le_pow_four, Inequalities.fib_succ_le_two_pow\n\n```diff\n--- before\n+++ after\n@@ -3,38 +3,47 @@\n namespace Inequalities\n \n+theorem two_step_ind {P : ℕ → Prop} {a : ℕ} (n : ℕ) (hn : a ≤ n) (h0 : P a) (h1 : P (a+1))\n+    (hs : ∀ n, a ≤ n → P n → P (n+1) → P (n+1+1)) : P n := by\n+  have : ∀ n, a ≤ n → P n ∧ P (n+1) := fun n hn => by\n+    induction n, hn using Nat.le_induction with\n+    | base => exact ⟨h0, h1⟩\n+    | succ n hn ih => exact ⟨ih.2, hs n hn ih.1 ih.2⟩\n+  exact (this n hn).1\n+\n theorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n-  induction n, h using Nat.le_induction with\n-  | base => norm_num\n-  | succ n hn ih =>\n-    rw [pow_succ 2 n]\n-    nlinarith [Nat.mul_le_mul_right n hn]\n+  apply two_step_ind n h\n+  · norm_num\n+  · norm_num\n+  intro n hn _ ih\n+  rw [pow_succ 2 (n+1)]\n+  nlinarith [Nat.mul_le_mul_right n hn]\n \n theorem two_pow_le_choose_two_mul (n : ℕ) : 2 ^ n ≤ Nat.choose (2 * n) n := by\n   rw [← Nat.centralBinom_eq_two_mul_choose]\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    refine Nat.le_of_mul_le_mul_left ?_ (by omega : 0 < k+1)\n-    rw [Nat.succ_mul_centralBinom_succ, pow_succ]\n-    nlinarith [Nat.mul_le_mul_left (4*k+2) ih]\n+  apply two_step_ind n n.zero_le\n+  · decide\n+  · decide\n+  intro k _ _ ih\n+  refine Nat.le_of_mul_le_mul_left ?_ (by omega : 0 < k+1+1)\n+  rw [Nat.succ_mul_centralBinom_succ, pow_succ]\n+  nlinarith [Nat.mul_le_mul_left (4*(k+1)+2) ih]\n \n theorem four_mul_sum_cubes_le_pow_four (n : ℕ) : 4 * ∑ i ∈ Finset.range n, i ^ 3 ≤ n ^ 4 := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    rw [Finset.sum_range_succ, mul_add]\n-    nlinarith [ih, Nat.zero_le (k ^ 2), Nat.zero_le k]\n+  apply two_step_ind n n.zero_le\n+  · simp\n+  · simp\n+  intro k _ _ ih\n+  rw [Finset.sum_range_succ, mul_add]\n+  nlinarith [ih, Nat.zero_le (k ^ 2), Nat.zero_le k, Nat.zero_le (k ^ 3)]\n \n theorem fib_succ_le_two_pow (n : ℕ) : Nat.fib (n + 1) ≤ 2 ^ n := by\n-  have h : ∀ n, Nat.fib (n + 1) ≤ 2 ^ n ∧ Nat.fib (n + 2) ≤ 2 ^ (n + 1) := fun n => by\n-    induction n with\n-    | zero => simp [Nat.fib_two]\n-    | succ k ih =>\n-      refine ⟨ih.2, ?_⟩\n-      have e : Nat.fib (k + 1 + 2) = Nat.fib (k + 1) + Nat.fib (k + 2) := Nat.fib_add_two\n-      have := pow_succ 2 k\n-      have := pow_succ 2 (k + 1)\n-      omega\n-  exact (h n).1\n+  apply two_step_ind n n.zero_le\n+  · simp\n+  · simp [Nat.fib_two]\n+  intro k _ h1 h2\n+  have e : Nat.fib (k + 1 + 1 + 1) = Nat.fib (k + 1) + Nat.fib (k + 1 + 1) := Nat.fib_add_two\n+  have := pow_succ 2 k\n+  have := pow_succ 2 (k + 1)\n+  omega\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new `two_step_ind` lemma factors out a two-step induction pattern (proving P(n) and P(n+1) together) that was previously inlined in each proof. The targets are not direct instances of `two_step_ind`—they still need their own specific arithmetic reasoning after invoking it—so it is a shared proof fragment/helper.</interpretation>",
+  "prompt_tokens": 2165,
+  "completion_tokens": 146,
+  "cost_usd": 0.0095535,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.8377735614776611
+ }
+}

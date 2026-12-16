@@ -1,0 +1,36 @@
+{
+ "key": "fe5b3357a7d3f681d5c14d02",
+ "timestamp": "2026-12-17T02:27:43+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.telescoping_sum_three_step_products, FiniteSums.recurrence_ratio_linear, FiniteSums.recurrence_continued_fraction_two, FiniteSums.sum_inv_triangular_numbers\n\n```diff\n--- before\n+++ after\n@@ -3,40 +3,31 @@\n namespace FiniteSums\n \n-theorem telescoping_sum_three_step_products (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((3 * (i : ℝ) + 1) * (3 * (i : ℝ) + 4)) = (n : ℝ) / (3 * (n : ℝ) + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, ih]\n-    push_cast\n-    field_simp\n-    ring\n-\n-theorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := by\n+theorem rec_eq (f : ℕ → ℝ → ℝ) {a g : ℕ → ℝ} (h0 : a 0 = g 0) (h : ∀ n, a (n+1) = f n (a n))\n+    (hg : ∀ n, f n (g n) = g (n+1)) : ∀ n, a n = g n := by\n   intro n\n   induction n with\n-  | zero => simp [h0]\n-  | succ n ih =>\n-    rw [h, ih]\n-    push_cast\n-    field_simp <;> ring\n+  | zero => exact h0\n+  | succ n ih => rw [h, ih, hg]\n+\n+theorem telescoping_sum_three_step_products (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((3 * (i : ℝ) + 1) * (3 * (i : ℝ) + 4)) = (n : ℝ) / (3 * (n : ℝ) + 1) := by\n+  revert n\n+  exact rec_eq (fun k x => x + 1 / ((3*(k:ℝ)+1)*(3*k+4))) (by simp)\n+    (fun _ => by simp [Finset.sum_range_succ]) fun k => by push_cast; field_simp; ring\n+\n+theorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := rec_eq (fun k x => x * ((k:ℝ)+2) / (k+1)) (by simp [h0]) h\n+    fun k => by push_cast; field_simp <;> ring\n \n theorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := by\n-  intro n\n-  induction n with\n-  | zero => simp [h0]\n-  | succ n ih =>\n-    have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n-    rw [h, ih, show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n-    push_cast\n-    ring\n+  refine rec_eq (fun _ x => 1 / (2 - x)) (by simp [h0]) h fun k => ?_\n+  beta_reduce\n+  have h1 : (k:ℝ) + 1 ≠ 0 := by positivity\n+  rw [show 2 - (k:ℝ) / ((k:ℝ) + 1) = ((k:ℝ) + 2) / ((k:ℝ) + 1) by field_simp; ring, one_div_div]\n+  push_cast\n+  ring\n \n theorem sum_inv_triangular_numbers (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((((i : ℝ) + 1) * ((i : ℝ) + 2)) / 2) = 2 * (n : ℝ) / ((n : ℝ) + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, ih]\n-    push_cast\n-    field_simp\n-    ring\n+  revert n\n+  exact rec_eq (fun k x => x + 1 / ((((k:ℝ)+1)*((k:ℝ)+2))/2)) (by simp)\n+    (fun _ => by simp [Finset.sum_range_succ]) fun k => by push_cast; field_simp; ring\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `rec_eq` is a general induction principle. Each target still requires discharging the hypotheses with its own specific reasoning (the `hg` step), but the targets are obtained by instantiating `f`, `g` and are special cases of applying `rec_eq`. Actually each target needs substantial further reasoning in the hypothesis proofs. The new statement itself is a generic helper used by all four.\n\nThe targets aren't literally instances of the statement of rec_eq (rec_eq's conclusion is `a n = g n`, each target instantiates and still proves the hypotheses). This is a shared helper/proof fragment.\n\n<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma `rec_eq` is a general induction principle: if a sequence matches another at zero and shares a one-step recurrence, they coincide. Each target reuses it but must still supply its own proofs that its recurrence matches the closed form.</interpretation>",
+  "prompt_tokens": 2741,
+  "completion_tokens": 370,
+  "cost_usd": 0.0252505,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 5.509179353713989
+ }
+}

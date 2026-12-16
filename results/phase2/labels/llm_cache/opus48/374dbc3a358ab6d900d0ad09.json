@@ -1,0 +1,36 @@
+{
+ "key": "374dbc3a358ab6d900d0ad09",
+ "timestamp": "2026-12-17T02:20:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.sin_mul_cos_le_half, Inequalities.min_le_avg_and_avg_le_max, Inequalities.exp_avg_le_avg_exp\n\n```diff\n--- before\n+++ after\n@@ -3,16 +3,14 @@\n namespace Inequalities\n \n-theorem sin_mul_cos_le_half (x : ℝ) : Real.sin x * Real.cos x ≤ 1 / 2 := by\n-  nlinarith [sq_nonneg (Real.sin x - Real.cos x), Real.sin_sq_add_cos_sq x]\n+theorem means_chain (u v c : ℝ) (h : u ^ 2 + v ^ 2 = c) : u * v ≤ c / 2 ∧ min u v ≤ (u + v) / 2 ∧ (u + v) / 2 ≤ max u v := by\n+  refine ⟨?_, ?_, ?_⟩ <;> nlinarith [sq_nonneg (u - v), min_le_left u v, min_le_right u v, le_max_left u v, le_max_right u v]\n \n-theorem min_le_avg_and_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := ⟨by linarith [min_le_left a b, min_le_right a b], by linarith [le_max_left a b, le_max_right a b]⟩\n+theorem sin_mul_cos_le_half (x : ℝ) : Real.sin x * Real.cos x ≤ 1 / 2 := (means_chain _ _ _ (Real.sin_sq_add_cos_sq x)).1\n+\n+theorem min_le_avg_and_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := (means_chain a b _ rfl).2\n \n theorem exp_avg_le_avg_exp (a b : ℝ) : Real.exp ((a + b) / 2) ≤ (Real.exp a + Real.exp b) / 2 := by\n-  have h1 := Real.exp_add (a/2) (b/2)\n-  have h2 := Real.exp_add (a/2) (a/2)\n-  have h3 := Real.exp_add (b/2) (b/2)\n-  rw [add_halves] at h2 h3\n-  rw [add_div a]\n-  nlinarith [sq_nonneg (Real.exp (a / 2) - Real.exp (b / 2))]\n+  rw [add_div a, Real.exp_add]\n+  exact (means_chain _ _ _ (by simp [sq, ← Real.exp_add, add_halves])).1\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `means_chain` combines two facts: a product bound and the min/avg/max chain, parametrized abstractly. The first two targets are direct instances; the exp one uses the product bound part. Let me check: it's a conjunction listing statements of targets — but also a generalization with parameters u,v,c.\n\nThe first conjunct `u*v ≤ c/2` with `u²+v²=c` generalizes sin*cos. The second conjunct is exactly min_le_avg. So it's a conjunction listing the targets' statements with generalized variables.\n\nThis is H territory (conjunction listing targets), but the variables are genuinely abstracted (sin/cos → u,v). The min_le_avg target matches the second conjunct directly as instance. The sin target is the first conjunct instance. The exp target uses first conjunct. All are instances.\n\nThe conjunction aspect dominates: it's a conjunction that lists the target statements (abstracted). That's H.\n\n<primary>H</primary>\n<secondary>E</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new `means_chain` bundles the product bound and min/avg/max chain into one conjunction with abstract variables, from which each target is extracted as a projection.</interpretation>",
+  "prompt_tokens": 1902,
+  "completion_tokens": 448,
+  "cost_usd": 0.022781,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 5.729105234146118
+ }
+}

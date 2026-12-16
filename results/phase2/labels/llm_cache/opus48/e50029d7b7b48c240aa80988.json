@@ -1,0 +1,36 @@
+{
+ "key": "e50029d7b7b48c240aa80988",
+ "timestamp": "2026-12-17T02:28:24+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.geometric_progression_sum_mul, FiniteSums.sum_sqrt_telescope, FiniteSums.sum_geom_sum_two, FiniteSums.sum_Ico_two_pow\n\n```diff\n--- before\n+++ after\n@@ -3,18 +3,26 @@\n namespace FiniteSums\n \n-theorem geometric_progression_sum_mul (a r : ℝ) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a * r ^ i = a * (r ^ n - 1) := by rw [← Finset.mul_sum, mul_left_comm, mul_geom_sum]\n+theorem telescope_Ico_general {M : Type*} [AddCommGroup M] (f g : ℕ → M) (h : ∀ i, g i = f (i+1) - f i) (m n : ℕ) (hmn : m ≤ n) : ∑ i ∈ Finset.Ico m n, g i = f n - f m := by\n+  induction n, hmn using Nat.le_induction with\n+  | base => simp\n+  | succ k hk ih => rw [Finset.sum_Ico_succ_top hk, ih, h]; abel\n \n-theorem sum_sqrt_telescope (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by simpa using Finset.sum_range_sub (fun i : ℕ => Real.sqrt i) n\n+theorem geometric_progression_sum_mul (a r : ℝ) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a * r ^ i = a * (r ^ n - 1) := by\n+  rw [Finset.mul_sum, Finset.range_eq_Ico, telescope_Ico_general (fun i => a*r^i) (fun i => (r-1)*(a*r^i)) (fun i => by beta_reduce; ring) 0 n n.zero_le]\n+  ring\n+\n+theorem sum_sqrt_telescope (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by\n+  rw [Finset.range_eq_Ico, telescope_Ico_general (fun i : ℕ => Real.sqrt (i : ℝ)) (fun i : ℕ => Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) (fun i => by simp) 0 n n.zero_le]\n+  simp\n \n theorem sum_geom_sum_two (n : ℕ) : ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range (i + 1), (2 : ℤ) ^ j = 2 ^ (n + 1) - (n : ℤ) - 2 := by\n-  induction n with\n-  | zero => norm_num\n-  | succ k ih =>\n-    rw [Finset.sum_range_succ, ih]\n-    have := geom_sum_mul (2:ℤ) (k+1)\n+  rw [Finset.range_eq_Ico, telescope_Ico_general (fun i : ℕ => (2:ℤ)^(i+1) - (i:ℤ) - 2) (fun i => ∑ j ∈ Finset.range (i + 1), (2 : ℤ) ^ j) (fun i => by\n+    have := geom_sum_mul (2:ℤ) (i+1)\n+    beta_reduce\n     push_cast\n-    linear_combination this\n+    linear_combination this) 0 n n.zero_le]\n+  norm_num\n \n-theorem sum_Ico_two_pow (m n : ℕ) (h : m ≤ n) : ∑ i ∈ Finset.Ico m n, (2 : ℤ) ^ i = 2 ^ n - 2 ^ m := by simpa using geom_sum_Ico_mul (2 : ℤ) h\n+theorem sum_Ico_two_pow (m n : ℕ) (h : m ≤ n) : ∑ i ∈ Finset.Ico m n, (2 : ℤ) ^ i = 2 ^ n - 2 ^ m := telescope_Ico_general (fun i => (2:ℤ)^i) (fun i => (2:ℤ)^i) (fun i => by beta_reduce; ring) m n h\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `telescope_Ico_general` is a general telescoping sum lemma. Each target is obtained by choosing specific `f`, `g`, `m`, `n`, then simplifying. Let me check if it's essentially Mathlib's `Finset.sum_Ico_eq_sub` or `Finset.sum_range_sub`.\n\nIt's a telescoping over Ico. Mathlib has `Finset.sum_Ico_eq_sub`? Actually `Finset.sum_range_sub` exists. There's no exact Ico telescope with hypothesis form like this.\n\nTargets are special cases via parameter choice, and each still needs trivial simplification. This is a statement-level generalization abstracting the telescoped functions into parameters.\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Finset.sum_range_sub</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>A general telescoping-sum identity over `Finset.Ico` is introduced, from which each specific finite-sum formula (geometric, sqrt telescope, nested geometric, powers of two) follows by choosing the two functions and simplifying.</interpretation>",
+  "prompt_tokens": 2549,
+  "completion_tokens": 422,
+  "cost_usd": 0.0256245,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 5.322954177856445
+ }
+}

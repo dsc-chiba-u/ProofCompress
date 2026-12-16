@@ -1,0 +1,36 @@
+{
+ "key": "e41ed050ac0e838ac03a265f",
+ "timestamp": "2026-12-17T02:22:25+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.harmonic_le_arith_two, Inequalities.mul_div_add_le_quarter_add, Inequalities.harmonic_three_le_arith_three\n\n```diff\n--- before\n+++ after\n@@ -3,17 +3,41 @@\n namespace Inequalities\n \n+theorem hm_le_am_finset {ι : Type*} (s : Finset ι) (a : ι → ℝ) (ha : ∀ i ∈ s, 0 < a i)\n+    (hs : s.Nonempty) :\n+    (s.card : ℝ) / ∑ i ∈ s, 1 / a i ≤ (∑ i ∈ s, a i) / s.card := by\n+  have h : (∑ i ∈ s, √(a i) * (1 / √(a i))) ^ 2\n+      ≤ (∑ i ∈ s, √(a i) ^ 2) * ∑ i ∈ s, (1 / √(a i)) ^ 2 :=\n+    Finset.sum_mul_sq_le_sq_mul_sq _ _ _\n+  have e1 : ∑ i ∈ s, √(a i) * (1 / √(a i)) = s.card := by\n+    rw [Finset.sum_congr rfl fun i hi => mul_one_div_cancel (Real.sqrt_pos.2 (ha i hi)).ne']\n+    simp\n+  have e2 : ∑ i ∈ s, √(a i) ^ 2 = ∑ i ∈ s, a i :=\n+    Finset.sum_congr rfl fun i hi => Real.sq_sqrt (ha i hi).le\n+  have e3 : ∑ i ∈ s, (1 / √(a i)) ^ 2 = ∑ i ∈ s, 1 / a i :=\n+    Finset.sum_congr rfl fun i hi => by rw [div_pow, Real.sq_sqrt (ha i hi).le, one_pow]\n+  rw [e1, e2, e3] at h\n+  have hp : 0 < ∑ i ∈ s, 1 / a i :=\n+    Finset.sum_pos (fun i hi => by have := ha i hi; positivity) hs\n+  have hc : (0 : ℝ) < s.card := by exact_mod_cast hs.card_pos\n+  rw [div_le_div_iff₀ hp hc]\n+  nlinarith\n+\n theorem harmonic_le_arith_two (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 2 * a * b / (a + b) ≤ (a + b) / 2 := by\n-  rw [div_le_iff₀ (add_pos ha hb)]\n-  nlinarith [sq_nonneg (a - b)]\n+  have h' : 2 / (1 / a + 1 / b) ≤ (a + b) / 2 := by\n+    simpa [Fin.sum_univ_two] using hm_le_am_finset Finset.univ ![a, b]\n+      (fun i _ => by fin_cases i <;> simp [ha, hb]) Finset.univ_nonempty\n+  rw [show 2 * a * b / (a + b) = 2 / (1 / a + 1 / b) by field_simp <;> ring]\n+  exact h'\n \n theorem mul_div_add_le_quarter_add (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : a * b / (a + b) ≤ (a + b) / 4 := by\n-  rw [div_le_iff₀ (by linarith)]\n-  nlinarith [sq_nonneg (a - b)]\n+  have h' : 2 / (1 / a + 1 / b) ≤ (a + b) / 2 := by\n+    simpa [Fin.sum_univ_two] using hm_le_am_finset Finset.univ ![a, b]\n+      (fun i _ => by fin_cases i <;> simp [ha, hb]) Finset.univ_nonempty\n+  rw [show a * b / (a + b) = 2 / (1 / a + 1 / b) / 2 by field_simp <;> ring]\n+  linarith\n \n theorem harmonic_three_le_arith_three (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 3 / (1 / a + 1 / b + 1 / c) ≤ (a + b + c) / 3 := by\n-  have h : 3 / (1 / a + 1 / b + 1 / c) = 3 * a * b * c / (a * b + b * c + c * a) := by\n-    field_simp <;> ring\n-  rw [h, div_le_div_iff₀ (by positivity) (by norm_num)]\n-  nlinarith [mul_nonneg ha.le (sq_nonneg (b - c)), mul_nonneg hb.le (sq_nonneg (c - a)), mul_nonneg hc.le (sq_nonneg (a - b))]\n+  simpa [Fin.sum_univ_three] using hm_le_am_finset Finset.univ ![a, b, c]\n+    (fun i _ => by fin_cases i <;> simp [ha, hb, hc]) Finset.univ_nonempty\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>G</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Finset.inner_mul_le_norm_mul_iff</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem proves the harmonic mean–arithmetic mean inequality for finite sets (HM ≤ AM), and each target is a special case obtained by instantiating the finset to 2 or 3 elements. The generalization drops the restriction to specific small cases and proves it over an arbitrary nonempty finite index set.</interpretation>",
+  "prompt_tokens": 2282,
+  "completion_tokens": 151,
+  "cost_usd": 0.010022099999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.8793437480926514
+ }
+}

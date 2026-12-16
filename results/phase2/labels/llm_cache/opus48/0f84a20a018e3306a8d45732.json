@@ -1,0 +1,36 @@
+{
+ "key": "0f84a20a018e3306a8d45732",
+ "timestamp": "2026-12-17T02:24:24+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.sq_add_sq_emod_four_ne_three, NumberTheory.no_sq_modEq_two_mod_three, NumberTheory.three_dvd_sq_add_sq\n\n```diff\n--- before\n+++ after\n@@ -3,19 +3,17 @@\n namespace NumberTheory\n \n-theorem sq_add_sq_emod_four_ne_three (a b : ℤ) : (a ^ 2 + b ^ 2) % 4 ≠ 3 := by\n-  rw [pow_two, pow_two, Int.add_emod, Int.mul_emod a a, Int.mul_emod b b]\n-  rcases (by omega : a % 4 = 0 ∨ a % 4 = 1 ∨ a % 4 = 2 ∨ a % 4 = 3) with h | h | h | h <;>\n-  rcases (by omega : b % 4 = 0 ∨ b % 4 = 1 ∨ b % 4 = 2 ∨ b % 4 = 3) with g | g | g | g <;>\n-  rw [h, g] <;> norm_num\n+theorem sq_add_sq_zmod (n : ℕ) (a b c : ℤ) (P : ZMod n → ZMod n → Prop)\n+    (h : ∀ x y : ZMod n, x ^ 2 + y ^ 2 = c → P x y)\n+    (e : (a ^ 2 + b ^ 2) % n = c % n) : P a b :=\n+  h a b (by exact_mod_cast (ZMod.intCast_eq_intCast_iff' _ _ n).2 e)\n \n-theorem no_sq_modEq_two_mod_three : ¬ ∃ x : ℤ, x ^ 2 ≡ 2 [ZMOD 3] := by\n-  rintro ⟨x, hx⟩\n-  rcases (by omega : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2) with h | h | h <;>\n-    rw [Int.ModEq, pow_two, Int.mul_emod, h] at hx <;> omega\n+theorem sq_add_sq_emod_four_ne_three (a b : ℤ) : (a ^ 2 + b ^ 2) % 4 ≠ 3 := fun e => sq_add_sq_zmod 4 a b 3 (fun _ _ => False) (by decide) (by simpa using e)\n+\n+theorem no_sq_modEq_two_mod_three : ¬ ∃ x : ℤ, x ^ 2 ≡ 2 [ZMOD 3] := fun ⟨x, hx⟩ => sq_add_sq_zmod 3 x 0 2 (fun _ y => y = 0 → False) (by decide)\n+  (by simpa [Int.ModEq] using hx) (by simp)\n \n theorem three_dvd_sq_add_sq (a b : ℤ) (h : (3 : ℤ) ∣ a ^ 2 + b ^ 2) : (3 : ℤ) ∣ a ∧ (3 : ℤ) ∣ b := by\n-  have h1 := Int.emod_eq_zero_of_dvd h\n-  rw [Int.add_emod, pow_two, pow_two, Int.mul_emod a a, Int.mul_emod b b] at h1\n-  rcases (by omega : a % 3 = 0 ∨ a % 3 = 1 ∨ a % 3 = 2) with ha | ha | ha <;> rcases (by omega : b % 3 = 0 ∨ b % 3 = 1 ∨ b % 3 = 2) with hb | hb | hb <;> simp [ha, hb] at h1 <;> omega\n+  simpa [ZMod.intCast_zmod_eq_zero_iff_dvd] using\n+    sq_add_sq_zmod 3 a b 0 (fun x y => x = 0 ∧ y = 0) (by decide) (Int.emod_eq_zero_of_dvd h)\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `sq_add_sq_zmod` is a general reduction lemma: it transfers a congruence condition on integers to a statement over `ZMod n`. The targets each use it but then need additional specialization/reasoning (choosing P, decide, simp). Let me check: each target applies the lemma with a specific predicate P and discharges via `decide`/`simpa`. But the new theorem is parametrized by arbitrary `P`, so the targets aren't literally instances—they instantiate P and still need further rewriting.\n\nActually each target IS obtained by choosing n, a, b, c, P and discharging hypotheses. But the conclusion P a b still needs converting to the target statement (e.g. `(3 ∣ a ∧ 3 ∣ b)` via `ZMod.intCast_zmod_eq_zero_iff_dvd`). This is nontrivial post-processing, so it's a helper lemma / shared fragment.\n\n<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `sq_add_sq_zmod` is a reusable reduction transferring a modular condition on integer sums of squares into a statement over `ZMod n`; each target then instantiates it with its own predicate and does further case analysis (via `decide`/`simp`) to reach its specific conclusion.</interpretation>",
+  "prompt_tokens": 2345,
+  "completion_tokens": 496,
+  "cost_usd": 0.0265375,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 6.2941248416900635
+ }
+}

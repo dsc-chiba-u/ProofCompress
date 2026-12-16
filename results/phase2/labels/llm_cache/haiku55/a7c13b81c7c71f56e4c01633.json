@@ -1,0 +1,36 @@
+{
+ "key": "a7c13b81c7c71f56e4c01633",
+ "timestamp": "2026-12-17T02:18:57+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.fib_succ_le_two_pow, Inequalities.three_halves_pow_le_fib\n\n```diff\n--- before\n+++ after\n@@ -3,43 +3,31 @@\n namespace Inequalities\n \n-theorem fib_succ_le_two_pow (n : ℕ) : Nat.fib (n + 1) ≤ 2 ^ n := by\n-  have key : ∀ n : ℕ, Nat.fib (n + 1) ≤ 2 ^ n ∧ Nat.fib (n + 2) ≤ 2 ^ (n + 1) := by\n+theorem fib_like_compare (f g : ℕ → ℝ) (hg : ∀ n, g (n+2) ≤ g n + g (n+1))\n+    (hf : ∀ n, f n + f (n+1) ≤ f (n+2)) (h0 : g 0 ≤ f 0) (h1 : g 1 ≤ f 1) (n : ℕ) :\n+    g n ≤ f n := by\n+  have key : ∀ n, g n ≤ f n ∧ g (n+1) ≤ f (n+1) := by\n     intro n\n     induction n with\n-    | zero => simp\n+    | zero => exact ⟨h0, h1⟩\n     | succ k ih =>\n-      obtain ⟨h1, h2⟩ := ih\n-      refine ⟨h2, ?_⟩\n-      have e : Nat.fib (k + 1 + 2) = Nat.fib (k + 1) + Nat.fib (k + 2) := Nat.fib_add_two\n-      have p1 : 2 ^ (k + 1) = 2 * 2 ^ k := by rw [pow_succ]; ring\n-      have p2 : 2 ^ (k + 1 + 1) = 4 * 2 ^ k := by rw [pow_succ, pow_succ]; ring\n-      rw [e, p2]\n-      rw [p1] at h2\n-      omega\n+      refine ⟨ih.2, ?_⟩\n+      show g (k+2) ≤ f (k+2)\n+      linarith [hg k, hf k, ih.1, ih.2]\n   exact (key n).1\n \n+theorem fib_succ_le_two_pow (n : ℕ) : Nat.fib (n + 1) ≤ 2 ^ n := by\n+  have := fib_like_compare (fun n => (2:ℝ)^n) (fun n => (Nat.fib (n+1) : ℝ))\n+    (fun n => le_of_eq (by exact_mod_cast Nat.fib_add_two (n := n+1)))\n+    (fun n => by ring_nf; linarith [pow_pos (two_pos (α := ℝ)) n])\n+    (by norm_num) (by norm_num [show Nat.fib 2 = 1 by decide]) n\n+  exact_mod_cast this\n+\n theorem three_halves_pow_le_fib (n : ℕ) : ((3 : ℝ) / 2) ^ n ≤ (Nat.fib (n + 2) : ℝ) := by\n-  have key : ∀ n : ℕ, ((3 : ℝ) / 2) ^ n ≤ (Nat.fib (n + 2) : ℝ) ∧ ((3 : ℝ) / 2) ^ (n + 1) ≤ (Nat.fib (n + 3) : ℝ) := by\n-    intro n\n-    induction n with\n-    | zero =>\n-      have h2 : Nat.fib 2 = 1 := by decide\n-      have h3 : Nat.fib 3 = 2 := by decide\n-      norm_num [h2, h3]\n-    | succ k ih =>\n-      obtain ⟨h1, h2⟩ := ih\n-      refine ⟨h2, ?_⟩\n-      have e : Nat.fib (k + 1 + 2 + 1) = Nat.fib (k + 2) + Nat.fib (k + 3) := by\n-        exact Nat.fib_add_two (n := k + 2)\n-      have e' : Nat.fib (k + 1 + 3) = Nat.fib (k + 2) + Nat.fib (k + 3) := e\n-      rw [e']\n-      push_cast\n-      have p1 : ((3 : ℝ) / 2) ^ (k + 1 + 1) = 9 / 4 * ((3 : ℝ) / 2) ^ k := by ring\n-      have p2 : ((3 : ℝ) / 2) ^ (k + 1) = 3 / 2 * ((3 : ℝ) / 2) ^ k := by ring\n-      have hx : 0 ≤ ((3 : ℝ) / 2) ^ k := by positivity\n-      rw [p2] at h2\n-      rw [p1]\n-      linarith\n-  exact (key n).1\n+  have := fib_like_compare (fun n => (Nat.fib (n+2) : ℝ)) (fun n => ((3:ℝ)/2)^n)\n+    (fun n => by ring_nf; linarith [pow_pos (by norm_num : (0:ℝ) < 3/2) n])\n+    (fun n => le_of_eq (by exact_mod_cast (Nat.fib_add_two (n := n+2)).symm))\n+    (by norm_num [show Nat.fib 2 = 1 by decide])\n+    (by norm_num [show Nat.fib 3 = 2 by decide]) n\n+  exact this\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma `fib_like_compare` abstracts the concrete sequences from both targets into parameters f and g. It states that if g satisfies a Fibonacci-type subadditive recurrence, f satisfies the reverse superadditive one, and the base cases hold, then g ≤ f everywhere. Both targets are then instances: f = 2^n with g = fib(n+1) for the first, and f = fib(n+2) with g = (3/2)^n for the second, with the hypotheses discharged by small computations.</interpretation>",
+  "prompt_tokens": 2826,
+  "completion_tokens": 817,
+  "cost_usd": 0.00076021,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.7057061195373535
+ }
+}

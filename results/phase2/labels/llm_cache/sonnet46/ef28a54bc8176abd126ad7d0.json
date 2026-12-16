@@ -1,0 +1,36 @@
+{
+ "key": "ef28a54bc8176abd126ad7d0",
+ "timestamp": "2026-12-17T02:23:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.int_bezout_exists, NumberTheory.linear_congruence_solvable_of_gcd_dvd\n\n```diff\n--- before\n+++ after\n@@ -3,9 +3,10 @@\n namespace NumberTheory\n \n-theorem int_bezout_exists (a b : ℤ) : ∃ x y : ℤ, (Int.gcd a b : ℤ) = a * x + b * y := ⟨_, _, Int.gcd_eq_gcd_ab a b⟩\n+theorem int_bezout_of_dvd {a b c : ℤ} (h : ↑(a.gcd b) ∣ c) : ∃ x y : ℤ, c = a * x + b * y :=\n+  let ⟨k, e⟩ := h; ⟨_, _, by rw [e, Int.gcd_eq_gcd_ab, add_mul, mul_assoc, mul_assoc]⟩\n \n-theorem linear_congruence_solvable_of_gcd_dvd (a b : ℤ) (n : ℕ) (h : (Int.gcd a (n : ℤ) : ℤ) ∣ b) : ∃ x : ℤ, Int.ModEq (n : ℤ) (a * x) b := by\n-  obtain ⟨k, hk⟩ := h\n-  exact ⟨Int.gcdA a n * k, Int.modEq_iff_dvd.2 ⟨Int.gcdB a n * k, by linear_combination hk + k * Int.gcd_eq_gcd_ab a n⟩⟩\n+theorem int_bezout_exists (a b : ℤ) : ∃ x y : ℤ, (Int.gcd a b : ℤ) = a * x + b * y := int_bezout_of_dvd dvd_rfl\n+\n+theorem linear_congruence_solvable_of_gcd_dvd (a b : ℤ) (n : ℕ) (h : (Int.gcd a (n : ℤ) : ℤ) ∣ b) : ∃ x : ℤ, Int.ModEq (n : ℤ) (a * x) b := let ⟨x, y, e⟩ := int_bezout_of_dvd h; ⟨x, by rw [Int.ModEq, e, Int.add_mul_emod_self_left]⟩\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Looking at the diff:\n\n1. A new theorem `int_bezout_of_dvd` is introduced, and both targets are proved using it.\n\n2. `int_bezout_exists` is exactly `int_bezout_of_dvd` with `h := dvd_rfl` (c = gcd a b, divisibility is reflexive). So `int_bezout_exists` is a special case.\n\n3. `linear_congruence_solvable_of_gcd_dvd` uses `int_bezout_of_dvd h` to get the Bezout coefficients and then finishes with a modular arithmetic step. It's not a direct instantiation of `int_bezout_of_dvd` — it still needs further reasoning after applying it.\n\nWait, let me reconsider. `int_bezout_exists` IS a special case (c = gcd, h = dvd_rfl). `linear_congruence_solvable_of_gcd_dvd` uses `int_bezout_of_dvd` as a helper but needs additional work.\n\nSo the new theorem serves as a helper/shared proof fragment for one target, and as a direct generalization for the other. Since not ALL targets are special cases, this is D (shared proof fragment / helper lemma) rather than E.\n\nActually, `int_bezout_exists` is a special case of `int_bezout_of_dvd`, but `linear_congruence_solvable_of_gcd_dvd` is not. So targets_are_instances = some, and the primary should be D since it's not purely a generalization covering all targets.\n\n<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>A new lemma `int_bezout_of_dvd` extracts the existence of Bezout coefficients when the gcd divides some integer c, serving as both a strict generalization of `int_bezout_exists` (special case c = gcd) and a shared helper for the linear congruence solvability proof.</interpretation>",
+  "prompt_tokens": 1385,
+  "completion_tokens": 519,
+  "cost_usd": 0.013134,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 4.986590385437012
+ }
+}

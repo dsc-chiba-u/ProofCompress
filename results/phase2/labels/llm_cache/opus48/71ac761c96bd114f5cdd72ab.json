@@ -1,0 +1,36 @@
+{
+ "key": "71ac761c96bd114f5cdd72ab",
+ "timestamp": "2026-12-17T02:28:17+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.fib_cassini_int, FiniteSums.double_sum_add_range, FiniteSums.three_mul_sum_mul_pred_int, FiniteSums.recurrence_square_increments_int\n\n```diff\n--- before\n+++ after\n@@ -3,37 +3,26 @@\n namespace FiniteSums\n \n+theorem R {f g : ℕ → ℤ} (c : ℤ) (a : f 0 = g 0)\n+    (b : ∀ n, f (n + 1) - g (n + 1) = c * (f n - g n)) : ∀ n, f n = g n\n+  | 0 => a\n+  | k + 1 => by linear_combination b k + c * R c a b k\n+\n theorem fib_cassini_int (n : ℕ) : (Nat.fib (n + 2) : ℤ) * Nat.fib n - (Nat.fib (n + 1) : ℤ) ^ 2 = (-1) ^ (n + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    simp only [Nat.fib_add_two, Nat.cast_add] at *\n-    linear_combination -ih\n+  revert n\n+  apply R (-1) <;> intros <;> push_cast [Nat.fib_add_two, Nat.fib_zero, Nat.fib_one] <;> ring\n \n theorem double_sum_add_range (n : ℕ) : ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range n, ((i : ℤ) + (j : ℤ)) = (n : ℤ) ^ 2 * ((n : ℤ) - 1) := by\n   have h : ∀ m : ℕ, 2 * ∑ i ∈ Finset.range m, (i:ℤ) = (m:ℤ) * ((m:ℤ) - 1) := by\n-    intro m\n-    induction m with\n-    | zero => simp\n-    | succ k ih =>\n-      rw [Finset.sum_range_succ]\n-      push_cast\n-      linear_combination ih\n+    apply R 1 <;> intros <;> simp [Finset.sum_range_succ] <;> ring\n   simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul, ← Finset.mul_sum]\n   linear_combination (n:ℤ) * h n\n \n theorem three_mul_sum_mul_pred_int (n : ℕ) : 3 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) - 1) = (n : ℤ) * ((n : ℤ) - 1) * ((n : ℤ) - 2) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ]\n-    push_cast\n-    linear_combination ih\n+  revert n\n+  apply R 1 <;> intros <;> simp [Finset.sum_range_succ] <;> ring\n \n theorem recurrence_square_increments_int (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 2) (n : ℕ) : 6 * a n = 6 * a 0 + (n : ℤ) * ((n : ℤ) - 1) * (2 * (n : ℤ) - 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    push_cast [h]\n-    linear_combination ih\n+  revert n\n+  apply R 1 <;> intros <;> push_cast [h] <;> ring\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `R` is an induction principle: if two sequences agree at 0 and their differences satisfy a recurrence, they're equal everywhere. Each target is proved by applying `R` with specific functions, but needs further reasoning (the intros/ring/push_cast steps). The targets aren't literally special cases of `R`'s statement—`R` is a helper lemma providing a shared proof technique.\n\n<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma R provides a general induction principle for proving two integer sequences equal when they agree at zero and their successive differences satisfy a linear recurrence; each target applies R to a specific pair of sequences but still requires its own algebraic simplification.</interpretation>",
+  "prompt_tokens": 2223,
+  "completion_tokens": 298,
+  "cost_usd": 0.0204215,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 4.050447225570679
+ }
+}

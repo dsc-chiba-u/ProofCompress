@@ -76,25 +76,43 @@ def main():
 
     m = d[~d.domain.isin(["ctrl", "dev"])]
     t = m.groupby("majority").agg(candidates=("rank", "count"), net_c_positive=("net_c", lambda x: int((x > 0).sum())),
-                                  median_net_c=("net_c", "median"), sum_adopted_net_c=("adopted_net_c", "sum"),
-                                  instance=("instance", "sum"), mathlib_exact=("mathlib_exact", "sum"),
-                                  mathlib_hit=("mathlib_hit", "sum"), nontrivial=("nontrivial", "sum")).reset_index()
+                                  median_net_c=("net_c", "median"), adopted=("adopted_net_c", lambda x: int((x > 0).sum())),
+                                  sum_adopted_net_c=("adopted_net_c", "sum")).reset_index()
+    t["share_of_adopted_net"] = (t.sum_adopted_net_c / t.sum_adopted_net_c.sum()).round(3)
     out["by_label"] = t.to_dict("records")
     md += ["## Verified candidates by majority label (main libraries, all runs)", "",
            "| " + " | ".join(t.columns) + " |", "|" + "---|" * len(t.columns)]
     md += ["| " + " | ".join(str(v) for v in r) + " |" for r in t.itertuples(index=False)] + [""]
 
-    nt = m[m.nontrivial]
-    out["nontrivial"] = {"n": int(len(nt)), "of": int(len(m)), "net_c_positive": int((nt.net_c > 0).sum()),
+    J = m[m.judged]                       # the Lean judgments may cover only part of the candidates
+    t = J.groupby("majority").agg(judged=("rank", "count"), net_c_positive=("net_c", lambda x: int((x > 0).sum())),
+                                  instance_majority=("instance", "sum"),
+                                  instance_all_targets=("inst_fraction", lambda x: int((x == 1).sum())),
+                                  mathlib_exact=("mathlib_exact", "sum"), mathlib_hit=("mathlib_hit", "sum"),
+                                  nontrivial=("nontrivial", "sum")).reset_index()
+    out["by_label_judged"] = t.to_dict("records")
+    cov = J.groupby(["mode", "size", "base", "method"]).size().rename("judged").to_frame().join(
+        m.groupby(["mode", "size", "base", "method"]).size().rename("candidates"), how="right").fillna(0).astype(int).reset_index()
+    out["judge_coverage"] = cov.to_dict("records")
+    md += [f"## Lean judgments by majority label ({len(J)} of {len(m)} candidates judged)", "",
+           "| " + " | ".join(t.columns) + " |", "|" + "---|" * len(t.columns)]
+    md += ["| " + " | ".join(str(v) for v in r) + " |" for r in t.itertuples(index=False)] + [""]
+    md += ["Coverage of the Lean judgments by condition:", "", "| " + " | ".join(cov.columns) + " |", "|" + "---|" * len(cov.columns)]
+    md += ["| " + " | ".join(str(v) for v in r) + " |" for r in cov.itertuples(index=False)] + [""]
+
+    nt = J[J.nontrivial]
+    out["nontrivial"] = {"n": int(len(nt)), "of_judged": int(len(J)), "of_all": int(len(m)),
+                         "net_c_positive": int((nt.net_c > 0).sum()),
                          "net_c_nonpositive": int((nt.net_c <= 0).sum()), "adopted": int((nt.adopted_net_c > 0).sum()),
-                         "rediscovery_rate_exact": float(m.mathlib_exact.mean()), "mathlib_hit_rate": float(m.mathlib_hit.mean()),
+                         "rediscovery_rate_exact": float(J.mathlib_exact.mean()), "mathlib_hit_rate": float(J.mathlib_hit.mean()),
                          "label_C_rate": float((m.majority == "C").mean())}
     o = out["nontrivial"]
-    md += ["## Non-trivial generalizations", "",
-           f"- {o['n']} of {o['of']} verified candidates; net > 0 (rule c): {o['net_c_positive']}; net ≤ 0: "
+    md += ["## Non-trivial generalizations (judged candidates only)", "",
+           f"- {o['n']} of {o['of_judged']} judged candidates; net > 0 (rule c): {o['net_c_positive']}; net ≤ 0: "
            f"{o['net_c_nonpositive']}; adopted: {o['adopted']}",
-           f"- Mathlib: `exact?` closes G for {100 * o['rediscovery_rate_exact']:.1f}% of the candidates; any Mathlib test "
-           f"{100 * o['mathlib_hit_rate']:.1f}%; majority label C {100 * o['label_C_rate']:.1f}%", ""]
+           f"- Mathlib: `exact?` closes G for {100 * o['rediscovery_rate_exact']:.1f}% of the judged candidates; any Mathlib test "
+           f"{100 * o['mathlib_hit_rate']:.1f}%; majority label C {100 * o['label_C_rate']:.1f}% of all candidates", ""]
+    m = J
     g = m.groupby(["mode", "size", "base", "method", "library"]).agg(
         verified=("rank", "count"), efg=("efg", "sum"), nontrivial=("nontrivial", "sum"),
         nontrivial_pos=("nontrivial", lambda x: 0)).reset_index()

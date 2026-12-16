@@ -1,0 +1,36 @@
+{
+ "key": "170ecad80848c24114318e37",
+ "timestamp": "2026-12-17T02:23:06+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.rearrangement_two, Inequalities.eight_mul_prod_le_prod_add, Inequalities.add_le_one_add_mul_of_le_one, Inequalities.chebyshev_three_terms\n\n```diff\n--- before\n+++ after\n@@ -3,12 +3,21 @@\n namespace Inequalities\n \n-theorem rearrangement_two (a b c d : ℝ) (hab : a ≤ b) (hcd : c ≤ d) : a * d + b * c ≤ a * c + b * d := by nlinarith\n+theorem rearr_gen {R : Type*} [CommRing R] [PartialOrder R] [IsOrderedRing R]\n+    (a b c d : R) (hab : a ≤ b) (hcd : c ≤ d) : a * d + b * c ≤ a * c + b * d := by\n+  have h : a * c + b * d - (a * d + b * c) = (b - a) * (d - c) := by ring\n+  exact sub_nonneg.1 (h ▸ mul_nonneg (sub_nonneg.2 hab) (sub_nonneg.2 hcd))\n+\n+theorem rearrangement_two (a b c d : ℝ) (hab : a ≤ b) (hcd : c ≤ d) : a * d + b * c ≤ a * c + b * d := rearr_gen a b c d hab hcd\n \n theorem eight_mul_prod_le_prod_add (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) : 8 * (a * b * c) ≤ (a + b) * (b + c) * (c + a) := by\n-  nlinarith [sq_nonneg (b - c), sq_nonneg (c - a), sq_nonneg (a - b)]\n+  nlinarith [rearr_gen 0 a 0 ((b - c) ^ 2) ha (sq_nonneg _),\n+    rearr_gen 0 b 0 ((c - a) ^ 2) hb (sq_nonneg _),\n+    rearr_gen 0 c 0 ((a - b) ^ 2) hc (sq_nonneg _)]\n \n-theorem add_le_one_add_mul_of_le_one (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (ha1 : a ≤ 1) (hb1 : b ≤ 1) : a + b ≤ 1 + a * b := by nlinarith\n+theorem add_le_one_add_mul_of_le_one (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (ha1 : a ≤ 1) (hb1 : b ≤ 1) : a + b ≤ 1 + a * b := by nlinarith [rearr_gen a 1 b 1 ha1 hb1]\n \n-theorem chebyshev_three_terms (a b c x y z : ℝ) (hab : a ≤ b) (hbc : b ≤ c) (hxy : x ≤ y) (hyz : y ≤ z) : (a + b + c) * (x + y + z) ≤ 3 * (a * x + b * y + c * z) := by nlinarith\n+theorem chebyshev_three_terms (a b c x y z : ℝ) (hab : a ≤ b) (hbc : b ≤ c) (hxy : x ≤ y) (hyz : y ≤ z) : (a + b + c) * (x + y + z) ≤ 3 * (a * x + b * y + c * z) := by\n+  nlinarith [rearr_gen a b x y hab hxy, rearr_gen b c y z hbc hyz,\n+    rearr_gen a c x z (hab.trans hbc) (hxy.trans hyz)]\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `rearr_gen` is a generalization of `rearrangement_two` (same statement over general ordered commutative ring instead of ℝ). The other three targets use it as a helper fact but each needs further nlinarith reasoning.\n\nSo `rearrangement_two` is a special case (G - generalization dropping to a more general structure), but the others are not special cases — they use it as a shared fragment. The primary label depends on the overall picture. Since only one target is a special case and the rest are helper-lemma uses, targets_are_instances = some, and the dominant relationship is D (shared proof fragment).\n\nPer the ordering: question 4 — are the targets special cases? Not all. So D.\n\n<primary>D</primary>\n<secondary>G</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma states that (b-a)(d-c)≥0 gives a·d+b·c ≤ a·c+b·d over any ordered commutative ring; one target is exactly this instantiated to ℝ, while the others invoke it as a building block in further nlinarith arguments.</interpretation>",
+  "prompt_tokens": 2266,
+  "completion_tokens": 402,
+  "cost_usd": 0.023518,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 5.21803879737854
+ }
+}

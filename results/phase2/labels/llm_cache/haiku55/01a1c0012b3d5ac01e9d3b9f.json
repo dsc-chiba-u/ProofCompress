@@ -1,0 +1,36 @@
+{
+ "key": "01a1c0012b3d5ac01e9d3b9f",
+ "timestamp": "2026-12-17T02:24:44+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.ten_dvd_fifth_power_sub_self, NumberTheory.forty_two_dvd_seventh_power_sub_self, NumberTheory.five_dvd_fifth_power_sub_self, NumberTheory.three_dvd_cube_add_two_mul, NumberTheory.pow_add_four_modeq_mod_ten\n\n```diff\n--- before\n+++ after\n@@ -3,36 +3,31 @@\n namespace NumberTheory\n \n+theorem dvd_pow_sub_self_of_zmod (m k : ℕ) [NeZero m] (h : ∀ x : ZMod m, x ^ k - x = 0)\n+    (n : ℤ) : (m : ℤ) ∣ n ^ k - n := by\n+  apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ m).mp\n+  push_cast\n+  exact h _\n+\n theorem ten_dvd_fifth_power_sub_self (n : ℤ) : 10 ∣ n ^ 5 - n := by\n-  have h : ((n ^ 5 - n : ℤ) : ZMod 10) = 0 := by\n-    push_cast\n-    exact (by decide : ∀ x : ZMod 10, x ^ 5 - x = 0) _\n-  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd _ 10).mp h\n+  exact_mod_cast dvd_pow_sub_self_of_zmod 10 5 (by decide) n\n \n theorem forty_two_dvd_seventh_power_sub_self (n : ℤ) : 42 ∣ n ^ 7 - n := by\n-  have h : ∀ x : ZMod 42, x ^ 7 - x = 0 := by decide\n-  have h2 : ((n ^ 7 - n : ℤ) : ZMod 42) = 0 := by\n-    push_cast\n-    exact h _\n-  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd _ 42).mp h2\n+  exact_mod_cast dvd_pow_sub_self_of_zmod 42 7 (by decide) n\n \n theorem three_dvd_cube_add_two_mul (n : ℕ) : 3 ∣ n ^ 3 + 2 * n := by\n-  apply Nat.dvd_of_mod_eq_zero\n-  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h | h | h <;>\n-    simp [Nat.add_mod, Nat.pow_mod, Nat.mul_mod, h]\n+  have := dvd_pow_sub_self_of_zmod 3 3 (by decide) n\n+  rw [← Nat.cast_pow] at this\n+  omega\n \n theorem five_dvd_fifth_power_sub_self (n : ℤ) : 5 ∣ n ^ 5 - n := by\n-  have h : ((n ^ 5 - n : ℤ) : ZMod 5) = 0 := by\n-    push_cast\n-    exact (by decide : ∀ x : ZMod 5, x ^ 5 - x = 0) _\n-  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).mp h\n+  exact_mod_cast dvd_pow_sub_self_of_zmod 5 5 (by decide) n\n \n theorem pow_add_four_modeq_mod_ten (n k : ℕ) (hk : 1 ≤ k) : Nat.ModEq 10 (n ^ (k + 4)) (n ^ k) := by\n   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩\n   have base : n ^ 5 ≡ n [MOD 10] := by\n+    have := dvd_pow_sub_self_of_zmod 10 5 (by decide) n\n+    rw [← Nat.cast_pow] at this\n     unfold Nat.ModEq\n-    have h := Nat.mod_lt n (by norm_num : 10 > 0)\n-    rw [Nat.pow_mod]\n-    generalize n % 10 = r at *\n-    interval_cases r <;> simp\n+    omega\n   rw [show n ^ (j + 1 + 4) = n ^ j * n ^ 5 by ring, pow_succ n j]\n   exact base.mul_left _\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The change adds one general lemma: for any modulus m and exponent k, if every x in ZMod m satisfies x^k - x = 0, then m divides n^k - n for every integer n. The targets ten_dvd, forty_two_dvd and five_dvd are the cases (m,k) = (10,5), (42,7), (5,5) of this lemma, and three_dvd is a cast-based case with m=3, k=3. The constants 10, 5, 42, 7 and 3 are abstracted into parameters, so the main change is a statement-level generalization. The helper is also shared with the pow_add_four lemma, which uses the (10,5) instance as a base step.</interpretation>",
+  "prompt_tokens": 2512,
+  "completion_tokens": 783,
+  "cost_usd": 0.00070697,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.7240304946899414
+ }
+}

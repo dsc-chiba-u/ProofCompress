@@ -1,0 +1,36 @@
+{
+ "key": "c210c9c79157d788f594c81a",
+ "timestamp": "2026-12-17T02:23:01+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.choose_mul_factorial_le_pow, Inequalities.two_mul_sum_range_le_sq\n\n```diff\n--- before\n+++ after\n@@ -3,11 +3,13 @@\n namespace Inequalities\n \n-theorem choose_mul_factorial_le_pow (n k : ℕ) : Nat.choose n k * Nat.factorial k ≤ n ^ k := by\n+theorem cmf {n m k : ℕ} (h : n ≤ m) : n.choose k * k.factorial ≤ m ^ k := by\n   rw [mul_comm, ← Nat.descFactorial_eq_factorial_mul_choose]\n-  exact Nat.descFactorial_le_pow n k\n+  exact (n.descFactorial_le_pow k).trans (by gcongr)\n+\n+theorem choose_mul_factorial_le_pow (n k : ℕ) : Nat.choose n k * Nat.factorial k ≤ n ^ k := cmf le_rfl\n \n theorem two_mul_sum_range_le_sq (n : ℕ) : 2 * ∑ i ∈ Finset.range n, i ≤ n ^ 2 := by\n-  rw [mul_comm, Finset.sum_range_id_mul_two, sq]\n-  exact Nat.mul_le_mul le_rfl (Nat.sub_le _ _)\n+  rw [Finset.sum_range_id, ← Nat.choose_two_right, mul_comm]\n+  exact cmf le_rfl\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `cmf` generalizes `choose_mul_factorial_le_pow` by adding `n ≤ m` and using `m^k`. First target is literally `cmf le_rfl`. Second target uses `cmf le_rfl` after rewriting sum into a choose form — this requires extra rewriting, so it's not purely an instance.\n\nLet me check: first target is an instance (choose values n=m). Second target needs `Finset.sum_range_id` and `choose_two_right` rewrites first — so it's not a direct instance, it's a helper application. Actually after rewriting it becomes `cmf le_rfl` form too. But the statement of target 2 is `2 * ∑... ≤ n^2`, which is not directly obtainable from `cmf` by parameter choice without the rewrite of the sum into choose form. That rewrite is non-trivial (sum_range_id, choose_two_right). So target 2 still needs reasoning.\n\nSo mixed: one instance, one helper. Primary question 4: \"If no (new theorem is intermediate and each still needs reasoning): D\". Since not all are instances, go D.\n\n<primary>D</primary>\n<secondary>G</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma `cmf` strengthens the choose-factorial bound by allowing a larger base `m ≥ n`; the first target is a direct instance while the second applies it after rewriting a sum into binomial form.</interpretation>",
+  "prompt_tokens": 1491,
+  "completion_tokens": 524,
+  "cost_usd": 0.0226105,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 6.67659330368042
+ }
+}

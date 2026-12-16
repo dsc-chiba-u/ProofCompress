@@ -1,0 +1,36 @@
+{
+ "key": "26dac650a11c7fdfcbce6d56",
+ "timestamp": "2026-12-17T02:21:14+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.abs_sin_add_le, Inequalities.abs_add_abs_le_abs_add_add_abs_sub, Inequalities.abs_abs_sub_abs_le_abs_add, Inequalities.abs_sub_le_abs_sub_add_abs_sub_add_abs_sub\n\n```diff\n--- before\n+++ after\n@@ -3,19 +3,34 @@\n namespace Inequalities\n \n+theorem abs_mul_add_mul_le_of_abs_le_one (x y u v : ℝ) (hu : |u| ≤ 1) (hv : |v| ≤ 1) :\n+    |x * u + v * y| ≤ |x| + |y| := by\n+  refine (abs_add_le _ _).trans ?_\n+  rw [abs_mul, abs_mul]\n+  exact add_le_add (mul_le_of_le_one_right (abs_nonneg _) hu) (mul_le_of_le_one_left (abs_nonneg _) hv)\n+\n theorem abs_sin_add_le (x y : ℝ) : |Real.sin (x + y)| ≤ |Real.sin x| + |Real.sin y| := by\n   rw [Real.sin_add]\n-  refine (abs_add_le _ _).trans ?_\n-  rw [abs_mul, abs_mul]\n-  exact add_le_add (mul_le_of_le_one_right (abs_nonneg _) (Real.abs_cos_le_one y))\n-    (mul_le_of_le_one_left (abs_nonneg _) (Real.abs_cos_le_one x))\n+  exact abs_mul_add_mul_le_of_abs_le_one _ _ _ _ (Real.abs_cos_le_one y) (Real.abs_cos_le_one x)\n \n theorem abs_add_abs_le_abs_add_add_abs_sub (a b : ℝ) : |a| + |b| ≤ |a + b| + |a - b| := by\n-  rcases abs_cases a with ⟨h1, _⟩ | ⟨h1, _⟩ <;>\n-  rcases abs_cases b with ⟨h2, _⟩ | ⟨h2, _⟩ <;>\n-  linarith [le_abs_self (a+b), neg_le_abs (a+b), le_abs_self (a-b), neg_le_abs (a-b)]\n+  have h1 := abs_mul_add_mul_le_of_abs_le_one (a+b) (a-b) 1 1 (by norm_num) (by norm_num)\n+  have h2 := abs_mul_add_mul_le_of_abs_le_one (a+b) (a-b) 1 (-1) (by norm_num) (by norm_num)\n+  rw [show (a+b)*1 + 1*(a-b) = 2*a by ring, abs_mul, abs_two] at h1\n+  rw [show (a+b)*1 + -1*(a-b) = 2*b by ring, abs_mul, abs_two] at h2\n+  linarith\n \n-theorem abs_abs_sub_abs_le_abs_add (a b : ℝ) : |(|a| - |b|)| ≤ |a + b| := by simpa using abs_abs_sub_abs_le_abs_sub a (-b)\n+theorem abs_abs_sub_abs_le_abs_add (a b : ℝ) : |(|a| - |b|)| ≤ |a + b| := by\n+  have h1 := abs_mul_add_mul_le_of_abs_le_one (a+b) b 1 (-1) (by norm_num) (by norm_num)\n+  have h2 := abs_mul_add_mul_le_of_abs_le_one (a+b) a 1 (-1) (by norm_num) (by norm_num)\n+  rw [show (a+b)*1 + -1*b = a by ring] at h1\n+  rw [show (a+b)*1 + -1*a = b by ring] at h2\n+  exact abs_sub_le_iff.2 ⟨by linarith, by linarith⟩\n \n-theorem abs_sub_le_abs_sub_add_abs_sub_add_abs_sub (a b c d : ℝ) : |a - b| ≤ |a - c| + |c - d| + |d - b| := by linarith [abs_sub_le a c d, abs_sub_le a d b]\n+theorem abs_sub_le_abs_sub_add_abs_sub_add_abs_sub (a b c d : ℝ) : |a - b| ≤ |a - c| + |c - d| + |d - b| := by\n+  have h1 := abs_mul_add_mul_le_of_abs_le_one (a-c) (c-b) 1 1 (by norm_num) (by norm_num)\n+  have h2 := abs_mul_add_mul_le_of_abs_le_one (c-d) (d-b) 1 1 (by norm_num) (by norm_num)\n+  rw [show (a-c)*1 + 1*(c-b) = a-b by ring] at h1\n+  rw [show (c-d)*1 + 1*(d-b) = c-b by ring] at h2\n+  linarith\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma abstracts a common pattern—bounding |x·u + v·y| by |x|+|y| when |u|,|v|≤1—that appears as an intermediate step in each target proof, but each target still requires additional ring rewrites and arithmetic reasoning after applying it.</interpretation>",
+  "prompt_tokens": 2197,
+  "completion_tokens": 132,
+  "cost_usd": 0.009428099999999998,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.7418677806854248
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "9c93e97852dda4cfe5200044",
+ "timestamp": "2026-12-17T02:20:20+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.prime_triple_p_add_two_add_four, NumberTheory.totient_two_mul_of_odd, NumberTheory.totient_hundred\n\n```diff\n--- before\n+++ after\n@@ -3,15 +3,23 @@\n namespace NumberTheory\n \n-theorem totient_two_mul_of_odd (n : ℕ) (h : Odd n) : Nat.totient (2 * n) = Nat.totient n := by rw [Nat.totient_mul (Nat.coprime_two_left.2 h), Nat.totient_two, one_mul]\n+theorem totient_prime_pow_succ_mul (p k m : ℕ) (hp : p.Prime) (h : Nat.Coprime p k) :\n+    Nat.totient (p ^ (m + 1) * k) = p ^ m * (p - 1) * Nat.totient k := by\n+  rw [Nat.totient_mul (h.pow_left _), Nat.totient_prime_pow_succ hp]\n \n-theorem prime_triple_p_add_two_add_four (p : ℕ) (hp : p.Prime) (h2 : (p + 2).Prime) (h4 : (p + 4).Prime) : p = 3 := by\n+theorem prime_triple_mod_three (p a b : ℕ) (hp : p.Prime) (ha : (p + a).Prime) (hb : (p + b).Prime)\n+    (h1 : a % 3 = 2) (h2 : b % 3 = 1) (h3 : 1 < b) : p = 3 := by\n   have := hp.two_le\n   rcases (by omega : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2) with h | h | h\n   · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).1 (by omega); omega\n-  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h2).1 (by omega); omega\n-  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h4).1 (by omega); omega\n+  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three ha).1 (by omega); omega\n+  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hb).1 (by omega); omega\n+\n+theorem totient_two_mul_of_odd (n : ℕ) (h : Odd n) : Nat.totient (2 * n) = Nat.totient n := by simpa using totient_prime_pow_succ_mul 2 n 0 Nat.prime_two (Nat.coprime_two_left.2 h)\n+\n+theorem prime_triple_p_add_two_add_four (p : ℕ) (hp : p.Prime) (h2 : (p + 2).Prime) (h4 : (p + 4).Prime) : p = 3 := prime_triple_mod_three p 2 4 hp h2 h4 rfl rfl (by norm_num)\n \n theorem totient_hundred : Nat.totient 100 = 40 := by\n-  rw [show 100 = 2^2*5^2 by norm_num, Nat.totient_mul (by norm_num : Nat.Coprime (2^2) (5^2)), Nat.totient_prime_pow Nat.prime_two, Nat.totient_prime_pow (by norm_num : Nat.Prime 5)] <;> norm_num\n+  rw [show 100 = 2 ^ (1 + 1) * 25 from rfl, totient_prime_pow_succ_mul 2 25 1 Nat.prime_two (by norm_num)]\n+  decide\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The change abstracts concrete constants from the targets into parameters. `totient_prime_pow_succ_mul` generalizes the totient of `p^(m+1) * k` for coprime `p` and `k`, and `prime_triple_mod_three` generalizes the prime-triple argument to offsets `a` and `b` with residue conditions. Each target is then a specific instance of one of these general statements (p=2, m=0, k=n for the odd-n totient; a=2, b=4 for the prime triple; p=2, k=25, m=1 for totient 100).</interpretation>",
+  "prompt_tokens": 2237,
+  "completion_tokens": 894,
+  "cost_usd": 0.00073777,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.618281602859497
+ }
+}

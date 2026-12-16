@@ -1,0 +1,36 @@
+{
+ "key": "00a6db5105c62d8e8c3223b1",
+ "timestamp": "2026-12-17T02:27:42+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_triple_product_closed_form, FiniteSums.sum_Ico_id_closed_form, FiniteSums.sum_falling_factorial_two_int, FiniteSums.sum_mul_sub_index_int\n\n```diff\n--- before\n+++ after\n@@ -3,37 +3,30 @@\n namespace FiniteSums\n \n+theorem tele {R : Type*} [CommSemiring R] (c : R) (f F : ℕ → R)\n+    (h : ∀ i, c * f i + F i = F (i + 1)) (a b : ℕ) (hab : a ≤ b) :\n+    c * ∑ i ∈ Finset.Ico a b, f i + F a = F b := by\n+  induction b, hab using Nat.le_induction with\n+  | base => simp\n+  | succ n hn ih => rw [Finset.sum_Ico_succ_top hn, ← h, ← ih]; ring\n+\n theorem sum_triple_product_closed_form (n : ℕ) : 4 * ∑ i ∈ Finset.range (n + 1), i * (i + 1) * (i + 2) = n * (n + 1) * (n + 2) * (n + 3) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, mul_add, ih]\n-    ring\n+  rw [Finset.sum_range_succ', Finset.range_eq_Ico]\n+  simpa using tele 4 (fun i => (i+1)*(i+1+1)*(i+1+2)) (fun i => i*(i+1)*(i+2)*(i+3)) (fun i => by ring) 0 n n.zero_le\n \n theorem sum_Ico_id_closed_form (a b : ℕ) (hab : a ≤ b) : 2 * ∑ i ∈ Finset.Ico a b, (i : ℤ) = ((b : ℤ) - (a : ℤ)) * ((a : ℤ) + (b : ℤ) - 1) := by\n-  induction b, hab using Nat.le_induction with\n-  | base => simp\n-  | succ n hn ih =>\n-    rw [Finset.sum_Ico_succ_top hn, mul_add, ih]\n-    push_cast\n-    ring\n+  have := tele 2 (fun i => (i:ℤ)) (fun i => (i:ℤ)*((i:ℤ)-1)) (fun i => by push_cast; ring) a b hab\n+  linear_combination this\n \n theorem sum_falling_factorial_two_int (n : ℕ) : 3 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) - 1) = (n : ℤ) * ((n : ℤ) - 1) * ((n : ℤ) - 2) := by\n-  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n+  have := tele 3 (fun i => (i:ℤ)*((i:ℤ)-1)) (fun i => (i:ℤ)*((i:ℤ)-1)*((i:ℤ)-2)) (fun i => by push_cast; ring) 0 n n.zero_le\n+  rw [Finset.range_eq_Ico]\n+  push_cast at this\n+  linear_combination this\n \n theorem sum_mul_sub_index_int (n : ℕ) : 6 * ∑ i ∈ Finset.range (n + 1), (i : ℤ) * ((n : ℤ) - (i : ℤ)) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) := by\n-  have h1 : ∀ m : ℕ, 2 * ∑ i ∈ Finset.range (m + 1), (i : ℤ) = (m : ℤ) * ((m : ℤ) + 1) := by\n-    intro m\n-    induction m with\n-    | zero => simp\n-    | succ k ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ]\n-    have h2 : ∑ i ∈ Finset.range (n + 1), (i : ℤ) * (((n + 1 : ℕ) : ℤ) - (i : ℤ)) = ∑ i ∈ Finset.range (n + 1), ((i : ℤ) * ((n : ℤ) - (i : ℤ)) + (i : ℤ)) :=\n-      Finset.sum_congr rfl fun i _ => by push_cast; ring\n-    rw [h2, Finset.sum_add_distrib]\n-    push_cast\n-    linear_combination ih + 3 * h1 n\n+  have := tele 6 (fun i => (i:ℤ)*((n:ℤ)-(i:ℤ))) (fun i => (3*n*i*(i-1)-(i-1)*i*(2*i-1) : ℤ)) (fun i => by push_cast; ring) 0 (n+1) (Nat.zero_le _)\n+  rw [Finset.range_eq_Ico]\n+  push_cast at this\n+  linear_combination this\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma `tele` is a general telescoping identity: if c·f(i) + F(i) = F(i+1), then c times the sum of f over [a, b) plus F(a) equals F(b). Each target is this identity with specific constants (4, 2, 3, 6), specific f and F, and a small rewrite or linear_combination afterward. The change abstracts the concrete constants and terms of the targets into parameters.</interpretation>",
+  "prompt_tokens": 2774,
+  "completion_tokens": 961,
+  "cost_usd": 0.0008336900000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 4.475673198699951
+ }
+}

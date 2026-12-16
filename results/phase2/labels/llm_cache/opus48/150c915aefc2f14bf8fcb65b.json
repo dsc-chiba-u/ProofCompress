@@ -1,0 +1,36 @@
+{
+ "key": "150c915aefc2f14bf8fcb65b",
+ "timestamp": "2026-12-17T02:25:10+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.ten_dvd_fifth_power_sub_self, NumberTheory.forty_two_dvd_seventh_power_sub_self, NumberTheory.five_dvd_fifth_power_sub_self, NumberTheory.three_dvd_pythagorean_leg_product, NumberTheory.five_dvd_pythagorean_triple_product\n\n```diff\n--- before\n+++ after\n@@ -3,37 +3,27 @@\n namespace NumberTheory\n \n+theorem dvd_of_zmod_imp (m : ℕ) [NeZero m] (a b : ℤ)\n+    (h : (a : ZMod m) = 0 → (b : ZMod m) = 0) (ha : (m : ℤ) ∣ a) : (m : ℤ) ∣ b :=\n+  (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp (h ((ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mpr ha))\n+\n theorem ten_dvd_fifth_power_sub_self (n : ℤ) : 10 ∣ n ^ 5 - n := by\n-  have h : ((n ^ 5 - n : ℤ) : ZMod 10) = 0 := by\n-    push_cast\n-    exact (by decide : ∀ x : ZMod 10, x ^ 5 - x = 0) _\n-  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd _ 10).mp h\n+  exact_mod_cast dvd_of_zmod_imp 10 0 (n ^ (5:ℕ) - n)\n+    (fun _ => by push_cast; exact (by decide : ∀ x : ZMod 10, x ^ 5 - x = 0) _) (dvd_zero _)\n \n theorem forty_two_dvd_seventh_power_sub_self (n : ℤ) : 42 ∣ n ^ 7 - n := by\n-  have h : ∀ x : ZMod 42, x ^ 7 - x = 0 := by decide\n-  have h2 : ((n ^ 7 - n : ℤ) : ZMod 42) = 0 := by\n-    push_cast\n-    exact h _\n-  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd _ 42).mp h2\n+  exact_mod_cast dvd_of_zmod_imp 42 0 (n ^ (7:ℕ) - n)\n+    (fun _ => by push_cast; exact (by decide : ∀ x : ZMod 42, x ^ 7 - x = 0) _) (dvd_zero _)\n \n theorem three_dvd_pythagorean_leg_product (x y z : ℤ) (h : x ^ 2 + y ^ 2 = z ^ 2) : 3 ∣ x * y := by\n-  have h1 : (x*x + y*y) % 3 = (z*z) % 3 := by rw [← sq, ← sq, ← sq, h]\n-  have hx : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n-  have hy : y % 3 = 0 ∨ y % 3 = 1 ∨ y % 3 = 2 := by omega\n-  have hz : z % 3 = 0 ∨ z % 3 = 1 ∨ z % 3 = 2 := by omega\n-  rw [Int.add_emod, Int.mul_emod x x, Int.mul_emod y y, Int.mul_emod z z] at h1\n-  rw [Int.dvd_iff_emod_eq_zero, Int.mul_emod]\n-  rcases hx with hx | hx | hx <;> rcases hy with hy | hy | hy <;> rcases hz with hz | hz | hz <;>\n-    simp [hx, hy, hz] at h1 ⊢\n+  have key : ∀ a b c : ZMod 3, a^2 + b^2 - c^2 = 0 → a * b = 0 := by decide\n+  exact_mod_cast dvd_of_zmod_imp 3 (x^2+y^2-z^2) (x*y) (by push_cast; exact key _ _ _) (by simp [h])\n \n theorem five_dvd_fifth_power_sub_self (n : ℤ) : 5 ∣ n ^ 5 - n := by\n-  have h : ((n ^ 5 - n : ℤ) : ZMod 5) = 0 := by\n-    push_cast\n-    exact (by decide : ∀ x : ZMod 5, x ^ 5 - x = 0) _\n-  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).mp h\n+  exact_mod_cast dvd_of_zmod_imp 5 0 (n ^ (5:ℕ) - n)\n+    (fun _ => by push_cast; exact (by decide : ∀ x : ZMod 5, x ^ 5 - x = 0) _) (dvd_zero _)\n \n theorem five_dvd_pythagorean_triple_product (x y z : ℤ) (h : x ^ 2 + y ^ 2 = z ^ 2) : 5 ∣ x * y * z := by\n-  have key : ∀ a b c : ZMod 5, a^2 + b^2 = c^2 → a * b * c = 0 := by decide\n-  have := key x y z (by exact_mod_cast congrArg (Int.cast : ℤ → ZMod 5) h)\n-  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd (x*y*z) 5).1 (by push_cast; exact this)\n+  have key : ∀ a b c : ZMod 5, a^2 + b^2 - c^2 = 0 → a * b * c = 0 := by decide\n+  exact_mod_cast dvd_of_zmod_imp 5 (x^2+y^2-z^2) (x*y*z) (by push_cast; exact key _ _ _) (by simp [h])\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `dvd_of_zmod_imp` transfers divisibility facts through casting to `ZMod m`; each target still requires its own `decide`-based reasoning about specific residues, so it is a shared helper lemma rather than a generalization the targets specialize from.</interpretation>",
+  "prompt_tokens": 3059,
+  "completion_tokens": 177,
+  "cost_usd": 0.021692,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.4400806427001953
+ }
+}

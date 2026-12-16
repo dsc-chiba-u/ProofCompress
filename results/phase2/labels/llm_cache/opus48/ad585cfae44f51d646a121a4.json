@@ -1,0 +1,36 @@
+{
+ "key": "ad585cfae44f51d646a121a4",
+ "timestamp": "2026-12-17T02:27:44+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_mul_choose_eq_mul_pow_two, FiniteSums.sum_choose_mul_two_pow, FiniteSums.sum_choose_mul_pow_real\n\n```diff\n--- before\n+++ after\n@@ -3,12 +3,14 @@\n namespace FiniteSums\n \n-theorem sum_mul_choose_eq_mul_pow_two (n : ℕ) : ∑ k ∈ Finset.range (n + 2), k * (n + 1).choose k = (n + 1) * 2 ^ n := by\n-  rw [Finset.sum_range_succ', Finset.sum_congr rfl fun k (_ : k ∈ Finset.range (n+1)) => show (k+1) * (n+1).choose (k+1) = (n+1) * n.choose k by rw [Nat.add_one_mul_choose_eq, mul_comm], ← Finset.mul_sum, Nat.sum_range_choose] <;> simp\n-\n-theorem sum_choose_mul_two_pow (n : ℕ) : ∑ k ∈ Finset.range (n + 1), 2 ^ k * n.choose k = 3 ^ n := by simpa using (add_pow (2:ℕ) 1 n).symm\n-\n-theorem sum_choose_mul_pow_real (x : ℝ) (n : ℕ) : ∑ k ∈ Finset.range (n + 1), (n.choose k : ℝ) * x ^ k = (1 + x) ^ n := by\n+theorem sum_choose_mul_pow_gen {R : Type*} [CommSemiring R] (x : R) (n : ℕ) : ∑ k ∈ Finset.range (n + 1), (n.choose k : R) * x ^ k = (1 + x) ^ n := by\n   rw [add_comm 1 x, add_pow]\n   simp [mul_comm]\n \n+theorem sum_mul_choose_eq_mul_pow_two (n : ℕ) : ∑ k ∈ Finset.range (n + 2), k * (n + 1).choose k = (n + 1) * 2 ^ n := by\n+  simpa [Finset.sum_range_succ', mul_comm _ ((n+1).choose _), ← Nat.add_one_mul_choose_eq, ← Finset.mul_sum] using sum_choose_mul_pow_gen (1:ℕ) n\n+\n+theorem sum_choose_mul_two_pow (n : ℕ) : ∑ k ∈ Finset.range (n + 1), 2 ^ k * n.choose k = 3 ^ n := by simpa [mul_comm] using sum_choose_mul_pow_gen (2:ℕ) n\n+\n+theorem sum_choose_mul_pow_real (x : ℝ) (n : ℕ) : ∑ k ∈ Finset.range (n + 1), (n.choose k : ℝ) * x ^ k = (1 + x) ^ n := sum_choose_mul_pow_gen x n\n+\n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `sum_choose_mul_pow_gen` is the binomial-type identity over a general `CommSemiring`. `sum_choose_mul_pow_real` is an exact instance (x:ℝ). The other two involve specializations plus some reasoning (choose identity, rearranging). Let me check whether they're special cases or need extra reasoning.\n\n- `sum_choose_mul_pow_real`: direct instance.\n- `sum_choose_mul_two_pow`: substitute x=2, need mul_comm rewrite — trivial reformulation, essentially instance.\n- `sum_mul_choose_eq_mul_pow_two`: needs `sum_range_succ'`, `add_one_mul_choose_eq`, `mul_sum` — this is substantive additional reasoning, not just a specialization.\n\nSo some targets are special cases, one is a helper-fragment use.\n\n<primary>D</primary>\n<secondary>E</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>add_pow</mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma states the general binomial expansion ∑ C(n,k) xᵏ = (1+x)ⁿ over a commutative semiring; two targets are direct specializations, while the third uses it as an intermediate fact combined with a Pascal-type identity.</interpretation>",
+  "prompt_tokens": 1998,
+  "completion_tokens": 469,
+  "cost_usd": 0.0238865,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 5.620651006698608
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "59c8a200d581e8a61f5b90c9",
+ "timestamp": "2026-12-17T02:21:16+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.schur_degree_one, Inequalities.prod_sub_le_mul_of_nonneg\n\n```diff\n--- before\n+++ after\n@@ -3,9 +3,11 @@\n namespace Inequalities\n \n-theorem schur_degree_one (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) : 0 ≤ a * (a - b) * (a - c) + b * (b - a) * (b - c) + c * (c - a) * (c - b) := by\n-  have key : ∀ x y z : ℝ, 0 ≤ z → z ≤ y → y ≤ x →\n+theorem schur_general {α : Type*} [Field α] [LinearOrder α] [IsStrictOrderedRing α]\n+    (a b c : α) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) :\n+    0 ≤ a * (a - b) * (a - c) + b * (b - a) * (b - c) + c * (c - a) * (c - b) := by\n+  have key : ∀ x y z : α, 0 ≤ z → z ≤ y → y ≤ x →\n       0 ≤ x * (x - y) * (x - z) + y * (y - x) * (y - z) + z * (z - x) * (z - y) := by\n     intro x y z hz hzy hyx\n-    nlinarith [mul_nonneg (sq_nonneg (x-y)) (by linarith : (0:ℝ) ≤ x+y-z), mul_nonneg (mul_nonneg hz (sub_nonneg.2 (hzy.trans hyx))) (sub_nonneg.2 hzy)]\n+    nlinarith [mul_nonneg (sq_nonneg (x-y)) (by linarith : (0:α) ≤ x+y-z), mul_nonneg (mul_nonneg hz (sub_nonneg.2 (hzy.trans hyx))) (sub_nonneg.2 hzy)]\n   rcases le_total a b with h1 | h1 <;> rcases le_total b c with h2 | h2 <;>\n     rcases le_total a c with h3 | h3 <;>\n@@ -18,19 +20,8 @@\n   | linarith [key c b a ha (by linarith) (by linarith)]\n \n+theorem schur_degree_one (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) : 0 ≤ a * (a - b) * (a - c) + b * (b - a) * (b - c) + c * (c - a) * (c - b) := schur_general a b c ha hb hc\n+\n theorem prod_sub_le_mul_of_nonneg (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) : (a + b - c) * (b + c - a) * (c + a - b) ≤ a * b * c := by\n-  have key : ∀ x y z : ℝ, 0 ≤ z → z ≤ y → y ≤ x →\n-      (x + y - z) * (y + z - x) * (z + x - y) ≤ x * y * z := by\n-    intro x y z hz hzy hyx\n-    nlinarith [mul_nonneg (sq_nonneg (x - y)) (by linarith : (0:ℝ) ≤ x + y - z),\n-      mul_nonneg hz (mul_nonneg (sub_nonneg.2 (le_trans hzy hyx)) (sub_nonneg.2 hzy))]\n-  rcases le_total a b with h1 | h1 <;> rcases le_total b c with h2 | h2 <;>\n-    rcases le_total a c with h3 | h3 <;>\n-    first\n-    | nlinarith [key a b c hc (by linarith) (by linarith)]\n-    | nlinarith [key a c b hb (by linarith) (by linarith)]\n-    | nlinarith [key b a c hc (by linarith) (by linarith)]\n-    | nlinarith [key b c a ha (by linarith) (by linarith)]\n-    | nlinarith [key c a b hb (by linarith) (by linarith)]\n-    | nlinarith [key c b a ha (by linarith) (by linarith)]\n+  nlinarith [schur_general a b c ha hb hc]\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>G</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem `schur_general` generalizes Schur's inequality from ℝ to any linearly ordered field, dropping the concrete type constraint. Both targets are direct instances obtained by specializing to ℝ.</interpretation>",
+  "prompt_tokens": 2060,
+  "completion_tokens": 113,
+  "cost_usd": 0.0086625,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.3301210403442383
+ }
+}

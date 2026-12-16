@@ -1,0 +1,36 @@
+{
+ "key": "949e796861129139f9f438ca",
+ "timestamp": "2026-12-17T02:24:55+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.exists_inverse_mod_of_coprime, NumberTheory.linear_congruence_solvable_of_gcd_dvd, NumberTheory.not_exists_four_mul_modeq_three_mod_six, NumberTheory.int_linear_diophantine_solvable_iff\n\n```diff\n--- before\n+++ after\n@@ -3,36 +3,30 @@\n namespace NumberTheory\n \n+theorem linear_congruence_iff_gcd_dvd (a b n : ℤ) :\n+    (∃ x : ℤ, a * x ≡ b [ZMOD n]) ↔ (Int.gcd a n : ℤ) ∣ b := by\n+  refine ⟨fun ⟨x, hx⟩ => ?_, fun ⟨k, hk⟩ => ⟨Int.gcdA a n * k, Int.modEq_iff_dvd.2 ⟨Int.gcdB a n * k, by linear_combination hk + k * Int.gcd_eq_gcd_ab a n⟩⟩⟩\n+  simpa using dvd_add (((Int.gcd_dvd_right ..) : (Int.gcd a n : ℤ) ∣ n).trans hx.dvd) (((Int.gcd_dvd_left ..) : (Int.gcd a n : ℤ) ∣ a).mul_right x)\n+\n theorem exists_inverse_mod_of_coprime (a n : ℕ) (h : Nat.Coprime a n) : ∃ x : ℕ, Nat.ModEq n (a * x) 1 := by\n-  rcases Nat.eq_zero_or_pos n with hn | hn\n-  · subst hn\n-    have h' : Nat.gcd a 0 = 1 := h\n-    simp at h'\n-    subst h'\n-    exact ⟨1, by simp [Nat.ModEq]⟩\n-  · have key := Nat.gcd_eq_gcd_ab a n\n-    rw [Nat.Coprime.gcd_eq_one h] at key\n-    push_cast at key\n-    obtain ⟨x, hx⟩ : ∃ x : ℕ, (x : ℤ) = Nat.gcdA a n % (n : ℤ) :=\n-      ⟨(Nat.gcdA a n % (n : ℤ)).toNat,\n-        Int.toNat_of_nonneg (Int.emod_nonneg _ (by omega))⟩\n-    refine ⟨x, ?_⟩\n-    rw [Nat.modEq_iff_dvd]\n-    push_cast\n-    rw [hx, Int.emod_def]\n-    refine ⟨Nat.gcdB a n + a * (Nat.gcdA a n / n), ?_⟩\n-    linear_combination key\n+  rcases Nat.eq_zero_or_pos n with rfl | hn\n+  · rw [Nat.coprime_zero_right] at h\n+    subst h\n+    exact ⟨1, rfl⟩\n+  · obtain ⟨x, hx⟩ := (linear_congruence_iff_gcd_dvd a 1 n).2\n+      (by simp [Int.gcd_natCast_natCast, h.gcd_eq_one])\n+    lift x % (n : ℤ) to ℕ using Int.emod_nonneg _ (by omega) with y hy\n+    exact ⟨y, Int.natCast_inj.1 (by push_cast [hy]; exact ((Int.mod_modEq x n).mul_left _).trans hx)⟩\n \n theorem int_linear_diophantine_solvable_iff (a b c : ℤ) : (∃ x y : ℤ, a * x + b * y = c) ↔ (Int.gcd a b : ℤ) ∣ c := by\n-  constructor\n-  · rintro ⟨x, y, rfl⟩\n-    exact dvd_add ((Int.gcd_dvd_left ..).mul_right x) ((Int.gcd_dvd_right ..).mul_right y)\n-  · rintro ⟨k, rfl⟩\n-    exact ⟨Int.gcdA a b * k, Int.gcdB a b * k, by rw [Int.gcd_eq_gcd_ab]; ring⟩\n+  rw [← linear_congruence_iff_gcd_dvd]\n+  exact exists_congr fun x => ⟨fun ⟨y, h⟩ => Int.modEq_iff_dvd.2 ⟨y, by linarith⟩, fun h => by\n+    obtain ⟨y, hy⟩ := Int.modEq_iff_dvd.1 h\n+    exact ⟨y, by linarith⟩⟩\n \n-theorem linear_congruence_solvable_of_gcd_dvd (a b : ℤ) (n : ℕ) (h : (Int.gcd a (n : ℤ) : ℤ) ∣ b) : ∃ x : ℤ, Int.ModEq (n : ℤ) (a * x) b := by\n-  obtain ⟨k, hk⟩ := h\n-  exact ⟨Int.gcdA a n * k, Int.modEq_iff_dvd.2 ⟨Int.gcdB a n * k, by linear_combination hk + k * Int.gcd_eq_gcd_ab a n⟩⟩\n+theorem linear_congruence_solvable_of_gcd_dvd (a b : ℤ) (n : ℕ) (h : (Int.gcd a (n : ℤ) : ℤ) ∣ b) : ∃ x : ℤ, Int.ModEq (n : ℤ) (a * x) b := (linear_congruence_iff_gcd_dvd a b n).2 h\n \n-theorem not_exists_four_mul_modeq_three_mod_six : ¬ ∃ x : ℤ, Int.ModEq 6 (4 * x) 3 := by simp [Int.ModEq]; omega\n+theorem not_exists_four_mul_modeq_three_mod_six : ¬ ∃ x : ℤ, Int.ModEq 6 (4 * x) 3 := by\n+  rw [linear_congruence_iff_gcd_dvd]\n+  norm_num\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma characterizes when a linear congruence a·x ≡ b (mod n) over ℤ is solvable: exactly when gcd(a, n) divides b. The targets are concrete cases of this: the inverse of a coprime residue (b = 1, gcd = 1), the solvability direction for a given gcd divisibility, the specific non-solvability of 4x ≡ 3 (mod 6), and the Diophantine equation ax + by = c, which is reduced to a congruence. The change abstracts the specific constants into parameters of one general statement.</interpretation>",
+  "prompt_tokens": 3095,
+  "completion_tokens": 941,
+  "cost_usd": 0.000858,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 4.398693084716797
+ }
+}

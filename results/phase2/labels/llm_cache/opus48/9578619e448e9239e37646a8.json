@@ -1,0 +1,36 @@
+{
+ "key": "9578619e448e9239e37646a8",
+ "timestamp": "2026-12-17T02:24:22+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.fermat_little_int_modEq, NumberTheory.euler_theorem_modEq_nat, NumberTheory.linear_congruence_solvable_of_coprime, NumberTheory.zmod_pow_eq_pow_mod_pred\n\n```diff\n--- before\n+++ after\n@@ -3,18 +3,42 @@\n namespace NumberTheory\n \n+theorem zmod_unit_pow_totient_mul_add (n : ℕ) {x : ZMod n} (hx : IsUnit x) (m r : ℕ) :\n+    x ^ (Nat.totient n * m + r) = x ^ r := by\n+  have : x ^ Nat.totient n = 1 := by\n+    rcases n.eq_zero_or_pos with rfl | hn\n+    · simp\n+    · haveI := NeZero.of_pos hn\n+      obtain ⟨u, rfl⟩ := hx\n+      rw [← Units.val_pow_eq_pow_val, ZMod.pow_totient, Units.val_one]\n+  rw [pow_add, pow_mul, this, one_pow, one_mul]\n+\n theorem fermat_little_int_modEq (p : ℕ) (hp : Nat.Prime p) (a : ℤ) : a ^ p ≡ a [ZMOD (p : ℤ)] := by\n   haveI := Fact.mk hp\n-  exact (ZMod.intCast_eq_intCast_iff _ _ _).mp (by simp [ZMod.pow_card])\n+  apply (ZMod.intCast_eq_intCast_iff _ _ _).mp\n+  push_cast\n+  by_cases ha : (a : ZMod p) = 0\n+  · simp [ha, hp.ne_zero]\n+  · have := zmod_unit_pow_totient_mul_add p (Ne.isUnit ha) 1 1\n+    rwa [Nat.totient_prime hp, mul_one, Nat.sub_add_cancel hp.one_lt.le, pow_one] at this\n \n-theorem euler_theorem_modEq_nat (a n : ℕ) (h : Nat.Coprime a n) : a ^ Nat.totient n ≡ 1 [MOD n] := Nat.ModEq.pow_totient h\n+theorem euler_theorem_modEq_nat (a n : ℕ) (h : Nat.Coprime a n) : a ^ Nat.totient n ≡ 1 [MOD n] := by\n+  have := zmod_unit_pow_totient_mul_add n ((ZMod.isUnit_iff_coprime a n).2 h) 1 0\n+  rw [mul_one, add_zero, pow_zero] at this\n+  rw [← ZMod.natCast_eq_natCast_iff]\n+  push_cast\n+  exact this\n \n theorem linear_congruence_solvable_of_coprime (a n : ℕ) (h : Nat.Coprime a n) (b : ℕ) : ∃ x : ℕ, a * x ≡ b [MOD n] := ⟨a ^ (n.totient - 1) * b, by\n   rcases n.eq_zero_or_pos with rfl | hn\n   · simp_all [Nat.ModEq]\n-  · rw [← mul_assoc, ← pow_succ', Nat.sub_add_cancel (Nat.totient_pos.2 hn)]\n-    simpa using (Nat.ModEq.pow_totient h).mul_right b⟩\n+  · have := zmod_unit_pow_totient_mul_add n ((ZMod.isUnit_iff_coprime a n).2 h) 1 0\n+    rw [mul_one, add_zero, pow_zero] at this\n+    rw [← ZMod.natCast_eq_natCast_iff]\n+    push_cast\n+    rw [← mul_assoc, ← pow_succ', Nat.sub_add_cancel (Nat.totient_pos.2 hn), this, one_mul]⟩\n \n theorem zmod_pow_eq_pow_mod_pred (p : ℕ) [Fact (Nat.Prime p)] (x : ZMod p) (hx : x ≠ 0) (n : ℕ) : x ^ n = x ^ (n % (p - 1)) := by\n-  conv_lhs => rw [← Nat.div_add_mod n (p - 1), pow_add, pow_mul, ZMod.pow_card_sub_one_eq_one hx, one_pow, one_mul]\n+  have := zmod_unit_pow_totient_mul_add p (Ne.isUnit hx) (n / (p - 1)) (n % (p - 1))\n+  rwa [Nat.totient_prime Fact.out, Nat.div_add_mod] at this\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma states that a unit in ZMod n raised to totient·m + r equals it raised to r; each target then uses this as a helper with further case analysis and reformulation rather than being a direct instance.</interpretation>",
+  "prompt_tokens": 2591,
+  "completion_tokens": 152,
+  "cost_usd": 0.0184305,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.1952507495880127
+ }
+}

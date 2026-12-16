@@ -1,0 +1,36 @@
+{
+ "key": "44001017a7e68986dd51ce3b",
+ "timestamp": "2026-12-17T02:21:49+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.abs_mul_le_half_sq_add_sq, Inequalities.mul_le_weighted_sq_add, Inequalities.abs_div_one_add_sq_le_half\n\n```diff\n--- before\n+++ after\n@@ -3,14 +3,23 @@\n namespace Inequalities\n \n-theorem abs_mul_le_half_sq_add_sq (a b : ℝ) : |a * b| ≤ (a ^ 2 + b ^ 2) / 2 := by rw [abs_le]; constructor <;> nlinarith [sq_nonneg (a + b), sq_nonneg (a - b)]\n+theorem abs_mul_le_weighted_sq_add (a b t : ℝ) (ht : 0 < t) : |a * b| ≤ t / 2 * a ^ 2 + b ^ 2 / (2 * t) := by\n+  have h : ∀ a : ℝ, a * b ≤ t / 2 * a ^ 2 + b ^ 2 / (2 * t) := fun a => by\n+    rw [← sub_nonneg, show t/2*a^2 + b^2/(2*t) - a*b = (t*a-b)^2/(2*t) by field_simp [ht.ne']; ring]\n+    positivity\n+  have := h (-a)\n+  simp only [neg_sq, neg_mul] at this\n+  exact abs_le.2 ⟨by linarith, h a⟩\n \n-theorem mul_le_weighted_sq_add (a b t : ℝ) (ht : 0 < t) : a * b ≤ t / 2 * a ^ 2 + b ^ 2 / (2 * t) := by\n-  rw [← sub_nonneg, show t/2*a^2 + b^2/(2*t) - a*b = (t*a-b)^2/(2*t) by field_simp [ht.ne']; ring]\n-  positivity\n+theorem abs_mul_le_half_sq_add_sq (a b : ℝ) : |a * b| ≤ (a ^ 2 + b ^ 2) / 2 := by\n+  have := abs_mul_le_weighted_sq_add a b 1 one_pos\n+  simp only [mul_one] at this\n+  linarith\n+\n+theorem mul_le_weighted_sq_add (a b t : ℝ) (ht : 0 < t) : a * b ≤ t / 2 * a ^ 2 + b ^ 2 / (2 * t) := (le_abs_self _).trans (abs_mul_le_weighted_sq_add a b t ht)\n \n theorem abs_div_one_add_sq_le_half (x : ℝ) : |x / (1 + x ^ 2)| ≤ 1 / 2 := by\n   have h : (0:ℝ) < 1 + x ^ 2 := by positivity\n   rw [abs_div, abs_of_pos h, div_le_iff₀ h]\n-  nlinarith [sq_nonneg (|x| - 1), sq_abs x]\n+  linarith [mul_one x ▸ abs_mul_le_weighted_sq_add x 1 1 one_pos]\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Looking at the diff:\n\nThe new theorem `abs_mul_le_weighted_sq_add` is a generalization that adds absolute value to the existing `mul_le_weighted_sq_add`, and the two target theorems (`abs_mul_le_half_sq_add_sq` and `mul_le_weighted_sq_add`) are special cases of it (obtained by setting t=1 and by taking `le_abs_self`, respectively). The third target `abs_div_one_add_sq_le_half` also uses it directly.\n\nFor the targets:\n- `abs_mul_le_half_sq_add_sq`: special case with t=1\n- `mul_le_weighted_sq_add`: follows immediately via `le_abs_self`\n- `abs_div_one_add_sq_le_half`: uses it as a step\n\nThe new theorem strengthens `mul_le_weighted_sq_add` by adding absolute value, making it strictly more general (holds for both `a*b` and `-(a*b)`). The constants are the same but the statement is stronger/more general.\n\nThis is a G-type change: the new theorem drops a hypothesis (the sign assumption implicit in just `a * b ≤ ...`) by working with absolute values instead, making it hold over a more general setting with the same constants.\n\nActually, reconsidering: the new theorem `abs_mul_le_weighted_sq_add` has the same parameters as `mul_le_weighted_sq_add` but replaces `a * b` with `|a * b|` on the left side — this is a strengthening (G: weakened hypotheses / more general). And both targets are instances of the new theorem.\n\n<primary>G</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem strengthens the weighted AM-GM inequality by placing an absolute value on the left-hand side, so it covers both signs of the product; the original one-sided version and the symmetric special case are both immediate corollaries.</interpretation>",
+  "prompt_tokens": 1608,
+  "completion_tokens": 509,
+  "cost_usd": 0.013704899999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 5.061056613922119
+ }
+}

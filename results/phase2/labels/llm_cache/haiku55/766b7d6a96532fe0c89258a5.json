@@ -1,0 +1,36 @@
+{
+ "key": "766b7d6a96532fe0c89258a5",
+ "timestamp": "2026-12-17T02:31:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.tsum_succ_mul_geometric, FiniteSums.tendsto_zero_of_geom_recurrence, FiniteSums.tendsto_affine_recurrence\n\n```diff\n--- before\n+++ after\n@@ -3,6 +3,17 @@\n namespace FiniteSums\n \n+theorem one_sub_ne_zero_of_abs_lt {x : ℝ} (hx : |x| < 1) : 1 - x ≠ 0 :=\n+  (sub_pos.2 ((le_abs_self x).trans_lt hx)).ne'\n+\n+theorem tendsto_affine_fixed (a : ℕ → ℝ) (r c L : ℝ) (hr : |r| < 1) (hL : L = r * L + c) (h : ∀ n, a (n + 1) = r * a n + c) : Filter.Tendsto a Filter.atTop (nhds L) := by\n+  have key : ∀ n, a n = (a 0 - L) * r ^ n + L := fun n => by\n+    induction n with\n+    | zero => simp\n+    | succ n ih => rw [h, ih, pow_succ]; linear_combination -hL\n+  rw [funext key]\n+  simpa using ((tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0 - L)).add_const L\n+\n theorem tsum_succ_mul_geometric (x : ℝ) (hx : |x| < 1) : ∑' n : ℕ, ((n : ℝ) + 1) * x ^ n = 1 / (1 - x) ^ 2 := by\n-  have hx1 : 1 - x ≠ 0 := (sub_pos.2 ((le_abs_self x).trans_lt hx)).ne'\n+  have hx1 := one_sub_ne_zero_of_abs_lt hx\n   rw [show (fun n : ℕ => ((n : ℝ) + 1) * x ^ n) = fun n : ℕ => (n : ℝ) * x ^ n + x ^ n by ext; ring,\n     ((hasSum_coe_mul_geometric_of_norm_lt_one (𝕜 := ℝ) (r := x) (by simpa [Real.norm_eq_abs] using hx)).add (hasSum_geometric_of_abs_lt_one hx)).tsum_eq]\n@@ -10,25 +21,7 @@\n   ring\n \n-theorem tendsto_zero_of_geom_recurrence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : Filter.Tendsto a Filter.atTop (nhds 0) := by\n-  have h1 : ∀ n, a n = a 0 * r ^ n := by\n-    intro n\n-    induction n with\n-    | zero => simp\n-    | succ n ih => rw [h, ih]; ring\n-  rw [funext h1]\n-  simpa using (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0)\n+theorem tendsto_zero_of_geom_recurrence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : Filter.Tendsto a Filter.atTop (nhds 0) := tendsto_affine_fixed a r 0 0 hr (by simp) (by simpa using h)\n \n-theorem tendsto_affine_recurrence (a : ℕ → ℝ) (r c : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n + c) : Filter.Tendsto a Filter.atTop (nhds (c / (1 - r))) := by\n-  have h1 : (1 - r) ≠ 0 := ne_of_gt (by linarith [(abs_lt.mp hr).2])\n-  have key : ∀ n, a n = (a 0 - c / (1 - r)) * r ^ n + c / (1 - r) := by\n-    intro n\n-    induction n with\n-    | zero => simp\n-    | succ n ih =>\n-      rw [h n, ih, pow_succ]\n-      linear_combination -(div_mul_cancel₀ c h1)\n-  have := ((tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0 - c / (1 - r))).add_const (c / (1 - r))\n-  rw [mul_zero, zero_add] at this\n-  exact this.congr fun n => (key n).symm\n+theorem tendsto_affine_recurrence (a : ℕ → ℝ) (r c : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n + c) : Filter.Tendsto a Filter.atTop (nhds (c / (1 - r))) := tendsto_affine_fixed a r c _ hr (by linear_combination div_mul_cancel₀ c (one_sub_ne_zero_of_abs_lt hr)) h\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma `tendsto_affine_fixed` generalizes the geometric-recurrence convergence results: for any affine recurrence a(n+1) = r·a(n) + c with |r| < 1, the sequence tends to any L satisfying L = r·L + c. The two convergence targets are the cases c = 0 (limit 0) and L = c/(1−r), where the constants are abstracted into parameters. The `tsum` target does not reduce to this lemma; it only shares the helper `one_sub_ne_zero_of_abs_lt`.</interpretation>",
+  "prompt_tokens": 2730,
+  "completion_tokens": 728,
+  "cost_usd": 0.0007007000000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.296239137649536
+ }
+}
