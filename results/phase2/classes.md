@@ -14,14 +14,14 @@
 | G | 136 | 25 | -47.0 | 18 | 1151 | 0.023 |
 | H | 26 | 0 | -66.5 | 0 | 0 | 0.0 |
 
-## Lean judgments by majority label (2440 of 4272 candidates judged)
+## Lean judgments by majority label (2492 of 4272 candidates judged)
 
 | majority | judged | net_c_positive | instance_majority | instance_all_targets | mathlib_exact | mathlib_hit | nontrivial |
 |---|---|---|---|---|---|---|---|
-|  | 167 | 54 | 20 | 13 | 45 | 46 | 0 |
-| B | 157 | 50 | 24 | 19 | 130 | 131 | 0 |
-| D | 1214 | 470 | 17 | 6 | 174 | 221 | 0 |
-| E | 792 | 220 | 136 | 100 | 44 | 53 | 123 |
+|  | 168 | 54 | 20 | 13 | 45 | 46 | 0 |
+| B | 163 | 53 | 24 | 19 | 135 | 136 | 0 |
+| D | 1247 | 486 | 17 | 6 | 175 | 222 | 0 |
+| E | 804 | 223 | 136 | 100 | 44 | 53 | 123 |
 | G | 92 | 21 | 9 | 5 | 8 | 8 | 9 |
 | H | 18 | 0 | 0 | 0 | 0 | 0 | 0 |
 
@@ -37,7 +37,7 @@ Coverage of the Lean judgments by condition:
 | independent | 32 | golfed | random | 0 | 29 |
 | independent | 32 | golfed | semantic | 0 | 74 |
 | independent | 32 | golfed | syntactic | 0 | 57 |
-| independent | 32 | raw | llm | 44 | 82 |
+| independent | 32 | raw | llm | 50 | 82 |
 | independent | 64 | golfed | dependency | 125 | 152 |
 | independent | 64 | golfed | llm | 130 | 150 |
 | independent | 128 | golfed | antiunif | 0 | 120 |
@@ -50,14 +50,14 @@ Coverage of the Lean judgments by condition:
 | independent | 128 | golfed | syntactic | 0 | 132 |
 | independent | 256 | golfed | dependency | 643 | 754 |
 | independent | 256 | golfed | llm | 543 | 628 |
-| sequential | 32 | golfed | dependency | 99 | 212 |
-| sequential | 32 | golfed | llm | 105 | 226 |
-| sequential | 32 | raw | llm | 110 | 235 |
+| sequential | 32 | golfed | dependency | 112 | 212 |
+| sequential | 32 | golfed | llm | 123 | 226 |
+| sequential | 32 | raw | llm | 125 | 235 |
 
 ## Non-trivial generalizations (judged candidates only)
 
-- 132 of 2440 judged candidates; net > 0 (rule c): 39; net ≤ 0: 93; adopted: 33
-- Mathlib: `exact?` closes G for 16.4% of the judged candidates; any Mathlib test 18.8%; majority label C 0.0% of all candidates
+- 132 of 2492 judged candidates; net > 0 (rule c): 39; net ≤ 0: 93; adopted: 33
+- Mathlib: `exact?` closes G for 16.3% of the judged candidates; any Mathlib test 18.7%; majority label C 0.0% of all candidates
 
 ## Per library, by condition (means over libraries that have at least one verified candidate)
 
@@ -65,14 +65,14 @@ Coverage of the Lean judgments by condition:
 |---|---|---|---|---|---|---|---|---|
 | independent | 32 | golfed | dependency | 15 | 3.6 | 0.6 | 0.13 | 0.0 |
 | independent | 32 | golfed | llm | 15 | 4.13 | 2.07 | 0.13 | 0.0 |
-| independent | 32 | raw | llm | 10 | 4.4 | 1.9 | 0.1 | 0.0 |
+| independent | 32 | raw | llm | 11 | 4.55 | 1.91 | 0.09 | 0.0 |
 | independent | 64 | golfed | dependency | 15 | 8.33 | 1.6 | 0.27 | 0.0 |
 | independent | 64 | golfed | llm | 15 | 8.67 | 3.73 | 0.73 | 0.2 |
 | independent | 128 | golfed | dependency | 15 | 18.6 | 4.53 | 0.73 | 0.2 |
 | independent | 128 | golfed | llm | 15 | 16.4 | 7.6 | 1.27 | 0.27 |
 | independent | 256 | golfed | dependency | 15 | 42.87 | 12.07 | 1.8 | 0.6 |
 | independent | 256 | golfed | llm | 15 | 36.2 | 18.33 | 3.13 | 1.2 |
-| sequential | 32 | golfed | dependency | 28 | 3.54 | 0.68 | 0.0 | 0.0 |
-| sequential | 32 | golfed | llm | 27 | 3.89 | 1.7 | 0.07 | 0.0 |
-| sequential | 32 | raw | llm | 27 | 4.07 | 1.56 | 0.22 | 0.07 |
+| sequential | 32 | golfed | dependency | 31 | 3.61 | 0.68 | 0.0 | 0.0 |
+| sequential | 32 | golfed | llm | 31 | 3.97 | 1.65 | 0.06 | 0.0 |
+| sequential | 32 | raw | llm | 30 | 4.17 | 1.5 | 0.2 | 0.07 |
 
