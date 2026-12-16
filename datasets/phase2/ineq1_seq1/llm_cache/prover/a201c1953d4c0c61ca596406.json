@@ -1,0 +1,44 @@
+{
+ "key": "a201c1953d4c0c61ca596406",
+ "timestamp": "2026-12-16T04:54:07+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are building a Lean 4 library one theorem\nat a time. You are shown the library so far and the next theorem. Prove the next theorem.\n\nRules (violations are rejected automatically):\n- The statement of the theorem is kept verbatim by the system; you supply its proof.\n- You may use any theorem or lemma that already appears in the library so far.\n- You may add auxiliary lemmas of your own if you find them useful. They are inserted\n  immediately before the theorem and become part of the library. Give them fresh names.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports. Only `theorem` and `lemma` declarations may be added.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format (the <lemmas> block is optional; omit it if you add none):\n\n<lemmas>\nlemma my_auxiliary_lemma ... := by\n  ...\n</lemmas>\n<proof>\n:= by\n  ...\n</proof>\n\nThe <proof> block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\nnamespace Inequalities\n\ntheorem choose_le_two_pow_self (n k : ℕ) : n.choose k ≤ 2 ^ n := by\n  by_cases h : k ≤ n\n  · calc n.choose k ≤ ∑ i ∈ Finset.range (n+1), n.choose i :=\n          Finset.single_le_sum (f := fun i => n.choose i) (fun i _ => Nat.zero_le _)\n            (Finset.mem_range.mpr (by omega))\n      _ = 2 ^ n := Nat.sum_range_choose n\n  · rw [Nat.choose_eq_zero_of_lt (by omega)]\n    exact Nat.zero_le _\n\ntheorem sq_lt_two_pow_of_five_le (n : ℕ) (hn : 5 ≤ n) : n ^ 2 < 2 ^ n\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "Induction from n = 5 using `Nat.le_induction`.\n\nBase case: 25 < 32, which `norm_num` closes.\n\nStep: assume n² < 2ⁿ with n ≥ 5. Then (n+1)² = n² + 2n + 1 < 2ⁿ + 2n + 1. Since n ≥ 5, 2n + 1 ≤ n² < 2ⁿ, so (n+1)² < 2·2ⁿ = 2^(n+1). The inequality 2n + 1 ≤ n² holds because n² ≥ 5n ≥ 2n + 1 (for n ≥ 5), and `nlinarith` can prove it.\n\nIn the induction step, `pow_succ` gives 2^(n+1) = 2ⁿ · 2. The goal is (n+1)² < 2^(n+1). I first prove `h2 : 2*n+1 ≤ n^2` by `nlinarith`, then close the goal with `nlinarith` after `rw [pow_succ]`.\n\n<proof>\n:= by\n  induction n, hn using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    have h2 : 2 * n + 1 ≤ n ^ 2 := by nlinarith\n    rw [pow_succ]\n    nlinarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile your proof:\n\nInequalities.lean:20:4: error: linarith failed to find a contradiction\ncase succ\nn✝ n : ℕ\nhn : 5 ≤ n\nih : n ^ 2 < 2 ^ n\nh2 : 2 * n + 1 ≤ n ^ 2\na✝ : 2 ^ (n + 1) ≤ (n + 1) ^ 1 * (n + 1)\n⊢ False\nfailed\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The `rw [pow_succ]` rewrote the wrong power, turning `(n+1)^2` into `(n+1)^1 * (n+1)`, so `nlinarith` could not close the goal. I'll rewrite only the power of 2 with `pow_succ 2 n` and expand the square explicitly.\n\nGoal after the rewrite: (n+1)^2 < 2^n * 2. Since (n+1)^2 = n^2 + 2n + 1, we have (n+1)^2 ≤ n^2 + n^2 = 2·n^2 < 2·2^n, which is linear in n^2 and 2^n once the square is expanded. I add `have h3 : (n+1)^2 = n^2 + 2*n + 1 := by ring` and finish with `omega`. `omega` may not handle `n^2` and `2^n` as atoms, so I use `linarith` instead.\n\n<proof>\n:= by\n  induction n, hn using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    have h2 : 2 * n + 1 ≤ n ^ 2 := by nlinarith\n    have h3 : (n + 1) ^ 2 = n ^ 2 + 2 * n + 1 := by ring\n    have h4 : 2 ^ (n + 1) = 2 ^ n * 2 := pow_succ 2 n\n    rw [h3, h4]\n    linarith\n</proof>",
+  "prompt_tokens": 1339,
+  "completion_tokens": 480,
+  "cost_usd": 0.0082258,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 3.415781259536743
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "eed8ce192d6a551524392e57",
+ "timestamp": "2026-12-16T01:19:34+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem recurrence_one_add_inv_fib_ratio (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 1 + 1 / a n) (n : ℕ) : a n = (Nat.fib (n + 2) : ℝ) / (Nat.fib (n + 1) : ℝ)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n. Base: a 0 = 1 = fib 2 / fib 1 = 1/1.\n\nStep: a(n+1) = 1 + 1/a n = 1 + fib(n+1)/fib(n+2) = (fib(n+2) + fib(n+1))/fib(n+2) = fib(n+3)/fib(n+2). This needs fib(n+2) ≠ 0 (positive, since n+2 > 0) and fib(n+1) ≠ 0 where needed. The identity is `Nat.fib_add_two : fib (n+2) = fib n + fib (n+1)`, applied at n+1: fib(n+3) = fib(n+1) + fib(n+2).\n\nThe proof of the step: rewrite h n and the induction hypothesis, then `1 / (x/y) = y/x` via `one_div_div`. Then `field_simp` with positivity facts, and the cast of fib(n+3).\n\nSet up:\n- hp1 : (0:ℝ) < fib (n+1), from `Nat.fib_pos.mpr (by omega)` cast with `Nat.cast_pos.mpr`.\n- hp2 similarly for n+2.\n- hfib : (fib (n+3) : ℝ) = fib (n+1) + fib (n+2): from `Nat.fib_add_two (n := n+1)`, giving fib (n+1+2) = fib (n+1) + fib (n+1+1). I'll use `have : Nat.fib (n+3) = Nat.fib (n+1) + Nat.fib (n+2) := Nat.fib_add_two`, then `exact_mod_cast this`. The unification of n+3 with ?n+2 might be fine by defeq; to be safer, use `by rw [show n+3 = (n+1)+2 from rfl, Nat.fib_add_two]`, after which the goal is fib (n+1) + fib (n+1+1) = fib (n+1) + fib (n+2), which closes by rfl (rw tries rfl).\n\nThe goal after `rw [h n, ih]` has fib (n+1+2) / fib (n+1+1); `show` can restate it with n+3 and n+2 by defeq. Then `rw [one_div_div, hfib]; field_simp; ring` — after field_simp it may already be closed, so I use `<;> ring` carefully. I'll write `field_simp` then `ring_nf` guarded with `try`.\n\n<proof>\n:= by\n  induction n with\n  | zero =>\n    rw [h0]\n    norm_num\n  | succ n ih =>\n    have hp1 : (0:ℝ) < (Nat.fib (n+1) : ℝ) := Nat.cast_pos.mpr (Nat.fib_pos.mpr (by omega))\n    have hp2 : (0:ℝ) < (Nat.fib (n+2) : ℝ) := Nat.cast_pos.mpr (Nat.fib_pos.mpr (by omega))\n    have hn : Nat.fib (n+3) = Nat.fib (n+1) + Nat.fib (n+2) := by\n      rw [show n+3 = (n+1)+2 from rfl, Nat.fib_add_two]\n    have hfib : (Nat.fib (n+3) : ℝ) = (Nat.fib (n+1) : ℝ) + (Nat.fib (n+2) : ℝ) := by\n      exact_mod_cast hn\n    rw [h n, ih]\n    show 1 + 1 / ((Nat.fib (n+2) : ℝ) / (Nat.fib (n+1) : ℝ)) = (Nat.fib (n+3) : ℝ) / (Nat.fib (n+2) : ℝ)\n    rw [one_div_div, hfib]\n    field_simp\n    try ring\n</proof>",
+  "prompt_tokens": 415,
+  "completion_tokens": 1270,
+  "cost_usd": 0.014883,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 8.583370447158813
+ }
+}

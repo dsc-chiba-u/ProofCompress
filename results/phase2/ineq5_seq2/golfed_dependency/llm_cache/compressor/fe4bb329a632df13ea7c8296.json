@@ -1,0 +1,36 @@
+{
+ "key": "fe4bb329a632df13ea7c8296",
+ "timestamp": "2026-12-16T13:54:43+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.four_mul_sum_cubes_le_pow_four`\n```lean\ntheorem four_mul_sum_cubes_le_pow_four (n : ℕ) : 4 * ∑ i ∈ Finset.range n, i ^ 3 ≤ n ^ 4 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith [sq_nonneg k, Nat.zero_le k]\n```\n\nFull name: `Inequalities.nat_sq_le_two_pow`\n```lean\ntheorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2 n]\n    nlinarith [ih, Nat.mul_le_mul_right n hn]\n```\n\nFull name: `Inequalities.two_pow_le_choose_two_mul`\n```lean\ntheorem two_pow_le_choose_two_mul (n : ℕ) : 2 ^ n ≤ Nat.choose (2 * n) n := by\n  simp only [← Nat.centralBinom_eq_two_mul_choose]\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    have := Nat.succ_mul_centralBinom_succ k\n    nlinarith [pow_succ 2 k, Nat.mul_le_mul_left (2*(2*k+1)) ih, Nat.zero_le (k*2^k), Nat.succ_pos k]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The shared structure is induction from a base point: each target says `f n ≤ g n` for all `n ≥ a`. Each is proved by checking the base case and showing that `f n ≤ g n` implies `f (n+1) ≤ g (n+1)`.\n\nThe general lemma `le_of_step` states this for arbitrary `f g : ℕ → ℕ` and arbitrary base `a`. Each target then supplies its own functions, base point and inductive step:\n- **Sum of cubes:** `f n = 4 * ∑ i ∈ range n, i^3`, `g n = n^4`, base `a = 0`.\n- **`n^2 ≤ 2^n`:** `f n = n^2`, `g n = 2^n`, base `a = 4`.\n- **Central binomial:** after rewriting `choose (2n) n` to `centralBinom n`, `f n = 2^n`, `g = centralBinom`, base `a = 0`.\n\nThe step proofs reuse the original `nlinarith` calls. I have not compiled this, and it may not make the library shorter, since each target still has to supply its own step.\n\nOne fragile point: the goals may contain unreduced terms like `(fun n => 2^n) (n+1)`, which would block `rw`. I added `try dsimp only at ih ⊢` to beta-reduce them; the `try` covers the case where they are already reduced and `dsimp` would fail for lack of progress.\n\n<analysis>\nAll three targets are instances of one schema: `f n ≤ g n` for all `n ≥ a`, obtained from a base case `f a ≤ g a` and a step `f n ≤ g n → f (n+1) ≤ g (n+1)` valid for `n ≥ a`. G abstracts the two functions and the starting point.\n</analysis>\n<new_declarations>\ntheorem le_of_step (f g : ℕ → ℕ) (a : ℕ) (h0 : f a ≤ g a)\n    (hs : ∀ n, a ≤ n → f n ≤ g n → f (n+1) ≤ g (n+1)) : ∀ n, a ≤ n → f n ≤ g n := by\n  intro n hn\n  induction n, hn using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih => exact hs n hn ih\n</new_declarations>\n<proof name=\"Inequalities.four_mul_sum_cubes_le_pow_four\">\n:= by\n  refine le_of_step (fun n => 4 * ∑ i ∈ Finset.range n, i ^ 3) (fun n => n ^ 4) 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  rw [Finset.sum_range_succ]\n  nlinarith [sq_nonneg k, Nat.zero_le k]\n</proof>\n<proof name=\"Inequalities.nat_sq_le_two_pow\">\n:= by\n  refine le_of_step (fun n => n ^ 2) (fun n => 2 ^ n) 4 (by norm_num)\n    (fun n hn ih => ?_) n h\n  try dsimp only at ih ⊢\n  rw [pow_succ 2 n]\n  nlinarith [ih, Nat.mul_le_mul_right n hn]\n</proof>\n<proof name=\"Inequalities.two_pow_le_choose_two_mul\">\n:= by\n  simp only [← Nat.centralBinom_eq_two_mul_choose]\n  refine le_of_step (fun n => 2 ^ n) Nat.centralBinom 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  have := Nat.succ_mul_centralBinom_succ k\n  nlinarith [pow_succ 2 k, Nat.mul_le_mul_left (2*(2*k+1)) ih, Nat.zero_le (k*2^k), Nat.succ_pos k]\n</proof>",
+  "prompt_tokens": 1548,
+  "completion_tokens": 3412,
+  "cost_usd": 0.0818752,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 29.47708249092102
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "ff81a34ac42d5aca7625663d",
+ "timestamp": "2026-12-16T14:19:41+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_gcd_add_sub_dvd_two`\n```lean\ntheorem int_gcd_add_sub_dvd_two (a b : ℤ) (h : IsCoprime a b) : ((Int.gcd (a + b) (a - b) : ℕ) : ℤ) ∣ 2 := by\n  obtain ⟨u, v, huv⟩ := h\n  rw [show (2:ℤ) = (u+v)*(a+b) + (u-v)*(a-b) by linear_combination (-2)*huv]\n  exact dvd_add (dvd_mul_of_dvd_right (Int.gcd_dvd_left ..) _) (dvd_mul_of_dvd_right (Int.gcd_dvd_right ..) _)\n```\n\nFull name: `NumberTheory.exists_int_linear_combination_iff_gcd_dvd`\n```lean\ntheorem exists_int_linear_combination_iff_gcd_dvd (a b c : ℤ) : (∃ x y : ℤ, a * x + b * y = c) ↔ (Int.gcd a b : ℤ) ∣ c := by\n  constructor\n  · rintro ⟨x, y, rfl⟩\n    exact dvd_add ((Int.gcd_dvd_left ..).mul_right x) ((Int.gcd_dvd_right ..).mul_right y)\n  · rintro ⟨k, rfl⟩\n    exact ⟨Int.gcdA a b * k, Int.gcdB a b * k, by linear_combination (-k) * Int.gcd_eq_gcd_ab a b⟩\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets rest on one fact: the integer gcd of `a` and `b` divides every integer linear combination `a*x + b*y`. I prove this once as a lemma.\n\n- **Target 1:** rewrite `2` as the combination `(a+b)*(u+v) + (a-b)*(u-v)`, using the Bézout witnesses `u, v` from `IsCoprime a b`. The lemma then gives the divisibility directly.\n- **Target 2:** the forward direction is exactly the lemma applied to the given `x, y`. The reverse direction keeps the original Bézout-coefficient argument with `Int.gcdA`/`Int.gcdB`.\n</analysis>\n<new_declarations>\ntheorem int_gcd_dvd_linear_comb (a b x y : ℤ) : (Int.gcd a b : ℤ) ∣ a * x + b * y :=\n  dvd_add ((Int.gcd_dvd_left ..).mul_right x) ((Int.gcd_dvd_right ..).mul_right y)\n</new_declarations>\n<proof name=\"NumberTheory.int_gcd_add_sub_dvd_two\">\n:= by\n  obtain ⟨u, v, huv⟩ := h\n  rw [show (2:ℤ) = (a+b)*(u+v) + (a-b)*(u-v) by linear_combination (-2)*huv]\n  exact int_gcd_dvd_linear_comb ..\n</proof>\n<proof name=\"NumberTheory.exists_int_linear_combination_iff_gcd_dvd\">\n:= by\n  constructor\n  · rintro ⟨x, y, rfl⟩\n    exact int_gcd_dvd_linear_comb ..\n  · rintro ⟨k, rfl⟩\n    exact ⟨Int.gcdA a b * k, Int.gcdB a b * k, by linear_combination (-k) * Int.gcd_eq_gcd_ab a b⟩\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=234 after=245\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The shared fact is unchanged: the integer gcd of `a` and `b` divides every combination `a*x + b*y`. To make the library shorter, I renamed the lemma to the short name `gl` and wrote its statement with `a.gcd b`. Not compiled this time; by my rough estimate this saves about 25 tokens, enough to cover the 11-token overshoot.\n\n<analysis>\nBoth targets rest on one fact: the integer gcd of `a` and `b` divides every integer linear combination `a*x + b*y`.\n- **Target 1:** rewrite `2` as the combination `(a+b)*(u+v) + (a-b)*(u-v)`, using the Bézout witnesses `u, v` from `IsCoprime a b`. The lemma then gives the divisibility directly.\n- **Target 2:** the forward direction is exactly the lemma applied to the given `x, y`. The reverse direction keeps the original Bézout-coefficient argument with `Int.gcdA`/`Int.gcdB`.\n</analysis>\n<new_declarations>\ntheorem gl (a b x y : ℤ) : (a.gcd b : ℤ) ∣ a * x + b * y :=\n  dvd_add ((Int.gcd_dvd_left ..).mul_right x) ((Int.gcd_dvd_right ..).mul_right y)\n</new_declarations>\n<proof name=\"NumberTheory.int_gcd_add_sub_dvd_two\">\n:= by\n  obtain ⟨u, v, huv⟩ := h\n  rw [show (2:ℤ) = (a+b)*(u+v) + (a-b)*(u-v) by linear_combination (-2)*huv]\n  exact gl ..\n</proof>\n<proof name=\"NumberTheory.exists_int_linear_combination_iff_gcd_dvd\">\n:= by\n  constructor\n  · rintro ⟨x, y, rfl⟩\n    exact gl ..\n  · rintro ⟨k, rfl⟩\n    exact ⟨Int.gcdA a b * k, Int.gcdB a b * k, by linear_combination (-k) * Int.gcd_eq_gcd_ab a b⟩\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=234 after=244\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The lemma now takes the combination as a hypothesis, `a*x + b*y = c` with `x, y` explicit, and concludes `gcd a b ∣ c`. Target 1 no longer needs the long `rw [show (2:ℤ) = ...]` step. That should save roughly 20 tokens, enough to cover the 10-token overshoot, but I have not compiled or counted it. One risk is elaboration in Target 1: `gl` has to pick up `a+b` and `a-b` from the goal before `linear_combination` runs.\n\n<analysis>\nBoth targets rest on one fact: if `a*x + b*y = c` for integers `x, y`, then the integer gcd of `a` and `b` divides `c`.\n- **Target 1:** take the Bézout witnesses `u, v` from `IsCoprime a b`. Apply the lemma with `x = u+v` and `y = u-v`, discharging the equation `(a+b)*(u+v) + (a-b)*(u-v) = 2` by `linear_combination`.\n- **Target 2:** the forward direction is the lemma applied directly to the given `x, y`. The reverse direction keeps the original Bézout-coefficient argument with `Int.gcdA`/`Int.gcdB`.\n</analysis>\n<new_declarations>\ntheorem gl {a b c : ℤ} (x y : ℤ) (h : a * x + b * y = c) : (a.gcd b : ℤ) ∣ c := by\n  rw [← h]\n  exact dvd_add ((Int.gcd_dvd_left ..).mul_right x) ((Int.gcd_dvd_right ..).mul_right y)\n</new_declarations>\n<proof name=\"NumberTheory.int_gcd_add_sub_dvd_two\">\n:= by\n  obtain ⟨u, v, huv⟩ := h\n  exact gl (u+v) (u-v) (by linear_combination (-2)*huv)\n</proof>\n<proof name=\"NumberTheory.exists_int_linear_combination_iff_gcd_dvd\">\n:= by\n  constructor\n  · exact fun ⟨x, y, h⟩ => gl x y h\n  · rintro ⟨k, rfl⟩\n    exact ⟨Int.gcdA a b * k, Int.gcdB a b * k, by linear_combination (-k) * Int.gcd_eq_gcd_ab a b⟩\n</proof>",
+  "prompt_tokens": 3064,
+  "completion_tokens": 2089,
+  "cost_usd": 0.059439599999999995,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.749243021011353
+ }
+}

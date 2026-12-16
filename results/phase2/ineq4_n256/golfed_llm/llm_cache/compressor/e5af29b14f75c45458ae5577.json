@@ -1,0 +1,52 @@
+{
+ "key": "e5af29b14f75c45458ae5577",
+ "timestamp": "2026-12-16T20:06:25+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.floor_add_le_floor_add_floor_add_one`\n```lean\ntheorem floor_add_le_floor_add_floor_add_one (x y : ℝ) : ⌊x + y⌋ ≤ ⌊x⌋ + ⌊y⌋ + 1 := by\n  rw [Int.floor_le_iff]\n  push_cast\n  linarith [Int.lt_floor_add_one x, Int.lt_floor_add_one y]\n```\n\nFull name: `Inequalities.floor_two_mul_le_two_mul_floor_add_one`\n```lean\ntheorem floor_two_mul_le_two_mul_floor_add_one (x : ℝ) : ⌊2 * x⌋ ≤ 2 * ⌊x⌋ + 1 := Int.lt_add_one_iff.1 (Int.floor_lt.2 (by push_cast; linarith [Int.lt_floor_add_one x]))\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The common structure is that the floor of a sum is at most the sum of the floors plus one. I generalize this from `ℝ` to any linearly ordered ring with a floor function.\n\n<analysis>\nThe general theorem G states `⌊x + y⌋ ≤ ⌊x⌋ + ⌊y⌋ + 1` for any strictly ordered ring with a `FloorRing` instance, rather than only for `ℝ`.\n- The first target is G specialized to `ℝ`.\n- The second target is G with `y = x`, after rewriting `2 * x` as `x + x` and `2 * ⌊x⌋` as `⌊x⌋ + ⌊x⌋`.\n\nThe typeclass form `[Ring α] [LinearOrder α] [IsStrictOrderedRing α]` follows current Mathlib conventions. I have not compiled this, so the instance setup is the most likely point of failure on an older Mathlib.\n</analysis>\n<new_declarations>\ntheorem floor_add_le_floor_add_floor_add_one_gen {α : Type*} [Ring α] [LinearOrder α]\n    [IsStrictOrderedRing α] [FloorRing α] (x y : α) : ⌊x + y⌋ ≤ ⌊x⌋ + ⌊y⌋ + 1 := by\n  rw [Int.floor_le_iff]\n  push_cast\n  linarith [Int.lt_floor_add_one x, Int.lt_floor_add_one y]\n</new_declarations>\n<proof name=\"Inequalities.floor_add_le_floor_add_floor_add_one\">\n:= floor_add_le_floor_add_floor_add_one_gen x y\n</proof>\n<proof name=\"Inequalities.floor_two_mul_le_two_mul_floor_add_one\">\n:= by\n  rw [two_mul, two_mul]\n  exact floor_add_le_floor_add_floor_add_one_gen x x\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nInequalities.lean:9:2: error: linarith failed to find a contradiction\nα : Type u_1\ninst✝³ : Ring α\ninst✝² : LinearOrder α\ninst✝¹ : IsStrictOrderedRing α\ninst✝ : FloorRing α\nx y : α\na✝ : ↑⌊x⌋ + ↑⌊y⌋ + 1 + 1 ≤ x + y\n⊢ False\nfailed\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem G states `⌊x + y⌋ ≤ ⌊x⌋ + ⌊y⌋ + 1` for any strictly ordered ring with a `FloorRing` instance, not just `ℝ`.\n- The first target is G specialized to `ℝ`.\n- The second target is G with `y = x`, after rewriting both `2 * _` as sums.\n\nThe previous attempt failed because `linarith` could not close the goal over a general ordered ring. This version replaces it with a direct argument. Adding `Int.lt_floor_add_one` for `x` and for `y` with `add_lt_add` gives `x + y < (⌊x⌋ + 1) + (⌊y⌋ + 1)`. `abel` then rearranges the right-hand side into `⌊x⌋ + ⌊y⌋ + 1 + 1`.\n</analysis>\n<new_declarations>\ntheorem floor_add_le_floor_add_floor_add_one_gen {α : Type*} [Ring α] [LinearOrder α]\n    [IsStrictOrderedRing α] [FloorRing α] (x y : α) : ⌊x + y⌋ ≤ ⌊x⌋ + ⌊y⌋ + 1 := by\n  rw [Int.floor_le_iff]\n  push_cast\n  exact (add_lt_add (Int.lt_floor_add_one x) (Int.lt_floor_add_one y)).trans_eq (by abel)\n</new_declarations>\n<proof name=\"Inequalities.floor_add_le_floor_add_floor_add_one\">\n:= floor_add_le_floor_add_floor_add_one_gen x y\n</proof>\n<proof name=\"Inequalities.floor_two_mul_le_two_mul_floor_add_one\">\n:= by\n  rw [two_mul, two_mul]\n  exact floor_add_le_floor_add_floor_add_one_gen x x\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=85 after=139\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is the inequality `⌊x + y⌋ ≤ ⌊x⌋ + ⌊y⌋ + 1` for arbitrary reals `x` and `y`.\n- The first target is exactly G.\n- The second target is G at `y = x`, after rewriting `2 * x = x + x` and `2 * ⌊x⌋ = ⌊x⌋ + ⌊x⌋` with `two_mul`.\n\nTo save tokens, G's proof comes directly from the Mathlib lemma `Int.le_floor_add_floor : ⌊a + b⌋ - 1 ≤ ⌊a⌋ + ⌊b⌋`. `sub_le_iff_le_add` turns it into the required form. I did not recount tokens, so the library may only break even. Two parts of this answer have not been checked by compiling:\n- I am recalling the exact form of `Int.le_floor_add_floor` from memory.\n- `simpa [two_mul]` in the second target could simplify the goal unexpectedly. The fallback is `rw [two_mul, two_mul]; exact G x x`.\n</analysis>\n<new_declarations>\ntheorem floor_add_le_floor_add_floor_add_one_gen (x y : ℝ) : ⌊x + y⌋ ≤ ⌊x⌋ + ⌊y⌋ + 1 :=\n  sub_le_iff_le_add.1 (Int.le_floor_add_floor x y)\n</new_declarations>\n<proof name=\"Inequalities.floor_add_le_floor_add_floor_add_one\">\n:= floor_add_le_floor_add_floor_add_one_gen x y\n</proof>\n<proof name=\"Inequalities.floor_two_mul_le_two_mul_floor_add_one\">\n:= by simpa [two_mul] using floor_add_le_floor_add_floor_add_one_gen x x\n</proof>",
+  "prompt_tokens": 2885,
+  "completion_tokens": 2466,
+  "cost_usd": 0.066946,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 22.74585270881653
+ }
+}

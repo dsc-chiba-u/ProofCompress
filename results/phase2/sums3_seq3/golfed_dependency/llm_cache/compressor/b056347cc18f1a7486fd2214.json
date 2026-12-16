@@ -1,0 +1,52 @@
+{
+ "key": "b056347cc18f1a7486fd2214",
+ "timestamp": "2026-12-16T09:04:44+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_triangular_numbers`\n```lean\ntheorem recurrence_triangular_numbers (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + n + 1) : ∀ n, 2 * a n = n * (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [h]; nlinarith\n```\n\nFull name: `FiniteSums.recurrence_add_succ_mul_factorial`\n```lean\ntheorem recurrence_add_succ_mul_factorial (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) * Nat.factorial (n + 1)) : ∀ n, a n + 1 = Nat.factorial (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [h, Nat.factorial_succ (k + 1)]; nlinarith\n```\n\nFull name: `FiniteSums.sum_odd_squares`\n```lean\ntheorem sum_odd_squares (n : ℕ) : 3 * ∑ i ∈ Finset.range n, (2 * i + 1) ^ 2 + n = 4 * n ^ 3 := by\n  induction n with\n  | zero => simp\n  | succ k ih => rw [Finset.sum_range_succ]; nlinarith\n```\n\nFull name: `FiniteSums.recurrence_double_plus_two_pow_mul`\n```lean\ntheorem recurrence_double_plus_two_pow_mul (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [h, pow_succ]; nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are proved by the same pattern. Two sequences `f, g : ℕ → ℕ` agree at `0`, and agreement at `k` implies agreement at `k+1`, so they agree everywhere. G is this induction principle for an equation between two arbitrary ℕ-valued sequences. Each target instantiates `f` and `g` with its two sides. The base case is closed by `simp`, and the step case keeps the original `rw …; nlinarith` argument.\n\nA caveat on the step case, which I have not checked by compiling: `exact G _ _ …` leaves `f` and `g` to be inferred by higher-order pattern unification. The `rw` and `nlinarith` steps then rely on Lean beta-reducing the goal and the hypothesis `ih` when it instantiates those metavariables.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_succ (f g : ℕ → ℕ) (h0 : f 0 = g 0) (h : ∀ k, f k = g k → f (k + 1) = g (k + 1)) : ∀ n, f n = g n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ k ih => exact h k ih\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_numbers\">\n:= by\n  exact seq_eq_of_succ _ _ (by simp [h0]) fun k ih => by rw [h]; nlinarith\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_mul_factorial\">\n:= by\n  exact seq_eq_of_succ _ _ (by simp [h0]) fun k ih => by rw [h, Nat.factorial_succ (k + 1)]; nlinarith\n</proof>\n<proof name=\"FiniteSums.sum_odd_squares\">\n:= by\n  revert n\n  exact seq_eq_of_succ _ _ (by simp) fun k ih => by rw [Finset.sum_range_succ]; nlinarith\n</proof>\n<proof name=\"FiniteSums.recurrence_double_plus_two_pow_mul\">\n:= by\n  exact seq_eq_of_succ _ _ (by simp [h0]) fun k ih => by rw [h, pow_succ]; nlinarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=317 after=398\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets prove a statement for every `n` by induction on `n`. G is that induction principle for an arbitrary predicate `p : ℕ → Prop`, kept as short as possible. In each target, Lean infers `p` from the goal. The base case is still closed by `simp`, and the step case keeps the original `rw …; nlinarith` argument.\n\nI have not compiled or token-counted this version, and it may well still not make the library shorter. By my rough count, G costs about 31 tokens and the four rewritten proofs save only about 15 together. The rename from `seq_eq_of_succ` to `G` and the term-mode proofs reduce the overhead compared with the previous answer, but probably not to below zero. I found no shorter way to share the work.\n\nTwo points have not been checked by elaboration:\n- `@Nat.rec p` is used where the stated type has `0` and `k + 1`, while `Nat.rec`'s own type has `Nat.zero` and `Nat.succ`. These should be definitionally equal.\n- The target proofs are now in term mode rather than wrapped in `by exact`, so `p` has to be inferred directly from the expected type.\n</analysis>\n<new_declarations>\ntheorem G {p : ℕ → Prop} : p 0 → (∀ k, p k → p (k + 1)) → ∀ n, p n := @Nat.rec p\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_numbers\">\n:= G (by simp [h0]) fun k ih => by rw [h]; nlinarith\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_mul_factorial\">\n:= G (by simp [h0]) fun k ih => by rw [h, Nat.factorial_succ (k + 1)]; nlinarith\n</proof>\n<proof name=\"FiniteSums.sum_odd_squares\">\n:= G (by simp) (fun k ih => by rw [Finset.sum_range_succ]; nlinarith) n\n</proof>\n<proof name=\"FiniteSums.recurrence_double_plus_two_pow_mul\">\n:= G (by simp [h0]) fun k ih => by rw [h, pow_succ]; nlinarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:11:101: error: `simp` made no progress\nFiniteSums.lean:11:127: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ∑ x ∈ Finset.range (?n + 1), ?f x\nin the target expression\n  ?m.67 (k + 1)\n\nn k : ℕ\nih : ?m.67 k\n⊢ ?m.67 (k + 1)\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets prove a statement for every `n` by induction on `n`. G is that induction principle for an arbitrary predicate `p : ℕ → Prop`, written as a very short definition. It is built from core's `Nat.recAux`, whose cases are stated with `0` and `n + 1` rather than `Nat.zero` and `Nat.succ`, so the existing `rw` steps still match.\n\nThe three recurrence targets apply G directly, and Lean infers `p` from the goal `∀ n, …`. `sum_odd_squares` first runs `revert n` so that its goal also has the form `∀ n, …`. The last attempt failed on exactly this, because `p` could not be inferred from a goal stated for a fixed `n`.\n\nI have not compiled or counted tokens for this version. By my rough count G is about 13 tokens and the rewritten proofs save about 17, so the gain, if any, is small. I am also relying on `Nat.recAux` existing under that name with that signature, and on a `def` whose value is a proof being accepted.\n</analysis>\n<new_declarations>\ndef G {p : ℕ → Prop} := @Nat.recAux p\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_numbers\">\n:= G (by simp [h0]) fun k ih => by rw [h]; nlinarith\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_mul_factorial\">\n:= G (by simp [h0]) fun k ih => by rw [h, Nat.factorial_succ (k + 1)]; nlinarith\n</proof>\n<proof name=\"FiniteSums.sum_odd_squares\">\n:= by\n  revert n\n  exact G (by simp) fun k ih => by rw [Finset.sum_range_succ]; nlinarith\n</proof>\n<proof name=\"FiniteSums.recurrence_double_plus_two_pow_mul\">\n:= G (by simp [h0]) fun k ih => by rw [h, pow_succ]; nlinarith\n</proof>",
+  "prompt_tokens": 3490,
+  "completion_tokens": 8487,
+  "cost_usd": 0.20207,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 85.18039107322693
+ }
+}

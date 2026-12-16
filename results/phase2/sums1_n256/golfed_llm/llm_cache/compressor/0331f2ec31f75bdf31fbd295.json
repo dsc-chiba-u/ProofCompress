@@ -1,0 +1,52 @@
+{
+ "key": "0331f2ec31f75bdf31fbd295",
+ "timestamp": "2026-12-16T16:59:22+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.tendsto_nat_div_succ`\n```lean\ntheorem tendsto_nat_div_succ : Filter.Tendsto (fun n : ℕ => (n : ℝ) / ((n : ℝ) + 1)) Filter.atTop (nhds 1) := tendsto_natCast_div_add_atTop 1\n```\n\nFull name: `FiniteSums.tendsto_nat_div_two_mul_succ`\n```lean\ntheorem tendsto_nat_div_two_mul_succ : Filter.Tendsto (fun n : ℕ => (n : ℝ) / (2 * (n : ℝ) + 1)) Filter.atTop (nhds (1 / 2)) := by\n  have h : Filter.Tendsto (fun n : ℕ => (1:ℝ) / (2 + 1 / (n:ℝ))) Filter.atTop (nhds (1 / (2 + 0))) := by\n    apply Filter.Tendsto.div tendsto_const_nhds (tendsto_const_nhds.add (tendsto_const_div_atTop_nhds_zero_nat 1))\n    norm_num\n  rw [add_zero] at h\n  refine h.congr' ?_\n  filter_upwards [Filter.eventually_ge_atTop 1] with n hn\n  have h1 : (n:ℝ) ≠ 0 := by exact_mod_cast (by omega : n ≠ 0)\n  field_simp\n  try ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The targets are both limits of the form n/(a·n + b) → 1/a. The generalization takes arbitrary real constants `a` and `b` with `a ≠ 0` and proves this limit.\n\n**Proof of G.** Rewrite n/(a·n + b) as 1/(a + b/n), which is valid eventually (for n ≥ 1). Then use that b/n → 0, so the limit is 1/(a + 0) = 1/a.\n\n**Specializations.**\n- `tendsto_nat_div_succ` is the case a = 1, b = 1. `simpa` normalizes `1 * n` to `n` and `1 / 1` to `1`.\n- `tendsto_nat_div_two_mul_succ` is exactly the case a = 2, b = 1.\n\n<analysis>\nBoth targets are instances of the limit n/(a·n + b) → 1/a for real constants a ≠ 0 and b. G proves this by rewriting the expression as 1/(a + b/n) and using b/n → 0. The first target is a = b = 1, after simp normalization. The second target is a = 2, b = 1 directly.\n</analysis>\n<new_declarations>\ntheorem tendsto_nat_div_mul_add (a b : ℝ) (ha : a ≠ 0) : Filter.Tendsto (fun n : ℕ => (n : ℝ) / (a * n + b)) Filter.atTop (nhds (1 / a)) := by\n  have h : Filter.Tendsto (fun n : ℕ => (1:ℝ) / (a + b / (n:ℝ))) Filter.atTop (nhds (1 / (a + 0))) :=\n    tendsto_const_nhds.div (tendsto_const_nhds.add (tendsto_const_div_atTop_nhds_zero_nat b)) (by simpa using ha)\n  rw [add_zero] at h\n  refine h.congr' ?_\n  filter_upwards [Filter.eventually_ge_atTop 1] with n hn\n  have h1 : (n:ℝ) ≠ 0 := by exact_mod_cast (by omega : n ≠ 0)\n  rw [show a + b / (n:ℝ) = (a * n + b) / n by rw [add_div, mul_div_cancel_right₀ _ h1], one_div_div]\n</new_declarations>\n<proof name=\"FiniteSums.tendsto_nat_div_succ\">\n:= by\n  simpa using tendsto_nat_div_mul_add 1 1 one_ne_zero\n</proof>\n<proof name=\"FiniteSums.tendsto_nat_div_two_mul_succ\">\n:= tendsto_nat_div_mul_add 2 1 two_ne_zero\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=195 after=292\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "Both targets are instances of the limit n/(a·n + b) → 1/a for real constants a ≠ 0 and b. To keep the library short, G is now derived from the existing Mathlib lemma `tendsto_natCast_div_add_atTop` instead of being proved from scratch. I have not compiled this version. The rewrite chain inside G is the step most likely to fail, because I am not certain of the exact form of `div_mul_cancel₀` in current Mathlib.\n\n<analysis>\nG states that n/(a·n + b) → 1/a for any real a ≠ 0 and any b. Its proof starts from Mathlib's `tendsto_natCast_div_add_atTop (b/a)`, which gives n/(n + b/a) → 1. Multiplying by the constant 1/a gives the limit 1/a. The expression is then matched pointwise using the identity (1/a)·(n/(n + b/a)) = n/(a·n + b). The first target is the case a = b = 1, after simp normalization. The second target is the case a = 2, b = 1 directly.\n</analysis>\n<new_declarations>\ntheorem tendsto_nat_div_mul_add (a b : ℝ) (ha : a ≠ 0) : Filter.Tendsto (fun n : ℕ => (n : ℝ) / (a * n + b)) Filter.atTop (nhds (1 / a)) := by\n  have := (tendsto_natCast_div_add_atTop (b / a)).const_mul (1 / a)\n  rw [mul_one] at this\n  refine this.congr fun n => ?_\n  rw [one_div_mul_eq_div, div_div, add_mul, div_mul_cancel₀ _ ha, mul_comm (n : ℝ) a]\n</new_declarations>\n<proof name=\"FiniteSums.tendsto_nat_div_succ\">\n:= by\n  simpa using tendsto_nat_div_mul_add 1 1 one_ne_zero\n</proof>\n<proof name=\"FiniteSums.tendsto_nat_div_two_mul_succ\">\n:= tendsto_nat_div_mul_add 2 1 two_ne_zero\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=195 after=204\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG states that n/(a·n + b) → 1/a for any real a ≠ 0 and any b. Its proof applies `Tendsto.div_const a` to Mathlib's `tendsto_natCast_div_add_atTop (b/a)`, which gives n/(n + b/a)/a → 1/a directly. Using `div_const` instead of `const_mul` removes the extra `mul_one` rewrite, which shortens the proof. The expression is then matched pointwise using the identity n/(n + b/a)/a = n/(a·n + b). The first target is the case a = b = 1, after simp normalization. The second target is the case a = 2, b = 1 directly.\n</analysis>\n<new_declarations>\ntheorem tendsto_nat_div_mul_add (a b : ℝ) (ha : a ≠ 0) : Filter.Tendsto (fun n : ℕ => (n : ℝ) / (a * n + b)) Filter.atTop (nhds (1 / a)) := by\n  refine ((tendsto_natCast_div_add_atTop (b / a)).div_const a).congr fun n => ?_\n  rw [div_div, add_mul, div_mul_cancel₀ _ ha, mul_comm (n : ℝ) a]\n</new_declarations>\n<proof name=\"FiniteSums.tendsto_nat_div_succ\">\n:= by\n  simpa using tendsto_nat_div_mul_add 1 1 one_ne_zero\n</proof>\n<proof name=\"FiniteSums.tendsto_nat_div_two_mul_succ\">\n:= tendsto_nat_div_mul_add 2 1 two_ne_zero\n</proof>",
+  "prompt_tokens": 3245,
+  "completion_tokens": 2541,
+  "cost_usd": 0.07018,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 23.794246912002563
+ }
+}

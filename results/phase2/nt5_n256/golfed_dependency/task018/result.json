@@ -1,0 +1,465 @@
+{
+ "targets": [
+  "NumberTheory.int_cube_mod_seven",
+  "NumberTheory.sum_three_squares_mod_eight_ne_seven",
+  "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares",
+  "NumberTheory.int_sq_mod_eleven"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "NumberTheory.lean:20:2: error: `simp` made no progress\nNumberTheory.lean:29:2: error: `simp` made no progress",
+   "response": "G reduces any two-place property of `(n % m, n ^ k % m)` (for `m > 0`) to a check over the residues `0 ≤ r < m`. It does this by rewriting `n ^ k % m` as `(n % m) ^ k % m`, using that powers preserve congruence mod `m`. The finite check is then done with `interval_cases` and `norm_num`. I have not compiled this, so it is unverified.\n\nHow each target follows from G:\n- **Cube mod 7 and square mod 11:** these are direct instances. Take `P r t := t ∈ {listed residues}`.\n- **Sum of three squares mod 8:** instantiate G with `m = 8`, `k = 2` and `P r t := t ∈ {0, 1, 4}`. Apply it to `x`, `y`, `z`, then `omega` finishes.\n- **7 divides both summands:** use `P r t := (t = 0 → r = 0) ∧ t ∈ {0, 1, 2, 4}` for `a` and `b`. Since `{0, 1, 2, 4}` has no pair summing to 0 mod 7 except `0 + 0`, `omega` concludes.\n\nTwo steps carry the most risk: whether `omega` sees through the beta-reduced lambdas, and whether `interval_cases` picks up the bound hypotheses. `simp only at *` is there to handle the first.\n\n<analysis>\nG reduces a property of the pair (n % m, n^k % m) to a finite check over residues 0 ≤ r < m, using that n^k ≡ (n % m)^k mod m. The single-variable residue facts are direct instances. The two multi-variable targets apply G to each variable with a suitable predicate (residue set, and \"square ≡ 0 → base ≡ 0\") and finish with omega.\n</analysis>\n<new_declarations>\ntheorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r, 0 ≤ r → r < m → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 : n ^ k % m = (n % m) ^ k % m := ((Int.mod_modEq n m).pow k).symm\n  rw [h1]\n  exact h _ (Int.emod_nonneg n hm.ne') (Int.emod_lt_of_pos n hm)\n</new_declarations>\n<proof name=\"NumberTheory.int_cube_mod_seven\">\n:= pow_emod_residue_check 7 3 (by norm_num) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6)\n    (by intro r h0 h1; interval_cases r <;> norm_num) n\n</proof>\n<proof name=\"NumberTheory.sum_three_squares_mod_eight_ne_seven\">\n:= by\n  have h := pow_emod_residue_check 8 2 (by norm_num) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4)\n    (by intro r h0 h1; interval_cases r <;> norm_num)\n  have := h x\n  have := h y\n  have := h z\n  simp only at *\n  omega\n</proof>\n<proof name=\"NumberTheory.seven_dvd_both_of_dvd_sum_two_squares\">\n:= by\n  have g := pow_emod_residue_check 7 2 (by norm_num)\n    (fun r t => (t = 0 → r = 0) ∧ (t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4))\n    (by intro r h0 h1; interval_cases r <;> norm_num)\n  have := g a\n  have := g b\n  simp only at *\n  omega\n</proof>\n<proof name=\"NumberTheory.int_sq_mod_eleven\">\n:= pow_emod_residue_check 11 2 (by norm_num)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9)\n    (by intro r h0 h1; interval_cases r <;> norm_num) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r, 0 ≤ r → r < m → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 : n ^ k % m = (n % m) ^ k % m := ((Int.mod_modEq n m).pow k).symm\n  rw [h1]\n  exact h _ (Int.emod_nonneg n hm.ne') (Int.emod_lt_of_pos n hm)\n\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := pow_emod_residue_check 7 3 (by norm_num) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6)\n    (by intro r h0 h1; interval_cases r <;> norm_num) n\n\ntheorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by\n  have h := pow_emod_residue_check 8 2 (by norm_num) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4)\n    (by intro r h0 h1; interval_cases r <;> norm_num)\n  have := h x\n  have := h y\n  have := h z\n  simp only at *\n  omega\n\ntheorem seven_dvd_both_of_dvd_sum_two_squares (a b : ℤ) (h : (7 : ℤ) ∣ a ^ 2 + b ^ 2) : (7 : ℤ) ∣ a ∧ (7 : ℤ) ∣ b := by\n  have g := pow_emod_residue_check 7 2 (by norm_num)\n    (fun r t => (t = 0 → r = 0) ∧ (t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4))\n    (by intro r h0 h1; interval_cases r <;> norm_num)\n  have := g a\n  have := g b\n  simp only at *\n  omega\n\ntheorem int_sq_mod_eleven (n : ℤ) : n ^ 2 % 11 = 0 ∨ n ^ 2 % 11 = 1 ∨ n ^ 2 % 11 = 3 ∨ n ^ 2 % 11 = 4 ∨ n ^ 2 % 11 = 5 ∨ n ^ 2 % 11 = 9 := pow_emod_residue_check 11 2 (by norm_num)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9)\n    (by intro r h0 h1; interval_cases r <;> norm_num) n\n\nend NumberTheory\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "NumberTheory.lean:20:2: error: `simp` made no progress\nNumberTheory.lean:29:2: error: `simp` made no progress"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 2119,
+   "completion_tokens": 5971,
+   "cost_usd": 0.1406856,
+   "lean_seconds": 10.510095357894897
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=457 after=518",
+   "response": "The previous build failed only at `simp only at *`: the hypotheses produced by `have := h x` were already beta-reduced, so `simp` made no progress. I removed that line from the two affected proofs and left everything else unchanged. I have not recompiled this version to confirm it builds.\n\n<analysis>\nG reduces any property of the pair `(n % m, n ^ k % m)` to a finite check over the residues `0 ≤ r < m`, using that `n ^ k ≡ (n % m) ^ k` mod `m`.\n\n- **Cube mod 7 and square mod 11:** these are direct instances, taking the predicate \"the value lies in the listed residue set\".\n- **Sum of three squares mod 8:** apply G to each of `x`, `y`, `z` with the residue set `{0, 1, 4}`; `omega` then rules out a sum of 7.\n- **7 divides both summands:** apply G to `a` and `b` with the predicate \"square ≡ 0 implies base ≡ 0, and the square lies in `{0, 1, 2, 4}`\"; `omega` then concludes.\n</analysis>\n<new_declarations>\ntheorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r, 0 ≤ r → r < m → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 : n ^ k % m = (n % m) ^ k % m := ((Int.mod_modEq n m).pow k).symm\n  rw [h1]\n  exact h _ (Int.emod_nonneg n hm.ne') (Int.emod_lt_of_pos n hm)\n</new_declarations>\n<proof name=\"NumberTheory.int_cube_mod_seven\">\n:= pow_emod_residue_check 7 3 (by norm_num) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6)\n    (by intro r h0 h1; interval_cases r <;> norm_num) n\n</proof>\n<proof name=\"NumberTheory.sum_three_squares_mod_eight_ne_seven\">\n:= by\n  have h := pow_emod_residue_check 8 2 (by norm_num) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4)\n    (by intro r h0 h1; interval_cases r <;> norm_num)\n  have := h x\n  have := h y\n  have := h z\n  omega\n</proof>\n<proof name=\"NumberTheory.seven_dvd_both_of_dvd_sum_two_squares\">\n:= by\n  have g := pow_emod_residue_check 7 2 (by norm_num)\n    (fun r t => (t = 0 → r = 0) ∧ (t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4))\n    (by intro r h0 h1; interval_cases r <;> norm_num)\n  have := g a\n  have := g b\n  omega\n</proof>\n<proof name=\"NumberTheory.int_sq_mod_eleven\">\n:= pow_emod_residue_check 11 2 (by norm_num)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9)\n    (by intro r h0 h1; interval_cases r <;> norm_num) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r, 0 ≤ r → r < m → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 : n ^ k % m = (n % m) ^ k % m := ((Int.mod_modEq n m).pow k).symm\n  rw [h1]\n  exact h _ (Int.emod_nonneg n hm.ne') (Int.emod_lt_of_pos n hm)\n\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := pow_emod_residue_check 7 3 (by norm_num) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6)\n    (by intro r h0 h1; interval_cases r <;> norm_num) n\n\ntheorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by\n  have h := pow_emod_residue_check 8 2 (by norm_num) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4)\n    (by intro r h0 h1; interval_cases r <;> norm_num)\n  have := h x\n  have := h y\n  have := h z\n  omega\n\ntheorem seven_dvd_both_of_dvd_sum_two_squares (a b : ℤ) (h : (7 : ℤ) ∣ a ^ 2 + b ^ 2) : (7 : ℤ) ∣ a ∧ (7 : ℤ) ∣ b := by\n  have g := pow_emod_residue_check 7 2 (by norm_num)\n    (fun r t => (t = 0 → r = 0) ∧ (t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4))\n    (by intro r h0 h1; interval_cases r <;> norm_num)\n  have := g a\n  have := g b\n  omega\n\ntheorem int_sq_mod_eleven (n : ℤ) : n ^ 2 % 11 = 0 ∨ n ^ 2 % 11 = 1 ∨ n ^ 2 % 11 = 3 ∨ n ^ 2 % 11 = 4 ∨ n ^ 2 % 11 = 5 ∨ n ^ 2 % 11 = 9 := pow_emod_residue_check 11 2 (by norm_num)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9)\n    (by intro r h0 h1; interval_cases r <;> norm_num) n\n\nend NumberTheory\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "NumberTheory.pow_emod_residue_check"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 457,
+     "after": 518,
+     "net": -61,
+     "ratio": -0.13347921225382933
+    },
+    "chars": {
+     "before": 1038,
+     "after": 1038,
+     "net": 0,
+     "ratio": 0.0
+    },
+    "nodes": {
+     "before": 933,
+     "after": 972,
+     "net": -39,
+     "ratio": -0.04180064308681672
+    },
+    "term_size": {
+     "before": 42487,
+     "after": 20069,
+     "net": 22418,
+     "ratio": 0.5276437498528962
+    }
+   },
+   "new_decls": [
+    {
+     "name": "NumberTheory.pow_emod_residue_check",
+     "kind": "theorem",
+     "type": "∀ (m : ℤ) (k : ℕ),\n  0 < m →\n    ∀ (P : ℤ → ℤ → Prop),\n      (∀ (r : ℤ), 0 ≤ r → r < m → P r (r ^ k % m)) → ∀ (n : ℤ), P (n % m) (n ^ k % m)",
+     "tokens": 129
+    }
+   ],
+   "target_tokens": {
+    "NumberTheory.int_cube_mod_seven": 72,
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven": 88,
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares": 117,
+    "NumberTheory.int_sq_mod_eleven": 108
+   },
+   "prompt_tokens": 3653,
+   "completion_tokens": 1579,
+   "cost_usd": 0.050811199999999994,
+   "lean_seconds": 44.21538782119751
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=457 after=488",
+   "response": "The previous version compiled but was longer (518 tokens against 457), so this revision moves the residue check into `decide`. I have not compiled it.\n\nChanges:\n- **Residue hypothesis:** it now ranges over natural numbers `r < m.toNat`. Each target can then discharge it with `(by decide)` instead of an `interval_cases` script.\n- **Predicate in the divisibility target:** it is shortened to `t = 0 ∧ r = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4`.\n\nRisks:\n- `decide` may fail to find a `Decidable` instance, or fail to evaluate, on the goals of the form `∀ r : ℕ, r < Int.toNat m → …`.\n- `omega` must treat `n % m` as an opaque term because `m` is a variable.\n- The proof of G is longer than before, and I have not counted tokens to confirm the whole library now comes out shorter.\n\n<analysis>\nG reduces any property of the pair (n % m, n ^ k % m), for m > 0, to a decidable check over the residues r < m (as naturals). It uses n ^ k ≡ (n % m) ^ k mod m.\n- The cube mod 7 and square mod 11 targets are direct instances, with the predicate \"the value lies in the listed residue set\".\n- The sum of three squares mod 8 target applies G to x, y, z with the set {0, 1, 4}; omega then rules out a sum of 7.\n- The \"7 divides both\" target applies G to a and b with the predicate \"(square ≡ 0 and base ≡ 0) or square ∈ {1, 2, 4}\"; omega concludes.\n</analysis>\n<new_declarations>\ntheorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r : ℕ, r < m.toNat → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h3 : (n % m) ^ k % m = n ^ k % m := (Int.mod_modEq n m).pow k\n  have := h (n % m).toNat (by omega)\n  rwa [Int.toNat_of_nonneg h1, h3] at this\n</new_declarations>\n<proof name=\"NumberTheory.int_cube_mod_seven\">\n:= pow_emod_residue_check 7 3 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6) (by decide) n\n</proof>\n<proof name=\"NumberTheory.sum_three_squares_mod_eight_ne_seven\">\n:= by\n  have h := pow_emod_residue_check 8 2 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4) (by decide)\n  have := h x\n  have := h y\n  have := h z\n  omega\n</proof>\n<proof name=\"NumberTheory.seven_dvd_both_of_dvd_sum_two_squares\">\n:= by\n  have g := pow_emod_residue_check 7 2 (by decide)\n    (fun r t => t = 0 ∧ r = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4) (by decide)\n  have := g a\n  have := g b\n  omega\n</proof>\n<proof name=\"NumberTheory.int_sq_mod_eleven\">\n:= pow_emod_residue_check 11 2 (by decide)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9) (by decide) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r : ℕ, r < m.toNat → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h3 : (n % m) ^ k % m = n ^ k % m := (Int.mod_modEq n m).pow k\n  have := h (n % m).toNat (by omega)\n  rwa [Int.toNat_of_nonneg h1, h3] at this\n\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := pow_emod_residue_check 7 3 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6) (by decide) n\n\ntheorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by\n  have h := pow_emod_residue_check 8 2 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4) (by decide)\n  have := h x\n  have := h y\n  have := h z\n  omega\n\ntheorem seven_dvd_both_of_dvd_sum_two_squares (a b : ℤ) (h : (7 : ℤ) ∣ a ^ 2 + b ^ 2) : (7 : ℤ) ∣ a ∧ (7 : ℤ) ∣ b := by\n  have g := pow_emod_residue_check 7 2 (by decide)\n    (fun r t => t = 0 ∧ r = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4) (by decide)\n  have := g a\n  have := g b\n  omega\n\ntheorem int_sq_mod_eleven (n : ℤ) : n ^ 2 % 11 = 0 ∨ n ^ 2 % 11 = 1 ∨ n ^ 2 % 11 = 3 ∨ n ^ 2 % 11 = 4 ∨ n ^ 2 % 11 = 5 ∨ n ^ 2 % 11 = 9 := pow_emod_residue_check 11 2 (by decide)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9) (by decide) n\n\nend NumberTheory\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "NumberTheory.pow_emod_residue_check"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 457,
+     "after": 488,
+     "net": -31,
+     "ratio": -0.06783369803063458
+    },
+    "chars": {
+     "before": 1038,
+     "after": 956,
+     "net": 82,
+     "ratio": 0.0789980732177264
+    },
+    "nodes": {
+     "before": 933,
+     "after": 938,
+     "net": -5,
+     "ratio": -0.0053590568060021436
+    },
+    "term_size": {
+     "before": 42487,
+     "after": 11252,
+     "net": 31235,
+     "ratio": 0.7351660507920069
+    }
+   },
+   "new_decls": [
+    {
+     "name": "NumberTheory.pow_emod_residue_check",
+     "kind": "theorem",
+     "type": "∀ (m : ℤ) (k : ℕ),\n  0 < m →\n    ∀ (P : ℤ → ℤ → Prop), (∀ r < m.toNat, P (↑r) (↑r ^ k % m)) → ∀ (n : ℤ), P (n % m) (n ^ k % m)",
+     "tokens": 141
+    }
+   ],
+   "target_tokens": {
+    "NumberTheory.int_cube_mod_seven": 64,
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven": 80,
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares": 99,
+    "NumberTheory.int_sq_mod_eleven": 100
+   },
+   "prompt_tokens": 4896,
+   "completion_tokens": 11123,
+   "cost_usd": 0.2662484,
+   "lean_seconds": 35.86844730377197
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "NumberTheory.pow_emod_residue_check",
+    "kind": "theorem",
+    "type": "∀ (m : ℤ) (k : ℕ),\n  0 < m →\n    ∀ (P : ℤ → ℤ → Prop), (∀ r < m.toNat, P (↑r) (↑r ^ k % m)) → ∀ (n : ℤ), P (n % m) (n ^ k % m)",
+    "tokens": 141
+   }
+  ],
+  "new_declarations": "theorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r : ℕ, r < m.toNat → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h3 : (n % m) ^ k % m = n ^ k % m := (Int.mod_modEq n m).pow k\n  have := h (n % m).toNat (by omega)\n  rwa [Int.toNat_of_nonneg h1, h3] at this",
+  "analysis": "G reduces any property of the pair (n % m, n ^ k % m), for m > 0, to a decidable check over the residues r < m (as naturals). It uses n ^ k ≡ (n % m) ^ k mod m.\n- The cube mod 7 and square mod 11 targets are direct instances, with the predicate \"the value lies in the listed residue set\".\n- The sum of three squares mod 8 target applies G to x, y, z with the set {0, 1, 4}; omega then rules out a sum of 7.\n- The \"7 divides both\" target applies G to a and b with the predicate \"(square ≡ 0 and base ≡ 0) or square ∈ {1, 2, 4}\"; omega concludes.",
+  "intro_cost": 141,
+  "savings": {
+   "NumberTheory.int_cube_mod_seven": 6,
+   "NumberTheory.sum_three_squares_mod_eight_ne_seven": 52,
+   "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares": 28,
+   "NumberTheory.int_sq_mod_eleven": 24
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "NumberTheory.int_cube_mod_seven",
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven",
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares",
+    "NumberTheory.int_sq_mod_eleven"
+   ],
+   "net": -31,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r : ℕ, r < m.toNat → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h3 : (n % m) ^ k % m = n ^ k % m := (Int.mod_modEq n m).pow k\n  have := h (n % m).toNat (by omega)\n  rwa [Int.toNat_of_nonneg h1, h3] at this\n\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := pow_emod_residue_check 7 3 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6) (by decide) n\n\ntheorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by\n  have h := pow_emod_residue_check 8 2 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4) (by decide)\n  have := h x\n  have := h y\n  have := h z\n  omega\n\ntheorem seven_dvd_both_of_dvd_sum_two_squares (a b : ℤ) (h : (7 : ℤ) ∣ a ^ 2 + b ^ 2) : (7 : ℤ) ∣ a ∧ (7 : ℤ) ∣ b := by\n  have g := pow_emod_residue_check 7 2 (by decide)\n    (fun r t => t = 0 ∧ r = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4) (by decide)\n  have := g a\n  have := g b\n  omega\n\ntheorem int_sq_mod_eleven (n : ℤ) : n ^ 2 % 11 = 0 ∨ n ^ 2 % 11 = 1 ∨ n ^ 2 % 11 = 3 ∨ n ^ 2 % 11 = 4 ∨ n ^ 2 % 11 = 5 ∨ n ^ 2 % 11 = 9 := pow_emod_residue_check 11 2 (by decide)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9) (by decide) n\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.int_cube_mod_seven": ":= pow_emod_residue_check 7 3 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6) (by decide) n",
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven": ":= by\n  have h := pow_emod_residue_check 8 2 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4) (by decide)\n  have := h x\n  have := h y\n  have := h z\n  omega",
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares": ":= by\n  have g := pow_emod_residue_check 7 2 (by decide)\n    (fun r t => t = 0 ∧ r = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4) (by decide)\n  have := g a\n  have := g b\n  omega",
+    "NumberTheory.int_sq_mod_eleven": ":= pow_emod_residue_check 11 2 (by decide)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9) (by decide) n"
+   }
+  },
+  "b": {
+   "targets": [
+    "NumberTheory.int_cube_mod_seven",
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven",
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares",
+    "NumberTheory.int_sq_mod_eleven"
+   ],
+   "net": -31,
+   "verified": true,
+   "savings": {
+    "NumberTheory.int_cube_mod_seven": 6,
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven": 52,
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares": 28,
+    "NumberTheory.int_sq_mod_eleven": 24
+   },
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r : ℕ, r < m.toNat → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h3 : (n % m) ^ k % m = n ^ k % m := (Int.mod_modEq n m).pow k\n  have := h (n % m).toNat (by omega)\n  rwa [Int.toNat_of_nonneg h1, h3] at this\n\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := pow_emod_residue_check 7 3 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6) (by decide) n\n\ntheorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by\n  have h := pow_emod_residue_check 8 2 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4) (by decide)\n  have := h x\n  have := h y\n  have := h z\n  omega\n\ntheorem seven_dvd_both_of_dvd_sum_two_squares (a b : ℤ) (h : (7 : ℤ) ∣ a ^ 2 + b ^ 2) : (7 : ℤ) ∣ a ∧ (7 : ℤ) ∣ b := by\n  have g := pow_emod_residue_check 7 2 (by decide)\n    (fun r t => t = 0 ∧ r = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4) (by decide)\n  have := g a\n  have := g b\n  omega\n\ntheorem int_sq_mod_eleven (n : ℤ) : n ^ 2 % 11 = 0 ∨ n ^ 2 % 11 = 1 ∨ n ^ 2 % 11 = 3 ∨ n ^ 2 % 11 = 4 ∨ n ^ 2 % 11 = 5 ∨ n ^ 2 % 11 = 9 := pow_emod_residue_check 11 2 (by decide)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9) (by decide) n\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.int_cube_mod_seven": ":= pow_emod_residue_check 7 3 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6) (by decide) n",
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven": ":= by\n  have h := pow_emod_residue_check 8 2 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4) (by decide)\n  have := h x\n  have := h y\n  have := h z\n  omega",
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares": ":= by\n  have g := pow_emod_residue_check 7 2 (by decide)\n    (fun r t => t = 0 ∧ r = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4) (by decide)\n  have := g a\n  have := g b\n  omega",
+    "NumberTheory.int_sq_mod_eleven": ":= pow_emod_residue_check 11 2 (by decide)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9) (by decide) n"
+   }
+  },
+  "c": {
+   "targets": [
+    "NumberTheory.int_cube_mod_seven",
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven",
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares",
+    "NumberTheory.int_sq_mod_eleven",
+    "NumberTheory.int_sq_mod_four",
+    "NumberTheory.int_sq_mod_three",
+    "NumberTheory.int_cube_mod_nine",
+    "NumberTheory.int_sq_mod_five",
+    "NumberTheory.int_sq_mod_eight",
+    "NumberTheory.int_fourth_pow_mod_sixteen",
+    "NumberTheory.int_fourth_pow_mod_five",
+    "NumberTheory.int_sq_mod_thirteen",
+    "NumberTheory.int_sixth_pow_mod_nine"
+   ],
+   "net": 272,
+   "verified": true,
+   "savings": {
+    "NumberTheory.int_cube_mod_seven": 6,
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven": 52,
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares": 28,
+    "NumberTheory.int_sq_mod_eleven": 24,
+    "NumberTheory.int_sq_mod_four": 22,
+    "NumberTheory.int_sq_mod_three": 14,
+    "NumberTheory.int_cube_mod_nine": 40,
+    "NumberTheory.int_sq_mod_five": 26,
+    "NumberTheory.int_sq_mod_eight": 19,
+    "NumberTheory.int_fourth_pow_mod_sixteen": 57,
+    "NumberTheory.int_fourth_pow_mod_five": 25,
+    "NumberTheory.int_sq_mod_thirteen": 3,
+    "NumberTheory.int_sixth_pow_mod_nine": 97
+   },
+   "before_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_sq_mod_four (n : ℤ) : n ^ 2 % 4 = 0 ∨ n ^ 2 % 4 = 1 := by\n  rw [sq, Int.mul_emod]\n  rcases (by omega : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3) with h|h|h|h <;> simp [h]\n\ntheorem int_sq_mod_three (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n  rw [pow_two, Int.mul_emod]\n  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h | h | h <;> simp [h]\n\ntheorem int_cube_mod_nine (n : ℤ) : n ^ 3 % 9 = 0 ∨ n ^ 3 % 9 = 1 ∨ n ^ 3 % 9 = 8 := by\n  have h := (Int.mod_modEq n 9).pow 3\n  unfold Int.ModEq at h\n  rw [← h]\n  have := Int.emod_nonneg n (by norm_num : (9:ℤ) ≠ 0)\n  have := Int.emod_lt_of_pos n (by norm_num : (0:ℤ) < 9)\n  generalize n % 9 = r at *\n  interval_cases r <;> norm_num\n\ntheorem int_sq_mod_five (n : ℤ) : n ^ 2 % 5 = 0 ∨ n ^ 2 % 5 = 1 ∨ n ^ 2 % 5 = 4 := by\n  rcases (by omega : n % 5 = 0 ∨ n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4) with h | h | h | h | h <;> rw [pow_two, Int.mul_emod, h] <;> norm_num\n\ntheorem int_sq_mod_eight (n : ℤ) : n ^ 2 % 8 = 0 ∨ n ^ 2 % 8 = 1 ∨ n ^ 2 % 8 = 4 := by\n  rw [sq, Int.mul_emod]\n  have h1 := Int.emod_nonneg n (by norm_num : (8:ℤ) ≠ 0)\n  have h2 := Int.emod_lt_of_pos n (by norm_num : (0:ℤ) < 8)\n  interval_cases n % 8 <;> norm_num\n\ntheorem int_fourth_pow_mod_sixteen (n : ℤ) : n ^ 4 % 16 = 0 ∨ n ^ 4 % 16 = 1 := by\n  have h : n ^ 4 % 16 = (n % 16) ^ 4 % 16 := ((Int.mod_modEq n 16).symm).pow 4\n  rw [h]\n  have h0 : 0 ≤ n % 16 := Int.emod_nonneg n (by norm_num)\n  have h1 : n % 16 < 16 := Int.emod_lt_of_pos n (by norm_num)\n  generalize n % 16 = r at h0 h1 ⊢\n  interval_cases r <;> norm_num\n\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := by\n  have : 0 ≤ n % 7 := by omega\n  have : n % 7 < 7 := by omega\n  interval_cases hn : n % 7 <;> simp [pow_succ, Int.mul_emod, hn]\n\ntheorem int_fourth_pow_mod_five (n : ℤ) : n ^ 4 % 5 = 0 ∨ n ^ 4 % 5 = 1 := by\n  obtain h | h | h | h | h : n % 5 = 0 ∨ n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4 := by omega\n  all_goals simp [pow_succ, Int.mul_emod, h]\n\ntheorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by\n  have sq : ∀ x : ℤ, x ^ 2 % 8 = 0 ∨ x ^ 2 % 8 = 1 ∨ x ^ 2 % 8 = 4 := fun x => by\n    rw [pow_two, Int.mul_emod]\n    have := Int.emod_nonneg x (by decide : (8:ℤ) ≠ 0)\n    have := Int.emod_lt_of_pos x (by decide : (0:ℤ) < 8)\n    interval_cases x % 8 <;> omega\n  have := sq x\n  have := sq y\n  have := sq z\n  omega\n\ntheorem seven_dvd_both_of_dvd_sum_two_squares (a b : ℤ) (h : (7 : ℤ) ∣ a ^ 2 + b ^ 2) : (7 : ℤ) ∣ a ∧ (7 : ℤ) ∣ b := by\n  rw [Int.dvd_iff_emod_eq_zero, Int.add_emod, pow_two, pow_two, Int.mul_emod a a, Int.mul_emod b b] at h\n  rw [Int.dvd_iff_emod_eq_zero, Int.dvd_iff_emod_eq_zero]\n  have : 0 ≤ a % 7 := by omega\n  have : a % 7 < 7 := by omega\n  have : 0 ≤ b % 7 := by omega\n  have : b % 7 < 7 := by omega\n  interval_cases a % 7 <;> interval_cases b % 7 <;> omega\n\ntheorem int_sq_mod_eleven (n : ℤ) : n ^ 2 % 11 = 0 ∨ n ^ 2 % 11 = 1 ∨ n ^ 2 % 11 = 3 ∨ n ^ 2 % 11 = 4 ∨ n ^ 2 % 11 = 5 ∨ n ^ 2 % 11 = 9 := by\n  have h : n ^ 2 % 11 = ((n % 11) * (n % 11)) % 11 := by\n    rw [pow_two, Int.mul_emod]\n  have h1 : 0 ≤ n % 11 := by omega\n  have h2 : n % 11 < 11 := by omega\n  rw [h]\n  interval_cases n % 11 <;> simp\n\ntheorem int_sq_mod_thirteen (n : ℤ) : n ^ 2 % 13 = 0 ∨ n ^ 2 % 13 = 1 ∨ n ^ 2 % 13 = 3 ∨ n ^ 2 % 13 = 4 ∨ n ^ 2 % 13 = 9 ∨ n ^ 2 % 13 = 10 ∨ n ^ 2 % 13 = 12 := by\n  rw [pow_two, Int.mul_emod]\n  have := Int.emod_nonneg n (by norm_num : (13:ℤ) ≠ 0)\n  have := Int.emod_lt_of_pos n (by norm_num : (0:ℤ) < 13)\n  interval_cases n % 13 <;> simp\n\ntheorem int_sixth_pow_mod_nine (n : ℤ) : n ^ 6 % 9 = 0 ∨ n ^ 6 % 9 = 1 := by\n  have h : n ^ 6 % 9 = (n % 9) ^ 6 % 9 := (((Int.mod_modEq n 9).symm).pow 6)\n  obtain h' | h' | h' | h' | h' | h' | h' | h' | h' : n % 9 = 0 ∨ n % 9 = 1 ∨ n % 9 = 2 ∨ n % 9 = 3 ∨ n % 9 = 4 ∨ n % 9 = 5 ∨ n % 9 = 6 ∨ n % 9 = 7 ∨ n % 9 = 8 := (by omega) <;> rw [h, h'] <;> norm_num\n\nend NumberTheory\n",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_emod_residue_check (m : ℤ) (k : ℕ) (hm : 0 < m) (P : ℤ → ℤ → Prop)\n    (h : ∀ r : ℕ, r < m.toNat → P r (r ^ k % m)) (n : ℤ) : P (n % m) (n ^ k % m) := by\n  have h1 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h3 : (n % m) ^ k % m = n ^ k % m := (Int.mod_modEq n m).pow k\n  have := h (n % m).toNat (by omega)\n  rwa [Int.toNat_of_nonneg h1, h3] at this\n\ntheorem int_sq_mod_four (n : ℤ) : n ^ 2 % 4 = 0 ∨ n ^ 2 % 4 = 1 := pow_emod_residue_check 4 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n\n\ntheorem int_sq_mod_three (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := pow_emod_residue_check 3 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n\n\ntheorem int_cube_mod_nine (n : ℤ) : n ^ 3 % 9 = 0 ∨ n ^ 3 % 9 = 1 ∨ n ^ 3 % 9 = 8 := pow_emod_residue_check 9 3 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 8) (by decide) n\n\ntheorem int_sq_mod_five (n : ℤ) : n ^ 2 % 5 = 0 ∨ n ^ 2 % 5 = 1 ∨ n ^ 2 % 5 = 4 := pow_emod_residue_check 5 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 4) (by decide) n\n\ntheorem int_sq_mod_eight (n : ℤ) : n ^ 2 % 8 = 0 ∨ n ^ 2 % 8 = 1 ∨ n ^ 2 % 8 = 4 := pow_emod_residue_check 8 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 4) (by decide) n\n\ntheorem int_fourth_pow_mod_sixteen (n : ℤ) : n ^ 4 % 16 = 0 ∨ n ^ 4 % 16 = 1 := pow_emod_residue_check 16 4 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n\n\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := pow_emod_residue_check 7 3 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6) (by decide) n\n\ntheorem int_fourth_pow_mod_five (n : ℤ) : n ^ 4 % 5 = 0 ∨ n ^ 4 % 5 = 1 := pow_emod_residue_check 5 4 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n\n\ntheorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by\n  have h := pow_emod_residue_check 8 2 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4) (by decide)\n  have := h x\n  have := h y\n  have := h z\n  omega\n\ntheorem seven_dvd_both_of_dvd_sum_two_squares (a b : ℤ) (h : (7 : ℤ) ∣ a ^ 2 + b ^ 2) : (7 : ℤ) ∣ a ∧ (7 : ℤ) ∣ b := by\n  have g := pow_emod_residue_check 7 2 (by decide)\n    (fun r t => t = 0 ∧ r = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4) (by decide)\n  have := g a\n  have := g b\n  omega\n\ntheorem int_sq_mod_eleven (n : ℤ) : n ^ 2 % 11 = 0 ∨ n ^ 2 % 11 = 1 ∨ n ^ 2 % 11 = 3 ∨ n ^ 2 % 11 = 4 ∨ n ^ 2 % 11 = 5 ∨ n ^ 2 % 11 = 9 := pow_emod_residue_check 11 2 (by decide)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9) (by decide) n\n\ntheorem int_sq_mod_thirteen (n : ℤ) : n ^ 2 % 13 = 0 ∨ n ^ 2 % 13 = 1 ∨ n ^ 2 % 13 = 3 ∨ n ^ 2 % 13 = 4 ∨ n ^ 2 % 13 = 9 ∨ n ^ 2 % 13 = 10 ∨ n ^ 2 % 13 = 12 := pow_emod_residue_check 13 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 3 ∨ x = 4 ∨ x = 9 ∨ x = 10 ∨ x = 12) (by decide) n\n\ntheorem int_sixth_pow_mod_nine (n : ℤ) : n ^ 6 % 9 = 0 ∨ n ^ 6 % 9 = 1 := pow_emod_residue_check 9 6 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.int_cube_mod_seven": ":= pow_emod_residue_check 7 3 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 6) (by decide) n",
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven": ":= by\n  have h := pow_emod_residue_check 8 2 (by decide) (fun _ t => t = 0 ∨ t = 1 ∨ t = 4) (by decide)\n  have := h x\n  have := h y\n  have := h z\n  omega",
+    "NumberTheory.seven_dvd_both_of_dvd_sum_two_squares": ":= by\n  have g := pow_emod_residue_check 7 2 (by decide)\n    (fun r t => t = 0 ∧ r = 0 ∨ t = 1 ∨ t = 2 ∨ t = 4) (by decide)\n  have := g a\n  have := g b\n  omega",
+    "NumberTheory.int_sq_mod_eleven": ":= pow_emod_residue_check 11 2 (by decide)\n    (fun _ t => t = 0 ∨ t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 9) (by decide) n",
+    "NumberTheory.int_sq_mod_four": ":= pow_emod_residue_check 4 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n",
+    "NumberTheory.int_sq_mod_three": ":= pow_emod_residue_check 3 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n",
+    "NumberTheory.int_cube_mod_nine": ":= pow_emod_residue_check 9 3 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 8) (by decide) n",
+    "NumberTheory.int_sq_mod_five": ":= pow_emod_residue_check 5 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 4) (by decide) n",
+    "NumberTheory.int_sq_mod_eight": ":= pow_emod_residue_check 8 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 4) (by decide) n",
+    "NumberTheory.int_fourth_pow_mod_sixteen": ":= pow_emod_residue_check 16 4 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n",
+    "NumberTheory.int_fourth_pow_mod_five": ":= pow_emod_residue_check 5 4 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n",
+    "NumberTheory.int_sq_mod_thirteen": ":= pow_emod_residue_check 13 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 3 ∨ x = 4 ∨ x = 9 ∨ x = 10 ∨ x = 12) (by decide) n",
+    "NumberTheory.int_sixth_pow_mod_nine": ":= pow_emod_residue_check 9 6 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := by\n  have : 0 ≤ n % 7 := by omega\n  have : n % 7 < 7 := by omega\n  interval_cases hn : n % 7 <;> simp [pow_succ, Int.mul_emod, hn]\n\ntheorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by\n  have sq : ∀ x : ℤ, x ^ 2 % 8 = 0 ∨ x ^ 2 % 8 = 1 ∨ x ^ 2 % 8 = 4 := fun x => by\n    rw [pow_two, Int.mul_emod]\n    have := Int.emod_nonneg x (by decide : (8:ℤ) ≠ 0)\n    have := Int.emod_lt_of_pos x (by decide : (0:ℤ) < 8)\n    interval_cases x % 8 <;> omega\n  have := sq x\n  have := sq y\n  have := sq z\n  omega\n\ntheorem seven_dvd_both_of_dvd_sum_two_squares (a b : ℤ) (h : (7 : ℤ) ∣ a ^ 2 + b ^ 2) : (7 : ℤ) ∣ a ∧ (7 : ℤ) ∣ b := by\n  rw [Int.dvd_iff_emod_eq_zero, Int.add_emod, pow_two, pow_two, Int.mul_emod a a, Int.mul_emod b b] at h\n  rw [Int.dvd_iff_emod_eq_zero, Int.dvd_iff_emod_eq_zero]\n  have : 0 ≤ a % 7 := by omega\n  have : a % 7 < 7 := by omega\n  have : 0 ≤ b % 7 := by omega\n  have : b % 7 < 7 := by omega\n  interval_cases a % 7 <;> interval_cases b % 7 <;> omega\n\ntheorem int_sq_mod_eleven (n : ℤ) : n ^ 2 % 11 = 0 ∨ n ^ 2 % 11 = 1 ∨ n ^ 2 % 11 = 3 ∨ n ^ 2 % 11 = 4 ∨ n ^ 2 % 11 = 5 ∨ n ^ 2 % 11 = 9 := by\n  have h : n ^ 2 % 11 = ((n % 11) * (n % 11)) % 11 := by\n    rw [pow_two, Int.mul_emod]\n  have h1 : 0 ≤ n % 11 := by omega\n  have h2 : n % 11 < 11 := by omega\n  rw [h]\n  interval_cases n % 11 <;> simp\n\nend NumberTheory\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 10668,
+  "completion_tokens": 18673,
+  "cost_usd": 0.457745,
+  "llm_seconds": 176.5
+ },
+ "extension": {
+  "retrieved": [
+   "NumberTheory.int_sq_mod_four",
+   "NumberTheory.int_sq_mod_three",
+   "NumberTheory.int_cube_mod_nine",
+   "NumberTheory.int_sq_mod_five",
+   "NumberTheory.int_sq_mod_eight",
+   "NumberTheory.int_fourth_pow_mod_sixteen",
+   "NumberTheory.int_fourth_pow_mod_five",
+   "NumberTheory.int_sq_mod_ten",
+   "NumberTheory.int_sq_mod_seven",
+   "NumberTheory.int_sq_mod_nine",
+   "NumberTheory.int_sq_mod_thirteen",
+   "NumberTheory.int_sixth_pow_mod_nine"
+  ],
+  "results": {
+   "NumberTheory.int_sq_mod_four": {
+    "status": "verified",
+    "saving": 22,
+    "body": ":= pow_emod_residue_check 4 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_sq_mod_three": {
+    "status": "verified",
+    "saving": 14,
+    "body": ":= pow_emod_residue_check 3 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_cube_mod_nine": {
+    "status": "verified",
+    "saving": 40,
+    "body": ":= pow_emod_residue_check 9 3 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 8) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_sq_mod_five": {
+    "status": "verified",
+    "saving": 26,
+    "body": ":= pow_emod_residue_check 5 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 4) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_sq_mod_eight": {
+    "status": "verified",
+    "saving": 19,
+    "body": ":= pow_emod_residue_check 8 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 4) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_fourth_pow_mod_sixteen": {
+    "status": "verified",
+    "saving": 57,
+    "body": ":= pow_emod_residue_check 16 4 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_fourth_pow_mod_five": {
+    "status": "verified",
+    "saving": 25,
+    "body": ":= pow_emod_residue_check 5 4 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_sq_mod_ten": {
+    "status": "verified",
+    "saving": -9,
+    "body": ":= pow_emod_residue_check 10 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 9) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_sq_mod_seven": {
+    "status": "verified",
+    "saving": -1,
+    "body": ":= pow_emod_residue_check 7 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 4) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_sq_mod_nine": {
+    "status": "verified",
+    "saving": -1,
+    "body": ":= pow_emod_residue_check 9 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 4 ∨ x = 7) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_sq_mod_thirteen": {
+    "status": "verified",
+    "saving": 3,
+    "body": ":= pow_emod_residue_check 13 2 (by norm_num) (fun _ x => x = 0 ∨ x = 1 ∨ x = 3 ∨ x = 4 ∨ x = 9 ∨ x = 10 ∨ x = 12) (by decide) n",
+    "round": 1
+   },
+   "NumberTheory.int_sixth_pow_mod_nine": {
+    "status": "verified",
+    "saving": 97,
+    "body": ":= pow_emod_residue_check 9 6 (by norm_num) (fun _ x => x = 0 ∨ x = 1) (by decide) n",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 32147,
+  "completion_tokens": 21817,
+  "cost_usd": 0.621421,
+  "llm_seconds": 204.3,
+  "seconds": 677.7
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "cfd28af4988b92ed11bf66e3",
+ "timestamp": "2026-12-16T04:49:46+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_add_succ_cube`\n```lean\ntheorem recurrence_add_succ_cube (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) ^ 3) (n : ℕ) : 4 * a n = n ^ 2 * (n + 1) ^ 2 := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h n, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_Icc_cubes_closed_form`\n```lean\ntheorem sum_Icc_cubes_closed_form (n : ℕ) : 4 * ∑ i ∈ Finset.Icc 1 n, i ^ 3 = n ^ 2 * (n + 1) ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_Icc_succ_top (by omega), mul_add, ih]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe two targets share one recurrence: a(n+1) = a(n) + (n+1)^3. The general theorem G drops the initial condition a 0 = 0 and keeps the value as a parameter. It states 4·a(n) = n²(n+1)² + 4·a(0). This is a genuine weakening of the hypotheses.\n\n- **First target:** it follows from G by simplifying with h0.\n- **Second target:** the partial sums ∑_{i∈[1,n]} i³ satisfy the recurrence by `Finset.sum_Icc_succ_top`. Their value at 0 is an empty sum, so it simplifies to 0.\n</analysis>\n<new_declarations>\ntheorem cube_recurrence_general (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1) ^ 3) (n : ℕ) : 4 * a n = n ^ 2 * (n + 1) ^ 2 + 4 * a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [h n, mul_add, ih]\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_succ_cube\">\n:= by\n  simpa [h0] using cube_recurrence_general a h n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_cubes_closed_form\">\n:= by\n  simpa using cube_recurrence_general (fun n => ∑ i ∈ Finset.Icc 1 n, i ^ 3) (fun n => Finset.sum_Icc_succ_top (Nat.le_add_left 1 n) _) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=158 after=237\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "This version will very likely still not make the library shorter, and I could not find one that does. The new version has not been compiled or token-counted.\n\n<analysis>\nThe shared structure is the recurrence a(n+1) = a(n) + (n+1)³. G drops the initial condition and keeps a(0) as a parameter: 4·a(n) = n²(n+1)² + 4·a(0).\n- **First target:** it is G with a 0 = 0, simplified using h0.\n- **Second target:** the partial sums ∑_{i∈[1,n]} i³ satisfy the recurrence by `Finset.sum_Icc_succ_top`. Their value at 0 is an empty sum.\n\nCompared with the last attempt, I removed redundant binder annotations from G and tightened its proof. In the second proof the lower-bound side condition is now discharged with `by omega`.\n\nThe size problem is structural. G's statement alone is about 45–50 tokens. Replacing the two original proofs only saves about 35 of the roughly 60 tokens they use. So G plus the two short proofs should still come out larger than the original library.\n</analysis>\n<new_declarations>\ntheorem cube_rec_gen (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1) ^ 3) n : 4 * a n = n ^ 2 * (n + 1) ^ 2 + 4 * a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, mul_add, ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_succ_cube\">\n:= by simpa [h0] using cube_rec_gen a h n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_cubes_closed_form\">\n:= by simpa using cube_rec_gen (fun n => ∑ i ∈ Finset.Icc 1 n, i ^ 3) (fun n => Finset.sum_Icc_succ_top (by omega) _) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=158 after=232\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "I could not make the library shorter, and I believe no generalization can. The answer below is my most compact version, but it should still come out larger than the original 158 tokens. It has not been compiled; the one-line `Nat.rec` proof of G is untested.\n\n<analysis>\nThe shared structure is the cube-sum recurrence a(n+1) = a(n) + (n+1)³. G drops the initial condition and keeps a(0) as a parameter: 4·a(n) = n²(n+1)² + 4·a(0).\n- **First target:** it is G with a 0 = 0, simplified using h0.\n- **Second target:** the partial sums ∑_{i∈[1,n]} i³ satisfy the recurrence by `Finset.sum_Icc_succ_top`. Their value at 0 is an empty sum.\n\nThe size problem is structural:\n- The two original proofs use about 60 tokens in total.\n- G's statement alone is about 50 tokens, its proof adds about 20, and both targets still need a call to G.\n- Making G carry the hypothesis a 0 = 0 would only restate the first target, which is not a generalization.\n- I also tried letting Lean infer the sum function in the second proof to save tokens. That fails because higher-order unification cannot solve `?a (n + 1)` against a `Finset.Icc` sum.\n</analysis>\n<new_declarations>\ntheorem cube_rec_gen (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1) ^ 3) n : 4 * a n = n ^ 2 * (n + 1) ^ 2 + 4 * a 0 :=\n  Nat.rec (by simp) (fun n ih => by rw [h, mul_add, ih]; ring) n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_succ_cube\">\n:= by simpa [h0] using cube_rec_gen a h n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_cubes_closed_form\">\n:= by simpa using cube_rec_gen (fun n => ∑ i ∈ Finset.Icc 1 n, i ^ 3) (fun n => Finset.sum_Icc_succ_top (by omega) _) n\n</proof>",
+  "prompt_tokens": 2731,
+  "completion_tokens": 3003,
+  "cost_usd": 0.0780824,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 29.769686698913574
+ }
+}

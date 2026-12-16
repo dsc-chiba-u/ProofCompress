@@ -1,0 +1,44 @@
+{
+ "key": "cccc38d324db4eced87d1e61",
+ "timestamp": "2026-12-16T15:17:24+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.totient_mul_distinct_primes`\n```lean\ntheorem totient_mul_distinct_primes (p q : ℕ) (hp : p.Prime) (hq : q.Prime) (hne : p ≠ q) : Nat.totient (p * q) = (p - 1) * (q - 1) := by\n  rw [Nat.totient_mul ((Nat.coprime_primes hp hq).mpr hne), Nat.totient_prime hp, Nat.totient_prime hq]\n```\n\nFull name: `NumberTheory.totient_two_mul_prime`\n```lean\ntheorem totient_two_mul_prime (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : Nat.totient (2 * p) = p - 1 := by\n  rw [Nat.totient_mul ((Nat.coprime_primes Nat.prime_two hp).2 h.symm), Nat.totient_two, Nat.totient_prime hp, one_mul]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe common structure is the totient of a prime times a number it does not divide: φ(p·n) = (p−1)·φ(n). This follows from multiplicativity of φ on coprime arguments together with φ(p) = p−1. Both targets are instances. The first takes n = q, a different prime. The second takes p = 2 and n = p; there `simp` reduces (2−1)·(p−1) to p−1.\n</analysis>\n<new_declarations>\ntheorem totient_prime_mul_of_not_dvd (p n : ℕ) (hp : p.Prime) (h : ¬ p ∣ n) : Nat.totient (p * n) = (p - 1) * Nat.totient n := by\n  rw [Nat.totient_mul ((Nat.Prime.coprime_iff_not_dvd hp).2 h), Nat.totient_prime hp]\n</new_declarations>\n<proof name=\"NumberTheory.totient_mul_distinct_primes\">\n:= by\n  rw [totient_prime_mul_of_not_dvd p q hp ((Nat.prime_dvd_prime_iff_eq hp hq).not.2 hne), Nat.totient_prime hq]\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_prime\">\n:= by\n  rw [totient_prime_mul_of_not_dvd 2 p Nat.prime_two ((Nat.prime_dvd_prime_iff_eq Nat.prime_two hp).not.2 h.symm), Nat.totient_prime hp]\n  simp\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=131 after=194\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is φ(p·q) = φ(p)·(q−1) when q is prime and p is coprime to q. This follows from multiplicativity of φ together with φ(q) = q−1, and p itself may be arbitrary. The first target is the case where p is a second prime: there φ(p) = p−1, and coprimality comes from p ≠ q. The second target is the case p = 2: there φ(2) = 1, and coprimality of 2 and p comes from p ≠ 2.\n</analysis>\n<new_declarations>\ntheorem totient_mul_prime_of_coprime (p q : ℕ) (hq : q.Prime) (h : p.Coprime q) : Nat.totient (p * q) = Nat.totient p * (q - 1) := by\n  rw [Nat.totient_mul h, Nat.totient_prime hq]\n</new_declarations>\n<proof name=\"NumberTheory.totient_mul_distinct_primes\">\n:= by\n  rw [totient_mul_prime_of_coprime p q hq ((Nat.coprime_primes hp hq).2 hne), Nat.totient_prime hp]\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_prime\">\n:= by\n  simpa [Nat.totient_two] using totient_mul_prime_of_coprime 2 p hp ((Nat.coprime_primes Nat.prime_two hp).2 h.symm)\n</proof>",
+  "prompt_tokens": 1907,
+  "completion_tokens": 2324,
+  "cost_usd": 0.059518800000000004,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.02566885948181
+ }
+}

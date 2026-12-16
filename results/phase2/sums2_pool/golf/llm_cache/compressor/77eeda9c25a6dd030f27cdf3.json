@@ -1,0 +1,44 @@
+{
+ "key": "77eeda9c25a6dd030f27cdf3",
+ "timestamp": "2026-12-16T02:10:24+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given one theorem of a Lean 4 library\nwith its current proof. Rewrite the proof so that it is as short as possible, measured in\nLean source tokens (identifiers count as one token each; comments and whitespace are free).\n\nRules (violations are rejected automatically):\n- Supply only the new proof. The statement is kept verbatim by the system.\n- Do not add any declaration. Do not use the other theorems of the library unless the\n  current proof already uses them.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= ...\n</proof>\n\nIf you cannot make the proof shorter, answer with nothing but `<decline></decline>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\ntheorem recurrence_pell_cassini (a : ℕ → ℤ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + a n) : ∀ n, a (n + 1) ^ 2 - 2 * a n * a (n + 1) - a n ^ 2 = (-1) ^ n := by\n  intro n\n  induction n with\n  | zero => simp [h0, h1]\n  | succ n ih =>\n    have e : (-1:ℤ)^(n+1) = -((-1)^n) := by ring\n    have h2 := h n\n    show a (n + 2) ^ 2 - 2 * a (n + 1) * a (n + 2) - a (n + 1) ^ 2 = (-1) ^ (n + 1)\n    rw [e, ← ih, h2]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The original proof needed `have e`, `have h2` and a `show` before `rw` and `ring`. This version replaces all of that with a single `linear_combination`. I have not compiled it.\n\nWrite x = a n, y = a (n+1), z = a (n+2). For the goal minus the certificate to vanish, two things must hold:\n- Weighting the hypothesis z = 2y + x by (z + x) gives z² − 2yz = x² + 2xy.\n- Weighting `ih` by −1 then closes the goal, using (−1)^(n+1) = −(−1)^n, which `ring` handles.\n\nThe `show a (n+1+1) = _ from h n` restates `h n` in the goal's `n+1+1` form. This keeps `ring` from treating `a (n+2)` and `a (n+1+1)` as different atoms.\n\n<proof>\n:= by\n  intro n\n  induction n with\n  | zero => simp [h0, h1]\n  | succ n ih => linear_combination -ih + (a (n+1+1) + a n) * (show a (n+1+1) = _ from h n)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile:\n\nFiniteSums.lean:9:63: error: Type mismatch\n  this\nhas type\n  a (n + 1 + 1) = 2 * a (n + 1) + a n\nof sort `Prop` but is expected to have type\n  ℤ\nof sort `Type`\nFiniteSums.lean:9:42: warning: this constant has no effect on the linear combination; it can be dropped from the term\nFiniteSums.lean:9:17: error: ring failed, ring expressions not equal\na : ℕ → ℤ\nh0 : a 0 = 0\nh1 : a 1 = 1\nh : ∀ (n : ℕ), a (n + 2) = 2 * a (n + 1) + a n\nn : ℕ\nih : a (n + 1) ^ 2 - 2 * a n * a (n + 1) - a n ^ 2 = (-1) ^ n\n⊢ -(a (n + 1 + 1) * a (n + 1) * 2) + a (n + 1 + 1) ^ 2 - a (n + 1) * a n * 2 - a n ^ 2 = 0\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous attempt failed because `linear_combination` did not accept `show … from h n` as a proof term. It treated it as an integer coefficient, which is why it reported a type mismatch.\n\nThis version first restates `h n` with `have`, in the goal's `a (n + 1 + 1)` form. The `have` should elaborate because `n + 2` and `n + 1 + 1` are definitionally equal. That way `ring` sees one atom for that term instead of two. I have not compiled this version.\n\nThe certificate is unchanged and checks by hand. With x = a n, y = a (n+1), z = a (n+2):\n- Multiplying z = 2y + x by (z + x) gives z² − 2yz = x² + 2xy.\n- Subtracting `ih` then closes the goal, since (−1)^(n+1) = −(−1)^n.\n\n<proof>\n:= by\n  intro n\n  induction n with\n  | zero => simp [h0, h1]\n  | succ n ih =>\n    have e : a (n + 1 + 1) = _ := h n\n    linear_combination -ih + (a (n + 1 + 1) + a n) * e\n</proof>",
+  "prompt_tokens": 1373,
+  "completion_tokens": 1076,
+  "cost_usd": 0.029713200000000002,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 10.671740770339966
+ }
+}

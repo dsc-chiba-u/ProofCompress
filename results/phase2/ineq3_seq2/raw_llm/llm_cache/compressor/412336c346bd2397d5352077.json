@@ -1,0 +1,52 @@
+{
+ "key": "412336c346bd2397d5352077",
+ "timestamp": "2026-12-16T05:57:58+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.add_mul_pow_succ_le_aux`\n```lean\nlemma add_mul_pow_succ_le_aux (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) :\n    (a + b) * (a ^ (n + 1) + b ^ (n + 1)) ≤ 2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by\n  have h : 0 ≤ (b - a) * (b ^ (n + 1) - a ^ (n + 1)) := by\n    rcases le_total a b with h | h\n    · have := pow_le_pow_left₀ ha h (n + 1)\n      exact mul_nonneg (by linarith) (by linarith)\n    · have := pow_le_pow_left₀ hb h (n + 1)\n      exact mul_nonneg_of_nonpos_of_nonpos (by linarith) (by linarith)\n  nlinarith [h, pow_succ a (n + 1), pow_succ b (n + 1)]\n```\n\nFull name: `Inequalities.mixed_fourth_le_sum_fourth`\n```lean\ntheorem mixed_fourth_le_sum_fourth (a b : ℝ) : a ^ 3 * b + a * b ^ 3 ≤ a ^ 4 + b ^ 4 := by\n  have h1 : 0 ≤ (a - b) ^ 2 := sq_nonneg _\n  have h2 : 0 ≤ a ^ 2 + a * b + b ^ 2 := by\n    nlinarith [sq_nonneg (a + b), sq_nonneg a, sq_nonneg b]\n  have h := mul_nonneg h1 h2\n  nlinarith [h]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the two-term rearrangement inequality. If x and y are ordered the same way as a and b, then a·y + b·x ≤ a·x + b·y. The first target uses x = aⁿ⁺¹ and y = bⁿ⁺¹; same ordering holds by monotonicity of powers on nonnegative reals. The second target uses x = a³ and y = b³; same ordering holds because odd powers are monotone on all of ℝ.\n</analysis>\n<new_declarations>\ntheorem rearrange_two (a b x y : ℝ) (h : (a ≤ b → x ≤ y) ∧ (b ≤ a → y ≤ x)) :\n    a * y + b * x ≤ a * x + b * y := by\n  rcases le_total a b with h' | h'\n  · nlinarith [mul_nonneg (sub_nonneg.2 h') (sub_nonneg.2 (h.1 h'))]\n  · nlinarith [mul_nonneg (sub_nonneg.2 h') (sub_nonneg.2 (h.2 h'))]\n</new_declarations>\n<proof name=\"Inequalities.add_mul_pow_succ_le_aux\">\n:= by\n  have := rearrange_two a b (a ^ (n + 1)) (b ^ (n + 1))\n    ⟨fun h => pow_le_pow_left₀ ha h _, fun h => pow_le_pow_left₀ hb h _⟩\n  nlinarith [this, pow_succ a (n + 1), pow_succ b (n + 1)]\n</proof>\n<proof name=\"Inequalities.mixed_fourth_le_sum_fourth\">\n:= by\n  have hm := (Odd.strictMono_pow (R := ℝ) (⟨1, rfl⟩ : Odd 3)).monotone\n  have := rearrange_two a b (a ^ 3) (b ^ 3) ⟨fun h => hm h, fun h => hm h⟩\n  nlinarith [this]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=292 after=356\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the two-term rearrangement inequality for a function f that is monotone on a set s containing a and b: a·f(b) + b·f(a) ≤ a·f(a) + b·f(b). The first target takes f = (·)ⁿ⁺¹ on [0, ∞), where it is monotone. The second takes f = (·)³ on all of ℝ, where it is monotone because 3 is odd. Each target then follows from G by `nlinarith`.\n</analysis>\n<new_declarations>\ntheorem rearrange_monoOn (f : ℝ → ℝ) (s : Set ℝ) (hf : MonotoneOn f s) (a b : ℝ)\n    (ha : a ∈ s) (hb : b ∈ s) : a * f b + b * f a ≤ a * f a + b * f b := by\n  rcases le_total a b with h | h\n  · nlinarith [mul_nonneg (sub_nonneg.2 h) (sub_nonneg.2 (hf ha hb h))]\n  · nlinarith [mul_nonneg (sub_nonneg.2 h) (sub_nonneg.2 (hf hb ha h))]\n</new_declarations>\n<proof name=\"Inequalities.add_mul_pow_succ_le_aux\">\n:= by\n  have := rearrange_monoOn (· ^ (n + 1)) (Set.Ici 0)\n    (fun x hx y _ h => pow_le_pow_left₀ hx h _) a b ha hb\n  beta_reduce at this\n  nlinarith [this, pow_succ a (n + 1), pow_succ b (n + 1)]\n</proof>\n<proof name=\"Inequalities.mixed_fourth_le_sum_fourth\">\n:= by\n  have := rearrange_monoOn (· ^ 3) Set.univ\n    (Odd.strictMono_pow (R := ℝ) (⟨1, rfl⟩ : Odd 3)).monotone.monotoneOn a b trivial trivial\n  beta_reduce at this\n  nlinarith [this]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nInequalities.lean:20:4: error: Application type mismatch: The argument\n  Monotone.monotoneOn (StrictMono.monotone (Odd.strictMono_pow (Exists.intro 1 rfl)))\nhas type\n  ∀ (s : Set ℝ), MonotoneOn (fun a => a ^ 3) s\nbut is expected to have type\n  MonotoneOn (fun x => x ^ 3) Set.univ\nin the application\n  rearrange_monoOn (fun x => x ^ 3) Set.univ\n    (Monotone.monotoneOn (StrictMono.monotone (Odd.strictMono_pow (Exists.intro 1 rfl))))\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of the two-term rearrangement inequality for a function f that is monotone on a set s containing a and b: a·f(b) + b·f(a) ≤ a·f(a) + b·f(b). The first target takes f = (·)ⁿ⁺¹ on [0, ∞), where it is monotone. The second takes f = (·)³ on all of ℝ, where it is monotone because 3 is odd. Each target then follows from G by `nlinarith`. The compile error came from `Monotone.monotoneOn` taking the set as an explicit argument, so `_` is now supplied. I have not checked whether the library is now shorter.\n</analysis>\n<new_declarations>\ntheorem rearrange_monoOn (f : ℝ → ℝ) (s : Set ℝ) (hf : MonotoneOn f s) (a b : ℝ)\n    (ha : a ∈ s) (hb : b ∈ s) : a * f b + b * f a ≤ a * f a + b * f b := by\n  rcases le_total a b with h | h\n  · nlinarith [mul_nonneg (sub_nonneg.2 h) (sub_nonneg.2 (hf ha hb h))]\n  · nlinarith [mul_nonneg (sub_nonneg.2 h) (sub_nonneg.2 (hf hb ha h))]\n</new_declarations>\n<proof name=\"Inequalities.add_mul_pow_succ_le_aux\">\n:= by\n  have := rearrange_monoOn (· ^ (n + 1)) (Set.Ici 0)\n    (fun x hx y _ h => pow_le_pow_left₀ hx h _) a b ha hb\n  beta_reduce at this\n  nlinarith [this, pow_succ a (n + 1), pow_succ b (n + 1)]\n</proof>\n<proof name=\"Inequalities.mixed_fourth_le_sum_fourth\">\n:= by\n  have := rearrange_monoOn (· ^ 3) Set.univ\n    ((Odd.strictMono_pow (R := ℝ) (⟨1, rfl⟩ : Odd 3)).monotone.monotoneOn _) a b trivial trivial\n  beta_reduce at this\n  nlinarith [this]\n</proof>",
+  "prompt_tokens": 3335,
+  "completion_tokens": 1185,
+  "cost_usd": 0.040744,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 9.668095350265503
+ }
+}

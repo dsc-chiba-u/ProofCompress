@@ -1,0 +1,44 @@
+{
+ "key": "960b8d151e210351fa920656",
+ "timestamp": "2026-12-16T19:16:46+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sqrt_le_sum_inv_sqrt`\n```lean\ntheorem sqrt_le_sum_inv_sqrt (n : ℕ) : Real.sqrt (n : ℝ) ≤ ∑ i ∈ Finset.range n, 1 / Real.sqrt ((i : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    have h1 : Real.sqrt (k:ℝ) ≤ Real.sqrt ((k:ℝ)+1) := Real.sqrt_le_sqrt (by linarith)\n    have hsq : Real.sqrt ((k:ℝ)+1) * Real.sqrt ((k:ℝ)+1) = (k:ℝ)+1 := Real.mul_self_sqrt (by positivity)\n    have hk : Real.sqrt (k:ℝ) * Real.sqrt (k:ℝ) = k := Real.mul_self_sqrt (by positivity)\n    push_cast\n    have : Real.sqrt ((k:ℝ)+1) - Real.sqrt (k:ℝ) ≤ 1 / Real.sqrt ((k:ℝ)+1) := by\n      rw [le_div_iff₀ (by positivity)]\n      nlinarith [mul_nonneg (Real.sqrt_nonneg (k:ℝ)) (sub_nonneg.2 h1)]\n    linarith\n```\n\nFull name: `Inequalities.sqrt_sq_add_one_between`\n```lean\ntheorem sqrt_sq_add_one_between (x : ℝ) (hx : 0 ≤ x) : x ≤ Real.sqrt (x ^ 2 + 1) ∧ Real.sqrt (x ^ 2 + 1) ≤ x + 1 := by apply_rules [And.intro, Real.le_sqrt_of_sq_le, Real.sqrt_le_iff.mpr] <;> nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is a two-sided bound on a square root. If a² ≤ b ≤ c² and c ≥ 0, then a ≤ √b ≤ c. This is the general theorem G.\n\nThe second target is a direct instance with a = x, b = x² + 1 and c = x + 1.\n\nThe first target uses G with a = √k, b = k + 1 and c = √(k + 1). Its `.1` component gives the monotonicity step √k ≤ √(k + 1) inside the induction. The rest of that induction is unchanged.\n\nThese proofs have not been compiled or checked in Lean.\n</analysis>\n<new_declarations>\ntheorem sqrt_between_of_sq (a b c : ℝ) (h1 : a ^ 2 ≤ b) (h2 : b ≤ c ^ 2) (hc : 0 ≤ c) :\n    a ≤ Real.sqrt b ∧ Real.sqrt b ≤ c :=\n  ⟨Real.le_sqrt_of_sq_le h1, Real.sqrt_le_iff.mpr ⟨hc, h2⟩⟩\n</new_declarations>\n<proof name=\"Inequalities.sqrt_le_sum_inv_sqrt\">\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    have h1 : Real.sqrt (k:ℝ) ≤ Real.sqrt ((k:ℝ)+1) :=\n      (sqrt_between_of_sq (Real.sqrt k) ((k:ℝ)+1) (Real.sqrt ((k:ℝ)+1))\n        (by rw [Real.sq_sqrt (by positivity)]; linarith)\n        (Real.sq_sqrt (by positivity)).ge (Real.sqrt_nonneg _)).1\n    have hsq : Real.sqrt ((k:ℝ)+1) * Real.sqrt ((k:ℝ)+1) = (k:ℝ)+1 := Real.mul_self_sqrt (by positivity)\n    have hk : Real.sqrt (k:ℝ) * Real.sqrt (k:ℝ) = k := Real.mul_self_sqrt (by positivity)\n    push_cast\n    have : Real.sqrt ((k:ℝ)+1) - Real.sqrt (k:ℝ) ≤ 1 / Real.sqrt ((k:ℝ)+1) := by\n      rw [le_div_iff₀ (by positivity)]\n      nlinarith [mul_nonneg (Real.sqrt_nonneg (k:ℝ)) (sub_nonneg.2 h1)]\n    linarith\n</proof>\n<proof name=\"Inequalities.sqrt_sq_add_one_between\">\n:= sqrt_between_of_sq x _ (x + 1) (by nlinarith) (by nlinarith) (by linarith)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=283 after=414\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe generalization is a three-part bound on √(a+1) for any real a ≥ 0:\n- √a ≤ √(a+1);\n- √(a+1) ≤ √a + 1/√(a+1);\n- √(a+1) ≤ √a + 1.\n\nFor `sqrt_le_sum_inv_sqrt`, the second part is exactly the induction step when a = k, so that proof reduces to one `linarith` call. For `sqrt_sq_add_one_between`, take a = x². Rewriting √(x²) = x (valid since x ≥ 0) turns the first and third parts into the two target inequalities. Moving the shared square-root arithmetic into G is what lets both target proofs become short. I have not run this through Lean, so the `nlinarith` calls in G are the steps most likely to need adjustment.\n</analysis>\n<new_declarations>\ntheorem sqrt_succ_bounds {a : ℝ} (h : 0 ≤ a) : Real.sqrt a ≤ Real.sqrt (a+1) ∧ Real.sqrt (a+1) ≤ Real.sqrt a + 1 / Real.sqrt (a+1) ∧ Real.sqrt (a+1) ≤ Real.sqrt a + 1 := by\n  have h1 := Real.sqrt_le_sqrt (by linarith : a ≤ a+1)\n  have h2 := Real.mul_self_sqrt h\n  have h3 := Real.mul_self_sqrt (by linarith : 0 ≤ a+1)\n  have h4 : 1 ≤ Real.sqrt (a+1) := Real.le_sqrt_of_sq_le (by nlinarith)\n  have h5 : Real.sqrt (a+1) - Real.sqrt a ≤ 1 / Real.sqrt (a+1) := by\n    rw [le_div_iff₀ (by linarith)]\n    nlinarith [mul_nonneg (Real.sqrt_nonneg a) (sub_nonneg.2 h1)]\n  have h6 : 1 / Real.sqrt (a+1) ≤ 1 := by rw [div_le_iff₀ (by linarith)]; linarith\n  exact ⟨h1, by linarith, by linarith⟩\n</new_declarations>\n<proof name=\"Inequalities.sqrt_le_sum_inv_sqrt\">\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    linarith [(sqrt_succ_bounds (Nat.cast_nonneg k : (0:ℝ) ≤ k)).2.1]\n</proof>\n<proof name=\"Inequalities.sqrt_sq_add_one_between\">\n:= by\n  have := sqrt_succ_bounds (sq_nonneg x)\n  rw [Real.sqrt_sq hx] at this\n  exact ⟨this.1, this.2.2⟩\n</proof>",
+  "prompt_tokens": 2743,
+  "completion_tokens": 11949,
+  "cost_usd": 0.2749472,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 104.36762285232544
+ }
+}

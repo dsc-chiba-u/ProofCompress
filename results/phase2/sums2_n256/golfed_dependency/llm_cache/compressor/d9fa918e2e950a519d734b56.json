@@ -1,0 +1,36 @@
+{
+ "key": "d9fa918e2e950a519d734b56",
+ "timestamp": "2026-12-16T18:39:52+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.arith_recurrence_shift`\n```lean\ntheorem arith_recurrence_shift (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n k : ℕ) : a (n + k) = a n + (k : ℝ) * d := by induction k <;> simp [← add_assoc, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_arith_recurrence_first_last`\n```lean\ntheorem sum_arith_recurrence_first_last (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), a i = ((n : ℝ) + 1) * (a 0 + a n) := by\n  have hc : ∀ n, a n = a 0 + n * d := fun n => by\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h k, ih]; push_cast; ring\n  induction n with\n  | zero => simp; ring\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, hc (k+1), hc k]\n    push_cast\n    ring\n```\n\nFull name: `FiniteSums.recurrence_system_linear`\n```lean\ntheorem recurrence_system_linear (a b : ℕ → ℝ) (ha : ∀ n, a (n + 1) = a n + b n) (hb : ∀ n, b (n + 1) = b n) : ∀ n, a n = a 0 + (n : ℝ) * b 0 := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [ha, ih, show b k = b 0 from Nat.rec rfl (fun k ih => (hb k).trans ih) k]\n    push_cast\n    ring\n```\n\nFull name: `FiniteSums.arith_recurrence_symmetric`\n```lean\ntheorem arith_recurrence_symmetric (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (m k : ℕ) : a (m + 2 * k) + a m = 2 * a (m + k) := by\n  have key : ∀ j : ℕ, a (m + j) = a m + j * d := fun j => by\n    induction j with\n    | zero => simp\n    | succ j ih => rw [← add_assoc, h, ih]; push_cast; ring\n  rw [key, key]\n  push_cast\n  ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is the closed form of an arithmetic recurrence: if a (n+1) = a n + d, then a (n+k) = a n + k*d. I generalize this from ℝ to an arbitrary commutative ring R. Each target then follows by specialization:\n- Target 1 is the instance R = ℝ.\n- Target 2 uses the instance with n = 0 to get the closed form a n = a 0 + n*d, then runs the same induction as before.\n- Target 3 applies the closed form twice. First with d = 0, to show b is constant. Then to a with step b 0.\n- Target 4 rewrites a (m+2k) and a (m+k) with the closed form, then finishes with ring.\n</analysis>\n<new_declarations>\ntheorem arith_shift_gen {R : Type*} [CommRing R] (a : ℕ → R) (d : R) (h : ∀ n, a (n + 1) = a n + d) (n k : ℕ) : a (n + k) = a n + (k : R) * d := by\n  induction k <;> simp [← add_assoc, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.arith_recurrence_shift\">\n:= arith_shift_gen a d h n k\n</proof>\n<proof name=\"FiniteSums.sum_arith_recurrence_first_last\">\n:= by\n  have hc : ∀ n, a n = a 0 + n * d := fun n => by simpa using arith_shift_gen a d h 0 n\n  induction n with\n  | zero => simp; ring\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, hc (k+1), hc k]\n    push_cast\n    ring\n</proof>\n<proof name=\"FiniteSums.recurrence_system_linear\">\n:= by\n  have hb' : ∀ n, b n = b 0 := fun n => by simpa using arith_shift_gen b 0 (by simpa using hb) 0 n\n  intro n\n  simpa using arith_shift_gen a (b 0) (fun n => by rw [ha, hb']) 0 n\n</proof>\n<proof name=\"FiniteSums.arith_recurrence_symmetric\">\n:= by\n  rw [arith_shift_gen a d h, arith_shift_gen a d h]\n  push_cast\n  ring\n</proof>",
+  "prompt_tokens": 1856,
+  "completion_tokens": 1749,
+  "cost_usd": 0.0466444,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 15.927050113677979
+ }
+}

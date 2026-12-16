@@ -1,0 +1,52 @@
+{
+ "key": "0663078e7571dd1465416ecd",
+ "timestamp": "2026-12-16T17:42:18+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.arith_sum_explicit`\n```lean\ntheorem arith_sum_explicit (a d : ℝ) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + (i : ℝ) * d) = (n : ℝ) * (2 * a + ((n : ℝ) - 1) * d) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_of_arith_recurrence`\n```lean\ntheorem sum_of_arith_recurrence (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  have hform : ∀ n : ℕ, a n = a 0 + n * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ k ih => rw [Finset.sum_range_succ, mul_add, ih, hform k]; push_cast; ring\n```\n\nFull name: `FiniteSums.sum_arith_recurrence_first_last`\n```lean\ntheorem sum_arith_recurrence_first_last (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), a i = ((n : ℝ) + 1) * (a 0 + a n) := by\n  have hc : ∀ n, a n = a 0 + n * d := fun n => by\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h k, ih]; push_cast; ring\n  induction n with\n  | zero => simp; ring\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, hc (k+1), hc k]\n    push_cast\n    ring\n```\n\nFull name: `FiniteSums.sum_arith_int_succ`\n```lean\ntheorem sum_arith_int_succ (a d : ℤ) (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (a + (i : ℤ) * d) = ((n : ℤ) + 1) * (2 * a + (n : ℤ) * d) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    linear_combination ih\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one closed form for an arithmetic progression, valid in any commutative ring: 2·∑_{i<n} (a + i·d) = n·(2a + (n−1)·d).\n- `arith_sum_explicit` is G over ℝ.\n- `sum_arith_int_succ` is G over ℤ at n+1, followed by a cast cleanup.\n- The two recurrence theorems first rewrite each `a i` to `a 0 + i·d` (proved by induction on the recurrence) and then apply G. The first/last version additionally rewrites `a n` the same way.\n</analysis>\n<new_declarations>\ntheorem arith_sum_general {R : Type*} [CommRing R] (a d : R) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + (i : R) * d) = (n : R) * (2 * a + ((n : R) - 1) * d) := by\n  induction n with\n  | zero => simp\n  | succ k ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n</new_declarations>\n<proof name=\"FiniteSums.arith_sum_explicit\">\n:= arith_sum_general a d n\n</proof>\n<proof name=\"FiniteSums.sum_of_arith_recurrence\">\n:= by\n  have hform : ∀ n : ℕ, a n = a 0 + n * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  rw [Finset.sum_congr rfl fun i _ => hform i, arith_sum_general]\n</proof>\n<proof name=\"FiniteSums.sum_arith_recurrence_first_last\">\n:= by\n  have hform : ∀ n : ℕ, a n = a 0 + n * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  rw [Finset.sum_congr rfl fun i _ => hform i, arith_sum_general, hform n]\n  push_cast\n  ring\n</proof>\n<proof name=\"FiniteSums.sum_arith_int_succ\">\n:= by\n  rw [arith_sum_general]\n  push_cast\n  ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=466 after=500\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem G is the closed form of an arithmetic-progression sum in any commutative ring: 2·∑_{i<n} (a + i·d) = n·(2a + (n−1)·d).\n- `arith_sum_explicit` is G over ℝ.\n- `sum_arith_int_succ` is G over ℤ at n+1, followed by cast cleanup.\n- For the two recurrence theorems, a small helper L turns the recurrence into the explicit form a n = a 0 + n·d. With that, both reduce to G after rewriting the summands (and, for the first/last version, also rewriting `a n`).\n\nThis revision is shorter than the previous answer in three ways:\n- G's statement drops the explicit casts.\n- G's proof is a one-line induction.\n- The closed-form derivation, previously duplicated in both recurrence proofs, is now the single helper L.\n</analysis>\n<new_declarations>\ntheorem G {R : Type*} [CommRing R] (a d : R) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + i * d) = n * (2 * a + (n - 1) * d) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n\ntheorem L (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n = a 0 + n * d := by\n  induction n <;> simp [h, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.arith_sum_explicit\">\n:= G a d n\n</proof>\n<proof name=\"FiniteSums.sum_of_arith_recurrence\">\n:= by\n  rw [Finset.sum_congr rfl fun i _ => L a d h i, G]\n</proof>\n<proof name=\"FiniteSums.sum_arith_recurrence_first_last\">\n:= by\n  rw [Finset.sum_congr rfl fun i _ => L a d h i, G, L a d h n]\n  push_cast\n  ring\n</proof>\n<proof name=\"FiniteSums.sum_arith_int_succ\">\n:= by\n  rw [G]\n  push_cast\n  ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=466 after=478\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe general theorem G is the closed form of an arithmetic-progression sum in any commutative ring: 2·∑_{i<n} (a + i·d) = n·(2a + (n−1)·d).\n- `arith_sum_explicit` is G over ℝ.\n- `sum_arith_int_succ` is G over ℤ at n+1, followed by cast cleanup.\n- For the recurrence versions, a small helper L (with implicit arguments, to save tokens) turns the recurrence into the explicit form a n = a 0 + n·d. `sum_of_arith_recurrence` then follows by rewriting the summands with L and applying G.\n- `sum_arith_recurrence_first_last` reuses `sum_of_arith_recurrence` at n+1 (so it depends on G only indirectly), plus L for `a n`.\n\nI have not re-counted tokens for this version. The savings over the previous attempt come from implicit arguments in L, `G ..` for the real case, and dropping the duplicated `sum_congr` step in the first/last proof.\n</analysis>\n<new_declarations>\ntheorem G {R : Type*} [CommRing R] (a d : R) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + i * d) = n * (2 * a + (n - 1) * d) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n\ntheorem L {a : ℕ → ℝ} {d} (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n = a 0 + n * d := by\n  induction n <;> simp [h, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.arith_sum_explicit\">\n:= G ..\n</proof>\n<proof name=\"FiniteSums.sum_of_arith_recurrence\">\n:= by\n  rw [Finset.sum_congr rfl fun i _ => L h i, G]\n</proof>\n<proof name=\"FiniteSums.sum_arith_recurrence_first_last\">\n:= by\n  rw [sum_of_arith_recurrence a d h, L h n]\n  push_cast\n  ring\n</proof>\n<proof name=\"FiniteSums.sum_arith_int_succ\">\n:= by\n  rw [G]\n  push_cast\n  ring\n</proof>",
+  "prompt_tokens": 3524,
+  "completion_tokens": 6078,
+  "cost_usd": 0.1492216,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 58.792617082595825
+ }
+}

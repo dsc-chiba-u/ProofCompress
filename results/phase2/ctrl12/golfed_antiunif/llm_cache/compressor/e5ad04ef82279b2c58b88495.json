@@ -1,0 +1,52 @@
+{
+ "key": "e5ad04ef82279b2c58b88495",
+ "timestamp": "2026-12-16T08:50:12+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Controlled.sum_range_eight_mul_add_four`\n```lean\ntheorem sum_range_eight_mul_add_four (n : ℕ) : ∑ i ∈ Finset.range n, (8 * i + 4) = 4 * n ^ 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> ring\n```\n\nFull name: `Controlled.sum_range_eighteen_mul_add_nine`\n```lean\ntheorem sum_range_eighteen_mul_add_nine (n : ℕ) : ∑ i ∈ Finset.range n, (18 * i + 9) = 9 * n ^ 2 := by induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `Controlled.sum_range_sixteen_mul_add_eight`\n```lean\ntheorem sum_range_sixteen_mul_add_eight (n : ℕ) : ∑ i ∈ Finset.range n, (16 * i + 8) = 8 * n ^ 2 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `Controlled.sum_range_twenty_four_mul_add_twelve`\n```lean\ntheorem sum_range_twenty_four_mul_add_twelve (n : ℕ) : ∑ i ∈ Finset.range n, (24 * i + 12) = 12 * n ^ 2 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one identity: ∑_{i<n} (a·i + k) = k·n² whenever a = 2k. Here k = 4, 9, 8 and 12. Making a an explicit parameter with the hypothesis a = 2k lets each target follow by `rfl` on the numeric literals.\n</analysis>\n<new_declarations>\ntheorem sum_range_two_mul_add_gen (n a k : ℕ) (h : a = 2 * k) : ∑ i ∈ Finset.range n, (a * i + k) = k * n ^ 2 := by\n  subst h\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n</new_declarations>\n<proof name=\"Controlled.sum_range_eight_mul_add_four\">\n:= sum_range_two_mul_add_gen n 8 4 rfl\n</proof>\n<proof name=\"Controlled.sum_range_eighteen_mul_add_nine\">\n:= sum_range_two_mul_add_gen n 18 9 rfl\n</proof>\n<proof name=\"Controlled.sum_range_sixteen_mul_add_eight\">\n:= sum_range_two_mul_add_gen n 16 8 rfl\n</proof>\n<proof name=\"Controlled.sum_range_twenty_four_mul_add_twelve\">\n:= sum_range_two_mul_add_gen n 24 12 rfl\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=166 after=194\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous version cost too many tokens: an extra parameter `a`, the hypothesis `a = 2 * k`, `subst`, and `rfl` in every proof. I folded `a` into the statement as `2 * k`, and dropped the binder types (they are inferred as ℕ from `Finset.range` and the summation variable). Each target is now just `G n k`.\n\n<analysis>\nAll four targets are instances of one identity: ∑_{i<n} (2k·i + k) = k·n². Here k = 4, 9, 8 and 12. Each target should follow by instantiating k, because Lean can check by definitional unfolding that numerals like `2 * 4` equal `8`. I have not checked this version, including whether the literal coefficients unify definitionally and whether the token count is now below the original 166.\n</analysis>\n<new_declarations>\ntheorem G (n k) : ∑ i ∈ Finset.range n, (2 * k * i + k) = k * n ^ 2 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n</new_declarations>\n<proof name=\"Controlled.sum_range_eight_mul_add_four\">\n:= G n 4\n</proof>\n<proof name=\"Controlled.sum_range_eighteen_mul_add_nine\">\n:= G n 9\n</proof>\n<proof name=\"Controlled.sum_range_sixteen_mul_add_eight\">\n:= G n 8\n</proof>\n<proof name=\"Controlled.sum_range_twenty_four_mul_add_twelve\">\n:= G n 12\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=166 after=174\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 2645,
+  "completion_tokens": 7173,
+  "cost_usd": 0.169444,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 73.72790908813477
+ }
+}

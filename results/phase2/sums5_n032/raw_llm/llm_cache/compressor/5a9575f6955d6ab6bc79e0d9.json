@@ -1,0 +1,44 @@
+{
+ "key": "5a9575f6955d6ab6bc79e0d9",
+ "timestamp": "2026-12-16T07:20:45+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_factorial`\n```lean\ntheorem recurrence_factorial (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = (n + 1) * a n) (n : ℕ) : a n = Nat.factorial n := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih =>\n    rw [h k, ih, Nat.factorial_succ]\n```\n\nFull name: `FiniteSums.recurrence_ratio_inv_succ`\n```lean\ntheorem recurrence_ratio_inv_succ (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = ((n : ℝ) + 1) / ((n : ℝ) + 2) * a n) (n : ℕ) : a n = 1 / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h n, ih]\n    push_cast\n    have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n    have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n    have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n    field_simp\n    ring\n```\n\nFull name: `FiniteSums.recurrence_div_succ_factorial`\n```lean\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have hne : ((n : ℝ) + 1) ≠ 0 := by positivity\n    calc a (n + 1) * ((n + 1).factorial : ℝ)\n        = (a n / ((n : ℝ) + 1)) * (((n : ℝ) + 1) * (n.factorial : ℝ)) := by\n          rw [h n, Nat.factorial_succ]\n          push_cast\n          ring\n      _ = a n * (n.factorial : ℝ) := by\n          field_simp\n      _ = a 0 := ih\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets say that a sequence satisfying a first-order recurrence a(n+1) = f n (a n) is determined by its initial value. The general theorem G states this uniqueness: two sequences with the same initial value that satisfy the same recurrence are equal. Each target then follows by choosing the closed form b and checking that b satisfies the recurrence:\n- factorial: b n = n!;\n- second target: b n = 1/(n+1);\n- third target: b n = a 0 / n!, after which a n · n! = a 0 follows directly.\n</analysis>\n<new_declarations>\ntheorem rec_unique {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n+1) = f n (a n)) (hb : ∀ n, b (n+1) = f n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ k ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_factorial\">\n:= rec_unique (fun n x => (n + 1) * x) a Nat.factorial (by simp [h0]) h (fun n => Nat.factorial_succ n) n\n</proof>\n<proof name=\"FiniteSums.recurrence_ratio_inv_succ\">\n:= rec_unique (fun n x => ((n : ℝ) + 1) / ((n : ℝ) + 2) * x) a (fun n => 1 / ((n : ℝ) + 1)) (by simp [h0]) h\n    (fun n => by\n      have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n      have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n      have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n      push_cast\n      field_simp <;> ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_div_succ_factorial\">\n:= by\n  rw [rec_unique (fun n x => x / ((n : ℝ) + 1)) a (fun n => a 0 / (n.factorial : ℝ)) (by simp) h\n    (fun n => by\n      show a 0 / ((n+1).factorial : ℝ) = a 0 / (n.factorial : ℝ) / ((n : ℝ) + 1)\n      rw [Nat.factorial_succ]\n      push_cast\n      rw [div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=422 after=580\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets express the same fact: a sequence satisfying a first-order recurrence a(n+1) = f n (a n) is determined by its initial value. G (`rec_unique`) states this uniqueness: two sequences with equal initial values satisfying the same recurrence agree everywhere. Each target is an instance obtained by choosing the closed form and checking that it satisfies the recurrence:\n- **Factorial target:** take b = n!.\n- **Ratio target:** take b n = 1/(n+1).\n- **Third target:** take the sequence n ↦ a n · n!, the constant recurrence f n x = x, and b = const (a 0).\n\nThis version shortens the previous attempt by making G's arguments implicit, proving G by structural recursion, and replacing `field_simp` with direct rewrites where possible.\n</analysis>\n<new_declarations>\ntheorem rec_unique {α : Type*} {f : ℕ → α → α} {a b : ℕ → α} (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n+1) = f n (a n)) (hb : ∀ n, b (n+1) = f n (b n)) : ∀ n, a n = b n\n  | 0 => h0\n  | n+1 => by rw [ha, hb, rec_unique h0 ha hb n]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_factorial\">\n:= rec_unique (f := fun n x => (n + 1) * x) (by simp [h0]) h Nat.factorial_succ n\n</proof>\n<proof name=\"FiniteSums.recurrence_ratio_inv_succ\">\n:= rec_unique (f := fun n x => ((n : ℝ) + 1) / ((n : ℝ) + 2) * x) (b := fun n => 1 / ((n : ℝ) + 1)) (by simp [h0]) h\n    (fun n => by\n      push_cast\n      have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n      have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n      have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n      field_simp\n      ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_div_succ_factorial\">\n:= rec_unique (f := fun _ x => x) (a := fun n => a n * n.factorial) (b := fun _ => a 0) (by simp)\n    (fun n => by\n      rw [h, Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ, ← mul_assoc, div_mul_cancel₀ _ (by positivity)])\n    (fun _ => rfl) n\n</proof>",
+  "prompt_tokens": 2756,
+  "completion_tokens": 3038,
+  "cost_usd": 0.07896239999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 27.75262975692749
+ }
+}

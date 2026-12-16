@@ -1,0 +1,52 @@
+{
+ "key": "fae46fe413045268696f96e0",
+ "timestamp": "2026-12-16T20:08:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_Icc_cube_four_mul`\n```lean\ntheorem sum_Icc_cube_four_mul (n : ℕ) : 4 * ∑ i ∈ Finset.Icc 1 n, i ^ 3 = n ^ 2 * (n + 1) ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_Icc_succ_top k.succ_pos, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_succ_cube_four_mul`\n```lean\ntheorem sum_succ_cube_four_mul (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i + 1) ^ 3 = n ^ 2 * (n + 1) ^ 2 := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *]; ring\n```\n\nFull name: `FiniteSums.sum_Icc_ten_cubes`\n```lean\ntheorem sum_Icc_ten_cubes : ∑ i ∈ Finset.Icc 1 10, i ^ 3 = 3025 := by decide\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe identity 4·∑ (i+1)³ = n²(n+1)² holds in every commutative semiring, not just ℕ. G states it there, with the summand written as the cast (i : R) + 1. Each target follows from G:\n- The `range` version is G at R = ℕ; the casts disappear by simp.\n- The `Icc 1 n` version comes from rewriting Icc 1 n as Ico 1 (n+1) and reindexing the sum to `range n`.\n- The numeric instance n = 10 comes from evaluating that formula at 10 and dividing by 4 (via `norm_num` and `omega`).\n</analysis>\n<new_declarations>\ntheorem four_mul_sum_range_succ_cube (R : Type*) [CommSemiring R] (n : ℕ) :\n    4 * ∑ i ∈ Finset.range n, ((i : R) + 1) ^ 3 = (n : R) ^ 2 * ((n : R) + 1) ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_Icc_cube_four_mul\">\n:= by\n  rw [← Nat.Ico_succ_right, Finset.sum_Ico_eq_sum_range]\n  simpa [add_comm] using four_mul_sum_range_succ_cube ℕ n\n</proof>\n<proof name=\"FiniteSums.sum_succ_cube_four_mul\">\n:= by\n  simpa using four_mul_sum_range_succ_cube ℕ n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_ten_cubes\">\n:= by\n  have := sum_Icc_cube_four_mul 10\n  norm_num at this\n  omega\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:15:8: error(lean.unknownIdentifier): Unknown constant `Nat.Ico_succ_right`\nFiniteSums.lean:14:97: error: unsolved goals\nn : ℕ\n⊢ 4 * ∑ i ∈ Finset.Icc 1 n, i ^ 3 = n ^ 2 * (n + 1) ^ 2\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe identity 4·∑ (i+1)³ = n²(n+1)² holds in every commutative semiring, not just ℕ. G states it there, with the summand written as the cast (i : R) + 1.\n- The `range` target is exactly G at R = ℕ; the casts disappear by `simpa`.\n- The `Icc` target is the same sum reindexed. I could not find a reliable Mathlib lemma name for rewriting Icc 1 n as a shifted range (`Nat.Ico_succ_right` does not exist), so its proof keeps the original induction on `Finset.sum_Icc_succ_top`. It therefore does not use G.\n- The numeric instance n = 10 keeps its original `decide` proof, which is shorter than deriving it from the formula.\n\nThis answer has not been compiled. Because only one target is actually derived from G, the whole library may not end up shorter.\n</analysis>\n<new_declarations>\ntheorem four_mul_sum_range_succ_cube (R : Type*) [CommSemiring R] (n : ℕ) :\n    4 * ∑ i ∈ Finset.range n, ((i : R) + 1) ^ 3 = (n : R) ^ 2 * ((n : R) + 1) ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_Icc_cube_four_mul\">\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_Icc_succ_top k.succ_pos, mul_add, ih]\n    ring\n</proof>\n<proof name=\"FiniteSums.sum_succ_cube_four_mul\">\n:= by\n  simpa using four_mul_sum_range_succ_cube ℕ n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_ten_cubes\">\n:= by decide\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.sum_Icc_cube_four_mul, FiniteSums.sum_Icc_ten_cubes\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe general theorem G is a closed form for any sequence s : ℕ → ℕ that accumulates cubes, i.e. s 0 = 0 and s (k+1) = s k + (k+1)³. For every such sequence, 4·s n = n²(n+1)², proved by induction on n.\n- **`sum_Icc_cube_four_mul`:** take s n = ∑ i ∈ Icc 1 n, i³. The step condition is exactly `Finset.sum_Icc_succ_top` (as in the original proof).\n- **`sum_succ_cube_four_mul`:** take s n = ∑ i ∈ range n, (i+1)³. The step condition is exactly `Finset.sum_range_succ`.\n- **`sum_Icc_ten_cubes`:** apply G with the `Icc` sequence at n = 10. This gives 4·∑ = 10²·11² = 4·3025, and cancelling the factor 4 gives 3025.\n\nThis answer has not been compiled.\n</analysis>\n<new_declarations>\ntheorem four_mul_cube_sum (s : ℕ → ℕ) (h0 : s 0 = 0) (hs : ∀ k, s (k + 1) = s k + (k + 1) ^ 3)\n    (n : ℕ) : 4 * s n = n ^ 2 * (n + 1) ^ 2 := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [hs, mul_add, ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_Icc_cube_four_mul\">\n:= four_mul_cube_sum (fun n => ∑ i ∈ Finset.Icc 1 n, i ^ 3) (by simp)\n    (fun k => Finset.sum_Icc_succ_top k.succ_pos _) n\n</proof>\n<proof name=\"FiniteSums.sum_succ_cube_four_mul\">\n:= four_mul_cube_sum (fun n => ∑ i ∈ Finset.range n, (i + 1) ^ 3) (by simp)\n    (fun k => Finset.sum_range_succ _ k) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_ten_cubes\">\n:= by\n  have := four_mul_cube_sum (fun n => ∑ i ∈ Finset.Icc 1 n, i ^ 3) (by simp)\n    (fun k => Finset.sum_Icc_succ_top k.succ_pos _) 10\n  exact Nat.eq_of_mul_eq_mul_left (by norm_num : 0 < 4)\n    (this.trans (by norm_num : (10:ℕ) ^ 2 * (10 + 1) ^ 2 = 4 * 3025))\n</proof>",
+  "prompt_tokens": 3041,
+  "completion_tokens": 2413,
+  "cost_usd": 0.0664664,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 20.6120548248291
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "28096b73227891bfa1af8865",
+ "timestamp": "2026-12-16T18:13:57+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sq_le_two_pow_of_four_le`\n```lean\ntheorem sq_le_two_pow_of_four_le (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2 n]\n    nlinarith [Nat.mul_le_mul_right n hn]\n```\n\nFull name: `Inequalities.pow_four_le_two_pow_of_sixteen_le`\n```lean\ntheorem pow_four_le_two_pow_of_sixteen_le (n : ℕ) (h : 16 ≤ n) : n ^ 4 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    nlinarith [pow_succ 2 n, Nat.mul_le_mul_right (n^3) hn, Nat.mul_le_mul_right (n^2) hn, Nat.mul_le_mul_right n hn]\n```\n\nFull name: `Inequalities.succ_sq_le_two_pow_of_six_le`\n```lean\ntheorem succ_sq_le_two_pow_of_six_le (n : ℕ) (h : 6 ≤ n) : (n + 1) ^ 2 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2 n]\n    nlinarith [ih, hn, Nat.mul_le_mul hn hn]\n```\n\nFull name: `Inequalities.cube_le_three_pow`\n```lean\ntheorem cube_le_three_pow (n : ℕ) : n ^ 3 ≤ 3 ^ n := by\n  obtain h | h := lt_or_ge n 3\n  · interval_cases n <;> norm_num\n  · induction n, h using Nat.le_induction with\n    | base => norm_num\n    | succ k hk ih =>\n      rw [pow_succ 3 k]\n      nlinarith [Nat.mul_le_mul_right (k ^ 2) hk, Nat.mul_le_mul_right k hk]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets have the form f n ≤ b^n for n ≥ n₀, proved by induction. The induction step always reduces to f(n+1) ≤ b·f(n). The general theorem G captures this. Take any f : ℕ → ℕ and base b. If f n₀ ≤ b^n₀ and f(n+1) ≤ b·f(n) for every n ≥ n₀, then f n ≤ b^n for every n ≥ n₀. Each target is an instance with a specific f, b and n₀. What remains in each target is a polynomial ratio inequality, closed by `nlinarith` with the same kind of hints as the original proofs. For `cube_le_three_pow`, the cases n < 3 are still handled separately by `interval_cases`.\n</analysis>\n<new_declarations>\ntheorem le_pow_of_ratio_le (f : ℕ → ℕ) (b n₀ : ℕ) (h0 : f n₀ ≤ b ^ n₀)\n    (hs : ∀ n ≥ n₀, f (n + 1) ≤ b * f n) (n : ℕ) (h : n₀ ≤ n) : f n ≤ b ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih =>\n    rw [pow_succ']\n    exact (hs n hn).trans (Nat.mul_le_mul_left b ih)\n</new_declarations>\n<proof name=\"Inequalities.sq_le_two_pow_of_four_le\">\n:= le_pow_of_ratio_le (· ^ 2) 2 4 (by norm_num)\n    (fun n hn => by beta_reduce; nlinarith [Nat.mul_le_mul_right n hn]) n h\n</proof>\n<proof name=\"Inequalities.pow_four_le_two_pow_of_sixteen_le\">\n:= le_pow_of_ratio_le (· ^ 4) 2 16 (by norm_num)\n    (fun n hn => by\n      beta_reduce\n      nlinarith [Nat.mul_le_mul_right (n^3) hn, Nat.mul_le_mul_right (n^2) hn, Nat.mul_le_mul_right n hn]) n h\n</proof>\n<proof name=\"Inequalities.succ_sq_le_two_pow_of_six_le\">\n:= le_pow_of_ratio_le (fun x => (x + 1) ^ 2) 2 6 (by norm_num)\n    (fun n hn => by beta_reduce; nlinarith [Nat.mul_le_mul hn hn]) n h\n</proof>\n<proof name=\"Inequalities.cube_le_three_pow\">\n:= by\n  obtain h | h := lt_or_ge n 3\n  · interval_cases n <;> norm_num\n  · exact le_pow_of_ratio_le (· ^ 3) 3 3 (by norm_num)\n      (fun k hk => by\n        beta_reduce\n        nlinarith [Nat.mul_le_mul_right (k ^ 2) hk, Nat.mul_le_mul_right k hk]) n h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=257 after=378\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets say f n ≤ b^n for n ≥ m, proved by induction. Each induction step reduces to the ratio inequality f(n+1) ≤ b·f(n). The general theorem `le_pow_of_step` proves f n ≤ b^n for any f : ℕ → ℕ from that ratio inequality (for every n ≥ m) and the base case f m ≤ b^m. To keep the library shorter than before:\n- The base case is an auto-param discharged by `norm_num`.\n- `b`, `m` and `n` are implicit; they are inferred from the hypothesis `h` and the expected type.\n- G is proved in term mode with `Nat.le_induction`.\n\nEach target is an instance with a specific f, b and m. What remains in each target is its ratio inequality, closed by `nlinarith`. I dropped the hints for the two quadratic cases on the expectation that the product of `hn` with itself suffices; this has not been checked. The degree-3 and degree-4 cases keep their original hints. `cube_le_three_pow` still handles n < 3 separately with `interval_cases`.\n</analysis>\n<new_declarations>\ntheorem le_pow_of_step (f : ℕ → ℕ) {b m n : ℕ} (hs : ∀ n ≥ m, f (n + 1) ≤ b * f n) (h : m ≤ n)\n    (h0 : f m ≤ b ^ m := by norm_num) : f n ≤ b ^ n :=\n  Nat.le_induction h0 (fun n hn ih => (hs n hn).trans ((Nat.mul_le_mul_left b ih).trans_eq (pow_succ' b n).symm)) n h\n</new_declarations>\n<proof name=\"Inequalities.sq_le_two_pow_of_four_le\">\n:= le_pow_of_step (· ^ 2) (fun n hn => by beta_reduce; nlinarith) h\n</proof>\n<proof name=\"Inequalities.pow_four_le_two_pow_of_sixteen_le\">\n:= le_pow_of_step (· ^ 4) (fun n hn => by\n    beta_reduce\n    nlinarith [Nat.mul_le_mul_right (n^3) hn, Nat.mul_le_mul_right (n^2) hn, Nat.mul_le_mul_right n hn]) h\n</proof>\n<proof name=\"Inequalities.succ_sq_le_two_pow_of_six_le\">\n:= le_pow_of_step (fun x => (x + 1) ^ 2) (fun n hn => by beta_reduce; nlinarith) h\n</proof>\n<proof name=\"Inequalities.cube_le_three_pow\">\n:= by\n  obtain h | h := lt_or_ge n 3\n  · interval_cases n <;> norm_num\n  · exact le_pow_of_step (· ^ 3) (fun k hk => by\n      beta_reduce\n      nlinarith [Nat.mul_le_mul_right (k ^ 2) hk, Nat.mul_le_mul_right k hk]) h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=257 after=336\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 3990,
+  "completion_tokens": 2207,
+  "cost_usd": 0.06611,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.717679977416992
+ }
+}

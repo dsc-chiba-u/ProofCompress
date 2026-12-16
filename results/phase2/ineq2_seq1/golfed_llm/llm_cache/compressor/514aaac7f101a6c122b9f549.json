@@ -1,0 +1,52 @@
+{
+ "key": "514aaac7f101a6c122b9f549",
+ "timestamp": "2026-12-16T13:42:35+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sqrt_succ_sub_sqrt_le`\n```lean\ntheorem sqrt_succ_sub_sqrt_le (x : ℝ) (hx : 0 < x) : Real.sqrt (x + 1) - Real.sqrt x ≤ 1 / (2 * Real.sqrt x) := by\n  rw [le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (√(x+1) - √x), Real.mul_self_sqrt hx.le, Real.mul_self_sqrt (by positivity : (0:ℝ) ≤ x+1)]\n```\n\nFull name: `Inequalities.sqrt_le_half_add_one`\n```lean\ntheorem sqrt_le_half_add_one (x : ℝ) (hx : 0 ≤ x) : Real.sqrt x ≤ (x + 1) / 2 := by nlinarith [sq_nonneg (Real.sqrt x - 1), Real.mul_self_sqrt hx]\n```\n\nFull name: `Inequalities.sqrt_le_half_sqrt_add_div`\n```lean\ntheorem sqrt_le_half_sqrt_add_div (a b : ℝ) (ha : 0 ≤ a) (hb : 0 < b) : Real.sqrt a ≤ Real.sqrt b / 2 + a / (2 * Real.sqrt b) := by\n  have ht : 0 < Real.sqrt b := Real.sqrt_pos.mpr hb\n  rw [div_add_div _ _ (two_ne_zero) (by positivity), le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (Real.sqrt a - Real.sqrt b), Real.mul_self_sqrt ha]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe third target is the general tangent-line bound for the concave function √ at the point b: √a ≤ √b/2 + a/(2√b). I state it as G under a new name. The second target is G with b = 1. The first target is G with a = x+1 and b = x, after simplifying (x+1)/(2√x) to √x/2 + 1/(2√x).\n</analysis>\n<new_declarations>\ntheorem sqrt_tangent_bound (a b : ℝ) (ha : 0 ≤ a) (hb : 0 < b) : Real.sqrt a ≤ Real.sqrt b / 2 + a / (2 * Real.sqrt b) := by\n  have ht : 0 < Real.sqrt b := Real.sqrt_pos.mpr hb\n  rw [div_add_div _ _ (two_ne_zero) (by positivity), le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (Real.sqrt a - Real.sqrt b), Real.mul_self_sqrt ha]\n</new_declarations>\n<proof name=\"Inequalities.sqrt_succ_sub_sqrt_le\">\n:= by\n  have h := sqrt_tangent_bound (x+1) x (by positivity) hx\n  have hs : 0 < Real.sqrt x := Real.sqrt_pos.mpr hx\n  have e : x / (2 * Real.sqrt x) = Real.sqrt x / 2 := by\n    rw [div_eq_div_iff (by positivity) two_ne_zero]\n    nlinarith [Real.mul_self_sqrt hx.le]\n  rw [add_div, e] at h\n  linarith\n</proof>\n<proof name=\"Inequalities.sqrt_le_half_add_one\">\n:= by\n  have h := sqrt_tangent_bound x 1 hx one_pos\n  rw [Real.sqrt_one, mul_one] at h\n  linarith\n</proof>\n<proof name=\"Inequalities.sqrt_le_half_sqrt_add_div\">\n:= sqrt_tangent_bound a b ha hb\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: Inequalities.sqrt_tangent_bound contains the statement of Inequalities.sqrt_le_half_sqrt_add_div\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is the AM-GM-type bound √a ≤ t/2 + a/(2t), valid for every real t > 0. It follows from (√a − t)² ≥ 0. The parameter t is an arbitrary positive real, not necessarily a square root, so G genuinely generalizes the third target.\n- **Third target:** take t = √b.\n- **Second target:** take t = 1.\n- **First target:** take a = x+1 and t = √x, then simplify x/(2√x) to √x/2.\n</analysis>\n<new_declarations>\ntheorem sqrt_le_half_add_div_general (a t : ℝ) (ha : 0 ≤ a) (ht : 0 < t) : Real.sqrt a ≤ t / 2 + a / (2 * t) := by\n  rw [div_add_div _ _ (two_ne_zero) (by positivity), le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (Real.sqrt a - t), Real.mul_self_sqrt ha]\n</new_declarations>\n<proof name=\"Inequalities.sqrt_succ_sub_sqrt_le\">\n:= by\n  have hs : 0 < Real.sqrt x := Real.sqrt_pos.mpr hx\n  have h := sqrt_le_half_add_div_general (x+1) (Real.sqrt x) (by positivity) hs\n  have e : x / (2 * Real.sqrt x) = Real.sqrt x / 2 := by\n    rw [div_eq_div_iff (by positivity) two_ne_zero]\n    nlinarith [Real.mul_self_sqrt hx.le]\n  rw [add_div, e] at h\n  linarith\n</proof>\n<proof name=\"Inequalities.sqrt_le_half_add_one\">\n:= by\n  have h := sqrt_le_half_add_div_general x 1 hx one_pos\n  norm_num at h\n  linarith\n</proof>\n<proof name=\"Inequalities.sqrt_le_half_sqrt_add_div\">\n:= sqrt_le_half_add_div_general a _ ha (Real.sqrt_pos.mpr hb)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=219 after=281\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version was longer than the original library, so G is now stated in a smaller, division-free form.\n\n<analysis>\nAll three targets follow from one inequality: 2t·√a ≤ t² + a for every a ≥ 0 and every real t. It comes from (√a − t)² ≥ 0 together with √a·√a = a. G needs no positivity assumption on t. The targets are instances after clearing denominators:\n- **First target:** t = √x and a = x+1.\n- **Second target:** t = 1.\n- **Third target:** t = √b.\n</analysis>\n<new_declarations>\ntheorem sqrt_mul_two_le (a t : ℝ) (ha : 0 ≤ a) : Real.sqrt a * (2 * t) ≤ t * t + a := by\n  nlinarith [sq_nonneg (Real.sqrt a - t), Real.mul_self_sqrt ha]\n</new_declarations>\n<proof name=\"Inequalities.sqrt_succ_sub_sqrt_le\">\n:= by\n  rw [le_div_iff₀ (by positivity)]\n  nlinarith [sqrt_mul_two_le (x+1) (Real.sqrt x) (by positivity), Real.mul_self_sqrt hx.le]\n</proof>\n<proof name=\"Inequalities.sqrt_le_half_add_one\">\n:= by nlinarith [sqrt_mul_two_le x 1 hx]\n</proof>\n<proof name=\"Inequalities.sqrt_le_half_sqrt_add_div\">\n:= by\n  rw [div_add_div _ _ two_ne_zero (by positivity), le_div_iff₀ (by positivity)]\n  nlinarith [sqrt_mul_two_le a (Real.sqrt b) ha]\n</proof>",
+  "prompt_tokens": 3215,
+  "completion_tokens": 1701,
+  "cost_usd": 0.051568,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 15.43491268157959
+ }
+}

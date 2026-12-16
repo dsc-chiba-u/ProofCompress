@@ -1,0 +1,52 @@
+{
+ "key": "0b75660699ceb280f8b875a8",
+ "timestamp": "2026-12-16T16:21:01+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geometric_sequence_add_index`\n```lean\ntheorem geometric_sequence_add_index (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (m n : ℕ) : a 0 * a (m + n) = a m * a n := by\n  have key : ∀ n, a n = r ^ n * a 0 := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  rw [key (m + n), key m, key n]\n  ring\n```\n\nFull name: `FiniteSums.geometric_sequence_outer_inner_product`\n```lean\ntheorem geometric_sequence_outer_inner_product (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n * a (n + 3) = a (n + 1) * a (n + 2) := by\n  rw [show a (n+3) = r * a (n+2) from h _, show a (n+2) = r * a (n+1) from h _, h n]\n  ring\n```\n\nFull name: `FiniteSums.geometric_sequence_prod_index_swap`\n```lean\ntheorem geometric_sequence_prod_index_swap (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (m n p q : ℕ) (hmn : m + n = p + q) : a m * a n = a p * a q := by\n  have hk : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  rw [hk m, hk n, hk p, hk q, mul_mul_mul_comm, ← pow_add, hmn]\n  ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three statements are instances of one fact. For a geometric sequence a (n+1) = r * a n, the product a m * a n depends only on m + n. Every term equals a 0 * r^k, so the product is a 0² * r^(m+n). I state this index-swap property over an arbitrary commutative ring as G. Each target then follows by choosing suitable indices; the index equality is discharged by `omega` or given directly as a hypothesis.\n</analysis>\n<new_declarations>\ntheorem geo_swap_general {R : Type*} [CommRing R] (a : ℕ → R) (r : R) (h : ∀ n, a (n + 1) = r * a n) (m n p q : ℕ) (hmn : m + n = p + q) : a m * a n = a p * a q := by\n  have hk : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  have e : r ^ m * r ^ n = r ^ p * r ^ q := by rw [← pow_add, ← pow_add, hmn]\n  rw [hk m, hk n, hk p, hk q]\n  linear_combination (a 0) ^ 2 * e\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= geo_swap_general a r h 0 (m + n) m n (by omega)\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_outer_inner_product\">\n:= geo_swap_general a r h n (n + 3) (n + 1) (n + 2) (by omega)\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_prod_index_swap\">\n:= geo_swap_general a r h m n p q hmn\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=355 after=416\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "G is unchanged mathematically, but its statement and proof are now shorter. It says that for a geometric sequence, a m * a n depends only on m + n. This is a genuine generalization of the first two targets, and the third target is exactly G.\n\nChanges from the previous attempt:\n- G is stated over ℝ only, dropping the `{R : Type*} [CommRing R]` parameters.\n- The induction uses the one-line `simp [h, *] <;> ring` from the original first proof.\n- The extra `have e` step and `linear_combination` are replaced by a single `rw` chain and `ring`.\n\nI have not checked the token count. By my estimate it is roughly break-even with the original library, not clearly shorter.\n\n<analysis>\nFor a geometric sequence a (n+1) = r * a n, every term is a 0 * r^k, so a m * a n = a 0² * r^(m+n). The product therefore depends only on m + n. G states this index-swap property. The first two targets are instances with indices (0, m+n, m, n) and (n, n+3, n+1, n+2), where `omega` proves the index equality. The third target is G applied directly.\n</analysis>\n<new_declarations>\ntheorem geo_swap_general (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (m n p q : ℕ) (hmn : m + n = p + q) : a m * a n = a p * a q := by\n  have hk : ∀ k, a k = a 0 * r ^ k := fun k => by induction k <;> simp [h, *] <;> ring\n  rw [hk m, hk n, hk p, hk q, mul_mul_mul_comm, ← pow_add, hmn]; ring\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= geo_swap_general a r h 0 _ m n (by omega)\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_outer_inner_product\">\n:= geo_swap_general a r h n _ _ _ (by omega)\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_prod_index_swap\">\n:= geo_swap_general a r h m n p q hmn\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: FiniteSums.geo_swap_general contains the statement of FiniteSums.geometric_sequence_prod_index_swap\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nFor a geometric sequence a (n+1) = r * a n, every term equals a 0 * r^k. Hence a m * a n = a 0² * r^(m+n), so the product depends only on m + n. G states this index-swap property over an arbitrary commutative semiring, not just ℝ. That makes it a genuine generalization rather than a copy of the third target. Each target is the specialization to ℝ with suitable indices, and `omega` proves the index equality where needed.\n</analysis>\n<new_declarations>\ntheorem geo_swap_general {R : Type*} [CommSemiring R] (a : ℕ → R) (r : R) (h : ∀ n, a (n + 1) = r * a n) (m n p q : ℕ) (hmn : m + n = p + q) : a m * a n = a p * a q := by\n  have hk : ∀ k, a k = a 0 * r ^ k := fun k => by induction k <;> simp [h, *] <;> ring\n  rw [hk m, hk n, hk p, hk q, mul_mul_mul_comm, ← pow_add, hmn]; ring\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= geo_swap_general a r h 0 _ m n (by omega)\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_outer_inner_product\">\n:= geo_swap_general a r h n _ _ _ (by omega)\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_prod_index_swap\">\n:= geo_swap_general a r h m n p q hmn\n</proof>",
+  "prompt_tokens": 3130,
+  "completion_tokens": 1059,
+  "cost_usd": 0.03707,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 9.453245162963867
+ }
+}

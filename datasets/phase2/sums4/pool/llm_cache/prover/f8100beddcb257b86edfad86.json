@@ -1,0 +1,36 @@
+{
+ "key": "f8100beddcb257b86edfad86",
+ "timestamp": "2026-12-16T03:33:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem arithmetic_sequence_sum_formula (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), a i = ((n : ℝ) + 1) * (a 0 + a n)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induct on n, after first establishing the closed form a k = a 0 + k d.\n\nClosed form: by induction, a (k+1) = a k + d = a 0 + k d + d = a 0 + (k+1) d.\n\nThen, for the main claim, induct on n.\n- Base case: 2 * a 0 = 1 * (a 0 + a 0). After simp this holds by ring.\n- Step: Finset.sum_range_succ rewrites the sum over range (n+2) as the sum over range (n+1) plus a (n+1). Then 2 * (S + a(n+1)) = (n+1)(a0 + a n) + 2 a(n+1). The goal is (n+2)(a0 + a(n+1)). Substituting the closed form for a n and a (n+1), everything is polynomial and ring closes it.\n\nTo keep it robust, I rewrite the goal with the closed form directly. Rather than rewrite inside the sum, in the induction step I use ih as a hypothesis and the closed forms for a n and a (n+1) as equations, so linear_combination applies:\ngoal: 2 * (S + a(n+1)) = ((n+1:ℕ)+1) * (a 0 + a (n+1)), with the cast pushed by push_cast.\nUsing ih: 2S = (n+1)(a0 + a n), the goal is 2S + 2a(n+1) = (n+2)(a0 + a(n+1)). The goal minus ih gives 2a(n+1) = (n+2)(a0 + a(n+1)) − (n+1)(a0 + a n), and this needs the closed forms hn : a n = a0 + n d and hn1 : a(n+1) = a0 + (n+1) d. Rather than compute coefficients, I rewrite hn and hn1 in the goal and in ih, which leaves S unchanged. Since S contains a i with bound variable i, rewriting a n does not touch it. But rw could fail on motive issues, so I use nlinarith/linarith instead: after substitution the equation is linear in S, and the other terms are products of n with d, so linarith treats them as atoms after ring normalization. I use `rw [hn] at ih; rw [hn1]` and then `linarith`. The rewriting of `a n` in ih is fine, but `a 0` could also match when n is a variable? No, a n is only syntactically a n. For the rewrite of a (n+1) in the goal, the sum is already expanded with Finset.sum_range_succ, so the sum is over range (n+1) with bound i and is unaffected.\n\n<proof>\n:= by\n  have closed : ∀ k : ℕ, a k = a 0 + (k : ℝ) * d := by\n    intro k\n    induction k with\n    | zero => simp\n    | succ k ih =>\n      rw [h k, ih]\n      push_cast\n      ring\n  induction n with\n  | zero => simp; ring\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    have hn := closed n\n    have hn1 := closed (n+1)\n    rw [hn] at ih\n    rw [hn1]\n    push_cast\n    nlinarith [ih]\n</proof>",
+  "prompt_tokens": 409,
+  "completion_tokens": 1043,
+  "cost_usd": 0.0123728,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.958294153213501
+ }
+}

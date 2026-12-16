@@ -1,0 +1,242 @@
+{
+ "targets": [
+  "FiniteSums.three_mul_sum_odd_squares",
+  "FiniteSums.recurrence_cube_increments",
+  "FiniteSums.recurrence_double_add_three",
+  "FiniteSums.four_mul_sum_triple_products_range"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:12:2: error: Type mismatch\n  seq_eq ?m.74 ?m.75 ?m.76 (fun k x => ?m.79) n\nhas type\n  ?m.74 n = ?m.75 n\nbut is expected to have type\n  3 * ∑ i ∈ Finset.range n, (2 * ↑i + 1) ^ 2 = ↑n * (4 * ↑n ^ 2 - 1)\nFiniteSums.lean:15:2: error: Type mismatch\n  seq_eq ?m.81 ?m.82 ?m.83 (fun k x => ?m.86) n\nhas type\n  ?m.81 n = ?m.82 n\nbut is expected to have type\n  a n = a 0 + ↑n ^ 3\nFiniteSums.lean:18:24: error: `simp` made no progress\nFiniteSums.lean:23:2: error: Type mismatch\n  seq_eq ?m.66 ?m.67 ?m.68 (fun k x => ?m.71) n\nhas type\n  ?m.66 n = ?m.67 n\nbut is expected to have type\n  4 * ∑ i ∈ Finset.range n, ↑i * (↑i + 1) * (↑i + 2) = (↑n - 1) * ↑n * (↑n + 1) * (↑n + 2)",
+   "response": "The shared structure is a telescoping induction principle, stated as `seq_eq`. Suppose two integer sequences `a` and `b` agree at `0`. Suppose also that, whenever `a k = b k`, their increments from `k` to `k+1` agree. Then `a n = b n` for all `n`.\n\n- The two sum identities are instances with `a` = the scaled partial sum and `b` = the closed form. The increment check is `Finset.sum_range_succ` followed by `ring`.\n- The two recurrences are instances with `a` = the given sequence and `b` = the closed form. The equality hypothesis at `k` is only needed for `recurrence_double_add_three`, whose step involves `a k` itself.\n\nI have not compiled this. The main risk is that the proofs leave the sequence arguments of `seq_eq` as `_`. That relies on Lean's higher-order pattern unification inferring them from the goal; if it fails, they must be written as explicit lambdas.\n\n<analysis>\nThe general theorem `seq_eq` says: two integer sequences that agree at 0, and have equal increments at each step where they already agree, are equal everywhere. The sum identities are instances (partial sum vs. closed form). The recurrences are instances (given sequence vs. closed form); the \"where they agree\" hypothesis supplies the induction step needed for the recurrence that involves `a k` itself.\n</analysis>\n<new_declarations>\ntheorem seq_eq (a b : ℕ → ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a n = b n → a (n + 1) - a n = b (n + 1) - b n) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [h k ih]\n</new_declarations>\n<proof name=\"FiniteSums.three_mul_sum_odd_squares\">\n:= by\n  refine seq_eq _ _ ?_ (fun k _ => ?_) n <;> simp [Finset.sum_range_succ] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= by\n  refine seq_eq _ _ ?_ (fun k _ => ?_) n <;> simp [h] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_three\">\n:= by\n  refine seq_eq _ _ (by simp [h0]) (fun k hk => ?_) n\n  simp only [h, hk]\n  ring\n</proof>\n<proof name=\"FiniteSums.four_mul_sum_triple_products_range\">\n:= by\n  refine seq_eq _ _ ?_ (fun k _ => ?_) n <;> simp [Finset.sum_range_succ] <;> ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq (a b : ℕ → ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a n = b n → a (n + 1) - a n = b (n + 1) - b n) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [h k ih]\n\ntheorem three_mul_sum_odd_squares (n : ℕ) : 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2 = n * (4 * (n : ℤ) ^ 2 - 1) := by\n  refine seq_eq _ _ ?_ (fun k _ => ?_) n <;> simp [Finset.sum_range_succ] <;> ring\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  refine seq_eq _ _ ?_ (fun k _ => ?_) n <;> simp [h] <;> ring\n\ntheorem recurrence_double_add_three (a : ℕ → ℤ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n + 3) (n : ℕ) : a n = 2 ^ (n + 2) - 3 := by\n  refine seq_eq _ _ (by simp [h0]) (fun k hk => ?_) n\n  simp only [h, hk]\n  ring\n\ntheorem four_mul_sum_triple_products_range (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  refine seq_eq _ _ ?_ (fun k _ => ?_) n <;> simp [Finset.sum_range_succ] <;> ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:12:2: error: Type mismatch\n  seq_eq ?m.74 ?m.75 ?m.76 (fun k x => ?m.79) n\nhas type\n  ?m.74 n = ?m.75 n\nbut is expected to have type\n  3 * ∑ i ∈ Finset.range n, (2 * ↑i + 1) ^ 2 = ↑n * (4 * ↑n ^ 2 - 1)\nFiniteSums.lean:15:2: error: Type mismatch\n  seq_eq ?m.81 ?m.82 ?m.83 (fun k x => ?m.86) n\nhas type\n  ?m.81 n = ?m.82 n\nbut is expected to have type\n  a n = a 0 + ↑n ^ 3\nFiniteSums.lean:18:24: error: `simp` made no progress\nFiniteSums.lean:23:2: error: Type mismatch\n  seq_eq ?m.66 ?m.67 ?m.68 (fun k x => ?m.71) n\nhas type\n  ?m.66 n = ?m.67 n\nbut is expected to have type\n  4 * ∑ i ∈ Finset.range n, ↑i * (↑i + 1) * (↑i + 2) = (↑n - 1) * ↑n * (↑n + 1) * (↑n + 2)"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1693,
+   "completion_tokens": 3246,
+   "cost_usd": 0.07886119999999999,
+   "lean_seconds": 5.299312591552734
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=344 after=644",
+   "response": "The previous proofs left the two sequence arguments of `seq_eq` as `_`. Lean could not infer them from the goal, so each one is now written out as an explicit lambda. I have not compiled this version either.\n\nThe induction steps now avoid plain `simp`, which could reshape the goal unpredictably:\n- **Sums:** `simp only [Finset.sum_range_succ]`, then `push_cast` and `ring`.\n- **Recurrences:** `simp only` with the recurrence hypothesis, then `push_cast` or `ring`.\n- **Base case of `recurrence_double_add_three`:** it uses `norm_num [h0]` so that `2 ^ (0 + 2) - 3` is evaluated.\n\n<analysis>\nThe general theorem `seq_eq` says: two integer sequences that agree at 0, and have equal increments at each step where they already agree, are equal everywhere. The sum identities are instances (partial sum vs. closed form). The recurrences are instances (given sequence vs. closed form); the \"where they agree\" hypothesis supplies the induction step needed for the recurrence that involves `a k` itself.\n</analysis>\n<new_declarations>\ntheorem seq_eq (a b : ℕ → ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a n = b n → a (n + 1) - a n = b (n + 1) - b n) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [h k ih]\n</new_declarations>\n<proof name=\"FiniteSums.three_mul_sum_odd_squares\">\n:= by\n  refine seq_eq (fun n => 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2)\n    (fun n => (n : ℤ) * (4 * (n : ℤ) ^ 2 - 1)) (by simp) (fun k _ => ?_) n\n  simp only [Finset.sum_range_succ]\n  push_cast\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= by\n  refine seq_eq a (fun n => a 0 + (n : ℤ) ^ 3) (by simp) (fun k _ => ?_) n\n  simp only [h]\n  push_cast\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_three\">\n:= by\n  refine seq_eq a (fun n => 2 ^ (n + 2) - 3) (by norm_num [h0]) (fun k hk => ?_) n\n  simp only [h, hk]\n  ring\n</proof>\n<proof name=\"FiniteSums.four_mul_sum_triple_products_range\">\n:= by\n  refine seq_eq (fun n => 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2))\n    (fun n => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) (by simp) (fun k _ => ?_) n\n  simp only [Finset.sum_range_succ]\n  push_cast\n  ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq (a b : ℕ → ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a n = b n → a (n + 1) - a n = b (n + 1) - b n) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [h k ih]\n\ntheorem three_mul_sum_odd_squares (n : ℕ) : 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2 = n * (4 * (n : ℤ) ^ 2 - 1) := by\n  refine seq_eq (fun n => 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2)\n    (fun n => (n : ℤ) * (4 * (n : ℤ) ^ 2 - 1)) (by simp) (fun k _ => ?_) n\n  simp only [Finset.sum_range_succ]\n  push_cast\n  ring\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  refine seq_eq a (fun n => a 0 + (n : ℤ) ^ 3) (by simp) (fun k _ => ?_) n\n  simp only [h]\n  push_cast\n  ring\n\ntheorem recurrence_double_add_three (a : ℕ → ℤ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n + 3) (n : ℕ) : a n = 2 ^ (n + 2) - 3 := by\n  refine seq_eq a (fun n => 2 ^ (n + 2) - 3) (by norm_num [h0]) (fun k hk => ?_) n\n  simp only [h, hk]\n  ring\n\ntheorem four_mul_sum_triple_products_range (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  refine seq_eq (fun n => 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2))\n    (fun n => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) (by simp) (fun k _ => ?_) n\n  simp only [Finset.sum_range_succ]\n  push_cast\n  ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.seq_eq"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 344,
+     "after": 644,
+     "net": -300,
+     "ratio": -0.872093023255814
+    },
+    "chars": {
+     "before": 666,
+     "after": 1040,
+     "net": -374,
+     "ratio": -0.5615615615615616
+    },
+    "nodes": {
+     "before": 641,
+     "after": 1186,
+     "net": -545,
+     "ratio": -0.8502340093603744
+    },
+    "term_size": {
+     "before": 7808,
+     "after": 10335,
+     "net": -2527,
+     "ratio": -0.32364241803278687
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.seq_eq",
+     "kind": "theorem",
+     "type": "∀ (a b : ℕ → ℤ),\n  a 0 = b 0 → (∀ (n : ℕ), a n = b n → a (n + 1) - a n = b (n + 1) - b n) → ∀ (n : ℕ), a n = b n",
+     "tokens": 85
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.three_mul_sum_odd_squares": 132,
+    "FiniteSums.recurrence_cube_increments": 112,
+    "FiniteSums.recurrence_double_add_three": 104,
+    "FiniteSums.four_mul_sum_triple_products_range": 207
+   },
+   "prompt_tokens": 3140,
+   "completion_tokens": 2242,
+   "cost_usd": 0.06314,
+   "lean_seconds": 24.816914558410645
+  },
+  {
+   "index": 3,
+   "status": "compile_error",
+   "detail": "Try this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:12:123: error: unsolved goals\ncase refine_2\nk : ℕ\nhk : 3 * ∑ i ∈ Finset.range k, (2 * ↑i + 1) ^ 2 = ↑k * (4 * ↑k ^ 2 - 1)\n⊢ 3 + (∑ x ∈ Finset.range k, (1 + ↑x * 4 + ↑x ^ 2 * 4)) * 3 + ↑k * 12 + ↑k ^ 2 * 12 =\n    3 + ↑k * 11 + ↑k ^ 2 * 12 + ↑k ^ 3 * 4\nFiniteSums.lean:18:51: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp [*]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:18:74: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:18:74: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:22:51: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp [*]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:22:74: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:22:74: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:24:180: error: unsolved goals\ncase refine_2\nk : ℕ\nhk : 4 * ∑ i ∈ Finset.range k, ↑i * (↑i + 1) * (↑i + 2) = (↑k - 1) * ↑k * (↑k + 1) * (↑k + 2)\n⊢ (∑ x ∈ Finset.range k, (↑x * 2 + ↑x ^ 2 * 3 + ↑x ^ 3)) * 4 + ↑k * 8 + ↑k ^ 2 * 12 + ↑k ^ 3 * 4 =\n    ↑k * 6 + ↑k ^ 2 * 11 + ↑k ^ 3 * 6 + ↑k ^ 4",
+   "response": "`seq_eq` now concludes `∀ n, a n = b n`. After `revert n`, the goal has the form `∀ n, A n = B n`. Lean can then infer both sequences, so the explicit lambdas that cost so many tokens are gone. Every target then uses the same one-line proof. I have not compiled this version, and I have not counted tokens. Two points are unchecked:\n- `simp [*]` relies on the induction hypothesis being named `hk` so that it is picked up.\n- In each case `simp` must leave a goal that `ring` can close, or close it itself.\n\n<analysis>\nThe general theorem `seq_eq` says: two integer sequences that agree at 0, and have equal increments at each step where they already agree, are equal everywhere. The sum identities are instances (partial sum vs. closed form). The recurrences are instances (given sequence vs. closed form); the hypothesis that the sequences agree at `k` is what makes the step work for the recurrence involving `a k`.\n</analysis>\n<new_declarations>\ntheorem seq_eq (a b : ℕ → ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a n = b n → a (n + 1) - a n = b (n + 1) - b n) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [h k ih]\n</new_declarations>\n<proof name=\"FiniteSums.three_mul_sum_odd_squares\">\n:= by\n  revert n\n  refine seq_eq _ _ ?_ fun k hk => ?_ <;> simp [*, Finset.sum_range_succ] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= by\n  revert n\n  refine seq_eq _ _ ?_ fun k hk => ?_ <;> simp [*, Finset.sum_range_succ] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_three\">\n:= by\n  revert n\n  refine seq_eq _ _ ?_ fun k hk => ?_ <;> simp [*, Finset.sum_range_succ] <;> ring\n</proof>\n<proof name=\"FiniteSums.four_mul_sum_triple_products_range\">\n:= by\n  revert n\n  refine seq_eq _ _ ?_ fun k hk => ?_ <;> simp [*, Finset.sum_range_succ] <;> ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq (a b : ℕ → ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a n = b n → a (n + 1) - a n = b (n + 1) - b n) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [h k ih]\n\ntheorem three_mul_sum_odd_squares (n : ℕ) : 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2 = n * (4 * (n : ℤ) ^ 2 - 1) := by\n  revert n\n  refine seq_eq _ _ ?_ fun k hk => ?_ <;> simp [*, Finset.sum_range_succ] <;> ring\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  revert n\n  refine seq_eq _ _ ?_ fun k hk => ?_ <;> simp [*, Finset.sum_range_succ] <;> ring\n\ntheorem recurrence_double_add_three (a : ℕ → ℤ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n + 3) (n : ℕ) : a n = 2 ^ (n + 2) - 3 := by\n  revert n\n  refine seq_eq _ _ ?_ fun k hk => ?_ <;> simp [*, Finset.sum_range_succ] <;> ring\n\ntheorem four_mul_sum_triple_products_range (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  revert n\n  refine seq_eq _ _ ?_ fun k hk => ?_ <;> simp [*, Finset.sum_range_succ] <;> ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "Try this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:12:123: error: unsolved goals\ncase refine_2\nk : ℕ\nhk : 3 * ∑ i ∈ Finset.range k, (2 * ↑i + 1) ^ 2 = ↑k * (4 * ↑k ^ 2 - 1)\n⊢ 3 + (∑ x ∈ Finset.range k, (1 + ↑x * 4 + ↑x ^ 2 * 4)) * 3 + ↑k * 12 + ↑k ^ 2 * 12 =\n    3 + ↑k * 11 + ↑k ^ 2 * 12 + ↑k ^ 3 * 4\nFiniteSums.lean:18:51: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp [*]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:18:74: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:18:74: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:22:51: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp [*]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:22:74: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:22:74: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:24:180: error: unsolved goals\ncase refine_2\nk : ℕ\nhk : 4 * ∑ i ∈ Finset.range k, ↑i * (↑i + 1) * (↑i + 2) = (↑k - 1) * ↑k * (↑k + 1) * (↑k + 2)\n⊢ (∑ x ∈ Finset.range k, (↑x * 2 + ↑x ^ 2 * 3 + ↑x ^ 3)) * 4 + ↑k * 8 + ↑k ^ 2 * 12 + ↑k ^ 3 * 4 =\n    ↑k * 6 + ↑k ^ 2 * 11 + ↑k ^ 3 * 6 + ↑k ^ 4"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 4320,
+   "completion_tokens": 3034,
+   "cost_usd": 0.085756,
+   "lean_seconds": 6.486024618148804
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.seq_eq",
+    "kind": "theorem",
+    "type": "∀ (a b : ℕ → ℤ),\n  a 0 = b 0 → (∀ (n : ℕ), a n = b n → a (n + 1) - a n = b (n + 1) - b n) → ∀ (n : ℕ), a n = b n",
+    "tokens": 85
+   }
+  ],
+  "new_declarations": "theorem seq_eq (a b : ℕ → ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a n = b n → a (n + 1) - a n = b (n + 1) - b n) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [h k ih]",
+  "analysis": "The general theorem `seq_eq` says: two integer sequences that agree at 0, and have equal increments at each step where they already agree, are equal everywhere. The sum identities are instances (partial sum vs. closed form). The recurrences are instances (given sequence vs. closed form); the \"where they agree\" hypothesis supplies the induction step needed for the recurrence that involves `a k` itself.",
+  "intro_cost": 85,
+  "savings": {
+   "FiniteSums.three_mul_sum_odd_squares": -68,
+   "FiniteSums.recurrence_cube_increments": -31,
+   "FiniteSums.recurrence_double_add_three": -22,
+   "FiniteSums.four_mul_sum_triple_products_range": -94
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.three_mul_sum_odd_squares",
+    "FiniteSums.recurrence_cube_increments",
+    "FiniteSums.recurrence_double_add_three",
+    "FiniteSums.four_mul_sum_triple_products_range"
+   ],
+   "net": -300,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq (a b : ℕ → ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a n = b n → a (n + 1) - a n = b (n + 1) - b n) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [h k ih]\n\ntheorem three_mul_sum_odd_squares (n : ℕ) : 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2 = n * (4 * (n : ℤ) ^ 2 - 1) := by\n  refine seq_eq (fun n => 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2)\n    (fun n => (n : ℤ) * (4 * (n : ℤ) ^ 2 - 1)) (by simp) (fun k _ => ?_) n\n  simp only [Finset.sum_range_succ]\n  push_cast\n  ring\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  refine seq_eq a (fun n => a 0 + (n : ℤ) ^ 3) (by simp) (fun k _ => ?_) n\n  simp only [h]\n  push_cast\n  ring\n\ntheorem recurrence_double_add_three (a : ℕ → ℤ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n + 3) (n : ℕ) : a n = 2 ^ (n + 2) - 3 := by\n  refine seq_eq a (fun n => 2 ^ (n + 2) - 3) (by norm_num [h0]) (fun k hk => ?_) n\n  simp only [h, hk]\n  ring\n\ntheorem four_mul_sum_triple_products_range (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  refine seq_eq (fun n => 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2))\n    (fun n => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) (by simp) (fun k _ => ?_) n\n  simp only [Finset.sum_range_succ]\n  push_cast\n  ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.three_mul_sum_odd_squares": ":= by\n  refine seq_eq (fun n => 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2)\n    (fun n => (n : ℤ) * (4 * (n : ℤ) ^ 2 - 1)) (by simp) (fun k _ => ?_) n\n  simp only [Finset.sum_range_succ]\n  push_cast\n  ring",
+    "FiniteSums.recurrence_cube_increments": ":= by\n  refine seq_eq a (fun n => a 0 + (n : ℤ) ^ 3) (by simp) (fun k _ => ?_) n\n  simp only [h]\n  push_cast\n  ring",
+    "FiniteSums.recurrence_double_add_three": ":= by\n  refine seq_eq a (fun n => 2 ^ (n + 2) - 3) (by norm_num [h0]) (fun k hk => ?_) n\n  simp only [h, hk]\n  ring",
+    "FiniteSums.four_mul_sum_triple_products_range": ":= by\n  refine seq_eq (fun n => 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2))\n    (fun n => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) (by simp) (fun k _ => ?_) n\n  simp only [Finset.sum_range_succ]\n  push_cast\n  ring"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -85,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -85,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem three_mul_sum_odd_squares (n : ℕ) : 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2 = n * (4 * (n : ℤ) ^ 2 - 1) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  induction n <;> simp [h, *] <;> ring\n\ntheorem recurrence_double_add_three (a : ℕ → ℤ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n + 3) (n : ℕ) : a n = 2 ^ (n + 2) - 3 := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [h, ih]; ring\n\ntheorem four_mul_sum_triple_products_range (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9153,
+  "completion_tokens": 8522,
+  "cost_usd": 0.227757,
+  "llm_seconds": 80.4
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_triangular_closed_form",
+   "FiniteSums.five_mul_sum_quad_products",
+   "FiniteSums.two_mul_sum_fib_three_mul_add_one",
+   "FiniteSums.sum_range_two_mul_div_two_add"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 13635,
+  "completion_tokens": 9999,
+  "cost_usd": 0.279972,
+  "llm_seconds": 94.4,
+  "seconds": 158.3
+ }
+}

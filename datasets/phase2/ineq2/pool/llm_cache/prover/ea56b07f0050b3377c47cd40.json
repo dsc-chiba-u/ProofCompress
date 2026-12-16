@@ -1,0 +1,36 @@
+{
+ "key": "ea56b07f0050b3377c47cd40",
+ "timestamp": "2026-12-15T23:55:30+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem quad_discriminant_le (a b c : ℝ) (ha : 0 < a) (h : ∀ x : ℝ, 0 ≤ a * x ^ 2 + b * x + c) : b ^ 2 ≤ 4 * a * c\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Take x = -b/(2a). Then a x² + b x + c = b²/(4a) - b²/(2a) + c = c - b²/(4a) ≥ 0. Multiplying by 4a gives 4ac - b² ≥ 0.\n\nIn Lean, with h0 := h (-b/(2*a)), we need to derive the goal. Set x = -b/(2a), so 2a x = -b. Then a x² + b x + c = x(a x + b) + c. Also a x = -b/2, so a x + b = b/2, and x(b/2) = -b²/(4a). Handling this by field_simp then nlinarith could be fragile, so I do it explicitly.\n\nLet x = -b/(2a), with hx : 2*a*x = -b by field_simp. Then 4a(a x² + b x + c) = (2ax)² + 2b(2ax) + 4ac = b² - 2b² + 4ac = 4ac - b². So 4a·(a x² + b x + c) ≥ 0 by mul_nonneg, and the identity follows by substituting b = -2ax and using nlinarith or a direct computation.\n\nFor the final step, have h1 : 0 ≤ 4*a*(a*x^2+b*x+c). Then nlinarith needs the identity, which is degree-2 in hx. Better: have hb : b = -(2*a*x) by linarith, then subst b (b is a variable, so subst works if hb : b = ..., but x is defined in terms of b, so use obtain ⟨x, hx⟩ : ∃ x, x = -b/(2*a)). The h x instance is taken first, then I rewrite with generalization. Instead, avoid subst: the goal b² ≤ 4ac, and h1 : 0 ≤ 4a(a x²+bx+c). Using hb, rewrite in h1 and the goal: `rw [hb] at h1 ⊢` would rewrite b inside hb... only in h1 and the goal, which is fine, since x is now opaque (obtained from the existential). After rewriting, h1: 0 ≤ 4a(a x² + (-(2ax))x + c) and the goal is (-(2ax))² ≤ 4ac. Expanding: h1 = 4a(-a x² + c) = -4a²x² + 4ac, and the goal is 4a²x² ≤ 4ac. nlinarith (even linarith after ring_nf) handles it.\n\n<proof>\n:= by\n  obtain ⟨x, hx⟩ : ∃ x : ℝ, x = -b/(2*a) := ⟨_, rfl⟩\n  have h0 := h x\n  have hb : b = -(2*a*x) := by\n    rw [hx]\n    field_simp\n  have h1 : 0 ≤ 4*a*(a*x^2+b*x+c) := by\n    have : 0 ≤ 4*a := by linarith\n    exact mul_nonneg this h0\n  rw [hb] at h1 ⊢\n  nlinarith [h1]\n</proof>",
+  "prompt_tokens": 377,
+  "completion_tokens": 1001,
+  "cost_usd": 0.0118404,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.32600474357605
+ }
+}

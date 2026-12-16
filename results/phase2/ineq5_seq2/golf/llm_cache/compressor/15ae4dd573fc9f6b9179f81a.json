@@ -1,0 +1,36 @@
+{
+ "key": "15ae4dd573fc9f6b9179f81a",
+ "timestamp": "2026-12-16T13:42:12+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given one theorem of a Lean 4 library\nwith its current proof. Rewrite the proof so that it is as short as possible, measured in\nLean source tokens (identifiers count as one token each; comments and whitespace are free).\n\nRules (violations are rejected automatically):\n- Supply only the new proof. The statement is kept verbatim by the system.\n- Do not add any declaration. Do not use the other theorems of the library unless the\n  current proof already uses them.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= ...\n</proof>\n\nIf you cannot make the proof shorter, answer with nothing but `<decline></decline>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\ntheorem two_pow_le_choose_two_mul (n : ℕ) : 2 ^ n ≤ Nat.choose (2 * n) n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [← Nat.centralBinom_eq_two_mul_choose] at ih\n    rw [← Nat.centralBinom_eq_two_mul_choose]\n    have h : (k+1) * Nat.centralBinom (k+1) = 2*(2*k+1)*Nat.centralBinom k :=\n      Nat.succ_mul_centralBinom_succ k\n    have key : (k+1) * 2^(k+1) ≤ (k+1) * Nat.centralBinom (k+1) := by\n      rw [h]\n      calc (k+1) * 2^(k+1) = (k+1)*2*2^k := by ring\n        _ ≤ 2*(2*k+1)*2^k := by\n          apply Nat.mul_le_mul_right\n          omega\n        _ ≤ 2*(2*k+1)*Nat.centralBinom k := Nat.mul_le_mul_left _ ih\n    exact Nat.le_of_mul_le_mul_left key (Nat.succ_pos k)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "This proof is shorter but I have not compiled it, so it may need adjustment.\n\nIt keeps the same induction. The first `simp only` rewrites both the goal and `ih` in terms of `Nat.centralBinom`. The step case then becomes a single `nlinarith` call with these hints:\n- the recurrence `(k+1) * centralBinom (k+1) = 2*(2*k+1) * centralBinom k`;\n- `pow_succ 2 k`;\n- `ih` multiplied by `2*(2*k+1)`;\n- nonnegativity of `k*2^k`;\n- positivity of `k+1`.\n\nThe hope is that `nlinarith` multiplies the negated goal by `k+1 > 0`, which would close the goal by linear arithmetic.\n\n<proof>\n:= by\n  simp only [← Nat.centralBinom_eq_two_mul_choose]\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    have := Nat.succ_mul_centralBinom_succ k\n    nlinarith [pow_succ 2 k, Nat.mul_le_mul_left (2*(2*k+1)) ih, Nat.zero_le (k*2^k), Nat.succ_pos k]\n</proof>",
+  "prompt_tokens": 741,
+  "completion_tokens": 1930,
+  "cost_usd": 0.0457204,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.493671894073486
+ }
+}

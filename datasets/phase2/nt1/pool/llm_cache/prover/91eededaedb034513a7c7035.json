@@ -1,0 +1,36 @@
+{
+ "key": "91eededaedb034513a7c7035",
+ "timestamp": "2026-12-16T00:19:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem seven_dvd_sq_add_sq_imp (x y : ℤ) (h : 7 ∣ x ^ 2 + y ^ 2) : 7 ∣ x ∧ 7 ∣ y\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The approach is to reduce everything mod 7 and check all residue pairs by computation.\n\nSince 7 ∣ x² + y², we have (x² + y²) % 7 = 0. Write x % 7 = a and y % 7 = b, each in {0, …, 6}. Then x² % 7 = (a·a) % 7, and similarly for y, so the finite case check can be done with `decide` or `omega`.\n\nConcretely, I use `Int.emod_emod_of_dvd` and the `Int.ModEq` machinery implicitly through `Int.add_mul_emod_self`, but the simplest route is to case on the residues:\n\n- `h : 7 ∣ x^2 + y^2` gives `(x^2 + y^2) % 7 = 0` via `Int.emod_emod_of_dvd`, or directly via `Int.emod_eq_zero_of_dvd`.\n- `Int.add_emod` and `pow_two` with `Int.mul_emod` rewrite this as a statement about `x % 7` and `y % 7`.\n- Case split on `x % 7` and `y % 7` with `omega` (using the bounds `0 ≤ x % 7 < 7`), then `simp` the resulting numeric facts.\n\nI write `hx : x % 7 = 0 ∨ ... ∨ x % 7 = 6` by `omega`, and similarly for y. Then `rcases` gives 49 cases. In each case I rewrite `h'` with `Int.add_emod, pow_two, Int.mul_emod, hx, hy`, which evaluates by `norm_num`. In the cases that survive (both residues 0), the goal follows by `omega`. In the other cases `h'` becomes a false numeric statement, closed by the `simp` call.\n\nThe final step is `omega` for the goal `7 ∣ x ∧ 7 ∣ y`, which works since omega understands `∣` by numerals and `x % 7 = 0`.\n\n<proof>\n:= by\n  have h' : (x ^ 2 + y ^ 2) % 7 = 0 := Int.emod_eq_zero_of_dvd h\n  have hx : x % 7 = 0 ∨ x % 7 = 1 ∨ x % 7 = 2 ∨ x % 7 = 3 ∨ x % 7 = 4 ∨ x % 7 = 5 ∨ x % 7 = 6 := by omega\n  have hy : y % 7 = 0 ∨ y % 7 = 1 ∨ y % 7 = 2 ∨ y % 7 = 3 ∨ y % 7 = 4 ∨ y % 7 = 5 ∨ y % 7 = 6 := by omega\n  rw [Int.add_emod, pow_two, pow_two, Int.mul_emod x x, Int.mul_emod y y] at h'\n  rcases hx with hx | hx | hx | hx | hx | hx | hx <;>\n  rcases hy with hy | hy | hy | hy | hy | hy | hy <;>\n  simp [hx, hy] at h' <;> omega\n</proof>",
+  "prompt_tokens": 364,
+  "completion_tokens": 1028,
+  "cost_usd": 0.0121088,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.9321794509887695
+ }
+}

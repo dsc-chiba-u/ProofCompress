@@ -1,0 +1,36 @@
+{
+ "key": "08570465c00af36c2198fbf6",
+ "timestamp": "2026-12-16T14:38:32+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.perfect_four_hundred_ninety_six`\n```lean\ntheorem perfect_four_hundred_ninety_six : Nat.Perfect 496 := by\n  unfold Nat.Perfect\n  decide +kernel\n```\n\nFull name: `NumberTheory.perfect_two_pow_mul_mersenne`\n```lean\ntheorem perfect_two_pow_mul_mersenne (k : ℕ) (h : (mersenne (k + 1)).Prime) : Nat.Perfect (2 ^ k * mersenne (k + 1)) := by\n  rw [Nat.perfect_iff_sum_divisors_eq_two_mul (Nat.mul_pos (by positivity) h.pos)]\n  have h1 : 0 < 2 ^ k := by positivity\n  have h2 : 2 ^ (k + 1) = 2 ^ k * 2 := pow_succ 2 k\n  have hm1 : mersenne (k + 1) + 1 = 2 ^ (k + 1) := by\n    unfold mersenne\n    omega\n  have hcop : Nat.Coprime (2 ^ k) (mersenne (k + 1)) :=\n    Nat.Coprime.pow_left k ((Nat.Prime.coprime_iff_not_dvd Nat.prime_two).2 (by unfold mersenne; omega))\n  have hgeom : ∀ n : ℕ, ∑ i ∈ Finset.range n, 2 ^ i + 1 = 2 ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ n ih =>\n      rw [Finset.sum_range_succ, pow_succ]\n      omega\n  have hsig : ∑ i ∈ (2 ^ k).divisors, i = mersenne (k + 1) := by\n    rw [Nat.divisors_prime_pow Nat.prime_two, Finset.sum_map]\n    have := hgeom (k + 1)\n    unfold mersenne\n    simp only [Function.Embedding.coeFn_mk]\n    omega\n  have hp : ∑ i ∈ (mersenne (k + 1)).divisors, i = mersenne (k + 1) + 1 :=\n    h.sum_divisors (f := fun x => x)\n  rw [← ArithmeticFunction.sigma_one_apply,\n    ArithmeticFunction.isMultiplicative_sigma.map_mul_of_coprime hcop,\n    ArithmeticFunction.sigma_one_apply, ArithmeticFunction.sigma_one_apply, hsig, hp, hm1]\n  ring\n```\n\nFull name: `NumberTheory.perfect_twenty_eight`\n```lean\ntheorem perfect_twenty_eight : Nat.Perfect 28 := ⟨by decide, by decide⟩\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe Euclid construction is the common generalization: if `mersenne (k+1)` is prime, then `2^k * mersenne (k+1)` is perfect. The concrete perfect numbers are instances of it. Taking `k = 2` gives `28 = 2^2 * 7`, and taking `k = 4` gives `496 = 2^4 * 31`. The general statement is proved by citing Mathlib's `Nat.perfect_two_pow_mul_mersenne_of_prime`. In each concrete case, primality of the Mersenne number is discharged by `norm_num`, and `simpa` normalizes the product to the literal.\n</analysis>\n<new_declarations>\ntheorem euclid_perfect_general (k : ℕ) (h : (mersenne (k + 1)).Prime) :\n    Nat.Perfect (2 ^ k * mersenne (k + 1)) :=\n  Nat.perfect_two_pow_mul_mersenne_of_prime k h\n</new_declarations>\n<proof name=\"NumberTheory.perfect_four_hundred_ninety_six\">\n:= by\n  simpa [mersenne] using euclid_perfect_general 4 (by norm_num [mersenne])\n</proof>\n<proof name=\"NumberTheory.perfect_two_pow_mul_mersenne\">\n:= euclid_perfect_general k h\n</proof>\n<proof name=\"NumberTheory.perfect_twenty_eight\">\n:= by\n  simpa [mersenne] using euclid_perfect_general 2 (by norm_num [mersenne])\n</proof>",
+  "prompt_tokens": 1934,
+  "completion_tokens": 1242,
+  "cost_usd": 0.0358336,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 11.739948034286499
+ }
+}

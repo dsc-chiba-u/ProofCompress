@@ -1,0 +1,52 @@
+{
+ "key": "58680b94372c0987dfb329ff",
+ "timestamp": "2026-12-16T11:49:12+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.nat_two_pow_add_two_pow_le`\n```lean\ntheorem nat_two_pow_add_two_pow_le (a b : ℕ) : 2 ^ a + 2 ^ b ≤ 2 ^ (a + b) + 1 := by\n  have hx := @Nat.one_le_two_pow a\n  have hy := @Nat.one_le_two_pow b\n  rw [pow_add]\n  generalize 2 ^ a = x at *\n  generalize 2 ^ b = y at *\n  nlinarith\n```\n\nFull name: `Inequalities.nat_add_le_mul_add_one`\n```lean\ntheorem nat_add_le_mul_add_one (a b : ℕ) (ha : 1 ≤ a) (hb : 1 ≤ b) : a + b ≤ a * b + 1 := by nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one fact about naturals: for x, y ≥ 1 we have x + y ≤ x·y + 1, which is equivalent to (x−1)(y−1) ≥ 0. The second target is literally this fact. The first target is the case x = 2^a, y = 2^b, after rewriting 2^(a+b) = 2^a·2^b. G is therefore stated directly in this form, with x and y as free parameters. The first target is obtained by specializing x and y to powers of two.\n</analysis>\n<new_declarations>\ntheorem add_le_mul_add_one_gen (x y : ℕ) (hx : 1 ≤ x) (hy : 1 ≤ y) : x + y ≤ x * y + 1 := by\n  nlinarith\n</new_declarations>\n<proof name=\"Inequalities.nat_two_pow_add_two_pow_le\">\n:= by\n  rw [pow_add]\n  exact add_le_mul_add_one_gen _ _ Nat.one_le_two_pow Nat.one_le_two_pow\n</proof>\n<proof name=\"Inequalities.nat_add_le_mul_add_one\">\n:= add_le_mul_add_one_gen a b ha hb\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: Inequalities.add_le_mul_add_one_gen contains the statement of Inequalities.nat_add_le_mul_add_one\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe previous G was rejected because it coincided with the second target, so the threshold 1 is now abstracted into a parameter c. The general fact is: for natural numbers c ≤ x and c ≤ y, we have c·x + c·y ≤ x·y + c·c. This is the expansion of (x−c)(y−c) ≥ 0. Taking c = 1 and simplifying the `1 * _` factors gives the second target. The first target uses c = 1 with x = 2^a and y = 2^b, after rewriting 2^(a+b) = 2^a·2^b.\n</analysis>\n<new_declarations>\ntheorem add_le_mul_add_gen (c x y : ℕ) (hx : c ≤ x) (hy : c ≤ y) : c * x + c * y ≤ x * y + c * c := by\n  nlinarith\n</new_declarations>\n<proof name=\"Inequalities.nat_two_pow_add_two_pow_le\">\n:= by\n  rw [pow_add]\n  simpa using add_le_mul_add_gen 1 _ _ (Nat.one_le_two_pow (n := a)) (Nat.one_le_two_pow (n := b))\n</proof>\n<proof name=\"Inequalities.nat_add_le_mul_add_one\">\n:= by\n  simpa using add_le_mul_add_gen 1 a b ha hb\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=101 after=145\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe previous answer was longer than the original library, so G is kept compact. The general fact is: for natural numbers c ≤ x and c ≤ y, we have c·(x + y) ≤ x·y + c·c. This is the expansion of (x−c)(y−c) ≥ 0, and it abstracts the threshold 1 into a parameter c. Taking c = 1 and simplifying `1 * _` gives `nat_add_le_mul_add_one`. The power-of-two inequality is then that statement applied to x = 2^a and y = 2^b, after rewriting 2^(a+b) = 2^a·2^b. So it is derived from G through the second target.\n</analysis>\n<new_declarations>\ntheorem add_le_mul_add_gen (c x y : ℕ) : c ≤ x → c ≤ y → c * (x + y) ≤ x * y + c * c := by\n  intros; nlinarith\n</new_declarations>\n<proof name=\"Inequalities.nat_two_pow_add_two_pow_le\">\n:= by\n  rw [pow_add]; exact nat_add_le_mul_add_one _ _ Nat.one_le_two_pow Nat.one_le_two_pow\n</proof>\n<proof name=\"Inequalities.nat_add_le_mul_add_one\">\n:= by simpa using add_le_mul_add_gen 1 a b ha hb\n</proof>",
+  "prompt_tokens": 2322,
+  "completion_tokens": 2710,
+  "cost_usd": 0.0698368,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 26.505516529083252
+ }
+}

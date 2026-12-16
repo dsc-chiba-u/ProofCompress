@@ -1,0 +1,36 @@
+{
+ "key": "ef51a06b61f03190905791e8",
+ "timestamp": "2026-12-16T17:27:54+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.no_sq_modEq_two_mod_three`\n```lean\ntheorem no_sq_modEq_two_mod_three : ¬ ∃ x : ℤ, x ^ 2 ≡ 2 [ZMOD 3] := by\n  rintro ⟨x, hx⟩\n  rcases (by omega : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2) with h | h | h <;>\n    rw [Int.ModEq, pow_two, Int.mul_emod, h] at hx <;> omega\n```\n\nFull name: `NumberTheory.no_int_cube_modEq_three_mod_seven`\n```lean\ntheorem no_int_cube_modEq_three_mod_seven : ¬ ∃ x : ℤ, x ^ 3 ≡ 3 [ZMOD 7] := by\n  rintro ⟨x, h⟩\n  have := (ZMod.intCast_eq_intCast_iff _ _ 7).2 h\n  push_cast at this\n  generalize (x : ZMod 7) = y at this\n  revert y\n  decide\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The shared pattern is: if no residue `y : ZMod n` satisfies `y ^ k = a`, then no integer `x` satisfies `x ^ k ≡ a [ZMOD n]`. The generalization makes the modulus `n`, the exponent `k` and the target residue `a` parameters.\n\n**Proof of G.** The congruence `x ^ k ≡ a [ZMOD n]` is converted to an equality in `ZMod n` with `ZMod.intCast_eq_intCast_iff`. `push_cast` then turns it into `(x : ZMod n) ^ k = (a : ZMod n)`, which contradicts the hypothesis.\n\n**Specializations.**\n- The first target is G with `n = 3`, `k = 2`, `a = 2`.\n- The second target is G with `n = 7`, `k = 3`, `a = 3`.\n- In both, the residue hypothesis is a finite check over `ZMod n`, discharged by `decide`.\n\n**Unchecked points.** I have not compiled this. Two things could fail:\n- Lean may not accept `((3 : ℕ) : ℤ)` as definitionally equal to the literal `(3 : ℤ)` in the target statements.\n- `decide` has to evaluate the integer cast `((2 : ℤ) : ZMod 3)` (and similarly for `ZMod 7`). The original proof only decided over literals produced by `push_cast`.\n\n<analysis>\nBoth targets say that no integer x satisfies x^k ≡ a [ZMOD n] for specific n, k, a. The general theorem reduces this to a finite statement in ZMod n: if no residue y satisfies y^k = a, there is no such integer. Each target is an instance whose residue hypothesis is checked by `decide`.\n</analysis>\n<new_declarations>\ntheorem no_pow_modEq_of_zmod (n k : ℕ) (a : ℤ) (h : ∀ y : ZMod n, y ^ k ≠ (a : ZMod n)) :\n    ¬ ∃ x : ℤ, x ^ k ≡ a [ZMOD n] := by\n  rintro ⟨x, hx⟩\n  have := (ZMod.intCast_eq_intCast_iff _ _ n).2 hx\n  push_cast at this\n  exact h _ this\n</new_declarations>\n<proof name=\"NumberTheory.no_sq_modEq_two_mod_three\">\n:= no_pow_modEq_of_zmod 3 2 2 (by decide)\n</proof>\n<proof name=\"NumberTheory.no_int_cube_modEq_three_mod_seven\">\n:= no_pow_modEq_of_zmod 7 3 3 (by decide)\n</proof>",
+  "prompt_tokens": 1358,
+  "completion_tokens": 2026,
+  "cost_usd": 0.0505472,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.37106466293335
+ }
+}

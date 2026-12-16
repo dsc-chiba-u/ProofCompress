@@ -140,6 +140,15 @@ def main():
         jobs, out = list(jobs_gold()), "gold_judge.csv"
     elif a.mode == "run":
         jobs, out = list(jobs_run()), "judge.csv"
+
+        def prio(j):        # primary conditions first, so that an interrupted run covers them
+            lib, run = j[0]["library"], j[0]["run"]
+            if lib.startswith("ctrl"):
+                return 4
+            if run in ("golfed_llm", "golfed_dependency"):
+                return 0 if "_seq" not in lib else 1
+            return 1 if run == "raw_llm" else (2 if lib.endswith("n032") else 3)
+        jobs.sort(key=prio)
     else:
         names = {}
         for r in csv.DictReader(open(RES / "labels.csv")):
@@ -150,12 +159,20 @@ def main():
         jobs, out = list(jobs_run(names)), "judge_names.csv"
     done = {}
     path = RES / out
-    if path.exists() and a.mode != "gold":        # resume
-        for r in csv.DictReader(open(path)):
-            done[(r["library"], r["run"], r["task"])] = r
+    part = path.with_suffix(".partial.jsonl")      # one line per finished job: an interrupted run resumes
+    if part.exists() and a.mode != "gold":
+        for line in part.read_text(encoding="utf-8").splitlines():
+            r = json.loads(line)
+            if not r.get("error"):
+                done[(r["library"], r["run"], r["task"])] = r
         jobs = [j for j in jobs if (j[0]["library"], j[0]["run"], j[0]["task"]) not in done]
-    with ProcessPoolExecutor(a.j) as ex:
-        rows = list(done.values()) + list(ex.map(judge, jobs, chunksize=1))
+    rows = list(done.values())
+    with ProcessPoolExecutor(a.j) as ex, open(part, "a", encoding="utf-8") as f:
+        for r in ex.map(judge, jobs, chunksize=1):
+            rows.append(r)
+            if a.mode != "gold":
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+                f.flush()
     keys = list(dict.fromkeys(k for r in rows for k in r))
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=keys)

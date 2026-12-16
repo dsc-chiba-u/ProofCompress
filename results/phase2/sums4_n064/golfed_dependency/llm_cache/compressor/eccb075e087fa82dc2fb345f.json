@@ -1,0 +1,52 @@
+{
+ "key": "eccb075e087fa82dc2fb345f",
+ "timestamp": "2026-12-16T18:13:26+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_geometric_closed_form`\n```lean\ntheorem recurrence_geometric_closed_form (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n = a 0 * r ^ n := by\n  induction n <;> simp [*, pow_succ] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_sum_of_previous_terms`\n```lean\ntheorem recurrence_sum_of_previous_terms (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = ∑ i ∈ Finset.range (n + 1), a i) (n : ℕ) : a (n + 1) = 2 ^ n := by\n  induction n with\n  | zero => rw [h]; simp [h0]\n  | succ n ih => rw [h, Finset.sum_range_succ, ← h, ih]; ring\n```\n\nFull name: `FiniteSums.geometric_sequence_add_index`\n```lean\ntheorem geometric_sequence_add_index (a : ℕ → ℝ) (r : ℝ) (h : ∀ k, a (k + 1) = r * a k) (m k : ℕ) : a (m + k) = a m * r ^ k := by\n  induction k <;> simp [← add_assoc, h, *] <;> ring\n```\n\nFull name: `FiniteSums.geometric_sequence_prod_range`\n```lean\ntheorem geometric_sequence_prod_range (a : ℕ → ℝ) (r : ℝ) (h : ∀ k, a (k + 1) = r * a k) (n : ℕ) : ∏ i ∈ Finset.range n, a i = a 0 ^ n * r ^ (∑ i ∈ Finset.range n, i) := by\n  have hk : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [*, pow_succ] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, ih, Finset.sum_range_succ, hk n]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is the geometric recurrence a(k+1) = r·a(k). The general theorem G proves a(m+k) = a(m)·r^k over any commutative semiring, which covers both ℝ and ℕ.\n- Target 3 is G itself.\n- Target 1 is G with m = 0.\n- Target 4 uses the m = 0 instance to get a k = a 0 · r^k, then finishes with a product induction.\n- Target 2 applies G to the shifted sequence b k = a(k+1). This sequence satisfies b(k+1) = 2·b(k), because each new sum equals the previous sum plus a(k+1), which is twice a(k+1). Its starting value is b 0 = a 1 = a 0 = 1.\n</analysis>\n<new_declarations>\ntheorem geom_rec_add_general {M : Type*} [CommSemiring M] (a : ℕ → M) (r : M) (h : ∀ k, a (k + 1) = r * a k) (m k : ℕ) : a (m + k) = a m * r ^ k := by\n  induction k with\n  | zero => simp\n  | succ k ih => rw [← add_assoc, h, ih, pow_succ]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_geometric_closed_form\">\n:= by\n  simpa using geom_rec_add_general a r h 0 n\n</proof>\n<proof name=\"FiniteSums.recurrence_sum_of_previous_terms\">\n:= by\n  have hb : ∀ k, a (k + 1 + 1) = 2 * a (k + 1) := fun k => by\n    rw [h (k + 1), Finset.sum_range_succ, ← h]; ring\n  have h1 : a 1 = 1 := by rw [h]; simp [h0]\n  have := geom_rec_add_general (fun k => a (k + 1)) 2 hb 0 n\n  simpa [h1] using this\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= geom_rec_add_general a r h m k\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_prod_range\">\n:= by\n  have hk : ∀ k, a k = a 0 * r ^ k := fun k => by\n    simpa using geom_rec_add_general a r h 0 k\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, ih, Finset.sum_range_succ, hk n]\n    ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=354 after=488\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": ""
+   },
+   {
+    "role": "user",
+    "content": "Your answer did not follow the required output format.\n\nmissing <new_declarations> block\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe general theorem G is the closed form of a geometric recurrence, a n = a 0 * r ^ n, proved over any commutative semiring. Targets 1, 3 and 4 follow from it.\n- **Target 1** is G specialised to ℝ.\n- **Target 3** is G applied to the shifted sequence i ↦ a (m + i). Here m + 0 reduces to m definitionally.\n- **Target 4** rewrites each factor a i as a 0 * r ^ i using G. It then splits the product into a constant part and a geometric part.\n- **Target 2** keeps its original proof. Its recurrence is a sum of earlier terms, not r * a k. Deriving it from G (via the shifted sequence k ↦ a (k + 1) with ratio 2) cost more tokens than it saved in my first attempt.\n\nNone of the new proofs has been compiled yet. My rough count puts the new library only a few tokens below the original 354, so the length check could still fail.\n</analysis>\n<new_declarations>\ntheorem geom_closed_general {M} [CommSemiring M] {a : ℕ → M} {r} (h : ∀ k, a (k + 1) = r * a k) n : a n = a 0 * r ^ n := by\n  induction n <;> simp [*, pow_succ] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_geometric_closed_form\">\n:= geom_closed_general h n\n</proof>\n<proof name=\"FiniteSums.recurrence_sum_of_previous_terms\">\n:= by\n  induction n with\n  | zero => rw [h]; simp [h0]\n  | succ n ih => rw [h, Finset.sum_range_succ, ← h, ih]; ring\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= geom_closed_general (a := fun i => a (m + i)) (fun _ => h _) k\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_prod_range\">\n:= by\n  simp [Finset.prod_congr rfl fun i _ => geom_closed_general h i, Finset.prod_mul_distrib, Finset.prod_pow_eq_pow_sum]\n</proof>",
+  "prompt_tokens": 2728,
+  "completion_tokens": 5445,
+  "cost_usd": 0.1317932,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 50.62844443321228
+ }
+}

@@ -1,0 +1,229 @@
+{
+ "targets": [
+  "Inequalities.add_pow_succ_le_two_pow_mul_add_pow",
+  "Inequalities.pow_succ_add_pow_succ_le_add_pow_succ"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "Inequalities.lean:22:59: error: `simp` made no progress\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nInequalities.lean:22:85: error: unsolved goals\na b : ℝ\nha : 0 ≤ a\nhb : 0 ≤ b\nn✝ n : ℕ\n⊢ a = a * b + a ^ 2\nInequalities.lean:26:59: error: `simp` made no progress\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nInequalities.lean:26:99: error: unsolved goals\na b : ℝ\nha : 0 ≤ a\nhb : 0 ≤ b\nn✝ n : ℕ\n⊢ a * b + a ^ 2 = a",
+   "response": "The shared structure is a discrete comparison principle. Suppose `u 0 ≤ v 0`. Suppose also that, for some `c ≥ 0`, `u` grows at most by a factor of `c` per step and `v` grows at least by a factor of `c` per step. Then `u n ≤ v n` for all `n`. I have not compiled this, so the proofs below are unchecked.\n\n<analysis>\nG says: if `u 0 ≤ v 0`, `c ≥ 0`, `u (n+1) ≤ c * u n` and `c * v n ≤ v (n+1)` for all `n`, then `u n ≤ v n` for all `n`. Both targets are instances with `c = a + b`:\n\n- **Lower bound:** take `u n = a^(n+1) + b^(n+1)` and `v n = (a+b)^(n+1)`.\n  - `v` grows by exactly the factor `a + b` each step.\n  - `u (n+1) ≤ (a+b) * u n` because the cross terms `a·b^(n+1)` and `b·a^(n+1)` are nonnegative.\n- **Upper bound:** take `u n = (a+b)^(n+1)` and `v n = 2^n * (a^(n+1) + b^(n+1))`.\n  - `u` grows by exactly the factor `a + b` each step.\n  - `(a+b) * v n ≤ v (n+1)` follows from the auxiliary lemma `add_mul_pow_succ_le_aux` multiplied by `2^n`.\n\nIn both cases `u` and `v` are recovered from the goal by higher-order pattern unification.\n</analysis>\n<new_declarations>\ntheorem le_of_mul_step (u v : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) (h0 : u 0 ≤ v 0)\n    (hu : ∀ n, u (n + 1) ≤ c * u n) (hv : ∀ n, c * v n ≤ v (n + 1)) (n : ℕ) : u n ≤ v n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (hu n).trans ((mul_le_mul_of_nonneg_left ih hc).trans (hv n))\n</new_declarations>\n<proof name=\"Inequalities.add_pow_succ_le_two_pow_mul_add_pow\">\n:= by\n  refine le_of_mul_step _ _ (a + b) (add_nonneg ha hb) (by simp) (fun n => le_of_eq (by ring)) (fun n => ?_) n\n  nlinarith [mul_le_mul_of_nonneg_left (add_mul_pow_succ_le_aux a b ha hb n) (pow_nonneg (zero_le_two (α := ℝ)) n)]\n</proof>\n<proof name=\"Inequalities.pow_succ_add_pow_succ_le_add_pow_succ\">\n:= by\n  refine le_of_mul_step _ _ (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => le_of_eq (by ring)) n\n  nlinarith [mul_nonneg ha (pow_nonneg hb (n + 1)), mul_nonneg hb (pow_nonneg ha (n + 1)), pow_succ a (n + 1), pow_succ b (n + 1)]\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\nlemma add_mul_pow_succ_le_aux (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) :\n    (a + b) * (a ^ (n + 1) + b ^ (n + 1)) ≤ 2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by\n  have h : 0 ≤ (b - a) * (b ^ (n + 1) - a ^ (n + 1)) := by\n    rcases le_total a b with h | h\n    · have := pow_le_pow_left₀ ha h (n + 1)\n      exact mul_nonneg (by linarith) (by linarith)\n    · have := pow_le_pow_left₀ hb h (n + 1)\n      exact mul_nonneg_of_nonpos_of_nonpos (by linarith) (by linarith)\n  nlinarith [h, pow_succ a (n + 1), pow_succ b (n + 1)]\n\ntheorem le_of_mul_step (u v : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) (h0 : u 0 ≤ v 0)\n    (hu : ∀ n, u (n + 1) ≤ c * u n) (hv : ∀ n, c * v n ≤ v (n + 1)) (n : ℕ) : u n ≤ v n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (hu n).trans ((mul_le_mul_of_nonneg_left ih hc).trans (hv n))\n\ntheorem add_pow_succ_le_two_pow_mul_add_pow (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : (a + b) ^ (n + 1) ≤ 2 ^ n * (a ^ (n + 1) + b ^ (n + 1)) := by\n  refine le_of_mul_step _ _ (a + b) (add_nonneg ha hb) (by simp) (fun n => le_of_eq (by ring)) (fun n => ?_) n\n  nlinarith [mul_le_mul_of_nonneg_left (add_mul_pow_succ_le_aux a b ha hb n) (pow_nonneg (zero_le_two (α := ℝ)) n)]\n\ntheorem pow_succ_add_pow_succ_le_add_pow_succ (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : a ^ (n + 1) + b ^ (n + 1) ≤ (a + b) ^ (n + 1) := by\n  refine le_of_mul_step _ _ (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => le_of_eq (by ring)) n\n  nlinarith [mul_nonneg ha (pow_nonneg hb (n + 1)), mul_nonneg hb (pow_nonneg ha (n + 1)), pow_succ a (n + 1), pow_succ b (n + 1)]\n\nend Inequalities\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "Inequalities.lean:22:59: error: `simp` made no progress\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nInequalities.lean:22:85: error: unsolved goals\na b : ℝ\nha : 0 ≤ a\nhb : 0 ≤ b\nn✝ n : ℕ\n⊢ a = a * b + a ^ 2\nInequalities.lean:26:59: error: `simp` made no progress\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nInequalities.lean:26:99: error: unsolved goals\na b : ℝ\nha : 0 ≤ a\nhb : 0 ≤ b\nn✝ n : ℕ\n⊢ a * b + a ^ 2 = a"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 2002,
+   "completion_tokens": 8730,
+   "cost_usd": 0.2008688,
+   "lean_seconds": 4.650573015213013
+  },
+  {
+   "index": 2,
+   "status": "compile_error",
+   "detail": "Inequalities.lean:26:4: error: linarith failed to find a contradiction\ncase refine_2\na b : ℝ\nha : 0 ≤ a\nhb : 0 ≤ b\nn✝ n : ℕ\na✝ : 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) < (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1)))\n⊢ False\nfailed",
+   "response": "The previous attempt failed because Lean's higher-order unification inferred the wrong `u` and `v` from the goal. They are now given explicitly as lambdas. Each side goal is stated with `show` so that `ring`, `simp` and `nlinarith` work on beta-reduced terms. I have not compiled this corrected version.\n\n<analysis>\nG says: if `u 0 ≤ v 0`, `c ≥ 0`, `u (n+1) ≤ c * u n` and `c * v n ≤ v (n+1)` for all `n`, then `u n ≤ v n` for all `n`. Both targets are instances with `c = a + b`:\n\n- **Lower bound:** take `u n = a^(n+1) + b^(n+1)` and `v n = (a+b)^(n+1)`.\n  - `v` grows by exactly the factor `a + b` each step.\n  - `u (n+1) ≤ (a+b) * u n` holds because the cross terms `a·b^(n+1)` and `b·a^(n+1)` are nonnegative.\n- **Upper bound:** take `u n = (a+b)^(n+1)` and `v n = 2^n * (a^(n+1) + b^(n+1))`.\n  - `u` grows by exactly the factor `a + b` each step.\n  - `(a+b) * v n ≤ v (n+1)` follows from `add_mul_pow_succ_le_aux` multiplied by `2^n`.\n</analysis>\n<new_declarations>\ntheorem le_of_mul_step (u v : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) (h0 : u 0 ≤ v 0)\n    (hu : ∀ n, u (n + 1) ≤ c * u n) (hv : ∀ n, c * v n ≤ v (n + 1)) (n : ℕ) : u n ≤ v n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (hu n).trans ((mul_le_mul_of_nonneg_left ih hc).trans (hv n))\n</new_declarations>\n<proof name=\"Inequalities.add_pow_succ_le_two_pow_mul_add_pow\">\n:= by\n  refine le_of_mul_step (fun n => (a + b) ^ (n + 1)) (fun n => 2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show (a + b) ^ (n + 1 + 1) ≤ (a + b) * (a + b) ^ (n + 1)\n    exact le_of_eq (by ring)\n  · show (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) ≤ 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))\n    nlinarith [mul_le_mul_of_nonneg_left (add_mul_pow_succ_le_aux a b ha hb n) (pow_nonneg (zero_le_two (α := ℝ)) n)]\n</proof>\n<proof name=\"Inequalities.pow_succ_add_pow_succ_le_add_pow_succ\">\n:= by\n  refine le_of_mul_step (fun n => a ^ (n + 1) + b ^ (n + 1)) (fun n => (a + b) ^ (n + 1)) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show a ^ (n + 1 + 1) + b ^ (n + 1 + 1) ≤ (a + b) * (a ^ (n + 1) + b ^ (n + 1))\n    nlinarith [mul_nonneg ha (pow_nonneg hb (n + 1)), mul_nonneg hb (pow_nonneg ha (n + 1)), pow_succ a (n + 1), pow_succ b (n + 1)]\n  · show (a + b) * (a + b) ^ (n + 1) ≤ (a + b) ^ (n + 1 + 1)\n    exact le_of_eq (by ring)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\nlemma add_mul_pow_succ_le_aux (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) :\n    (a + b) * (a ^ (n + 1) + b ^ (n + 1)) ≤ 2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by\n  have h : 0 ≤ (b - a) * (b ^ (n + 1) - a ^ (n + 1)) := by\n    rcases le_total a b with h | h\n    · have := pow_le_pow_left₀ ha h (n + 1)\n      exact mul_nonneg (by linarith) (by linarith)\n    · have := pow_le_pow_left₀ hb h (n + 1)\n      exact mul_nonneg_of_nonpos_of_nonpos (by linarith) (by linarith)\n  nlinarith [h, pow_succ a (n + 1), pow_succ b (n + 1)]\n\ntheorem le_of_mul_step (u v : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) (h0 : u 0 ≤ v 0)\n    (hu : ∀ n, u (n + 1) ≤ c * u n) (hv : ∀ n, c * v n ≤ v (n + 1)) (n : ℕ) : u n ≤ v n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (hu n).trans ((mul_le_mul_of_nonneg_left ih hc).trans (hv n))\n\ntheorem add_pow_succ_le_two_pow_mul_add_pow (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : (a + b) ^ (n + 1) ≤ 2 ^ n * (a ^ (n + 1) + b ^ (n + 1)) := by\n  refine le_of_mul_step (fun n => (a + b) ^ (n + 1)) (fun n => 2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show (a + b) ^ (n + 1 + 1) ≤ (a + b) * (a + b) ^ (n + 1)\n    exact le_of_eq (by ring)\n  · show (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) ≤ 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))\n    nlinarith [mul_le_mul_of_nonneg_left (add_mul_pow_succ_le_aux a b ha hb n) (pow_nonneg (zero_le_two (α := ℝ)) n)]\n\ntheorem pow_succ_add_pow_succ_le_add_pow_succ (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : a ^ (n + 1) + b ^ (n + 1) ≤ (a + b) ^ (n + 1) := by\n  refine le_of_mul_step (fun n => a ^ (n + 1) + b ^ (n + 1)) (fun n => (a + b) ^ (n + 1)) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show a ^ (n + 1 + 1) + b ^ (n + 1 + 1) ≤ (a + b) * (a ^ (n + 1) + b ^ (n + 1))\n    nlinarith [mul_nonneg ha (pow_nonneg hb (n + 1)), mul_nonneg hb (pow_nonneg ha (n + 1)), pow_succ a (n + 1), pow_succ b (n + 1)]\n  · show (a + b) * (a + b) ^ (n + 1) ≤ (a + b) ^ (n + 1 + 1)\n    exact le_of_eq (by ring)\n\nend Inequalities\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "Inequalities.lean:26:4: error: linarith failed to find a contradiction\ncase refine_2\na b : ℝ\nha : 0 ≤ a\nhb : 0 ≤ b\nn✝ n : ℕ\na✝ : 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) < (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1)))\n⊢ False\nfailed"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 3660,
+   "completion_tokens": 2824,
+   "cost_usd": 0.078232,
+   "lean_seconds": 3.6827759742736816
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=653 after=1034",
+   "response": "The previous attempt failed because `nlinarith` could not relate `2 ^ (n + 1)` to `2 * 2 ^ n`. That step is now an explicit `calc` chain: factor out `2 ^ n` by `ring`, apply `add_mul_pow_succ_le_aux`, then close by `ring`. Everything else is unchanged. I have not compiled this version.\n\n<analysis>\nG says: if `u 0 ≤ v 0`, `c ≥ 0`, `u (n+1) ≤ c * u n` and `c * v n ≤ v (n+1)` for all `n`, then `u n ≤ v n` for all `n`. Both targets are instances with `c = a + b`:\n\n- **Lower bound:** take `u n = a^(n+1) + b^(n+1)` and `v n = (a+b)^(n+1)`.\n  - `v` grows by exactly the factor `a + b` each step.\n  - `u (n+1) ≤ (a+b) * u n` holds because the cross terms `a·b^(n+1)` and `b·a^(n+1)` are nonnegative.\n- **Upper bound:** take `u n = (a+b)^(n+1)` and `v n = 2^n * (a^(n+1) + b^(n+1))`.\n  - `u` grows by exactly the factor `a + b` each step.\n  - `(a+b) * v n ≤ v (n+1)` follows from `add_mul_pow_succ_le_aux` multiplied by `2^n`.\n</analysis>\n<new_declarations>\ntheorem le_of_mul_step (u v : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) (h0 : u 0 ≤ v 0)\n    (hu : ∀ n, u (n + 1) ≤ c * u n) (hv : ∀ n, c * v n ≤ v (n + 1)) (n : ℕ) : u n ≤ v n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (hu n).trans ((mul_le_mul_of_nonneg_left ih hc).trans (hv n))\n</new_declarations>\n<proof name=\"Inequalities.add_pow_succ_le_two_pow_mul_add_pow\">\n:= by\n  refine le_of_mul_step (fun n => (a + b) ^ (n + 1)) (fun n => 2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show (a + b) ^ (n + 1 + 1) ≤ (a + b) * (a + b) ^ (n + 1)\n    exact le_of_eq (by ring)\n  · show (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) ≤ 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))\n    calc (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) = 2 ^ n * ((a + b) * (a ^ (n + 1) + b ^ (n + 1))) := by ring\n      _ ≤ 2 ^ n * (2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))) :=\n          mul_le_mul_of_nonneg_left (add_mul_pow_succ_le_aux a b ha hb n) (by positivity)\n      _ = 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by ring\n</proof>\n<proof name=\"Inequalities.pow_succ_add_pow_succ_le_add_pow_succ\">\n:= by\n  refine le_of_mul_step (fun n => a ^ (n + 1) + b ^ (n + 1)) (fun n => (a + b) ^ (n + 1)) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show a ^ (n + 1 + 1) + b ^ (n + 1 + 1) ≤ (a + b) * (a ^ (n + 1) + b ^ (n + 1))\n    nlinarith [mul_nonneg ha (pow_nonneg hb (n + 1)), mul_nonneg hb (pow_nonneg ha (n + 1)), pow_succ a (n + 1), pow_succ b (n + 1)]\n  · show (a + b) * (a + b) ^ (n + 1) ≤ (a + b) ^ (n + 1 + 1)\n    exact le_of_eq (by ring)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\nlemma add_mul_pow_succ_le_aux (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) :\n    (a + b) * (a ^ (n + 1) + b ^ (n + 1)) ≤ 2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by\n  have h : 0 ≤ (b - a) * (b ^ (n + 1) - a ^ (n + 1)) := by\n    rcases le_total a b with h | h\n    · have := pow_le_pow_left₀ ha h (n + 1)\n      exact mul_nonneg (by linarith) (by linarith)\n    · have := pow_le_pow_left₀ hb h (n + 1)\n      exact mul_nonneg_of_nonpos_of_nonpos (by linarith) (by linarith)\n  nlinarith [h, pow_succ a (n + 1), pow_succ b (n + 1)]\n\ntheorem le_of_mul_step (u v : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) (h0 : u 0 ≤ v 0)\n    (hu : ∀ n, u (n + 1) ≤ c * u n) (hv : ∀ n, c * v n ≤ v (n + 1)) (n : ℕ) : u n ≤ v n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (hu n).trans ((mul_le_mul_of_nonneg_left ih hc).trans (hv n))\n\ntheorem add_pow_succ_le_two_pow_mul_add_pow (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : (a + b) ^ (n + 1) ≤ 2 ^ n * (a ^ (n + 1) + b ^ (n + 1)) := by\n  refine le_of_mul_step (fun n => (a + b) ^ (n + 1)) (fun n => 2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show (a + b) ^ (n + 1 + 1) ≤ (a + b) * (a + b) ^ (n + 1)\n    exact le_of_eq (by ring)\n  · show (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) ≤ 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))\n    calc (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) = 2 ^ n * ((a + b) * (a ^ (n + 1) + b ^ (n + 1))) := by ring\n      _ ≤ 2 ^ n * (2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))) :=\n          mul_le_mul_of_nonneg_left (add_mul_pow_succ_le_aux a b ha hb n) (by positivity)\n      _ = 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by ring\n\ntheorem pow_succ_add_pow_succ_le_add_pow_succ (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : a ^ (n + 1) + b ^ (n + 1) ≤ (a + b) ^ (n + 1) := by\n  refine le_of_mul_step (fun n => a ^ (n + 1) + b ^ (n + 1)) (fun n => (a + b) ^ (n + 1)) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show a ^ (n + 1 + 1) + b ^ (n + 1 + 1) ≤ (a + b) * (a ^ (n + 1) + b ^ (n + 1))\n    nlinarith [mul_nonneg ha (pow_nonneg hb (n + 1)), mul_nonneg hb (pow_nonneg ha (n + 1)), pow_succ a (n + 1), pow_succ b (n + 1)]\n  · show (a + b) * (a + b) ^ (n + 1) ≤ (a + b) ^ (n + 1 + 1)\n    exact le_of_eq (by ring)\n\nend Inequalities\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "Inequalities.le_of_mul_step"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 653,
+     "after": 1034,
+     "net": -381,
+     "ratio": -0.5834609494640123
+    },
+    "chars": {
+     "before": 1190,
+     "after": 1590,
+     "net": -400,
+     "ratio": -0.33613445378151263
+    },
+    "nodes": {
+     "before": 1230,
+     "after": 1906,
+     "net": -676,
+     "ratio": -0.5495934959349593
+    },
+    "term_size": {
+     "before": 9271,
+     "after": 9609,
+     "net": -338,
+     "ratio": -0.03645777154568008
+    }
+   },
+   "new_decls": [
+    {
+     "name": "Inequalities.le_of_mul_step",
+     "kind": "theorem",
+     "type": "∀ (u v : ℕ → ℝ) (c : ℝ),\n  0 ≤ c →\n    u 0 ≤ v 0 →\n      (∀ (n : ℕ), u (n + 1) ≤ c * u n) → (∀ (n : ℕ), c * v n ≤ v (n + 1)) → ∀ (n : ℕ), u n ≤ v n",
+     "tokens": 119
+    }
+   ],
+   "target_tokens": {
+    "Inequalities.add_pow_succ_le_two_pow_mul_add_pow": 430,
+    "Inequalities.pow_succ_add_pow_succ_le_add_pow_succ": 283
+   },
+   "prompt_tokens": 5332,
+   "completion_tokens": 2032,
+   "cost_usd": 0.0681648,
+   "lean_seconds": 23.3659348487854
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "Inequalities.le_of_mul_step",
+    "kind": "theorem",
+    "type": "∀ (u v : ℕ → ℝ) (c : ℝ),\n  0 ≤ c →\n    u 0 ≤ v 0 →\n      (∀ (n : ℕ), u (n + 1) ≤ c * u n) → (∀ (n : ℕ), c * v n ≤ v (n + 1)) → ∀ (n : ℕ), u n ≤ v n",
+    "tokens": 119
+   }
+  ],
+  "new_declarations": "theorem le_of_mul_step (u v : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) (h0 : u 0 ≤ v 0)\n    (hu : ∀ n, u (n + 1) ≤ c * u n) (hv : ∀ n, c * v n ≤ v (n + 1)) (n : ℕ) : u n ≤ v n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (hu n).trans ((mul_le_mul_of_nonneg_left ih hc).trans (hv n))",
+  "analysis": "G says: if `u 0 ≤ v 0`, `c ≥ 0`, `u (n+1) ≤ c * u n` and `c * v n ≤ v (n+1)` for all `n`, then `u n ≤ v n` for all `n`. Both targets are instances with `c = a + b`:\n\n- **Lower bound:** take `u n = a^(n+1) + b^(n+1)` and `v n = (a+b)^(n+1)`.\n  - `v` grows by exactly the factor `a + b` each step.\n  - `u (n+1) ≤ (a+b) * u n` holds because the cross terms `a·b^(n+1)` and `b·a^(n+1)` are nonnegative.\n- **Upper bound:** take `u n = (a+b)^(n+1)` and `v n = 2^n * (a^(n+1) + b^(n+1))`.\n  - `u` grows by exactly the factor `a + b` each step.\n  - `(a+b) * v n ≤ v (n+1)` follows from `add_mul_pow_succ_le_aux` multiplied by `2^n`.",
+  "intro_cost": 119,
+  "savings": {
+   "Inequalities.add_pow_succ_le_two_pow_mul_add_pow": -137,
+   "Inequalities.pow_succ_add_pow_succ_le_add_pow_succ": -125
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "Inequalities.add_pow_succ_le_two_pow_mul_add_pow",
+    "Inequalities.pow_succ_add_pow_succ_le_add_pow_succ"
+   ],
+   "net": -381,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\nlemma add_mul_pow_succ_le_aux (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) :\n    (a + b) * (a ^ (n + 1) + b ^ (n + 1)) ≤ 2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by\n  have h : 0 ≤ (b - a) * (b ^ (n + 1) - a ^ (n + 1)) := by\n    rcases le_total a b with h | h\n    · have := pow_le_pow_left₀ ha h (n + 1)\n      exact mul_nonneg (by linarith) (by linarith)\n    · have := pow_le_pow_left₀ hb h (n + 1)\n      exact mul_nonneg_of_nonpos_of_nonpos (by linarith) (by linarith)\n  nlinarith [h, pow_succ a (n + 1), pow_succ b (n + 1)]\n\ntheorem le_of_mul_step (u v : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) (h0 : u 0 ≤ v 0)\n    (hu : ∀ n, u (n + 1) ≤ c * u n) (hv : ∀ n, c * v n ≤ v (n + 1)) (n : ℕ) : u n ≤ v n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (hu n).trans ((mul_le_mul_of_nonneg_left ih hc).trans (hv n))\n\ntheorem add_pow_succ_le_two_pow_mul_add_pow (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : (a + b) ^ (n + 1) ≤ 2 ^ n * (a ^ (n + 1) + b ^ (n + 1)) := by\n  refine le_of_mul_step (fun n => (a + b) ^ (n + 1)) (fun n => 2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show (a + b) ^ (n + 1 + 1) ≤ (a + b) * (a + b) ^ (n + 1)\n    exact le_of_eq (by ring)\n  · show (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) ≤ 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))\n    calc (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) = 2 ^ n * ((a + b) * (a ^ (n + 1) + b ^ (n + 1))) := by ring\n      _ ≤ 2 ^ n * (2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))) :=\n          mul_le_mul_of_nonneg_left (add_mul_pow_succ_le_aux a b ha hb n) (by positivity)\n      _ = 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by ring\n\ntheorem pow_succ_add_pow_succ_le_add_pow_succ (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : a ^ (n + 1) + b ^ (n + 1) ≤ (a + b) ^ (n + 1) := by\n  refine le_of_mul_step (fun n => a ^ (n + 1) + b ^ (n + 1)) (fun n => (a + b) ^ (n + 1)) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show a ^ (n + 1 + 1) + b ^ (n + 1 + 1) ≤ (a + b) * (a ^ (n + 1) + b ^ (n + 1))\n    nlinarith [mul_nonneg ha (pow_nonneg hb (n + 1)), mul_nonneg hb (pow_nonneg ha (n + 1)), pow_succ a (n + 1), pow_succ b (n + 1)]\n  · show (a + b) * (a + b) ^ (n + 1) ≤ (a + b) ^ (n + 1 + 1)\n    exact le_of_eq (by ring)\n\nend Inequalities\n",
+   "proofs": {
+    "Inequalities.add_pow_succ_le_two_pow_mul_add_pow": ":= by\n  refine le_of_mul_step (fun n => (a + b) ^ (n + 1)) (fun n => 2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show (a + b) ^ (n + 1 + 1) ≤ (a + b) * (a + b) ^ (n + 1)\n    exact le_of_eq (by ring)\n  · show (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) ≤ 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))\n    calc (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) = 2 ^ n * ((a + b) * (a ^ (n + 1) + b ^ (n + 1))) := by ring\n      _ ≤ 2 ^ n * (2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))) :=\n          mul_le_mul_of_nonneg_left (add_mul_pow_succ_le_aux a b ha hb n) (by positivity)\n      _ = 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by ring",
+    "Inequalities.pow_succ_add_pow_succ_le_add_pow_succ": ":= by\n  refine le_of_mul_step (fun n => a ^ (n + 1) + b ^ (n + 1)) (fun n => (a + b) ^ (n + 1)) (a + b) (add_nonneg ha hb) (by simp) (fun n => ?_) (fun n => ?_) n\n  · show a ^ (n + 1 + 1) + b ^ (n + 1 + 1) ≤ (a + b) * (a ^ (n + 1) + b ^ (n + 1))\n    nlinarith [mul_nonneg ha (pow_nonneg hb (n + 1)), mul_nonneg hb (pow_nonneg ha (n + 1)), pow_succ a (n + 1), pow_succ b (n + 1)]\n  · show (a + b) * (a + b) ^ (n + 1) ≤ (a + b) ^ (n + 1 + 1)\n    exact le_of_eq (by ring)"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -119,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -119,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace Inequalities\n\nlemma add_mul_pow_succ_le_aux (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) :\n    (a + b) * (a ^ (n + 1) + b ^ (n + 1)) ≤ 2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by\n  have h : 0 ≤ (b - a) * (b ^ (n + 1) - a ^ (n + 1)) := by\n    rcases le_total a b with h | h\n    · have := pow_le_pow_left₀ ha h (n + 1)\n      exact mul_nonneg (by linarith) (by linarith)\n    · have := pow_le_pow_left₀ hb h (n + 1)\n      exact mul_nonneg_of_nonpos_of_nonpos (by linarith) (by linarith)\n  nlinarith [h, pow_succ a (n + 1), pow_succ b (n + 1)]\n\ntheorem add_pow_succ_le_two_pow_mul_add_pow (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : (a + b) ^ (n + 1) ≤ 2 ^ n * (a ^ (n + 1) + b ^ (n + 1)) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have key := add_mul_pow_succ_le_aux a b ha hb n\n    calc (a + b) ^ (n + 1 + 1) = (a + b) * (a + b) ^ (n + 1) := by ring\n      _ ≤ (a + b) * (2 ^ n * (a ^ (n + 1) + b ^ (n + 1))) :=\n          mul_le_mul_of_nonneg_left ih (by positivity)\n      _ = 2 ^ n * ((a + b) * (a ^ (n + 1) + b ^ (n + 1))) := by ring\n      _ ≤ 2 ^ n * (2 * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1))) :=\n          mul_le_mul_of_nonneg_left key (by positivity)\n      _ = 2 ^ (n + 1) * (a ^ (n + 1 + 1) + b ^ (n + 1 + 1)) := by ring\n\ntheorem pow_succ_add_pow_succ_le_add_pow_succ (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : a ^ (n + 1) + b ^ (n + 1) ≤ (a + b) ^ (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have h := mul_le_mul_of_nonneg_left ih (add_nonneg ha hb)\n    have h1 := mul_nonneg ha (pow_nonneg hb (n + 1))\n    have h2 := mul_nonneg hb (pow_nonneg ha (n + 1))\n    rw [pow_succ a (n + 1), pow_succ b (n + 1), pow_succ (a + b) (n + 1)]\n    nlinarith [h, h1, h2]\n\nend Inequalities\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 10994,
+  "completion_tokens": 13586,
+  "cost_usd": 0.347266,
+  "llm_seconds": 115.7
+ },
+ "extension": {
+  "retrieved": [
+   "Inequalities.one_add_pow_le_exp_mul"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 15134,
+  "completion_tokens": 14443,
+  "cost_usd": 0.384336,
+  "llm_seconds": 124.2,
+  "seconds": 170.3
+ }
+}

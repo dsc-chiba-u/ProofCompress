@@ -1,0 +1,44 @@
+{
+ "key": "221b3e80a37d9d0d3d2d0b9f",
+ "timestamp": "2026-12-16T06:37:37+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_succ_mul_succ_factorial_add_one`\n```lean\ntheorem sum_succ_mul_succ_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial + 1 = (n + 1).factorial := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Nat.factorial_succ (n + 1), ← ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_Icc_mul_factorial_add_one`\n```lean\ntheorem sum_Icc_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, i * i.factorial + 1 = (n + 1).factorial := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_Icc_succ_top (by omega), Nat.factorial_succ (n + 1), ← ih]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The two targets are instances of one telescoping identity over an arbitrary interval `Finset.Ico m n` with `m ≤ n`. This is a sketch I have not compiled.\n\n<analysis>\nBoth identities telescope the sum of `i * i!` using `(i+1)! = (i+1) * i! = i * i! + i!`. The general theorem G proves `∑_{i ∈ [m, n)} i * i! + m! = n!` for any `m ≤ n`, by induction on `n` starting from `m`.\n\n- **First target (`range` version):** take `m = 0`, `n = n+1`. Rewrite `Ico 0 (n+1)` as `range (n+1)` and peel off the `i = 0` term with `Finset.sum_range_succ'`. That term `0 * 0!` vanishes and `0! = 1`.\n- **Second target (`Icc` version):** take `m = 1`, `n = n+1`. Use `Ico 1 (n+1) = Icc 1 n` and `1! = 1`.\n\nThe second proof uses `first | … | … | …` because I am unsure which route Lean accepts. The options are:\n- relying on the definitional equality of `Icc 1 n` and `Ico 1 (n+1)` over ℕ;\n- rewriting with `Nat.Ico_succ_right`, which may be deprecated in recent Mathlib;\n- simplifying with `Finset.Ico_add_one_right_eq_Icc`.\n</analysis>\n<new_declarations>\ntheorem factorial_telescope_Ico (m n : ℕ) (h : m ≤ n) :\n    ∑ i ∈ Finset.Ico m n, i * i.factorial + m.factorial = n.factorial := by\n  induction n, h using Nat.le_induction with\n  | base => simp\n  | succ n hmn ih =>\n    rw [Finset.sum_Ico_succ_top hmn, Nat.factorial_succ, ← ih]\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_mul_succ_factorial_add_one\">\n:= by\n  have := factorial_telescope_Ico 0 (n + 1) (by omega)\n  rw [← Finset.range_eq_Ico, Finset.sum_range_succ'] at this\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.sum_Icc_mul_factorial_add_one\">\n:= by\n  have := factorial_telescope_Ico 1 (n + 1) (by omega)\n  rw [Nat.factorial_one] at this\n  first\n    | exact this\n    | (rw [← Nat.Ico_succ_right]; exact this)\n    | simpa [Finset.Ico_add_one_right_eq_Icc] using this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=138 after=209\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared identity is a telescoping sum over an arbitrary interval: for `m ≤ n`, `∑_{i ∈ [m, n)} i * i! + m! = n!`. It follows from `(i+1)! = i * i! + i!` by induction on `n` starting at `m`.\n- **First target:** take `m = 0` and `n+1`. `Ico 0 (n+1)` becomes `range (n+1)`, and `sum_range_succ'` splits off the `i = 0` term, which simplifies away.\n- **Second target:** take `m = 1` and `n+1`. `Ico 1 (n+1)` is `Icc 1 n` and `1! = 1`.\n\nThe previous answer did not shorten the library (209 tokens against 138). This version shortens the general theorem's name, drops the hypothesis name in the induction step and makes the second proof a single short `first`.\n\nI have not compiled this version. The second proof's `first` keeps two candidate routes because I don't know which one works:\n- `exact` relying on `Icc 1 n` and `Ico 1 (n+1)` being definitionally equal over ℕ;\n- `simpa` relying on simp rewriting `Ico 1 (n+1)` to `Icc 1 n`.\n</analysis>\n<new_declarations>\ntheorem ft (m n : ℕ) (h : m ≤ n) :\n    ∑ i ∈ Finset.Ico m n, i * i.factorial + m.factorial = n.factorial := by\n  induction n, h using Nat.le_induction with\n  | base => simp\n  | succ n h ih =>\n    rw [Finset.sum_Ico_succ_top h, Nat.factorial_succ, ← ih]\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_mul_succ_factorial_add_one\">\n:= by\n  have := ft 0 (n + 1) (by omega)\n  rw [← Finset.range_eq_Ico, Finset.sum_range_succ'] at this\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.sum_Icc_mul_factorial_add_one\">\n:= by\n  first\n    | exact ft 1 (n + 1) (by omega)\n    | simpa using ft 1 (n + 1) (by omega)\n</proof>",
+  "prompt_tokens": 2337,
+  "completion_tokens": 3877,
+  "cost_usd": 0.0955768,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 35.61483335494995
+ }
+}

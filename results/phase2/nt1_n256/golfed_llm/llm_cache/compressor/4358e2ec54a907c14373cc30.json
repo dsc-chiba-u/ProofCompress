@@ -1,0 +1,36 @@
+{
+ "key": "4358e2ec54a907c14373cc30",
+ "timestamp": "2026-12-16T14:20:12+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_fourth_pow_mod_five_of_not_dvd`\n```lean\ntheorem int_fourth_pow_mod_five_of_not_dvd (n : ℤ) (h : ¬ 5 ∣ n) : n ^ 4 % 5 = 1 := by\n  rcases (by omega : n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4) with hr | hr | hr | hr <;>\n    simp [pow_succ, Int.mul_emod, hr]\n```\n\nFull name: `NumberTheory.euler_theorem_modeq`\n```lean\ntheorem euler_theorem_modeq (a n : ℕ) (h : Nat.Coprime a n) : a ^ Nat.totient n ≡ 1 [MOD n] := Nat.ModEq.pow_totient h\n```\n\nFull name: `NumberTheory.int_pow_six_mod_nine_of_not_dvd_three`\n```lean\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  rw [show n ^ 6 % 9 = (n % 9) ^ 6 % 9 from (Int.mod_modEq n 9).symm.pow 6]\n  rcases (by omega : n % 9 = 1 ∨ n % 9 = 2 ∨ n % 9 = 4 ∨ n % 9 = 5 ∨ n % 9 = 7 ∨ n % 9 = 8) with h | h | h | h | h | h <;> rw [h] <;> norm_num\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is Euler's theorem: if `n` is coprime to `m`, then `n ^ φ(m) ≡ 1 (mod m)`. I state it once over ℤ as `int_pow_totient_modEq`, with the exponent passed as a parameter `k` together with the hypothesis `φ m = k`. The proof works in `ZMod m`: the Bézout identity from `IsCoprime` makes `n` a unit, and then `ZMod.pow_totient` applies. The case `m = 0` is handled separately, because `ZMod.pow_totient` needs `NeZero m`.\n\nThe three targets are instances:\n- **Nat Euler theorem:** cast to ℤ and use `Nat.isCoprime_iff_coprime`, then move the congruence back to ℕ with `exact_mod_cast`.\n- **Fourth power mod 5:** take `m = 5`, `k = 4`; here φ(5) = 4 since 5 is prime, and coprimality comes from the irreducibility of the prime 5.\n- **Sixth power mod 9:** take `m = 9`, `k = 6`; here φ(9) = φ(3²) = 6, and `IsCoprime n 3` is raised to `IsCoprime n (3²)`.\n\nI have not compiled this, and a few Mathlib lemma names and `simp` steps are used from memory, so it may need small fixes.\n</analysis>\n<new_declarations>\ntheorem int_pow_totient_modEq (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k) (h : IsCoprime n m) :\n    n ^ k ≡ 1 [ZMOD m] := by\n  rcases Nat.eq_zero_or_pos m with rfl | hm\n  · simp [← hk, Int.ModEq]\n  haveI : NeZero m := ⟨hm.ne'⟩\n  obtain ⟨a, b, hab⟩ := h\n  have : (n : ZMod m) * a = 1 := by\n    have := congrArg (Int.cast : ℤ → ZMod m) hab\n    push_cast at this\n    simpa [mul_comm] using this\n  rw [← ZMod.intCast_eq_intCast_iff, ← hk]\n  obtain ⟨u, hu⟩ := isUnit_of_mul_eq_one _ _ this\n  push_cast\n  rw [← hu, ← Units.val_pow_eq_pow_val, ZMod.pow_totient, Units.val_one]\n</new_declarations>\n<proof name=\"NumberTheory.int_fourth_pow_mod_five_of_not_dvd\">\n:= by\n  have hp : Prime (5 : ℤ) := Int.prime_iff_natAbs_prime.2 (by norm_num)\n  simpa [Int.ModEq] using int_pow_totient_modEq n 5 4\n    (by simpa using Nat.totient_prime Nat.prime_five)\n    (by simpa using (hp.irreducible.coprime_iff_not_dvd.2 h).symm)\n</proof>\n<proof name=\"NumberTheory.euler_theorem_modeq\">\n:= by\n  have := int_pow_totient_modEq a n _ rfl (Nat.isCoprime_iff_coprime.2 h)\n  unfold Int.ModEq at this\n  unfold Nat.ModEq\n  exact_mod_cast this\n</proof>\n<proof name=\"NumberTheory.int_pow_six_mod_nine_of_not_dvd_three\">\n:= by\n  simpa [Int.ModEq] using int_pow_totient_modEq n 9 6\n    (by simpa using Nat.totient_prime_pow Nat.prime_three two_pos)\n    (by simpa using ((Int.prime_three.irreducible.coprime_iff_not_dvd).2 h).symm.pow_right (n := 2))\n</proof>",
+  "prompt_tokens": 1567,
+  "completion_tokens": 9036,
+  "cost_usd": 0.20568679999999998,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 81.03911900520325
+ }
+}

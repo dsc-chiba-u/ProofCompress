@@ -1,0 +1,36 @@
+{
+ "key": "d05b155aface40783371bcb3",
+ "timestamp": "2026-12-16T03:15:27+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem exp_one_mul_le_exp (x : ℝ) : Real.exp 1 * x ≤ Real.exp x\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Use the bound `Real.add_one_le_exp`: `x + 1 ≤ exp x`. Apply it to `x - 1`: `x - 1 + 1 ≤ exp (x - 1)`, so `x ≤ exp (x - 1)`. Multiply by `exp 1 > 0`: `exp 1 * x ≤ exp 1 * exp (x-1) = exp (1 + (x-1)) = exp x`.\n\nIn Lean:\n- `have h := Real.add_one_le_exp (x - 1)` gives `x - 1 + 1 ≤ exp (x - 1)`.\n- `have h2 : Real.exp x = Real.exp 1 * Real.exp (x - 1)`, proved by `rw [← Real.exp_add]; ring_nf`.\n- Then `nlinarith [Real.exp_pos 1, h, h2]`. The product of `exp 1 > 0` with `exp (x-1) - x ≥ 0` is needed, so `mul_le_mul_of_nonneg_left` is safer.\n\nConcretely: `have h3 := mul_le_mul_of_nonneg_left h (Real.exp_pos 1).le` gives `exp 1 * (x - 1 + 1) ≤ exp 1 * exp (x - 1)`. Then `rw [h2]` would also rewrite inside `exp (x-1)`, so avoid it and use `calc`/`linarith` instead. The goal `exp 1 * x ≤ exp x` follows from h3 and h2 with `x - 1 + 1 = x`, which `linarith` may not see through the product. So I first `simp` the sub-add with `sub_add_cancel` in h3: `rw [sub_add_cancel] at h3`. Then `linarith`.\n\nFor h2: `rw [← Real.exp_add]` turns the RHS into `exp (1 + (x - 1))`, and `congr 1; ring` closes `x = 1 + (x-1)`.\n\n<proof>\n:= by\n  have h := Real.add_one_le_exp (x - 1)\n  have h2 : Real.exp x = Real.exp 1 * Real.exp (x - 1) := by\n    rw [← Real.exp_add]\n    congr 1\n    ring\n  have h3 := mul_le_mul_of_nonneg_left h (Real.exp_pos 1).le\n  rw [sub_add_cancel] at h3\n  linarith\n</proof>",
+  "prompt_tokens": 333,
+  "completion_tokens": 815,
+  "cost_usd": 0.0096976,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.300544738769531
+ }
+}

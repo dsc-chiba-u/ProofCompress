@@ -1,0 +1,52 @@
+{
+ "key": "93016f87f0dd12a1f01dacaf",
+ "timestamp": "2026-12-16T16:37:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_range_id_double`\n```lean\ntheorem sum_range_id_double (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := by\n  rw [mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n```\n\nFull name: `FiniteSums.two_mul_sum_Icc_id`\n```lean\ntheorem two_mul_sum_Icc_id (n : ℕ) : 2 * ∑ i ∈ Finset.Icc 1 n, i = n * (n + 1) := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, mul_add, *] <;> ring\n```\n\nFull name: `FiniteSums.two_mul_sum_Ico_id`\n```lean\ntheorem two_mul_sum_Ico_id (m n : ℕ) (h : m ≤ n) : 2 * ∑ i ∈ Finset.Ico m n, (i : ℤ) = ((n : ℤ) - (m : ℤ)) * ((n : ℤ) + (m : ℤ) - 1) := by\n  induction n, h using Nat.le_induction with\n  | base => simp\n  | succ n hmn ih =>\n    rw [Finset.sum_Ico_succ_top hmn]\n    push_cast\n    linarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three statements are instances of one closed form over ℤ: twice the sum of the integers in `Ico m n` equals `(n - m) * (n + m - 1)`, for `m ≤ n`. The general theorem G is exactly the third target with `m` and `n` as parameters. The first two targets follow from G after three steps:\n- rewrite `range (n+1)` as `Ico 0 (n+1)`, and `Icc 1 n` as `Ico 1 (n+1)`;\n- move the ℕ goal to ℤ with `zify` and `push_cast`;\n- close it with `linear_combination` applied to the specialized instance of G.\n</analysis>\n<new_declarations>\ntheorem two_mul_sum_Ico_id_gen (m n : ℕ) (h : m ≤ n) : 2 * ∑ i ∈ Finset.Ico m n, (i : ℤ) = ((n : ℤ) - (m : ℤ)) * ((n : ℤ) + (m : ℤ) - 1) := by\n  induction n, h using Nat.le_induction with\n  | base => simp\n  | succ n hmn ih =>\n    rw [Finset.sum_Ico_succ_top hmn]\n    push_cast\n    linarith\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_id_double\">\n:= by\n  have h := two_mul_sum_Ico_id_gen 0 (n+1) (by omega)\n  rw [Finset.range_eq_Ico]\n  zify\n  push_cast at h ⊢\n  linear_combination h\n</proof>\n<proof name=\"FiniteSums.two_mul_sum_Icc_id\">\n:= by\n  have h := two_mul_sum_Ico_id_gen 1 (n+1) (by omega)\n  have e : Finset.Icc 1 n = Finset.Ico 1 (n+1) := by ext; simp; omega\n  rw [e]\n  zify\n  push_cast at h ⊢\n  linear_combination h\n</proof>\n<proof name=\"FiniteSums.two_mul_sum_Ico_id\">\n:= two_mul_sum_Ico_id_gen m n h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:22:64: error: No goals to be solved\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The error came from the `ext; simp; omega` step in `two_mul_sum_Icc_id`: `simp` already closes the goal, so the trailing `omega` had nothing to prove. Writing `simp <;> omega` runs `omega` only on goals that `simp` leaves open. Nothing else changes; I have not recompiled this version.\n\n<analysis>\nAll three statements are instances of one closed form over ℤ: twice the sum of the integers in `Ico m n` equals `(n - m) * (n + m - 1)`, for `m ≤ n`. The general theorem G is exactly the third target with `m` and `n` as parameters. The first two targets follow from G after three steps:\n- rewrite `range (n+1)` as `Ico 0 (n+1)`, and `Icc 1 n` as `Ico 1 (n+1)`;\n- move the ℕ goal to ℤ with `zify` and `push_cast`;\n- close it with `linear_combination` applied to the specialized instance of G.\n</analysis>\n<new_declarations>\ntheorem two_mul_sum_Ico_id_gen (m n : ℕ) (h : m ≤ n) : 2 * ∑ i ∈ Finset.Ico m n, (i : ℤ) = ((n : ℤ) - (m : ℤ)) * ((n : ℤ) + (m : ℤ) - 1) := by\n  induction n, h using Nat.le_induction with\n  | base => simp\n  | succ n hmn ih =>\n    rw [Finset.sum_Ico_succ_top hmn]\n    push_cast\n    linarith\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_id_double\">\n:= by\n  have h := two_mul_sum_Ico_id_gen 0 (n+1) (by omega)\n  rw [Finset.range_eq_Ico]\n  zify\n  push_cast at h ⊢\n  linear_combination h\n</proof>\n<proof name=\"FiniteSums.two_mul_sum_Icc_id\">\n:= by\n  have h := two_mul_sum_Ico_id_gen 1 (n+1) (by omega)\n  have e : Finset.Icc 1 n = Finset.Ico 1 (n+1) := by ext; simp <;> omega\n  rw [e]\n  zify\n  push_cast at h ⊢\n  linear_combination h\n</proof>\n<proof name=\"FiniteSums.two_mul_sum_Ico_id\">\n:= two_mul_sum_Ico_id_gen m n h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: FiniteSums.two_mul_sum_Ico_id_gen contains the statement of FiniteSums.two_mul_sum_Ico_id\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The checker rejected G because, over ℤ, it was identical to `two_mul_sum_Ico_id`. G is now stated over an arbitrary commutative ring `R`, so it is a genuine generalization rather than a copy. Since `R` has no order, its inductive step uses `ring` instead of `linarith`. I have not recompiled this version.\n\n<analysis>\nG states that for any commutative ring `R` and `m ≤ n`, twice the sum of the casts of the naturals in `Ico m n` equals `(n - m) * (n + m - 1)`.\n- `two_mul_sum_Ico_id` is G with `R := ℤ`.\n- `sum_range_id_double` uses G at `R := ℤ`, `m = 0`, upper bound `n+1`. After `range (n+1) = Ico 0 (n+1)`, `zify` and `push_cast`, `linear_combination` closes it.\n- `two_mul_sum_Icc_id` is handled the same way with `m = 1`, after rewriting `Icc 1 n = Ico 1 (n+1)`.\n</analysis>\n<new_declarations>\ntheorem two_mul_sum_Ico_id_gen {R : Type*} [CommRing R] (m n : ℕ) (h : m ≤ n) : 2 * ∑ i ∈ Finset.Ico m n, (i : R) = ((n : R) - (m : R)) * ((n : R) + (m : R) - 1) := by\n  induction n, h using Nat.le_induction with\n  | base => simp\n  | succ n hmn ih =>\n    rw [Finset.sum_Ico_succ_top hmn, mul_add, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_id_double\">\n:= by\n  have h := two_mul_sum_Ico_id_gen (R := ℤ) 0 (n+1) (by omega)\n  rw [Finset.range_eq_Ico]\n  zify\n  push_cast at h ⊢\n  linear_combination h\n</proof>\n<proof name=\"FiniteSums.two_mul_sum_Icc_id\">\n:= by\n  have h := two_mul_sum_Ico_id_gen (R := ℤ) 1 (n+1) (by omega)\n  have e : Finset.Icc 1 n = Finset.Ico 1 (n+1) := by ext; simp <;> omega\n  rw [e]\n  zify\n  push_cast at h ⊢\n  linear_combination h\n</proof>\n<proof name=\"FiniteSums.two_mul_sum_Ico_id\">\n:= two_mul_sum_Ico_id_gen (R := ℤ) m n h\n</proof>",
+  "prompt_tokens": 3234,
+  "completion_tokens": 1508,
+  "cost_usd": 0.0474056,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 12.33835768699646
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "cfaee0691efeb7c63b20970f",
+ "timestamp": "2026-12-16T16:29:42+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_add_cube_increment`\n```lean\ntheorem recurrence_add_cube_increment (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 3 * n ^ 2 + 3 * n + 1) : ∀ n, a n = n ^ 3 := by\n  intro n\n  induction n <;> simp_all <;> ring\n```\n\nFull name: `FiniteSums.recurrence_add_odd_shift`\n```lean\ntheorem recurrence_add_odd_shift (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 2 * n + 3) : ∀ n, a n = (n + 1) ^ 2 := by\n  intro n\n  induction n <;> simp [*] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_add_two_pow_succ`\n```lean\ntheorem recurrence_add_two_pow_succ (a : ℕ → ℕ) (h0 : a 0 = 2) (h : ∀ n, a (n + 1) = a n + 2 ^ (n + 1)) : ∀ n, a n = 2 ^ (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets have the same shape. A sequence `a` satisfies `a (n+1) = a n + d n` and has a fixed initial value, and the claim is that `a` equals a closed form `f`. The closed form satisfies the same recurrence and has the same initial value. The general theorem G (`rec_eq`) says: if `a` and `f` share the initial value and both satisfy `x (n+1) = x n + d n`, then `a = f` pointwise. Each target follows by choosing `f` and `d` and checking the recurrence identities with `ring`. The `dsimp only` calls beta-reduce the lambda instances before `rw`/`ring`. I have not compiled this, so the tactic details are unverified.\n</analysis>\n<new_declarations>\ntheorem rec_eq (a f d : ℕ → ℕ) (h0 : a 0 = f 0) (h : ∀ n, a (n+1) = a n + d n)\n    (hf : ∀ n, f (n+1) = f n + d n) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hf, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_cube_increment\">\n:= rec_eq a (fun n => n ^ 3) (fun n => 3 * n ^ 2 + 3 * n + 1) (by simp [h0])\n    (fun n => by dsimp only; rw [h]; ring) (fun n => by dsimp only; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_odd_shift\">\n:= rec_eq a (fun n => (n + 1) ^ 2) (fun n => 2 * n + 3) (by simp [h0])\n    (fun n => by dsimp only; rw [h]; ring) (fun n => by dsimp only; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_two_pow_succ\">\n:= rec_eq a (fun n => 2 ^ (n + 1)) (fun n => 2 ^ (n + 1)) (by simp [h0])\n    (fun n => by dsimp only; rw [h]) (fun n => by dsimp only; ring)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:13:17: error: `dsimp` made no progress\nFiniteSums.lean:13:56: error: `dsimp` made no progress\nFiniteSums.lean:16:17: error: `dsimp` made no progress\nFiniteSums.lean:16:56: error: `dsimp` made no progress\nFiniteSums.lean:19:17: error: `dsimp` made no progress\nFiniteSums.lean:19:50: error: `dsimp` made no progress\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The failure was the `dsimp only` calls. The goals were already beta-reduced, so `dsimp` made no progress and raised an error. Removing those calls is the only change; I have not recompiled this version.\n\n<analysis>\nAll three targets have the same shape. A sequence `a` satisfies `a (n+1) = a n + d n` and has a fixed initial value, and the claim is that `a` equals a closed form `f`. The closed form satisfies the same recurrence and has the same initial value. The general theorem G (`rec_eq`) says: if `a` and `f` share the initial value and both satisfy `x (n+1) = x n + d n`, then `a = f` pointwise. Each target follows by choosing `f` and `d`. The two recurrence identities are then checked with `rw [h]` and `ring`.\n</analysis>\n<new_declarations>\ntheorem rec_eq (a f d : ℕ → ℕ) (h0 : a 0 = f 0) (h : ∀ n, a (n+1) = a n + d n)\n    (hf : ∀ n, f (n+1) = f n + d n) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hf, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_cube_increment\">\n:= rec_eq a (fun n => n ^ 3) (fun n => 3 * n ^ 2 + 3 * n + 1) (by simp [h0])\n    (fun n => by rw [h]; ring) (fun n => by ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_odd_shift\">\n:= rec_eq a (fun n => (n + 1) ^ 2) (fun n => 2 * n + 3) (by simp [h0])\n    (fun n => by rw [h]; ring) (fun n => by ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_two_pow_succ\">\n:= rec_eq a (fun n => 2 ^ (n + 1)) (fun n => 2 ^ (n + 1)) (by simp [h0])\n    (fun n => h n) (fun n => by ring)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=222 after=437\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version was longer than the original library, so this version shrinks both G and the target proofs. I have not compiled it, and it may still not be shorter: G costs roughly 45–50 tokens and each target proof saves only a few. In my estimate the net change is about break-even.\n\n<analysis>\nAll three targets prove that a sequence given by an additive recurrence and an initial value equals a closed form `f`. The general theorem G (`rec_eq`) is the shared induction principle. If `a 0 = f 0`, and `a n = f n` implies `a (n+1) = f (n+1)`, then `a = f` everywhere; its proof is just `Nat.rec`. Each target is an instance: `apply rec_eq` fixes `f` from the goal, and `intros <;> simp_all <;> ring` discharges the base case and the step case. This is the same tactic combination as in the original proofs. Possible failure point: `simp_all` may reshape the step goal so that `ring` cannot close it.\n</analysis>\n<new_declarations>\ntheorem rec_eq (a f : ℕ → ℕ) (h : a 0 = f 0) (s : ∀ n, a n = f n → a (n+1) = f (n+1)) (n : ℕ) : a n = f n := n.rec h s\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_cube_increment\">\n:= by apply rec_eq <;> intros <;> simp_all <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_add_odd_shift\">\n:= by apply rec_eq <;> intros <;> simp_all <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_add_two_pow_succ\">\n:= by apply rec_eq <;> intros <;> simp_all <;> ring\n</proof>",
+  "prompt_tokens": 3265,
+  "completion_tokens": 3606,
+  "cost_usd": 0.093698,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 36.25632429122925
+ }
+}

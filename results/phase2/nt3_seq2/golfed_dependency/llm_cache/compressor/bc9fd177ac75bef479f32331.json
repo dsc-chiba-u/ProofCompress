@@ -1,0 +1,44 @@
+{
+ "key": "bc9fd177ac75bef479f32331",
+ "timestamp": "2026-12-16T09:15:42+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.sq_mod_eight_aux_xyz`\n```lean\nlemma sq_mod_eight_aux_xyz (a : ℤ) : a^2 % 8 = 0 ∨ a^2 % 8 = 1 ∨ a^2 % 8 = 4 := by\n  have : 0 ≤ a % 8 := by omega\n  have : a % 8 < 8 := by omega\n  rw [pow_two, Int.mul_emod]\n  interval_cases a % 8 <;> simp\n```\n\nFull name: `NumberTheory.six_dvd_cube_add_eleven_mul`\n```lean\ntheorem six_dvd_cube_add_eleven_mul (n : ℤ) : 6 ∣ n ^ 3 + 11 * n := by\n  rw [Int.dvd_iff_emod_eq_zero]\n  have : 0 ≤ n % 6 := by omega\n  have : n % 6 < 6 := by omega\n  interval_cases h : n % 6 <;> simp [pow_succ, Int.add_emod, Int.mul_emod, h]\n```\n\nFull name: `NumberTheory.sq_mod_four_aux_zz`\n```lean\nlemma sq_mod_four_aux_zz (x : ℤ) : (x % 2 = 0 ∧ x^2 % 4 = 0) ∨ (x % 2 = 1 ∧ x^2 % 4 = 1) := by\n  rcases (by omega : x % 4 = 0 ∨ x % 4 = 1 ∨ x % 4 = 2 ∨ x % 4 = 3) with h|h|h|h <;>\n    simp [pow_two, Int.mul_emod, h] <;> omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are proved by case analysis on the residue of an integer modulo a fixed positive modulus (8, 6 and 4). G states this principle for an arbitrary property `P`, integer `a` and modulus `m > 0`: if `P a` holds whenever `a % m = r` for each `0 ≤ r < m`, then `P a` holds. Each target applies G with its own modulus. It then runs `interval_cases` on the residue and finishes with the same `simp`/`omega` steps as the original proof.\n</analysis>\n<new_declarations>\ntheorem int_cases_mod {P : ℤ → Prop} (m : ℤ) (hm : 0 < m) (a : ℤ)\n    (h : ∀ r, 0 ≤ r → r < m → a % m = r → P a) : P a :=\n  h _ (Int.emod_nonneg _ hm.ne') (Int.emod_lt_of_pos _ hm) rfl\n</new_declarations>\n<proof name=\"NumberTheory.sq_mod_eight_aux_xyz\">\n:= by\n  refine int_cases_mod 8 (by norm_num) a fun r h0 h1 h => ?_\n  rw [pow_two, Int.mul_emod, h]\n  interval_cases r <;> simp\n</proof>\n<proof name=\"NumberTheory.six_dvd_cube_add_eleven_mul\">\n:= by\n  rw [Int.dvd_iff_emod_eq_zero]\n  refine int_cases_mod 6 (by norm_num) n fun r h0 h1 h => ?_\n  interval_cases r <;> simp [pow_succ, Int.add_emod, Int.mul_emod, h]\n</proof>\n<proof name=\"NumberTheory.sq_mod_four_aux_zz\">\n:= by\n  refine int_cases_mod 4 (by norm_num) x fun r h0 h1 h => ?_\n  interval_cases r <;> simp [pow_two, Int.mul_emod, h] <;> omega\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nNumberTheory.lean:10:2: error: Type mismatch\n  int_cases_mod 8\n    (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 0))\n      (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 8)) (Eq.refl false))\n    a fun r h0 h1 h => ?m.70\nhas type\n  ?m.62 a\nbut is expected to have type\n  a ^ 2 % 8 = 0 ∨ a ^ 2 % 8 = 1 ∨ a ^ 2 % 8 = 4\nNumberTheory.lean:16:2: error: Type mismatch\n  int_cases_mod 6\n    (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 0))\n      (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 6)) (Eq.refl false))\n    n fun r h0 h1 h => ?m.38\nhas type\n  ?m.30 n\nbut is expected to have type\n  (n ^ 3 + 11 * n) % 6 = 0\nNumberTheory.lean:20:2: error: Type mismatch\n  int_cases_mod 4\n    (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 0))\n      (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 4)) (Eq.refl false))\n    x fun r h0 h1 h => ?m.68\nhas type\n  ?m.60 x\nbut is expected to have type\n  x % 2 = 0 ∧ x ^ 2 % 4 = 0 ∨ x % 2 = 1 ∧ x ^ 2 % 4 = 1\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The failure came from Lean being unable to infer the motive `?P a` from each goal (higher-order unification). I fixed it by making `P` a plain `Prop` that does not depend on `a`, so it unifies directly with the goal. I have not recompiled this revised version.\n\n<analysis>\nAll three targets are proved by case analysis on the residue of an integer modulo a fixed positive modulus (8, 6 and 4). G states this principle for an arbitrary proposition `P`, integer `a` and modulus `m > 0`: if `P` holds whenever `a % m = r` for every `0 ≤ r < m`, then `P` holds. Each target applies G with its own modulus. It then runs `interval_cases` on the residue and finishes with the same `simp`/`omega` steps as the original proof.\n</analysis>\n<new_declarations>\ntheorem int_cases_mod {P : Prop} (m : ℤ) (hm : 0 < m) (a : ℤ)\n    (h : ∀ r, 0 ≤ r → r < m → a % m = r → P) : P :=\n  h _ (Int.emod_nonneg _ hm.ne') (Int.emod_lt_of_pos _ hm) rfl\n</new_declarations>\n<proof name=\"NumberTheory.sq_mod_eight_aux_xyz\">\n:= by\n  refine int_cases_mod 8 (by norm_num) a fun r h0 h1 h => ?_\n  rw [pow_two, Int.mul_emod, h]\n  interval_cases r <;> simp\n</proof>\n<proof name=\"NumberTheory.six_dvd_cube_add_eleven_mul\">\n:= by\n  rw [Int.dvd_iff_emod_eq_zero]\n  refine int_cases_mod 6 (by norm_num) n fun r h0 h1 h => ?_\n  interval_cases r <;> simp [pow_succ, Int.add_emod, Int.mul_emod, h]\n</proof>\n<proof name=\"NumberTheory.sq_mod_four_aux_zz\">\n:= by\n  refine int_cases_mod 4 (by norm_num) x fun r h0 h1 h => ?_\n  interval_cases r <;> simp [pow_two, Int.mul_emod, h] <;> omega\n</proof>",
+  "prompt_tokens": 3005,
+  "completion_tokens": 1166,
+  "cost_usd": 0.038874,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 10.29092001914978
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "b08a1d25c4d3d035e2ee59b9",
+ "timestamp": "2026-12-16T17:03:37+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_geometric_progression`\n```lean\ntheorem recurrence_geometric_progression (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) : ∀ n, a n = a 0 * r ^ n := fun n => by induction n <;> simp [*] <;> ring\n```\n\nFull name: `FiniteSums.geometric_progression_add_index`\n```lean\ntheorem geometric_progression_add_index (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (m n : ℕ) : a (m + n) * a 0 = a m * a n := by\n  have key : ∀ n, a n = r^n * a 0 := fun n => by\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  rw [key (m+n), key m, key n]\n  ring\n```\n\nFull name: `FiniteSums.geometric_progression_middle_term`\n```lean\ntheorem geometric_progression_middle_term (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a (n + 1) ^ 2 = a n * a (n + 2) := by\n  rw [show a (n+2) = _ from h (n+1), h]\n  ring\n```\n\nFull name: `FiniteSums.geometric_progression_two_step`\n```lean\ntheorem geometric_progression_two_step (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a (n + 2) = r ^ 2 * a n := by\n  rw [h (n+1), h]\n  ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are consequences of one shifted closed form for a geometric progression: a (n + k) = r^k * a n, for all n and k.\n- The closed form `a n = a 0 * r^n` is the case n = 0, after rewriting `n` as `0 + n`.\n- The two-step identity is the case k = 2.\n- The middle-term identity uses k = 1 and k = 2.\n- The add-index identity uses the case (m, n) together with the case (0, n).\n</analysis>\n<new_declarations>\ntheorem gp_shift (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n k : ℕ) : a (n + k) = r ^ k * a n := by\n  induction k with\n  | zero => simp\n  | succ k ih => rw [← add_assoc, h, ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_geometric_progression\">\n:= fun n => by\n  rw [← zero_add n, gp_shift a r h 0 n]; ring\n</proof>\n<proof name=\"FiniteSums.geometric_progression_add_index\">\n:= by\n  have := gp_shift a r h 0 n\n  rw [zero_add] at this\n  rw [gp_shift a r h m n, this]; ring\n</proof>\n<proof name=\"FiniteSums.geometric_progression_middle_term\">\n:= by\n  rw [gp_shift a r h n 2, gp_shift a r h n 1]; ring\n</proof>\n<proof name=\"FiniteSums.geometric_progression_two_step\">\n:= gp_shift a r h n 2\n</proof>",
+  "prompt_tokens": 1586,
+  "completion_tokens": 1343,
+  "cost_usd": 0.0365244,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 12.286092758178711
+ }
+}

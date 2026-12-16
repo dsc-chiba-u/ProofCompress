@@ -1,0 +1,36 @@
+{
+ "key": "74cb651a4f7dcbd77f7ffccd",
+ "timestamp": "2026-12-16T14:18:59+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.seven_pow_2023_mod_ten`\n```lean\ntheorem seven_pow_2023_mod_ten : 7 ^ 2023 % 10 = 3 := by decide +kernel\n```\n\nFull name: `NumberTheory.three_pow_twenty_mod_hundred`\n```lean\ntheorem three_pow_twenty_mod_hundred : 3 ^ 20 % 100 = 1 := rfl\n```\n\nFull name: `NumberTheory.three_pow_hundred_mod_seven`\n```lean\ntheorem three_pow_hundred_mod_seven : 3 ^ 100 % 7 = 4 := rfl\n```\n\nFull name: `NumberTheory.two_pow_2024_mod_ten`\n```lean\ntheorem two_pow_2024_mod_ten : 2 ^ 2024 % 10 = 6 := by decide +kernel\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets compute a power modulo m. The shared structure is eventual periodicity of powers modulo m. The general lemma says: if a^(k+r) ≡ a^r [MOD m], then a^(k*q+r) ≡ a^r [MOD m] for every q. It is proved by induction on q. Each target is an instance with a small period k and offset r:\n- 7^2023 mod 10: k=4, r=3, q=505.\n- 3^20 mod 100: k=20, r=0, q=1.\n- 3^100 mod 7: k=6, r=4, q=16.\n- 2^2024 mod 10: k=4, r=4, q=505.\n\nThe offset r is needed because 2 is not a unit mod 10, so 2^k ≡ 1 is impossible. The small hypothesis in each case is checked by `decide`. The large exponent is then matched to the target by definitional unfolding of `Nat.ModEq` and Nat literal arithmetic. I have not compiled this, so that final defeq step is the part most likely to need adjustment.\n</analysis>\n<new_declarations>\ntheorem pow_modEq_period {a k r m : ℕ} (h : a ^ (k + r) ≡ a ^ r [MOD m]) (q : ℕ) :\n    a ^ (k * q + r) ≡ a ^ r [MOD m] := by\n  induction q with\n  | zero => simp [Nat.ModEq]\n  | succ q ih =>\n    have := ih.mul_left (a ^ k)\n    rw [← pow_add, ← pow_add] at this\n    rw [show k * (q + 1) + r = k + (k * q + r) by ring]\n    exact this.trans h\n</new_declarations>\n<proof name=\"NumberTheory.seven_pow_2023_mod_ten\">\n:= pow_modEq_period (a := 7) (k := 4) (r := 3) (m := 10) (by decide) 505\n</proof>\n<proof name=\"NumberTheory.three_pow_twenty_mod_hundred\">\n:= pow_modEq_period (a := 3) (k := 20) (r := 0) (m := 100) (by decide) 1\n</proof>\n<proof name=\"NumberTheory.three_pow_hundred_mod_seven\">\n:= pow_modEq_period (a := 3) (k := 6) (r := 4) (m := 7) (by decide) 16\n</proof>\n<proof name=\"NumberTheory.two_pow_2024_mod_ten\">\n:= pow_modEq_period (a := 2) (k := 4) (r := 4) (m := 10) (by decide) 505\n</proof>",
+  "prompt_tokens": 1277,
+  "completion_tokens": 4347,
+  "cost_usd": 0.1012528,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 41.44039487838745
+ }
+}

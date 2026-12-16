@@ -1,0 +1,52 @@
+{
+ "key": "60d573f312b30916d3888e99",
+ "timestamp": "2026-12-16T07:46:14+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_mul_two_pow_int`\n```lean\ntheorem sum_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 2) * 2 ^ n + 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    ring\n```\n\nFull name: `FiniteSums.sum_sq_mul_two_pow_int`\n```lean\ntheorem sum_sq_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) ^ 2 * 2 ^ i = ((n : ℤ) ^ 2 - 4 * (n : ℤ) + 6) * 2 ^ n - 6 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth identities are instances of telescoping. If `f (i+1) - f i = g i` for every `i`, then `∑_{i<n} g i = f n - f 0`. The general theorem G states this for arbitrary `f g : ℕ → ℤ`, and its proof is `Finset.sum_range_sub`. Each target is obtained by taking `f` to be the closed form on its right-hand side and `g` to be its summand. The difference identity is checked with `push_cast; ring`, and the value `f 0` is simplified away at the end.\n</analysis>\n<new_declarations>\ntheorem telescope_sum_int (f g : ℕ → ℤ) (h : ∀ i, f (i + 1) - f i = g i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i = f n - f 0 := by\n  rw [← Finset.sum_range_sub]\n  exact Finset.sum_congr rfl fun i _ => (h i).symm\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_two_pow_int\">\n:= by\n  have := telescope_sum_int (fun n : ℕ => ((n : ℤ) - 2) * 2 ^ n + 2) (fun i => (i : ℤ) * 2 ^ i)\n    (fun i => by push_cast; ring) n\n  simp at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.sum_sq_mul_two_pow_int\">\n:= by\n  have := telescope_sum_int (fun n : ℕ => ((n : ℤ) ^ 2 - 4 * (n : ℤ) + 6) * 2 ^ n - 6)\n    (fun i => (i : ℤ) ^ 2 * 2 ^ i) (fun i => by push_cast; ring) n\n  simp at this\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=145 after=309\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous answer added a stated general theorem plus long proofs, which outweighed the two short originals. This version uses Mathlib's existing `Finset.sum_range_induction` as G, so G costs only a few tokens. Each target proof is then one short term. I have not compiled this version.\n\n<analysis>\nBoth targets are the same summation-by-induction principle. If `s 0 = 0` and `s (n+1) = s n + f n` for all `n`, then `∑_{k<n} f k = s n`. G is Mathlib's `Finset.sum_range_induction` specialised to `ℤ`. For each target, `f` is the summand and `s` is the closed form on the right-hand side; Lean infers both from the goal.\n\nThe two side conditions are closed directly:\n- **Base case:** `s 0 = 0` holds for both closed forms, since `(0 - 2)·1 + 2 = 0` and `6·1 - 6 = 0`. It is closed by `simp`.\n- **Step:** it is closed by `push_cast; ring`.\n\nTwo points are unverified:\n- The proofs assume the argument order `(f s) (base) (step) (n)` for `Finset.sum_range_induction`.\n- They also assume Lean can infer `f` and `s` from the goal through the `_` placeholders.\n</analysis>\n<new_declarations>\nabbrev G := @Finset.sum_range_induction ℤ _\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_two_pow_int\">\n:= G _ _ (by simp) (fun _ => by push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_sq_mul_two_pow_int\">\n:= G _ _ (by simp) (fun _ => by push_cast; ring) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:7:123: error: Application type mismatch: The argument\n  fun x => ?m.45\nhas type\n  (x : ?m.43) → ?m.46 x\nbut is expected to have type\n  ℕ\nin the application\n  G ?m.40 ?m.41 ?m.42 fun x => ?m.45\nFiniteSums.lean:7:117: error: `simp` made no progress\nFiniteSums.lean:7:147: error: `ring_nf` made no progress on the goal\nFiniteSums.lean:9:148: error: Application type mismatch: The argument\n  fun x => ?m.87\nhas type\n  (x : ?m.85) → ?m.88 x\nbut is expected to have type\n  ℕ\nin the application\n  G ?m.82 ?m.83 ?m.84 fun x => ?m.87\nFiniteSums.lean:9:142: error: `simp` made no progress\nFiniteSums.lean:9:172: error: `ring_nf` made no progress on the goal\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets follow the same summation-by-induction principle. If `s 0 = 0` and `s (n+1) = s n + f n` for every `n`, then `∑_{k<n} f k = s n`.\n\nG states this explicitly for `ℤ` and is proved by Mathlib's `Finset.sum_range_induction`. G now has its own argument list. The earlier version broke because `@Finset.sum_range_induction ℤ _` did not have the argument order I assumed.\n\nFor each target, `f` is the summand and `s` is the closed form on the right-hand side; Lean infers both from the goal. The two side conditions are closed as follows:\n- **Base case:** `s 0 = 0` is closed by `simp`.\n- **Step:** the recurrence is closed by `push_cast; ring`.\n</analysis>\n<new_declarations>\ntheorem G (f s : ℕ → ℤ) (h0 : s 0 = 0) (h : ∀ n, s (n + 1) = s n + f n) (n : ℕ) :\n    ∑ k ∈ Finset.range n, f k = s n :=\n  Finset.sum_range_induction f s h0 h n\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_two_pow_int\">\n:= G _ _ (by simp) (fun _ => by push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_sq_mul_two_pow_int\">\n:= G _ _ (by simp) (fun _ => by push_cast; ring) n\n</proof>",
+  "prompt_tokens": 3032,
+  "completion_tokens": 1664,
+  "cost_usd": 0.0499488,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 15.945988178253174
+ }
+}

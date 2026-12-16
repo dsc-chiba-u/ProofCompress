@@ -1,0 +1,44 @@
+{
+ "key": "3b5e69f1f57ca511264c2351",
+ "timestamp": "2026-12-16T15:14:25+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.odd_sq_mod_eight`\n```lean\ntheorem odd_sq_mod_eight (n : ℤ) (h : Odd n) : n ^ 2 % 8 = 1 := by\n  obtain ⟨k, rfl⟩ := h\n  rcases Int.even_or_odd' k with ⟨m, rfl | rfl⟩ <;> ring_nf <;> omega\n```\n\nFull name: `NumberTheory.eight_dvd_odd_sq_sub_one`\n```lean\ntheorem eight_dvd_odd_sq_sub_one (n : ℤ) (h : Odd n) : 8 ∣ n ^ 2 - 1 := by\n  obtain ⟨k, rfl⟩ := h\n  obtain ⟨m, hm⟩ := Int.even_mul_succ_self k\n  exact ⟨m, by linear_combination 4*hm⟩\n```\n\nFull name: `NumberTheory.prime_sq_mod_eight_of_ne_two`\n```lean\ntheorem prime_sq_mod_eight_of_ne_two (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : p ^ 2 % 8 = 1 := by\n  have := Nat.odd_iff.mp (hp.odd_of_ne_two h)\n  have h8 : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by omega\n  rcases h8 with h8 | h8 | h8 | h8 <;> simp [Nat.pow_mod, h8]\n```\n\nFull name: `NumberTheory.odd_sq_add_odd_sq_mod_eight`\n```lean\ntheorem odd_sq_add_odd_sq_mod_eight (a b : ℤ) (ha : Odd a) (hb : Odd b) : (a ^ 2 + b ^ 2) % 8 = 2 := by\n  have h : ∀ x : ℤ, Odd x → x ^ 2 % 8 = 1 := by\n    intro x hx\n    have := Int.odd_iff.mp hx\n    rw [pow_two, Int.mul_emod]\n    rcases (by omega : x % 8 = 1 ∨ x % 8 = 3 ∨ x % 8 = 5 ∨ x % 8 = 7) with h | h | h | h <;> rw [h] <;> norm_num\n  have := h a ha\n  have := h b hb\n  omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are about odd squares modulo 8. A natural generalization is that the squares of any two odd integers are congruent mod 8: `8 ∣ a^2 - b^2`. The targets follow by taking `b = 1`. For the prime case we also cast to ℤ, and for the sum case we apply the result twice and finish with `omega` after abstracting the squares.\n</analysis>\n<new_declarations>\ntheorem odd_sq_sub_odd_sq_dvd_eight (a b : ℤ) (ha : Odd a) (hb : Odd b) : 8 ∣ a ^ 2 - b ^ 2 := by\n  obtain ⟨k, rfl⟩ := ha\n  obtain ⟨j, rfl⟩ := hb\n  obtain ⟨m, hm⟩ := Int.even_mul_succ_self k\n  obtain ⟨m', hm'⟩ := Int.even_mul_succ_self j\n  exact ⟨m - m', by linear_combination 4*hm - 4*hm'⟩\n</new_declarations>\n<proof name=\"NumberTheory.odd_sq_mod_eight\">\n:= by\n  have := odd_sq_sub_odd_sq_dvd_eight n 1 h odd_one\n  rw [one_pow] at this\n  generalize n ^ 2 = x at this ⊢\n  omega\n</proof>\n<proof name=\"NumberTheory.eight_dvd_odd_sq_sub_one\">\n:= by\n  simpa using odd_sq_sub_odd_sq_dvd_eight n 1 h odd_one\n</proof>\n<proof name=\"NumberTheory.prime_sq_mod_eight_of_ne_two\">\n:= by\n  have := odd_sq_sub_odd_sq_dvd_eight (p : ℤ) 1 (hp.odd_of_ne_two h).natCast odd_one\n  have hpos : 1 ≤ p ^ 2 := Nat.one_le_pow _ _ hp.pos\n  rw [one_pow, ← Nat.cast_pow] at this\n  generalize p ^ 2 = x at this hpos ⊢\n  omega\n</proof>\n<proof name=\"NumberTheory.odd_sq_add_odd_sq_mod_eight\">\n:= by\n  have h1 := odd_sq_sub_odd_sq_dvd_eight a 1 ha odd_one\n  have h2 := odd_sq_sub_odd_sq_dvd_eight b 1 hb odd_one\n  rw [one_pow] at h1 h2\n  generalize a ^ 2 = x at *\n  generalize b ^ 2 = y at *\n  omega\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=313 after=321\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are about odd squares modulo 8. The generalization is that the squares of any two odd integers are congruent mod 8: `8 ∣ a^2 - b^2`. Every target follows by taking `b = 1`. The prime case first casts `p` to ℤ. The sum case applies the result to `a` and to `b`. In each case `omega` finishes, treating the square terms as atoms.\n</analysis>\n<new_declarations>\ntheorem odd_sq_sub_odd_sq_dvd_eight (a b : ℤ) (ha : Odd a) (hb : Odd b) : 8 ∣ a ^ 2 - b ^ 2 := by\n  obtain ⟨k, rfl⟩ := ha\n  obtain ⟨j, rfl⟩ := hb\n  obtain ⟨m, hm⟩ := Int.even_mul_succ_self k\n  obtain ⟨m', hm'⟩ := Int.even_mul_succ_self j\n  exact ⟨m - m', by linear_combination 4*hm - 4*hm'⟩\n</new_declarations>\n<proof name=\"NumberTheory.odd_sq_mod_eight\">\n:= by\n  have := odd_sq_sub_odd_sq_dvd_eight n 1 h odd_one\n  rw [one_pow] at this\n  omega\n</proof>\n<proof name=\"NumberTheory.eight_dvd_odd_sq_sub_one\">\n:= by\n  simpa using odd_sq_sub_odd_sq_dvd_eight n 1 h odd_one\n</proof>\n<proof name=\"NumberTheory.prime_sq_mod_eight_of_ne_two\">\n:= by\n  have := odd_sq_sub_odd_sq_dvd_eight p 1 (hp.odd_of_ne_two h).natCast odd_one\n  rw [one_pow, ← Nat.cast_pow] at this\n  omega\n</proof>\n<proof name=\"NumberTheory.odd_sq_add_odd_sq_mod_eight\">\n:= by\n  have := odd_sq_sub_odd_sq_dvd_eight a 1 ha odd_one\n  have := odd_sq_sub_odd_sq_dvd_eight b 1 hb odd_one\n  simp only [one_pow] at *\n  omega\n</proof>",
+  "prompt_tokens": 2801,
+  "completion_tokens": 2345,
+  "cost_usd": 0.0639144,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 22.00906276702881
+ }
+}

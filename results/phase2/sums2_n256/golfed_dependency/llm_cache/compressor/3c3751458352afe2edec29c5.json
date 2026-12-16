@@ -1,0 +1,44 @@
+{
+ "key": "3c3751458352afe2edec29c5",
+ "timestamp": "2026-12-16T18:41:06+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.strictMono_of_arith_recurrence`\n```lean\ntheorem strictMono_of_arith_recurrence (a : ℕ → ℝ) (d : ℝ) (hd : 0 < d) (h : ∀ n, a (n + 1) = a n + d) : StrictMono a := strictMono_nat_of_lt_succ fun n => by linarith [h n]\n```\n\nFull name: `FiniteSums.strictMono_of_geom_recurrence`\n```lean\ntheorem strictMono_of_geom_recurrence (a : ℕ → ℝ) (r : ℝ) (hr : 1 < r) (h0 : 0 < a 0) (h : ∀ n, a (n + 1) = r * a n) : StrictMono a := by\n  have hpos : ∀ n, 0 < a n := fun n => by\n    induction n with\n    | zero => exact h0\n    | succ k ih => rw [h k]; nlinarith\n  exact strictMono_nat_of_lt_succ fun n => by rw [h n]; nlinarith [hpos n]\n```\n\nFull name: `FiniteSums.arith_recurrence_mean`\n```lean\ntheorem arith_recurrence_mean (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a (n + 2) + a n = 2 * a (n + 1) := by linarith [h n, h (n + 1)]\n```\n\nFull name: `FiniteSums.strictAnti_of_arith_recurrence`\n```lean\ntheorem strictAnti_of_arith_recurrence (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := strictAnti_nat_of_succ_lt fun n => by linarith [h n]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three monotonicity results are instances of one lemma about the affine recurrence a(n+1) = r·a(n) + d. If r ≥ 1 and the first increment (r−1)·a(0) + d is positive, then the sequence is strictly increasing. The reason is that the increments satisfy b(n+1) = r·b(n), so they stay positive.\n- **Arithmetic, increasing:** take r = 1.\n- **Geometric:** take d = 0.\n- **Arithmetic, decreasing:** apply the lemma to −a with r = 1 and increment −d.\n\nThe mean identity is specific to r = 1, so it keeps its short linarith proof.\n</analysis>\n<new_declarations>\ntheorem strictMono_of_affine_recurrence (a : ℕ → ℝ) (r d : ℝ) (hr : 1 ≤ r)\n    (h0 : 0 < (r - 1) * a 0 + d) (h : ∀ n, a (n + 1) = r * a n + d) : StrictMono a := by\n  refine strictMono_nat_of_lt_succ fun n => ?_\n  induction n with\n  | zero => nlinarith [h 0]\n  | succ k ih => nlinarith [h (k + 1), h k]\n</new_declarations>\n<proof name=\"FiniteSums.strictMono_of_arith_recurrence\">\n:= strictMono_of_affine_recurrence a 1 d le_rfl (by simp [hd]) (fun n => by rw [h n, one_mul])\n</proof>\n<proof name=\"FiniteSums.strictMono_of_geom_recurrence\">\n:= strictMono_of_affine_recurrence a r 0 hr.le (by nlinarith) (fun n => by rw [h n, add_zero])\n</proof>\n<proof name=\"FiniteSums.arith_recurrence_mean\">\n:= by linarith [h n, h (n + 1)]\n</proof>\n<proof name=\"FiniteSums.strictAnti_of_arith_recurrence\">\n:= fun i j hij => by\n  have := strictMono_of_affine_recurrence (-a) 1 (-d) le_rfl (by simp [hd])\n    (fun n => by simp only [Pi.neg_apply, h n]; ring) hij\n  simpa using this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.arith_recurrence_mean\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "Each target must now be derived from a new declaration, so I added a second general lemma that covers the mean identity.\n- **Mean identity:** `affine_recurrence_diff` states that for any recurrence a(n+1) = r·a(n) + d, the successive differences satisfy a(n+2) − a(n+1) = r·(a(n+1) − a(n)). With r = 1 this gives the mean identity, and the main lemma's proof also uses it.\n- **Monotonicity lemmas:** these are unchanged.\n\nI have not compiled this revision. The most likely problem is whether `linarith` matches `a (n + 1 + 1)` with `a (n + 2)`; the original proof relied on the same matching.\n\n<analysis>\nThe shared structure is the affine recurrence a(n+1) = r·a(n) + d.\n- **Difference lemma:** in general, a(n+2) − a(n+1) = r·(a(n+1) − a(n)). With r = 1 this gives the arithmetic mean identity.\n- **Monotonicity lemma:** if r ≥ 1 and the first increment (r−1)·a(0) + d is positive, then a is strictly increasing. This is because the increments get multiplied by r ≥ 1 at each step, so they stay positive.\n\nThe three monotonicity targets are instances:\n- **Arithmetic, increasing:** take r = 1.\n- **Geometric:** take d = 0.\n- **Arithmetic, decreasing:** apply the lemma to −a with r = 1 and increment −d.\n</analysis>\n<new_declarations>\ntheorem affine_recurrence_diff (a : ℕ → ℝ) (r d : ℝ) (h : ∀ n, a (n + 1) = r * a n + d) (n : ℕ) :\n    a (n + 2) - a (n + 1) = r * (a (n + 1) - a n) := by\n  linarith [h n, h (n + 1)]\n\ntheorem strictMono_of_affine_recurrence (a : ℕ → ℝ) (r d : ℝ) (hr : 1 ≤ r)\n    (h0 : 0 < (r - 1) * a 0 + d) (h : ∀ n, a (n + 1) = r * a n + d) : StrictMono a := by\n  refine strictMono_nat_of_lt_succ fun n => ?_\n  induction n with\n  | zero => nlinarith [h 0]\n  | succ k ih => nlinarith [affine_recurrence_diff a r d h k]\n</new_declarations>\n<proof name=\"FiniteSums.strictMono_of_arith_recurrence\">\n:= strictMono_of_affine_recurrence a 1 d le_rfl (by simp [hd]) (fun n => by rw [h n, one_mul])\n</proof>\n<proof name=\"FiniteSums.strictMono_of_geom_recurrence\">\n:= strictMono_of_affine_recurrence a r 0 hr.le (by nlinarith) (fun n => by rw [h n, add_zero])\n</proof>\n<proof name=\"FiniteSums.arith_recurrence_mean\">\n:= by\n  have := affine_recurrence_diff a 1 d (fun n => by rw [h n, one_mul]) n\n  linarith\n</proof>\n<proof name=\"FiniteSums.strictAnti_of_arith_recurrence\">\n:= fun i j hij => by\n  have := strictMono_of_affine_recurrence (-a) 1 (-d) le_rfl (by simp [hd])\n    (fun n => by simp only [Pi.neg_apply, h n]; ring) hij\n  simpa using this\n</proof>",
+  "prompt_tokens": 2494,
+  "completion_tokens": 1819,
+  "cost_usd": 0.0509916,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 14.42862343788147
+ }
+}

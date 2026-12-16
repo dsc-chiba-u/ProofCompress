@@ -1,0 +1,36 @@
+{
+ "key": "842b40329d684acc0d70cda0",
+ "timestamp": "2026-12-16T10:39:37+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.not_prime_two_pow_odd_add_one, NumberTheory.prime_triple_p_add_two_add_four, NumberTheory.prime_succ_prime_eq_two\n\n```diff\n--- before\n+++ after\n@@ -2,4 +2,7 @@\n \n namespace NumberTheory\n+\n+theorem pdvd {n d : ℕ} (hn : n.Prime) (hd : d ∣ n) (h2 : 2 ≤ d) : n = d :=\n+  (((Nat.dvd_prime hn).mp hd).resolve_left (by omega)).symm\n \n theorem not_prime_two_pow_odd_add_one (n : ℕ) (h : 1 ≤ n) : ¬ Nat.Prime (2 ^ (2 * n + 1) + 1) := by\n@@ -7,40 +10,24 @@\n   have h4 : 4 ^ n % 3 = 1 := by\n     rw [Nat.pow_mod]; norm_num\n-  have h5 : 4 ≤ 4 ^ n := by\n-    calc 4 = 4 ^ 1 := by norm_num\n-      _ ≤ 4 ^ n := Nat.pow_le_pow_right (by norm_num) h\n+  have h5 := Nat.one_lt_pow (by omega : n ≠ 0) (by norm_num : 1 < 4)\n   have he : 2 ^ (2 * n + 1) = 2 * 4 ^ n := by\n     rw [pow_succ, pow_mul]; ring\n   rw [he] at hp\n-  have h3 : 3 ∣ 2 * 4 ^ n + 1 := by omega\n-  rcases (Nat.dvd_prime hp).mp h3 with h6 | h6\n-  · omega\n-  · omega\n+  have := pdvd hp (by omega : 3 ∣ 2 * 4 ^ n + 1) (by norm_num)\n+  omega\n \n theorem prime_triple_p_add_two_add_four (p : ℕ) (hp : Nat.Prime p) (h2 : Nat.Prime (p + 2)) (h4 : Nat.Prime (p + 4)) : p = 3 := by\n-  have hp2 := hp.two_le\n-  have h3 : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2 := by omega\n-  rcases h3 with h | h | h\n-  · have hd : 3 ∣ p := by omega\n-    rcases (Nat.dvd_prime hp).mp hd with h6 | h6\n-    · omega\n-    · omega\n-  · have hd : 3 ∣ p + 2 := by omega\n-    rcases (Nat.dvd_prime h2).mp hd with h6 | h6\n-    · omega\n-    · omega\n-  · have hd : 3 ∣ p + 4 := by omega\n-    rcases (Nat.dvd_prime h4).mp hd with h6 | h6\n-    · omega\n-    · omega\n+  have := hp.two_le\n+  rcases (by omega : 3 ∣ p ∨ 3 ∣ p + 2 ∨ 3 ∣ p + 4) with h | h | h\n+  · have := pdvd hp h (by norm_num); omega\n+  · have := pdvd h2 h (by norm_num); omega\n+  · have := pdvd h4 h (by norm_num); omega\n \n theorem prime_succ_prime_eq_two (p q : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime q) (h : q = p + 1) : p = 2 := by\n   rcases hp.eq_two_or_odd with h2 | h2\n   · exact h2\n-  · have hd : 2 ∣ q := by omega\n-    have := hp.two_le\n-    rcases (Nat.dvd_prime hq).mp hd with h6 | h6\n-    · omega\n-    · omega\n+  · have := hp.two_le\n+    have := pdvd hq (by omega : 2 ∣ q) le_rfl\n+    omega\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The helper lemma `pdvd` states that a divisor ≥ 2 of a prime must equal that prime; each target uses it as an intermediate step and still requires its own case analysis and arithmetic to conclude.</interpretation>",
+  "prompt_tokens": 2362,
+  "completion_tokens": 157,
+  "cost_usd": 0.0173085,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.162182092666626
+ }
+}

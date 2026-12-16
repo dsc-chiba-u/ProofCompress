@@ -1,0 +1,297 @@
+import Mathlib
+
+namespace FiniteSums
+
+theorem sum_choose_add_diagonal (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.choose (m + i) i = Nat.choose (m + n + 1) n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih]
+    show _ = Nat.choose ((m+n+1)+1) (n+1)
+    rw [Nat.choose_succ_succ]
+    rfl
+
+theorem six_dvd_triple_consecutive_product (n : ℤ) : (6 : ℤ) ∣ n * (n + 1) * (n + 2) := by
+  rw [Int.dvd_iff_emod_eq_zero]
+  have h : n % 6 = 0 ∨ n % 6 = 1 ∨ n % 6 = 2 ∨ n % 6 = 3 ∨ n % 6 = 4 ∨ n % 6 = 5 := by omega
+  rcases h with h | h | h | h | h | h <;> simp [h, Int.mul_emod, Int.add_emod]
+
+lemma telescoping_aux_inv_sub_inv (n : ℕ) : ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih]
+    push_cast
+    ring
+
+theorem tendsto_telescoping_inv_sub_inv : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2))) Filter.atTop (nhds 1) := by
+  have h : (fun n : ℕ => ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2))) = fun n : ℕ => 1 - 1 / ((n:ℝ)+1) := funext telescoping_aux_inv_sub_inv
+  rw [h]
+  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub tendsto_one_div_add_atTop_nhds_zero_nat
+
+theorem recurrence_add_succ_cube (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) ^ 3) (n : ℕ) : 4 * a n = n ^ 2 * (n + 1) ^ 2 := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [h n, mul_add, ih]
+    push_cast
+    ring
+
+theorem fib_sq_add_mul (n : ℕ) : Nat.fib (n + 2) ^ 2 = Nat.fib (n + 1) ^ 2 + Nat.fib n * Nat.fib (n + 3) := by
+  have h2 : Nat.fib (n + 2) = Nat.fib n + Nat.fib (n + 1) := Nat.fib_add_two
+  have h3 : Nat.fib (n + 3) = Nat.fib (n + 1) + Nat.fib (n + 2) := Nat.fib_add_two (n := n + 1)
+  rw [h3, h2]
+  ring
+
+theorem recurrence_double_root_general (a : ℕ → ℝ) (p : ℝ) (h : ∀ n, a (n + 2) = 2 * p * a (n + 1) - p ^ 2 * a n) (n : ℕ) : p * a n = p ^ n * (p * a 0 + (n : ℝ) * (a 1 - p * a 0)) := by
+  have key : ∀ n : ℕ, p * a n = p ^ n * (p * a 0 + (n : ℝ) * (a 1 - p * a 0)) ∧
+      p * a (n + 1) = p ^ (n + 1) * (p * a 0 + ((n + 1 : ℕ) : ℝ) * (a 1 - p * a 0)) := by
+    intro n
+    induction n with
+    | zero =>
+      constructor
+      · first | (simp; done) | (simp; ring)
+      · first | (simp; done) | (simp; ring)
+    | succ n ih =>
+      obtain ⟨h1, h2⟩ := ih
+      refine ⟨h2, ?_⟩
+      have e : p * a (n + 1 + 1) = p * (2 * p * a (n + 1) - p ^ 2 * a n) := by
+        rw [h n]
+      rw [e]
+      push_cast at h1 h2 ⊢
+      linear_combination (2 * p) * h2 - p ^ 2 * h1
+  exact (key n).1
+
+theorem geom_sum_mul_one_sub (a r : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, a * r ^ i) * (1 - r) = a * (1 - r ^ n) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, add_mul, ih]
+    ring
+
+theorem hasSum_geometric_recurrence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : HasSum a (a 0 / (1 - r)) := by
+  have key : ∀ n, a n = a 0 * r ^ n := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [h n, ih]
+      ring
+  rw [div_eq_mul_inv]
+  convert (hasSum_geometric_of_abs_lt_one hr).mul_left (a 0) using 1
+  exact funext key
+
+theorem summable_geometric_recurrence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : Summable a := (hasSum_geometric_recurrence a r hr h).summable
+
+theorem recurrence_inv_two_sub (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) (n : ℕ) : a n = (n : ℝ) / ((n : ℝ) + 1) := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [h n, ih]
+    push_cast
+    have hn : (n:ℝ) + 1 ≠ 0 := by positivity
+    have hn2 : (n:ℝ) + 2 ≠ 0 := by positivity
+    have hn3 : (n:ℝ) + 1 + 1 ≠ 0 := by positivity
+    have e : 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) := by
+      field_simp
+      ring
+    rw [e]
+    have e2 : (n:ℝ) + 1 + 1 = (n:ℝ) + 2 := by ring
+    rw [e2]
+    field_simp
+
+theorem sum_choose_add_two_two (n : ℕ) : ∑ i ∈ Finset.range n, Nat.choose (i + 2) 2 = Nat.choose (n + 2) 3 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih]
+    have h : Nat.choose (n + 3) 3 = Nat.choose (n + 2) 2 + Nat.choose (n + 2) 3 :=
+      Nat.choose_succ_succ (n + 2) 2
+    show _ = Nat.choose (n + 3) 3
+    rw [h]
+    omega
+
+theorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [h n, Nat.factorial_succ]
+    push_cast
+    have hn : (n:ℝ) + 1 ≠ 0 := by positivity
+    have e : a n / ((n:ℝ) + 1) * (((n:ℝ) + 1) * (Nat.factorial n : ℝ)) = a n * (Nat.factorial n : ℝ) := by
+      field_simp
+    rw [e]
+    exact ih
+
+theorem tendsto_geom_sum_half : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i) Filter.atTop (nhds 2) := by
+  exact hasSum_geometric_two.tendsto_sum_nat
+
+theorem recurrence_ratio_inv_succ (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = ((n : ℝ) + 1) / ((n : ℝ) + 2) * a n) (n : ℕ) : a n = 1 / ((n : ℝ) + 1) := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [h n, ih]
+    push_cast
+    have hn : (n:ℝ) + 1 ≠ 0 := by positivity
+    have hn2 : (n:ℝ) + 2 ≠ 0 := by positivity
+    have e2 : (n:ℝ) + 1 + 1 = (n:ℝ) + 2 := by ring
+    rw [e2]
+    field_simp
+
+theorem alternating_sum_succ_range_two_mul (n : ℕ) : ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) = -(n : ℤ) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have e : 2 * (n + 1) = 2 * n + 1 + 1 := by ring
+    rw [e, Finset.sum_range_succ, Finset.sum_range_succ, ih]
+    have hp : ((-1 : ℤ) ^ (2 * n)) = 1 := by
+      rw [pow_mul]; simp
+    rw [pow_succ, hp]
+    push_cast
+    ring
+
+theorem recurrence_harmonic_sum (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / ((n : ℝ) + 1)) (n : ℕ) : a n = ∑ i ∈ Finset.range n, 1 / ((i : ℝ) + 1) := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [h n, ih, Finset.sum_range_succ]
+
+theorem tsum_geometric_sequence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : ∑' n : ℕ, a n = a 0 / (1 - r) := (hasSum_geometric_recurrence a r hr h).tsum_eq
+
+theorem sum_sqrt_telescoping (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih]
+    push_cast
+    ring
+
+theorem geom_sum_even_powers_mul (x : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, x ^ (2 * i)) * (1 - x ^ 2) = 1 - x ^ (2 * n) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, add_mul, ih]
+    have e : 2 * (n + 1) = 2 * n + 2 := by ring
+    rw [e, pow_add]
+    ring
+
+theorem alternating_sum_odd_length (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i) = 1 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have e : 2 * (n + 1) + 1 = (2 * n + 1) + 1 + 1 := by ring
+    have hp : ((-1 : ℤ) ^ (2 * n)) = 1 := by
+      rw [pow_mul]; simp
+    have h1 : ((-1 : ℤ) ^ (2 * n + 1)) = -1 := by
+      rw [pow_succ, hp]; ring
+    have h2 : ((-1 : ℤ) ^ (2 * n + 1 + 1)) = 1 := by
+      rw [pow_succ, h1]; ring
+    rw [e, Finset.sum_range_succ, Finset.sum_range_succ, ih, h2, h1]
+    ring
+
+theorem fib_add_four_add_fib (n : ℕ) : Nat.fib (n + 4) + Nat.fib n = 3 * Nat.fib (n + 2) := by
+  have h2 : Nat.fib (n + 2) = Nat.fib n + Nat.fib (n + 1) := Nat.fib_add_two
+  have h3 : Nat.fib (n + 3) = Nat.fib (n + 1) + Nat.fib (n + 2) := Nat.fib_add_two (n := n + 1)
+  have h4 : Nat.fib (n + 4) = Nat.fib (n + 2) + Nat.fib (n + 3) := Nat.fib_add_two (n := n + 2)
+  omega
+
+theorem geom_sum_four_nat (n : ℕ) : 3 * ∑ i ∈ Finset.range n, 4 ^ i + 1 = 4 ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, pow_succ]
+    omega
+
+theorem recurrence_factorial (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = (n + 1) * a n) (n : ℕ) : a n = Nat.factorial n := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [h n, ih, Nat.factorial_succ]
+
+theorem nine_dvd_four_pow_add_fifteen_mul_sub_one (n : ℕ) : (9 : ℤ) ∣ 4 ^ n + 15 * (n : ℤ) - 1 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    obtain ⟨k, hk⟩ := ih
+    refine ⟨4 * k - 5 * (n : ℤ) + 2, ?_⟩
+    rw [pow_succ]
+    push_cast
+    linarith
+
+theorem sum_range_reflect_sub_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (n - i) = n * (n + 1) := by
+  have h := Finset.sum_range_reflect (fun i => i) (n + 1)
+  simp only [Nat.add_sub_cancel] at h
+  rw [h]
+  have h2 := Finset.sum_range_id_mul_two (n + 1)
+  simp only [Nat.add_sub_cancel] at h2
+  linarith [h2]
+
+theorem sixty_four_dvd_nine_pow_sub_linear (n : ℕ) : (64 : ℤ) ∣ 9 ^ n - 8 * (n : ℤ) - 1 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    obtain ⟨k, hk⟩ := ih
+    refine ⟨9 * k + (n : ℤ), ?_⟩
+    rw [pow_succ]
+    push_cast
+    linarith
+
+theorem sum_Icc_cubes_closed_form (n : ℕ) : 4 * ∑ i ∈ Finset.Icc 1 n, i ^ 3 = n ^ 2 * (n + 1) ^ 2 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_Icc_succ_top (by omega), mul_add, ih]
+    ring
+
+theorem sum_mod_two_range (n : ℕ) : ∑ i ∈ Finset.range n, i % 2 = n / 2 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih]
+    omega
+
+theorem tsum_succ_mul_geometric_half : ∑' n : ℕ, ((n : ℝ) + 1) * (1 / 2 : ℝ) ^ n = 4 := by
+  have hr : ‖(1/2:ℝ)‖ < 1 := by norm_num
+  have h1 := hasSum_coe_mul_geometric_of_norm_lt_one hr
+  have h2 := hasSum_geometric_two
+  have h3 := h1.add h2
+  have h4 : HasSum (fun n : ℕ => ((n:ℝ) + 1) * (1/2:ℝ)^n) 4 := by
+    convert h3 using 1
+    · funext n; ring
+    · norm_num
+  exact h4.tsum_eq
+
+theorem recurrence_c_pow_sub_one (c : ℝ) (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = c - 1) (h : ∀ n, a (n + 2) = (c + 1) * a (n + 1) - c * a n) (n : ℕ) : a n = c ^ n - 1 := by
+  induction n using Nat.twoStepInduction
+  · simp [h0]
+  · simp [h1]
+  · rename_i n x y
+    rw [h, x, y]; ring
+
+theorem recurrence_second_order_three_pow_sub_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 2) (h : ∀ n, a (n + 2) = 4 * a (n + 1) - 3 * a n) (n : ℕ) : a n = 3 ^ n - 1 := recurrence_c_pow_sub_one 3 a h0 (by linarith) (fun n => by rw [h]; ring) n
+
+theorem arithmetic_sequence_injective (a : ℕ → ℝ) (d : ℝ) (hd : d ≠ 0) (h : ∀ n, a (n + 1) = a n + d) : Function.Injective a := by
+  have key : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [h n, ih]
+      push_cast
+      ring
+  intro m k hmk
+  rw [key m, key k] at hmk
+  have h1 : (m : ℝ) * d = (k : ℝ) * d := by linarith
+  have h2 : (m : ℝ) = (k : ℝ) := mul_right_cancel₀ hd h1
+  exact_mod_cast h2
+
+theorem recurrence_two_pow_sub_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = 3 * a (n + 1) - 2 * a n) (n : ℕ) : a n = 2 ^ n - 1 := recurrence_c_pow_sub_one 2 a h0 (by linarith) (fun n => by rw [h]; ring) n
+
+theorem sum_arith_nat_two_mul (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * i) + d * n = n * (2 * a + d * n) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ]
+    nlinarith [ih]
+
+end FiniteSums

@@ -1,0 +1,52 @@
+{
+ "key": "a46550b9cde04a7aafcc4894",
+ "timestamp": "2026-12-16T14:23:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_bezout_exists`\n```lean\ntheorem int_bezout_exists (a b : ℤ) : ∃ x y : ℤ, (Int.gcd a b : ℤ) = a * x + b * y := ⟨_, _, Int.gcd_eq_gcd_ab a b⟩\n```\n\nFull name: `NumberTheory.linear_congruence_solvable_of_gcd_dvd`\n```lean\ntheorem linear_congruence_solvable_of_gcd_dvd (a b : ℤ) (n : ℕ) (h : (Int.gcd a (n : ℤ) : ℤ) ∣ b) : ∃ x : ℤ, Int.ModEq (n : ℤ) (a * x) b := by\n  obtain ⟨k, hk⟩ := h\n  exact ⟨Int.gcdA a n * k, Int.modEq_iff_dvd.2 ⟨Int.gcdB a n * k, by linear_combination hk + k * Int.gcd_eq_gcd_ab a n⟩⟩\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the generalized Bézout statement: if gcd(a,b) divides c, then c = a·x + b·y for some integers x, y. Target 1 is the case c = gcd(a,b), where the divisibility is `dvd_rfl`. Target 2 applies it with b := n and c := b, then rewrites the resulting equation as the divisibility n ∣ b − a·x, which is the congruence a·x ≡ b (mod n).\n</analysis>\n<new_declarations>\ntheorem bezout_gen (a b c : ℤ) (h : (Int.gcd a b : ℤ) ∣ c) : ∃ x y : ℤ, c = a * x + b * y := by\n  obtain ⟨k, hk⟩ := h\n  exact ⟨Int.gcdA a b * k, Int.gcdB a b * k, by linear_combination hk + k * Int.gcd_eq_gcd_ab a b⟩\n</new_declarations>\n<proof name=\"NumberTheory.int_bezout_exists\">\n:= bezout_gen a b _ dvd_rfl\n</proof>\n<proof name=\"NumberTheory.linear_congruence_solvable_of_gcd_dvd\">\n:= by\n  obtain ⟨x, y, h⟩ := bezout_gen a n b h\n  exact ⟨x, Int.modEq_iff_dvd.2 ⟨y, by linear_combination h⟩⟩\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=136 after=197\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one generalized Bézout statement: if gcd(a,b) divides c, then c = a·x + b·y for some integers x, y. Target 1 is the case c = gcd(a,b), where the divisibility hypothesis is `dvd_rfl`. Target 2 applies the statement with b := n and c := b. The equation b = a·x + n·y is then exactly the right-hand side of `Int.modEq_iff_add_fac`, which gives the congruence a·x ≡ b (mod n). Compared with the previous attempt, G uses implicit arguments and a short `rw` chain, and both target proofs are one-liners.\n\nMy own token estimate is that this version is still somewhat longer than the original library (roughly 74 tokens of proofs against 48). I could not find a way to get under the original count, so the length check may still fail.\n</analysis>\n<new_declarations>\ntheorem bezout_gen {a b c : ℤ} : ↑(a.gcd b) ∣ c → ∃ x y, c = a * x + b * y :=\n  fun ⟨k, e⟩ => ⟨_, _, by rw [e, Int.gcd_eq_gcd_ab, add_mul, mul_assoc, mul_assoc]⟩\n</new_declarations>\n<proof name=\"NumberTheory.int_bezout_exists\">\n:= bezout_gen dvd_rfl\n</proof>\n<proof name=\"NumberTheory.linear_congruence_solvable_of_gcd_dvd\">\n:= (bezout_gen h).imp fun _ => Int.modEq_iff_add_fac.2\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=136 after=163\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of one generalized Bézout statement: if gcd(a,b) divides c, then c = a·x + b·y for some integers x, y. Target 1 is the case c = gcd(a,b), where the divisibility hypothesis is `dvd_rfl`. Target 2 applies the statement with b := n and c := b. The equation b = a·x + n·y is the right-hand side of `Int.modEq_iff_add_fac`, which gives a·x ≡ b (mod n).\n\nThis answer is only slightly more compact than the last one, which was 27 tokens too long. G is now written in pattern-matching (`|`) form, saving a few tokens. It almost certainly still fails the length check. G's statement alone costs about as much as the original proofs it replaces. I found no Mathlib lemma that proves G in one step for an integer c: `Int.gcd_dvd_iff`, as I recall it, covers only a natural-number c.\n</analysis>\n<new_declarations>\ntheorem bezout_gen {a b c : ℤ} : ↑(a.gcd b) ∣ c → ∃ x y, c = a * x + b * y\n  | ⟨k, e⟩ => ⟨_, _, by rw [e, Int.gcd_eq_gcd_ab, add_mul, mul_assoc, mul_assoc]⟩\n</new_declarations>\n<proof name=\"NumberTheory.int_bezout_exists\">\n:= bezout_gen dvd_rfl\n</proof>\n<proof name=\"NumberTheory.linear_congruence_solvable_of_gcd_dvd\">\n:= (bezout_gen h).imp fun _ => Int.modEq_iff_add_fac.2\n</proof>",
+  "prompt_tokens": 2518,
+  "completion_tokens": 14007,
+  "cost_usd": 0.3192332,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 127.5690438747406
+ }
+}

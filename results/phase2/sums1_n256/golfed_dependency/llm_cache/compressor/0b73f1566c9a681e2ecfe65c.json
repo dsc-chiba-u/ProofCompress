@@ -1,0 +1,52 @@
+{
+ "key": "0b73f1566c9a681e2ecfe65c",
+ "timestamp": "2026-12-16T17:13:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_mul_two_pow_closed_form`\n```lean\ntheorem sum_mul_two_pow_closed_form (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 2) * 2 ^ n + 2 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_succ_mul_two_pow_closed_form`\n```lean\ntheorem sum_succ_mul_two_pow_closed_form (n : ℕ) : ∑ i ∈ Finset.range n, ((i : ℤ) + 1) * 2 ^ i = ((n : ℤ) - 1) * 2 ^ n + 1 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_mul_three_pow_closed_form`\n```lean\ntheorem sum_mul_three_pow_closed_form (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * 3 ^ i = (2 * (n : ℤ) - 3) * 3 ^ n + 3 := by\n  induction n <;> simp_all [Finset.sum_range_succ, mul_add] <;> ring\n```\n\nFull name: `FiniteSums.sum_even_odd_square_differences`\n```lean\ntheorem sum_even_odd_square_differences (n : ℕ) : ∑ i ∈ Finset.range n, ((2 * (i : ℤ) + 2) ^ 2 - (2 * (i : ℤ) + 1) ^ 2) = (n : ℤ) * (2 * (n : ℤ) + 1) := by\n  induction n <;> simp [Finset.sum_range_succ, *, -Finset.sum_sub_distrib] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The targets are all instances of a single telescoping lemma, stated for any functions `f g : ℕ → ℤ`: if `f (i+1) - f i = g i` for every `i`, then `∑_{i<n} g i = f n - f 0`. Each target picks a suitable `f`:\n- **Target 1:** `f n = (n-2)·2ⁿ`, whose difference is `i·2ⁱ`.\n- **Target 2:** `f n = (n-1)·2ⁿ`, whose difference is `(i+1)·2ⁱ`.\n- **Target 3:** `f n = (2n-3)·3ⁿ`, whose difference is `4·i·3ⁱ`. The factor 4 is moved inside the sum first with `Finset.mul_sum`.\n- **Target 4:** `f n = n(2n+1)`, whose difference is `4i+3 = (2i+2)² - (2i+1)²`.\n\nIn each case the difference identity is closed by `push_cast; ring`, and the boundary term `f 0` by `norm_num`. I have not compiled this, so the tactic steps are unchecked.\n\n<analysis>\nAll four targets are telescoping sums. The general lemma says that if `f (i+1) - f i = g i` for all `i`, then `∑_{i<n} g i = f n - f 0`; it follows directly from Mathlib's `Finset.sum_range_sub`. Each target is the instance with the explicit `f` and `g` listed above.\n</analysis>\n<new_declarations>\ntheorem sum_telescope_eq (f g : ℕ → ℤ) (h : ∀ i, f (i+1) - f i = g i) (n : ℕ) :\n    (Finset.range n).sum g = f n - f 0 := by\n  rw [← Finset.sum_range_sub]; exact Finset.sum_congr rfl fun i _ => (h i).symm\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_two_pow_closed_form\">\n:= by\n  rw [sum_telescope_eq (fun n : ℕ => ((n : ℤ) - 2) * 2 ^ n) (fun i : ℕ => (i : ℤ) * 2 ^ i) (fun i => by push_cast; ring)]\n  norm_num <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_succ_mul_two_pow_closed_form\">\n:= by\n  rw [sum_telescope_eq (fun n : ℕ => ((n : ℤ) - 1) * 2 ^ n) (fun i : ℕ => ((i : ℤ) + 1) * 2 ^ i) (fun i => by push_cast; ring)]\n  norm_num <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_mul_three_pow_closed_form\">\n:= by\n  rw [Finset.mul_sum, sum_telescope_eq (fun n : ℕ => (2 * (n : ℤ) - 3) * 3 ^ n) (fun i : ℕ => 4 * ((i : ℤ) * 3 ^ i)) (fun i => by push_cast; ring)]\n  norm_num <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_even_odd_square_differences\">\n:= by\n  rw [sum_telescope_eq (fun n : ℕ => (n : ℤ) * (2 * (n : ℤ) + 1)) (fun i : ℕ => (2 * (i : ℤ) + 2) ^ 2 - (2 * (i : ℤ) + 1) ^ 2) (fun i => by push_cast; ring)]\n  norm_num <;> ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=263 after=560\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous version lost because its target proofs were long `rw` chains with explicit functions. Mathlib already has the telescoping-induction lemma, `Finset.sum_range_induction`, so the general statement now costs almost nothing. This answer has not been compiled. Two things in particular are unchecked:\n- whether `apply` infers the functions from the goal as expected;\n- whether `push_cast` fails on any goal where it makes no change.\n\n<analysis>\nAll four targets have the form `∑_{i<n} g i = s n`, where `s 0 = 0` and `s (n+1) = s n + g n`. That is exactly `Finset.sum_range_induction`, stated for any additive commutative monoid and any `f s : ℕ → M`. G is the alias `tele` for that lemma.\n\nEach target follows the same way:\n- `apply tele` lets the functions be inferred from the goal.\n- The two remaining goals are the base case and the step case.\n- Both are closed with `push_cast; ring`.\n\nFor the `4 * ∑` target, `Finset.mul_sum` first moves the factor 4 inside the sum.\n</analysis>\n<new_declarations>\nabbrev tele := @Finset.sum_range_induction\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_two_pow_closed_form\">\n:= by\n  apply tele <;> intros <;> push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_succ_mul_two_pow_closed_form\">\n:= by\n  apply tele <;> intros <;> push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_mul_three_pow_closed_form\">\n:= by\n  rw [Finset.mul_sum]; apply tele <;> intros <;> push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_even_odd_square_differences\">\n:= by\n  apply tele <;> intros <;> push_cast <;> ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.sum_mul_two_pow_closed_form, FiniteSums.sum_succ_mul_two_pow_closed_form, FiniteSums.sum_mul_three_pow_closed_form, FiniteSums.sum_even_odd_square_differences\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous `abbrev` was rejected because it is only an alias, not a new theorem. G is now a real theorem, `tele`.\n\n<analysis>\nAll four targets have the form `∑_{i<n} f i = s n`, where `s 0 = 0` and `s (n+1) = s n + f n`. G is this telescoping principle, stated for an arbitrary additive commutative monoid and arbitrary `f s : ℕ → M`.\n\nEach target follows the same way:\n- `apply tele` infers `f` and `s` from the goal.\n- The base case and the step case are both closed with `push_cast; ring`.\n\nFor the `4 * ∑` target, `Finset.mul_sum` first moves the factor 4 inside the sum.\n</analysis>\n<new_declarations>\ntheorem tele {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (h : ∀ n, s (n + 1) = s n + f n) (n : ℕ) : ∑ i ∈ Finset.range n, f i = s n :=\n  Finset.sum_range_induction f s h0 h n\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_two_pow_closed_form\">\n:= by\n  apply tele <;> intros <;> push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_succ_mul_two_pow_closed_form\">\n:= by\n  apply tele <;> intros <;> push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_mul_three_pow_closed_form\">\n:= by\n  rw [Finset.mul_sum]; apply tele <;> intros <;> push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_even_odd_square_differences\">\n:= by\n  apply tele <;> intros <;> push_cast <;> ring\n</proof>",
+  "prompt_tokens": 3797,
+  "completion_tokens": 1312,
+  "cost_usd": 0.0455708,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 11.795574426651001
+ }
+}

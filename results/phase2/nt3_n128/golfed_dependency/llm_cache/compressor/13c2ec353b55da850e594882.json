@@ -1,0 +1,36 @@
+{
+ "key": "13c2ec353b55da850e594882",
+ "timestamp": "2026-12-16T14:57:52+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.zmod_seven_pow_six`\n```lean\ntheorem zmod_seven_pow_six (a : ZMod 7) (h : a ≠ 0) : a ^ 6 = 1 := by revert a; decide\n```\n\nFull name: `NumberTheory.exists_sq_eq_neg_one_zmod_thirteen`\n```lean\ntheorem exists_sq_eq_neg_one_zmod_thirteen : ∃ x : ZMod 13, x ^ 2 = -1 := ⟨5, by decide⟩\n```\n\nFull name: `NumberTheory.no_sq_eq_two_zmod_thirteen`\n```lean\ntheorem no_sq_eq_two_zmod_thirteen : ¬ ∃ x : ZMod 13, x ^ 2 = 2 := by\n  decide\n```\n\nFull name: `NumberTheory.no_sq_eq_neg_one_zmod_eleven`\n```lean\ntheorem no_sq_eq_neg_one_zmod_eleven : ¬ ∃ x : ZMod 11, x ^ 2 = -1 := by decide\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe three square-root statements are instances of Euler's criterion. In ZMod p with p prime, a nonzero a is a square iff a^(p/2) = 1. I state it as G with an explicit primality hypothesis, phrased with `∃ x, x ^ 2 = a`. The targets then follow from G plus small decidable checks:\n- For 13 and -1, we have (-1)^6 = 1, so -1 is a square.\n- For 13 and 2, we have 2^6 = 12 ≠ 1, so 2 is not a square.\n- For 11 and -1, we have (-1)^5 = -1 ≠ 1, so -1 is not a square.\n\nFermat's little theorem for 7 also follows from G. The element a^2 is a square, so (a^2)^(7/2) = a^6 = 1.\n</analysis>\n<new_declarations>\ntheorem euler_sq_iff {p : ℕ} (hp : p.Prime) {a : ZMod p} (h : a ≠ 0) :\n    (∃ x, x ^ 2 = a) ↔ a ^ (p / 2) = 1 := by\n  haveI := Fact.mk hp\n  rw [← ZMod.euler_criterion p h]\n  exact ⟨fun ⟨x, hx⟩ => ⟨x, by rw [← hx, sq]⟩, fun ⟨x, hx⟩ => ⟨x, by rw [hx, sq]⟩⟩\n</new_declarations>\n<proof name=\"NumberTheory.zmod_seven_pow_six\">\n:= by\n  have := (euler_sq_iff (by norm_num) (pow_ne_zero 2 h)).1 ⟨a, rfl⟩\n  rwa [← pow_mul] at this\n</proof>\n<proof name=\"NumberTheory.exists_sq_eq_neg_one_zmod_thirteen\">\n:= (euler_sq_iff (by norm_num) (by decide : (-1 : ZMod 13) ≠ 0)).2 (by decide)\n</proof>\n<proof name=\"NumberTheory.no_sq_eq_two_zmod_thirteen\">\n:= fun hx => absurd ((euler_sq_iff (by norm_num) (by decide : (2 : ZMod 13) ≠ 0)).1 hx) (by decide)\n</proof>\n<proof name=\"NumberTheory.no_sq_eq_neg_one_zmod_eleven\">\n:= fun hx => absurd ((euler_sq_iff (by norm_num) (by decide : (-1 : ZMod 11) ≠ 0)).1 hx) (by decide)\n</proof>",
+  "prompt_tokens": 1356,
+  "completion_tokens": 2767,
+  "cost_usd": 0.0668404,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 24.715577602386475
+ }
+}

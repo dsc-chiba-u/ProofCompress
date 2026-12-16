@@ -1,0 +1,240 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_affine_closed_form",
+  "FiniteSums.sum_geometric_half_lt_two",
+  "FiniteSums.telescoping_sum_two_pow_ratio",
+  "FiniteSums.geometric_sum_le_inv"
+ ],
+ "stop_reason": "declined",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:13:29: error: `dsimp` made no progress\nFiniteSums.lean:18:68: error: `dsimp` made no progress\nFiniteSums.lean:26:17: error: `dsimp` made no progress\nFiniteSums.lean:33:17: error: `dsimp` made no progress",
+   "response": "<analysis>\nThe shared structure is that two sequences obeying the same first-order recursion `x (n+1) = F n (x n)`, and starting from the same value, are equal. I call this `seq_eq_of_step`; it is proved by induction once.\n\n- **Affine recurrence:** use `F = r·x + c`. The closed form satisfies this step by algebra.\n- **Partial sums:** each partial sum obeys `S (n+1) = S n + t n` (this is `Finset.sum_range_succ`). So it equals any closed form that satisfies the same step and has the same initial value.\n- **Telescoping identity:** the closed form `1/2 - 1/(1+2^n)` satisfies that step.\n- **Geometric bounds:** the closed forms `2 - 2·(1/2)^n` and `(1-r^n)/(1-r)` satisfy that step, and the inequalities then follow by `linarith`.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_step {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_affine_closed_form\">\n:= seq_eq_of_step (fun _ x => r * x + c) a (fun n => r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)))\n    (by simp) h (fun n => by dsimp only; field_simp [sub_ne_zero.mpr hr]; ring)\n</proof>\n<proof name=\"FiniteSums.sum_geometric_half_lt_two\">\n:= by\n  have := seq_eq_of_step (fun i (x : ℝ) => x + (1 / 2 : ℝ) ^ i)\n    (fun n => ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i) (fun n => 2 - 2 * (1 / 2 : ℝ) ^ n)\n    (by norm_num) (fun n => Finset.sum_range_succ _ _) (fun n => by dsimp only; ring) n\n  rw [this]\n  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]\n</proof>\n<proof name=\"FiniteSums.telescoping_sum_two_pow_ratio\">\n:= seq_eq_of_step (fun i (x : ℝ) => x + (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => 1 / 2 - 1 / (1 + (2 : ℝ) ^ n))\n    (by norm_num) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by dsimp only; rw [pow_succ]; field_simp; ring) n\n</proof>\n<proof name=\"FiniteSums.geometric_sum_le_inv\">\n:= by\n  have hpos : (0 : ℝ) < 1 - r := by linarith\n  have := seq_eq_of_step (fun i (x : ℝ) => x + r ^ i)\n    (fun n => ∑ i ∈ Finset.range n, r ^ i) (fun n => (1 - r ^ n) / (1 - r))\n    (by simp) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by dsimp only; field_simp [hpos.ne']; ring) n\n  rw [this, div_le_div_iff_of_pos_right hpos]\n  linarith [pow_nonneg h0 n]\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_step {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) : ∀ n, a n = r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)) := seq_eq_of_step (fun _ x => r * x + c) a (fun n => r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)))\n    (by simp) h (fun n => by dsimp only; field_simp [sub_ne_zero.mpr hr]; ring)\n\ntheorem sum_geometric_half_lt_two (n : ℕ) : ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i < 2 := by\n  have := seq_eq_of_step (fun i (x : ℝ) => x + (1 / 2 : ℝ) ^ i)\n    (fun n => ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i) (fun n => 2 - 2 * (1 / 2 : ℝ) ^ n)\n    (by norm_num) (fun n => Finset.sum_range_succ _ _) (fun n => by dsimp only; ring) n\n  rw [this]\n  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]\n\ntheorem telescoping_sum_two_pow_ratio (n : ℕ) : ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))) = 1 / 2 - 1 / (1 + 2 ^ n) := seq_eq_of_step (fun i (x : ℝ) => x + (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => 1 / 2 - 1 / (1 + (2 : ℝ) ^ n))\n    (by norm_num) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by dsimp only; rw [pow_succ]; field_simp; ring) n\n\ntheorem geometric_sum_le_inv (r : ℝ) (h0 : 0 ≤ r) (h1 : r < 1) (n : ℕ) : ∑ i ∈ Finset.range n, r ^ i ≤ 1 / (1 - r) := by\n  have hpos : (0 : ℝ) < 1 - r := by linarith\n  have := seq_eq_of_step (fun i (x : ℝ) => x + r ^ i)\n    (fun n => ∑ i ∈ Finset.range n, r ^ i) (fun n => (1 - r ^ n) / (1 - r))\n    (by simp) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by dsimp only; field_simp [hpos.ne']; ring) n\n  rw [this, div_le_div_iff_of_pos_right hpos]\n  linarith [pow_nonneg h0 n]\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:13:29: error: `dsimp` made no progress\nFiniteSums.lean:18:68: error: `dsimp` made no progress\nFiniteSums.lean:26:17: error: `dsimp` made no progress\nFiniteSums.lean:33:17: error: `dsimp` made no progress"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1745,
+   "completion_tokens": 5959,
+   "cost_usd": 0.138776,
+   "lean_seconds": 4.573791027069092
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=329 after=781",
+   "response": "The previous version failed because each `dsimp only` made no progress: the goals were already beta-reduced. I removed `dsimp only` from all four proofs and left everything else unchanged. I have not compiled this revised version.\n\n<analysis>\nThe shared structure is that two sequences obeying the same first-order recursion `x (n+1) = F n (x n)`, and starting from the same value, are equal. I call this `seq_eq_of_step`; it is proved by induction once.\n\n- **Affine recurrence:** use `F = r·x + c`. The closed form satisfies this step by algebra.\n- **Partial sums:** each partial sum obeys `S (n+1) = S n + t n` (this is `Finset.sum_range_succ`). So it equals any closed form that satisfies the same step and has the same initial value.\n- **Telescoping identity:** the closed form `1/2 - 1/(1+2^n)` satisfies that step.\n- **Geometric bounds:** the closed forms `2 - 2·(1/2)^n` and `(1-r^n)/(1-r)` satisfy that step, and the inequalities then follow by `linarith`.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_step {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_affine_closed_form\">\n:= seq_eq_of_step (fun _ x => r * x + c) a (fun n => r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)))\n    (by simp) h (fun n => by field_simp [sub_ne_zero.mpr hr]; ring)\n</proof>\n<proof name=\"FiniteSums.sum_geometric_half_lt_two\">\n:= by\n  have := seq_eq_of_step (fun i (x : ℝ) => x + (1 / 2 : ℝ) ^ i)\n    (fun n => ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i) (fun n => 2 - 2 * (1 / 2 : ℝ) ^ n)\n    (by norm_num) (fun n => Finset.sum_range_succ _ _) (fun n => by ring) n\n  rw [this]\n  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]\n</proof>\n<proof name=\"FiniteSums.telescoping_sum_two_pow_ratio\">\n:= seq_eq_of_step (fun i (x : ℝ) => x + (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => 1 / 2 - 1 / (1 + (2 : ℝ) ^ n))\n    (by norm_num) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by rw [pow_succ]; field_simp; ring) n\n</proof>\n<proof name=\"FiniteSums.geometric_sum_le_inv\">\n:= by\n  have hpos : (0 : ℝ) < 1 - r := by linarith\n  have := seq_eq_of_step (fun i (x : ℝ) => x + r ^ i)\n    (fun n => ∑ i ∈ Finset.range n, r ^ i) (fun n => (1 - r ^ n) / (1 - r))\n    (by simp) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by field_simp [hpos.ne']; ring) n\n  rw [this, div_le_div_iff_of_pos_right hpos]\n  linarith [pow_nonneg h0 n]\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_step {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) : ∀ n, a n = r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)) := seq_eq_of_step (fun _ x => r * x + c) a (fun n => r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)))\n    (by simp) h (fun n => by field_simp [sub_ne_zero.mpr hr]; ring)\n\ntheorem sum_geometric_half_lt_two (n : ℕ) : ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i < 2 := by\n  have := seq_eq_of_step (fun i (x : ℝ) => x + (1 / 2 : ℝ) ^ i)\n    (fun n => ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i) (fun n => 2 - 2 * (1 / 2 : ℝ) ^ n)\n    (by norm_num) (fun n => Finset.sum_range_succ _ _) (fun n => by ring) n\n  rw [this]\n  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]\n\ntheorem telescoping_sum_two_pow_ratio (n : ℕ) : ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))) = 1 / 2 - 1 / (1 + 2 ^ n) := seq_eq_of_step (fun i (x : ℝ) => x + (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => 1 / 2 - 1 / (1 + (2 : ℝ) ^ n))\n    (by norm_num) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by rw [pow_succ]; field_simp; ring) n\n\ntheorem geometric_sum_le_inv (r : ℝ) (h0 : 0 ≤ r) (h1 : r < 1) (n : ℕ) : ∑ i ∈ Finset.range n, r ^ i ≤ 1 / (1 - r) := by\n  have hpos : (0 : ℝ) < 1 - r := by linarith\n  have := seq_eq_of_step (fun i (x : ℝ) => x + r ^ i)\n    (fun n => ∑ i ∈ Finset.range n, r ^ i) (fun n => (1 - r ^ n) / (1 - r))\n    (by simp) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by field_simp [hpos.ne']; ring) n\n  rw [this, div_le_div_iff_of_pos_right hpos]\n  linarith [pow_nonneg h0 n]\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.seq_eq_of_step"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 329,
+     "after": 781,
+     "net": -452,
+     "ratio": -1.3738601823708207
+    },
+    "chars": {
+     "before": 749,
+     "after": 1363,
+     "net": -614,
+     "ratio": -0.8197596795727636
+    },
+    "nodes": {
+     "before": 631,
+     "after": 1440,
+     "net": -809,
+     "ratio": -1.2820919175911252
+    },
+    "term_size": {
+     "before": 10040,
+     "after": 12388,
+     "net": -2348,
+     "ratio": -0.23386454183266933
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.seq_eq_of_step",
+     "kind": "theorem",
+     "type": "∀ {α : Type u_1} (F : ℕ → α → α) (a b : ℕ → α),\n  a 0 = b 0 →\n    (∀ (n : ℕ), a (n + 1) = F n (a n)) → (∀ (n : ℕ), b (n + 1) = F n (b n)) → ∀ (n : ℕ), a n = b n",
+     "tokens": 111
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_affine_closed_form": 145,
+    "FiniteSums.sum_geometric_half_lt_two": 146,
+    "FiniteSums.telescoping_sum_two_pow_ratio": 214,
+    "FiniteSums.geometric_sum_le_inv": 161
+   },
+   "prompt_tokens": 3306,
+   "completion_tokens": 2060,
+   "cost_usd": 0.0598664,
+   "lean_seconds": 28.66342258453369
+  },
+  {
+   "index": 3,
+   "status": "declined",
+   "detail": "I could not find a generalization that shortens this library. The four original proofs total only about 130 of the 329 tokens. Any shared lemma costs roughly 50 tokens for its statement and proof, and applying it in each target takes about as long as the original proofs. My verified attempt, a \"same recursion, same start, same sequence\" lemma covering all four targets, grew the library from 329 to 781 tokens. A shared strict/non-strict geometric bound would cover only the two inequalities, and estimates for it also came out longer.",
+   "response": "<decline>\nI could not find a generalization that shortens this library. The four original proofs total only about 130 of the 329 tokens. Any shared lemma costs roughly 50 tokens for its statement and proof, and applying it in each target takes about as long as the original proofs. My verified attempt, a \"same recursion, same start, same sequence\" lemma covering all four targets, grew the library from 329 to 781 tokens. A shared strict/non-strict geometric bound would cover only the two inequalities, and estimates for it also came out longer.\n</decline>",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 4812,
+   "completion_tokens": 6961,
+   "cost_usd": 0.1743148,
+   "lean_seconds": 0.0
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.seq_eq_of_step",
+    "kind": "theorem",
+    "type": "∀ {α : Type u_1} (F : ℕ → α → α) (a b : ℕ → α),\n  a 0 = b 0 →\n    (∀ (n : ℕ), a (n + 1) = F n (a n)) → (∀ (n : ℕ), b (n + 1) = F n (b n)) → ∀ (n : ℕ), a n = b n",
+    "tokens": 111
+   }
+  ],
+  "new_declarations": "theorem seq_eq_of_step {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]",
+  "analysis": "The shared structure is that two sequences obeying the same first-order recursion `x (n+1) = F n (x n)`, and starting from the same value, are equal. I call this `seq_eq_of_step`; it is proved by induction once.\n\n- **Affine recurrence:** use `F = r·x + c`. The closed form satisfies this step by algebra.\n- **Partial sums:** each partial sum obeys `S (n+1) = S n + t n` (this is `Finset.sum_range_succ`). So it equals any closed form that satisfies the same step and has the same initial value.\n- **Telescoping identity:** the closed form `1/2 - 1/(1+2^n)` satisfies that step.\n- **Geometric bounds:** the closed forms `2 - 2·(1/2)^n` and `(1-r^n)/(1-r)` satisfy that step, and the inequalities then follow by `linarith`.",
+  "intro_cost": 111,
+  "savings": {
+   "FiniteSums.recurrence_affine_closed_form": -37,
+   "FiniteSums.sum_geometric_half_lt_two": -80,
+   "FiniteSums.telescoping_sum_two_pow_ratio": -127,
+   "FiniteSums.geometric_sum_le_inv": -97
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_affine_closed_form",
+    "FiniteSums.sum_geometric_half_lt_two",
+    "FiniteSums.telescoping_sum_two_pow_ratio",
+    "FiniteSums.geometric_sum_le_inv"
+   ],
+   "net": -452,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_step {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) : ∀ n, a n = r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)) := seq_eq_of_step (fun _ x => r * x + c) a (fun n => r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)))\n    (by simp) h (fun n => by field_simp [sub_ne_zero.mpr hr]; ring)\n\ntheorem sum_geometric_half_lt_two (n : ℕ) : ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i < 2 := by\n  have := seq_eq_of_step (fun i (x : ℝ) => x + (1 / 2 : ℝ) ^ i)\n    (fun n => ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i) (fun n => 2 - 2 * (1 / 2 : ℝ) ^ n)\n    (by norm_num) (fun n => Finset.sum_range_succ _ _) (fun n => by ring) n\n  rw [this]\n  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]\n\ntheorem telescoping_sum_two_pow_ratio (n : ℕ) : ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))) = 1 / 2 - 1 / (1 + 2 ^ n) := seq_eq_of_step (fun i (x : ℝ) => x + (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => 1 / 2 - 1 / (1 + (2 : ℝ) ^ n))\n    (by norm_num) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by rw [pow_succ]; field_simp; ring) n\n\ntheorem geometric_sum_le_inv (r : ℝ) (h0 : 0 ≤ r) (h1 : r < 1) (n : ℕ) : ∑ i ∈ Finset.range n, r ^ i ≤ 1 / (1 - r) := by\n  have hpos : (0 : ℝ) < 1 - r := by linarith\n  have := seq_eq_of_step (fun i (x : ℝ) => x + r ^ i)\n    (fun n => ∑ i ∈ Finset.range n, r ^ i) (fun n => (1 - r ^ n) / (1 - r))\n    (by simp) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by field_simp [hpos.ne']; ring) n\n  rw [this, div_le_div_iff_of_pos_right hpos]\n  linarith [pow_nonneg h0 n]\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_affine_closed_form": ":= seq_eq_of_step (fun _ x => r * x + c) a (fun n => r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)))\n    (by simp) h (fun n => by field_simp [sub_ne_zero.mpr hr]; ring)",
+    "FiniteSums.sum_geometric_half_lt_two": ":= by\n  have := seq_eq_of_step (fun i (x : ℝ) => x + (1 / 2 : ℝ) ^ i)\n    (fun n => ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i) (fun n => 2 - 2 * (1 / 2 : ℝ) ^ n)\n    (by norm_num) (fun n => Finset.sum_range_succ _ _) (fun n => by ring) n\n  rw [this]\n  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]",
+    "FiniteSums.telescoping_sum_two_pow_ratio": ":= seq_eq_of_step (fun i (x : ℝ) => x + (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))))\n    (fun n => 1 / 2 - 1 / (1 + (2 : ℝ) ^ n))\n    (by norm_num) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by rw [pow_succ]; field_simp; ring) n",
+    "FiniteSums.geometric_sum_le_inv": ":= by\n  have hpos : (0 : ℝ) < 1 - r := by linarith\n  have := seq_eq_of_step (fun i (x : ℝ) => x + r ^ i)\n    (fun n => ∑ i ∈ Finset.range n, r ^ i) (fun n => (1 - r ^ n) / (1 - r))\n    (by simp) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by field_simp [hpos.ne']; ring) n\n  rw [this, div_le_div_iff_of_pos_right hpos]\n  linarith [pow_nonneg h0 n]"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -111,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -111,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) : ∀ n, a n = r ^ n * a 0 + c * ((r ^ n - 1) / (r - 1)) := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h n, ih]; field_simp [sub_ne_zero.mpr hr]; ring\n\ntheorem sum_geometric_half_lt_two (n : ℕ) : ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i < 2 := by\n  rw [geom_sum_eq (by norm_num), div_lt_iff_of_neg (by norm_num)]\n  have := pow_pos (by norm_num : (0:ℝ) < 1/2) n\n  linarith\n\ntheorem telescoping_sum_two_pow_ratio (n : ℕ) : ∑ i ∈ Finset.range n, (2 : ℝ) ^ i / ((1 + 2 ^ i) * (1 + 2 ^ (i + 1))) = 1 / 2 - 1 / (1 + 2 ^ n) := by\n  induction n with\n  | zero => norm_num\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, pow_succ]\n    field_simp\n    ring\n\ntheorem geometric_sum_le_inv (r : ℝ) (h0 : 0 ≤ r) (h1 : r < 1) (n : ℕ) : ∑ i ∈ Finset.range n, r ^ i ≤ 1 / (1 - r) := by\n  rw [le_div_iff₀ (by linarith), geom_sum_mul_neg]\n  linarith [pow_nonneg h0 n]\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9863,
+  "completion_tokens": 14980,
+  "cost_usd": 0.372957,
+  "llm_seconds": 138.8
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_double_closed_form",
+   "FiniteSums.recurrence_arithmetic_progression",
+   "FiniteSums.recurrence_add_three_closed_form",
+   "FiniteSums.recurrence_double_minus_one",
+   "FiniteSums.recurrence_double_plus_three_pow",
+   "FiniteSums.recurrence_halving_closed_form",
+   "FiniteSums.recurrence_alternating_sign",
+   "FiniteSums.recurrence_triple_plus_two_pow",
+   "FiniteSums.recurrence_factorial_shift",
+   "FiniteSums.recurrence_triple_minus_two",
+   "FiniteSums.recurrence_choose_two",
+   "FiniteSums.recurrence_choose_three"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 23829,
+  "completion_tokens": 17089,
+  "cost_usd": 0.480806,
+  "llm_seconds": 158.2,
+  "seconds": 208.9
+ }
+}

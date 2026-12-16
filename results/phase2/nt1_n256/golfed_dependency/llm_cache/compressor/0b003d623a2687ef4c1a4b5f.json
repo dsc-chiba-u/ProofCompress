@@ -1,0 +1,52 @@
+{
+ "key": "0b003d623a2687ef4c1a4b5f",
+ "timestamp": "2026-12-16T15:47:09+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.pow_five_modeq_self_ten`\n```lean\ntheorem pow_five_modeq_self_ten (n : ℕ) : n ^ 5 ≡ n [MOD 10] := by\n  rw [Nat.ModEq, Nat.pow_mod]\n  have h : n % 10 < 10 := Nat.mod_lt _ (by norm_num)\n  interval_cases n % 10 <;> rfl\n```\n\nFull name: `NumberTheory.nat_sq_mod_ten_cases`\n```lean\ntheorem nat_sq_mod_ten_cases (n : ℕ) : n ^ 2 % 10 = 0 ∨ n ^ 2 % 10 = 1 ∨ n ^ 2 % 10 = 4 ∨ n ^ 2 % 10 = 5 ∨ n ^ 2 % 10 = 6 ∨ n ^ 2 % 10 = 9 := by\n  rw [Nat.pow_mod]\n  have h : n % 10 < 10 := Nat.mod_lt _ (by norm_num)\n  interval_cases n % 10 <;> simp\n```\n\nFull name: `NumberTheory.prime_sq_mod_three_of_ne_three`\n```lean\ntheorem prime_sq_mod_three_of_ne_three (p : ℕ) (hp : p.Prime) (h : p ≠ 3) : p ^ 2 % 3 = 1 := by\n  have h0 : p % 3 ≠ 0 := fun h0 =>\n    h ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).1 (Nat.dvd_of_mod_eq_zero h0)).symm\n  have h3 : p % 3 < 3 := Nat.mod_lt _ (by norm_num)\n  rw [Nat.pow_mod]\n  interval_cases p % 3 <;> simp_all\n```\n\nFull name: `NumberTheory.nat_fourth_pow_mod_ten_cases`\n```lean\ntheorem nat_fourth_pow_mod_ten_cases (n : ℕ) : n ^ 4 % 10 = 0 ∨ n ^ 4 % 10 = 1 ∨ n ^ 4 % 10 = 5 ∨ n ^ 4 % 10 = 6 := by\n  rw [Nat.pow_mod]\n  have : n % 10 < 10 := by omega\n  interval_cases n % 10 <;> simp\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets reduce a statement about `n ^ k % m` to a finite check over the residues `r < m`, using `Nat.pow_mod`. The general theorem G does this reduction once for arbitrary `m`, `k` and an arbitrary relation `P` between `n % m` and `n ^ k % m`. Each target then follows by choosing `m`, `k` and `P` and closing the finite check with `decide`:\n- `pow_five_modeq_self_ten`: `P a b := b = a`, with `m = 10`, `k = 5`.\n- `nat_sq_mod_ten_cases` and `nat_fourth_pow_mod_ten_cases`: `P` is the disjunction of the allowed residues of `b`, with `m = 10`.\n- `prime_sq_mod_three_of_ne_three`: `P a b := a ≠ 0 → b = 1`, with `m = 3`, `k = 2`. The fact `p % 3 ≠ 0` comes from primality.\n</analysis>\n<new_declarations>\ntheorem pow_mod_rel_of_forall (m k n : ℕ) (hm : 0 < m) (P : ℕ → ℕ → Prop)\n    (h : ∀ r < m, P r (r ^ k % m)) : P (n % m) (n ^ k % m) := by\n  rw [Nat.pow_mod]; exact h _ (Nat.mod_lt _ hm)\n</new_declarations>\n<proof name=\"NumberTheory.pow_five_modeq_self_ten\">\n:= pow_mod_rel_of_forall 10 5 n (by norm_num) (fun a b => b = a) (by decide)\n</proof>\n<proof name=\"NumberTheory.nat_sq_mod_ten_cases\">\n:= pow_mod_rel_of_forall 10 2 n (by norm_num)\n    (fun _ b => b = 0 ∨ b = 1 ∨ b = 4 ∨ b = 5 ∨ b = 6 ∨ b = 9) (by decide)\n</proof>\n<proof name=\"NumberTheory.prime_sq_mod_three_of_ne_three\">\n:= by\n  have h0 : p % 3 ≠ 0 := fun h0 =>\n    h ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).1 (Nat.dvd_of_mod_eq_zero h0)).symm\n  exact pow_mod_rel_of_forall 3 2 p (by norm_num) (fun a b => a ≠ 0 → b = 1) (by decide) h0\n</proof>\n<proof name=\"NumberTheory.nat_fourth_pow_mod_ten_cases\">\n:= pow_mod_rel_of_forall 10 4 n (by norm_num)\n    (fun _ b => b = 0 ∨ b = 1 ∨ b = 5 ∨ b = 6) (by decide)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=281 after=387\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": ""
+   },
+   {
+    "role": "user",
+    "content": "Your answer did not follow the required output format.\n\nmissing <new_declarations> block\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous answer was longer than the original library. This version should be shorter, but I have not compiled it or counted its tokens.\n\n<analysis>\nAll four targets reduce a statement about `n ^ k % m` to a finite check over residues, using `Nat.pow_mod`. G does this reduction once for an arbitrary relation `P` between `n % m` and `n ^ k % m`. Writing the modulus as `m + 1` removes the positivity hypothesis. `m`, `k` and `n` are implicit, so Lean should infer them from the goal (e.g. `10` matched against `?m + 1`). Each target then only gives `P` and closes the finite check with `decide`. For the prime case, `P a b := a ≠ 0 → b = 1`, with `p % 3 ≠ 0` derived from primality as before.\n</analysis>\n<new_declarations>\ntheorem G {m k n : ℕ} (P : ℕ → ℕ → Prop) (h : ∀ r < m + 1, P r (r ^ k % (m + 1))) :\n    P (n % (m + 1)) (n ^ k % (m + 1)) := by\n  rw [Nat.pow_mod]; exact h _ (Nat.mod_lt _ m.succ_pos)\n</new_declarations>\n<proof name=\"NumberTheory.pow_five_modeq_self_ten\">\n:= G (fun a b => b = a) (by decide)\n</proof>\n<proof name=\"NumberTheory.nat_sq_mod_ten_cases\">\n:= G (fun _ b => b = 0 ∨ b = 1 ∨ b = 4 ∨ b = 5 ∨ b = 6 ∨ b = 9) (by decide)\n</proof>\n<proof name=\"NumberTheory.prime_sq_mod_three_of_ne_three\">\n:= G (fun a b => a ≠ 0 → b = 1) (by decide) fun h0 =>\n    h ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).1 (Nat.dvd_of_mod_eq_zero h0)).symm\n</proof>\n<proof name=\"NumberTheory.nat_fourth_pow_mod_ten_cases\">\n:= G (fun _ b => b = 0 ∨ b = 1 ∨ b = 5 ∨ b = 6) (by decide)\n</proof>",
+  "prompt_tokens": 2949,
+  "completion_tokens": 5112,
+  "cost_usd": 0.1254396,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 50.5871479511261
+ }
+}

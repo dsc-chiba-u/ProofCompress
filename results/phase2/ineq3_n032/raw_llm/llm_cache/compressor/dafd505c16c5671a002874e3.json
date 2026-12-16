@@ -1,0 +1,44 @@
+{
+ "key": "dafd505c16c5671a002874e3",
+ "timestamp": "2026-12-16T08:38:00+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sum_cube_le_pow_four_nat`\n```lean\ntheorem sum_cube_le_pow_four_nat (n : ℕ) : ∑ i ∈ Finset.range n, i ^ 3 ≤ n ^ 4 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    have h1 : (n+1)^4 = n^4 + 4*n^3 + 6*n^2 + 4*n + 1 := by ring\n    rw [h1]\n    nlinarith [Nat.zero_le (n^3), Nat.zero_le (n^2), Nat.zero_le n]\n```\n\nFull name: `Inequalities.pow_four_div_four_le_sum_cubes`\n```lean\ntheorem pow_four_div_four_le_sum_cubes (n : ℕ) : (n : ℝ) ^ 4 / 4 ≤ ∑ i ∈ Finset.range (n + 1), (i : ℝ) ^ 3 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    have hk : (0:ℝ) ≤ (k:ℝ) := Nat.cast_nonneg k\n    push_cast\n    nlinarith [ih, hk, sq_nonneg (k:ℝ), mul_nonneg hk hk]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The shared structure is the closed form for the sum of cubes. Over any commutative semiring R, 4·∑_{i<n+1} i³ = (n(n+1))², which I take as G. Stating G for a general semiring, without subtraction, lets both targets use the same lemma: R = ℕ for the first and R = ℝ for the second. The proofs below have not been compiled; the `nlinarith` steps are the parts most likely to need adjustment.\n\n<analysis>\nBoth targets are inequalities about ∑ i³, and both follow from the closed form G by a short `nlinarith` step.\n\n- **ℕ target** (`sum_cube_le_pow_four_nat`):\n  - If n = 0, `simp` closes it.\n  - If n = k+1, G gives 4·S = (k(k+1))². Since k(k+1) ≤ (k+1)², we get 4·S ≤ 4(k+1)⁴, hence S ≤ (k+1)⁴.\n- **ℝ target** (`pow_four_div_four_le_sum_cubes`): G gives 4·S = (n(n+1))². The difference (n(n+1))² − n⁴ = 2n³ + n² is nonnegative, so 4·S ≥ n⁴.\n</analysis>\n<new_declarations>\ntheorem sum_cubes_closed {R : Type*} [CommSemiring R] (n : ℕ) :\n    4 * ∑ i ∈ Finset.range (n + 1), (i : R) ^ 3 = ((n : R) * (n + 1)) ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"Inequalities.sum_cube_le_pow_four_nat\">\n:= by\n  cases n with\n  | zero => simp\n  | succ k =>\n    have h := sum_cubes_closed (R := ℕ) k\n    simp only [Nat.cast_id] at h\n    have h2 : (k * (k + 1)) ^ 2 ≤ ((k + 1) * (k + 1)) ^ 2 :=\n      Nat.pow_le_pow_left (Nat.mul_le_mul_right _ (Nat.le_succ k)) 2\n    nlinarith [h, h2]\n</proof>\n<proof name=\"Inequalities.pow_four_div_four_le_sum_cubes\">\n:= by\n  have h := sum_cubes_closed (R := ℝ) n\n  have hn : (0:ℝ) ≤ (n:ℝ) := Nat.cast_nonneg n\n  nlinarith [h, pow_nonneg hn 3, sq_nonneg (n:ℝ)]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=198 after=275\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is the closed form for the sum of cubes, stated over ℕ in a subtraction-free shape: 4·∑_{i<n} i³ + 2n³ = n⁴ + n². It is proved by induction with `nlinarith`.\n\n- **ℕ target:** it follows directly from G together with n² ≤ (n²)².\n- **ℝ target:** cast G to ℝ and split off the last term with `Finset.sum_range_succ`. The bound then reduces to n² + 2n³ ≥ 0.\n\nStating G over ℕ keeps it and both specializations short. The previous version was longer (275 tokens against 198) because of the semiring formulation and the longer ℕ proof. The new token count has not been measured here.\n</analysis>\n<new_declarations>\ntheorem sum_cubes_closed (n : ℕ) :\n    4 * ∑ i ∈ Finset.range n, i ^ 3 + 2 * n ^ 3 = n ^ 4 + n ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith [ih]\n</new_declarations>\n<proof name=\"Inequalities.sum_cube_le_pow_four_nat\">\n:= by\n  nlinarith [sum_cubes_closed n, Nat.le_self_pow two_ne_zero (n ^ 2)]\n</proof>\n<proof name=\"Inequalities.pow_four_div_four_le_sum_cubes\">\n:= by\n  have h := congrArg (Nat.cast : ℕ → ℝ) (sum_cubes_closed n)\n  push_cast at h\n  rw [Finset.sum_range_succ]\n  nlinarith [h, pow_nonneg (Nat.cast_nonneg (α := ℝ) n) 3, sq_nonneg (n : ℝ)]\n</proof>",
+  "prompt_tokens": 2468,
+  "completion_tokens": 4292,
+  "cost_usd": 0.1052832,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 39.472917318344116
+ }
+}

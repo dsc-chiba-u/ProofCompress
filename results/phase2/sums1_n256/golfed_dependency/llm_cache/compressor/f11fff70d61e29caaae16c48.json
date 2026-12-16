@@ -1,0 +1,36 @@
+{
+ "key": "f11fff70d61e29caaae16c48",
+ "timestamp": "2026-12-16T17:38:52+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. A new general theorem (with its helper\ndeclarations, if any) has been added to a Lean 4 library and is already verified. You are\nshown the new declarations and some theorems of the library with their current proofs.\n\nFor each of these theorems, give a new proof that uses the new general theorem, but only\nif that proof is SHORTER than the current one (Lean source tokens; identifiers count as\none token each). Omit the theorems for which no shorter proof from the general theorem\nexists.\n\nRules (violations are rejected automatically):\n- You cannot change statements or the new declarations. You only supply proof bodies.\n- Every new proof must actually use the new general theorem.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports. Do not add declarations.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer with one block per theorem you rewrite, and nothing else:\n\n<proof name=\"FULL.NAME.OF.THEOREM\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nIf no theorem can be shortened, answer with nothing but `<none></none>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "New declarations (verified):\n```lean\ntheorem rec_le (a b g h : ℕ → ℝ) (hg : ∀ n, 0 ≤ g n) (ha : ∀ n, a (n+1) ≤ g n * a n + h n) (hb : ∀ n, g n * b n + h n ≤ b (n+1)) (h0 : a 0 ≤ b 0) : ∀ n, a n ≤ b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => linarith [ha n, hb n, mul_le_mul_of_nonneg_left ih (hg n)]\n```\n\nTheorems:\n\nFull name: `FiniteSums.binomial_second_order_lower_bound`\n```lean\ntheorem binomial_second_order_lower_bound (x : ℝ) (hx : 0 ≤ x) (n : ℕ) : 2 + 2 * (n : ℝ) * x + (n : ℝ) * ((n : ℝ) - 1) * x ^ 2 ≤ 2 * (1 + x) ^ n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    have h : (0:ℝ) ≤ k*(k-1)*x^3 := by\n      rcases k with _ | k\n      · simp\n      · simp\n        positivity\n    push_cast\n    nlinarith [mul_le_mul_of_nonneg_left ih (by linarith : (0:ℝ) ≤ 1 + x), h, pow_succ (1+x) k]\n```\n\nFull name: `FiniteSums.sqrt_le_sum_inv_sqrt`\n```lean\ntheorem sqrt_le_sum_inv_sqrt (n : ℕ) : Real.sqrt (n : ℝ) ≤ ∑ i ∈ Finset.range n, 1 / Real.sqrt ((i : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    have hs : 0 < √((k:ℝ)+1) := by positivity\n    have h4 := mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt (by linarith) : √(k:ℝ) ≤ √((k:ℝ)+1)) (Real.sqrt_nonneg (k:ℝ))\n    have key : √((k:ℝ)+1) ≤ √k + 1 / √((k:ℝ)+1) := by\n      rw [← sub_le_iff_le_add', le_div_iff₀ hs]\n      nlinarith [Real.mul_self_sqrt (Nat.cast_nonneg k : (0:ℝ) ≤ k), Real.mul_self_sqrt (by positivity : (0:ℝ) ≤ k+1)]\n    linarith\n```\n\nFull name: `FiniteSums.sum_inv_sqrt_le_two_sqrt`\n```lean\ntheorem sum_inv_sqrt_le_two_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, 1 / Real.sqrt ((i : ℝ) + 1) ≤ 2 * Real.sqrt (n : ℝ) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    have : 1 / Real.sqrt ((k:ℝ)+1) ≤ 2 * Real.sqrt ((k:ℝ)+1) - 2 * Real.sqrt (k:ℝ) := by\n      rw [div_le_iff₀ (by positivity)]\n      nlinarith [sq_nonneg (Real.sqrt (k:ℝ) - Real.sqrt ((k:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg (α := ℝ) k), Real.sq_sqrt (by positivity : (0:ℝ) ≤ k+1)]\n    push_cast\n    linarith\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Both proofs below are untested. They apply `rec_le` with constant coefficient `g n = 1` and `h n = 1 / √(n+1)`. One step of the recurrence is just `Finset.sum_range_succ`. The other step is the original single-step square-root inequality, closed by the original `nlinarith` call.\n\nI left the sequences `a` and `b` as `_` so the proofs stay short. This assumes Lean can infer them from the goal (unifying `?a n` with the left side and `?b n` with the right side). If that inference fails, both proofs fail. The fix would be to pass `a` and `b` explicitly, e.g. `(fun n => √(n:ℝ))`.\n\n<proof name=\"FiniteSums.sqrt_le_sum_inv_sqrt\">\n:= rec_le _ _ (fun _ => 1) (fun k => 1 / Real.sqrt ((k:ℝ)+1)) (fun _ => zero_le_one)\n    (fun k => by\n      simp only [Nat.cast_succ, one_mul]\n      rw [← sub_le_iff_le_add', le_div_iff₀ (by positivity)]\n      nlinarith [Real.mul_self_sqrt (Nat.cast_nonneg k : (0:ℝ) ≤ k), Real.mul_self_sqrt (by positivity : (0:ℝ) ≤ k+1)])\n    (fun k => by simp [Finset.sum_range_succ]) (by simp) n\n</proof>\n\n<proof name=\"FiniteSums.sum_inv_sqrt_le_two_sqrt\">\n:= rec_le _ _ (fun _ => 1) (fun k => 1 / Real.sqrt ((k:ℝ)+1)) (fun _ => zero_le_one)\n    (fun k => by simp [Finset.sum_range_succ])\n    (fun k => by\n      simp only [Nat.cast_succ, one_mul]\n      rw [← le_sub_iff_add_le', div_le_iff₀ (by positivity)]\n      nlinarith [sq_nonneg (Real.sqrt (k:ℝ) - Real.sqrt ((k:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg (α := ℝ) k), Real.sq_sqrt (by positivity : (0:ℝ) ≤ k+1)])\n    (by simp) n\n</proof>",
+  "prompt_tokens": 1823,
+  "completion_tokens": 3280,
+  "cost_usd": 0.0801812,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 30.446706295013428
+ }
+}

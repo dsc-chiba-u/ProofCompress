@@ -1,0 +1,36 @@
+{
+ "key": "61206e3266d240a58fc8de65",
+ "timestamp": "2026-12-16T10:37:58+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.prod_one_add_le_exp_sum, Inequalities.one_add_inv_pow_lt_three\n\n```diff\n--- before\n+++ after\n@@ -3,27 +3,18 @@\n namespace Inequalities\n \n-theorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    rw [Finset.prod_range_succ, Finset.sum_range_succ, Real.exp_add]\n-    have h1 := Real.add_one_le_exp (f k)\n-    have h2 := hf k\n-    apply mul_le_mul ih (by linarith) (by linarith) (Real.exp_nonneg _)\n+theorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, 0 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n+  rw [Real.exp_sum]\n+  first\n+  | exact Finset.prod_le_prod₀ (fun i hi => by linarith [hf i hi]) (fun i _ => by linarith [Real.add_one_le_exp (f i)])\n+  | (gcongr with i hi; all_goals linarith [hf i hi, Real.add_one_le_exp (f i)])\n+\n+theorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := prod_one_add_le_exp_sum_gen _ f (fun i _ => hf i)\n \n theorem one_add_inv_pow_lt_three (n : ℕ) (h : 1 ≤ n) : (1 + 1 / (n : ℝ)) ^ n < 3 := by\n-  have hn : (0:ℝ) < (n:ℝ) := by\n-    have : (0:ℕ) < n := h\n-    exact_mod_cast this\n-  have h1 : 1 + 1 / (n:ℝ) ≤ Real.exp (1 / (n:ℝ)) := by\n-    have := Real.add_one_le_exp (1 / (n:ℝ))\n-    linarith\n-  have h0 : 0 ≤ 1 + 1 / (n:ℝ) := by positivity\n-  calc (1 + 1 / (n:ℝ)) ^ n ≤ (Real.exp (1 / (n:ℝ))) ^ n := pow_le_pow_left₀ h0 h1 n\n-    _ = Real.exp 1 := by\n-      rw [← Real.exp_nat_mul]\n-      congr 1\n-      field_simp\n-    _ < 3 := lt_trans Real.exp_one_lt_d9 (by norm_num)\n+  have hn : (0:ℝ) < (n:ℝ) := Nat.cast_pos.mpr h\n+  have := prod_one_add_le_exp_sum_gen (Finset.range n) (fun _ => 1 / (n:ℝ)) (fun _ _ => by positivity)\n+  simp only [Finset.prod_const, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at this\n+  rw [mul_one_div_cancel hn.ne'] at this\n+  linarith [Real.exp_one_lt_d9]\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>D</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>A new lemma generalizes the product-vs-exp-of-sum inequality from `Finset.range n` to an arbitrary `Finset`; the first target is a direct instance, while the second applies it to a constant function and then does extra arithmetic.</interpretation>",
+  "prompt_tokens": 2293,
+  "completion_tokens": 167,
+  "cost_usd": 0.017204,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.334664821624756
+ }
+}

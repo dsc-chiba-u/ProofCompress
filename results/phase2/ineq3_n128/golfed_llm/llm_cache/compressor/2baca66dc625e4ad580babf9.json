@@ -1,0 +1,36 @@
+{
+ "key": "2baca66dc625e4ad580babf9",
+ "timestamp": "2026-12-16T17:29:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.cauchy_schwarz_two_pairs`\n```lean\ntheorem cauchy_schwarz_two_pairs (a b c d : ℝ) : (a * c + b * d) ^ 2 ≤ (a ^ 2 + b ^ 2) * (c ^ 2 + d ^ 2) := by\n  nlinarith [sq_nonneg (a * d - b * c)]\n```\n\nFull name: `Inequalities.mul_add_le_sqrt_mul_sqrt`\n```lean\ntheorem mul_add_le_sqrt_mul_sqrt (a b c d : ℝ) : a * c + b * d ≤ Real.sqrt (a ^ 2 + b ^ 2) * Real.sqrt (c ^ 2 + d ^ 2) := by\n  rw [← Real.sqrt_mul (by positivity)]\n  apply Real.le_sqrt_of_sq_le\n  nlinarith [sq_nonneg (a*d - b*c)]\n```\n\nFull name: `Inequalities.sqrt_add_sq_add_sq_le_add_sqrt`\n```lean\ntheorem sqrt_add_sq_add_sq_le_add_sqrt (a b c d : ℝ) : Real.sqrt ((a + c) ^ 2 + (b + d) ^ 2) ≤ Real.sqrt (a ^ 2 + b ^ 2) + Real.sqrt (c ^ 2 + d ^ 2) := by\n  have hx := Real.sq_sqrt (by positivity : (0:ℝ) ≤ a ^ 2 + b ^ 2)\n  have hy := Real.sq_sqrt (by positivity : (0:ℝ) ≤ c ^ 2 + d ^ 2)\n  have key : a * c + b * d ≤ Real.sqrt (a ^ 2 + b ^ 2) * Real.sqrt (c ^ 2 + d ^ 2) := by\n    rw [← Real.sqrt_mul (by positivity : (0:ℝ) ≤ a ^ 2 + b ^ 2)]\n    exact (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq_nonneg (a * d - b * c)]))\n  rw [Real.sqrt_le_iff]\n  exact ⟨by positivity, by nlinarith [key, hx, hy]⟩\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The two-pair Cauchy–Schwarz bound is strengthened to an absolute-value form, and all three targets are derived from it.\n\n<analysis>\nThe general statement is |a·c + b·d| ≤ √(a²+b²)·√(c²+d²). It strengthens target 2, which bounds the signed quantity, and it is the common core of all three targets:\n- **Target 2** follows via `le_abs_self`.\n- **Target 1** follows by squaring both sides and simplifying with `sq_abs` and `Real.sq_sqrt`.\n- **Target 3** (the triangle inequality) follows from `Real.sqrt_le_iff` and a linear-arithmetic step that uses the bound together with `Real.sq_sqrt`.\n\nI have not compiled these proofs. Two points could fail: target 1 relies on the name `pow_le_pow_left₀` existing in the installed Mathlib, and target 3 relies on `nlinarith` closing the final step.\n</analysis>\n<new_declarations>\ntheorem abs_mul_add_le_sqrt_mul_sqrt (a b c d : ℝ) : |a * c + b * d| ≤ Real.sqrt (a ^ 2 + b ^ 2) * Real.sqrt (c ^ 2 + d ^ 2) := by\n  rw [← Real.sqrt_mul (by positivity)]\n  exact Real.abs_le_sqrt (by nlinarith [sq_nonneg (a * d - b * c)])\n</new_declarations>\n<proof name=\"Inequalities.cauchy_schwarz_two_pairs\">\n:= by\n  have h := pow_le_pow_left₀ (abs_nonneg _) (abs_mul_add_le_sqrt_mul_sqrt a b c d) 2\n  rwa [sq_abs, mul_pow, Real.sq_sqrt (by positivity), Real.sq_sqrt (by positivity)] at h\n</proof>\n<proof name=\"Inequalities.mul_add_le_sqrt_mul_sqrt\">\n:= (le_abs_self _).trans (abs_mul_add_le_sqrt_mul_sqrt a b c d)\n</proof>\n<proof name=\"Inequalities.sqrt_add_sq_add_sq_le_add_sqrt\">\n:= by\n  rw [Real.sqrt_le_iff]\n  exact ⟨by positivity, by nlinarith [abs_mul_add_le_sqrt_mul_sqrt a b c d, le_abs_self (a * c + b * d),\n    Real.sq_sqrt (by positivity : (0:ℝ) ≤ a ^ 2 + b ^ 2), Real.sq_sqrt (by positivity : (0:ℝ) ≤ c ^ 2 + d ^ 2)]⟩\n</proof>",
+  "prompt_tokens": 1797,
+  "completion_tokens": 2213,
+  "cost_usd": 0.056592800000000006,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 19.02384877204895
+ }
+}

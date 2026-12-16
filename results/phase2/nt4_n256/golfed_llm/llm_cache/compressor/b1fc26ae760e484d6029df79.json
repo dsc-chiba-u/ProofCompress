@@ -1,0 +1,52 @@
+{
+ "key": "b1fc26ae760e484d6029df79",
+ "timestamp": "2026-12-16T15:08:25+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.add_pow_prime_modeq`\n```lean\ntheorem add_pow_prime_modeq (p a b : ℕ) (hp : Nat.Prime p) : Nat.ModEq p ((a + b) ^ p) (a ^ p + b ^ p) := by\n  have := Fact.mk hp\n  apply (ZMod.natCast_eq_natCast_iff _ _ _).1\n  push_cast\n  first\n    | exact add_pow_char _ _\n    | exact add_pow_char _ _ _\n```\n\nFull name: `NumberTheory.add_pow_prime_int_modeq`\n```lean\ntheorem add_pow_prime_int_modeq (p : ℕ) (a b : ℤ) (hp : Nat.Prime p) : Int.ModEq (p : ℤ) ((a + b) ^ p) (a ^ p + b ^ p) := by\n  have := Fact.mk hp\n  rw [← ZMod.intCast_eq_intCast_iff]\n  push_cast\n  exact add_pow_char _ _ _\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are the freshman's dream $(a+b)^p \\equiv a^p + b^p \\pmod p$, read in different base semirings ($\\mathbb{N}$ and $\\mathbb{Z}$). G states it for an arbitrary commutative semiring $R$ equipped with a ring homomorphism $f : R \\to+* \\mathrm{ZMod}\\ p$: $f((a+b)^p) = f(a^p+b^p)$. Each target is G applied to the canonical cast homomorphism ($\\mathbb{N} \\to \\mathrm{ZMod}\\ p$ or $\\mathbb{Z} \\to \\mathrm{ZMod}\\ p$). The cast equality is then converted back into `Nat.ModEq` or `Int.ModEq`.\n</analysis>\n<new_declarations>\ntheorem ringHom_add_pow_prime_eq (p : ℕ) (hp : Nat.Prime p) {R : Type*} [CommSemiring R]\n    (f : R →+* ZMod p) (a b : R) : f ((a + b) ^ p) = f (a ^ p + b ^ p) := by\n  haveI := Fact.mk hp\n  rw [map_pow, map_add, map_add, map_pow, map_pow]\n  exact add_pow_char _ _ _\n</new_declarations>\n<proof name=\"NumberTheory.add_pow_prime_modeq\">\n:= (ZMod.natCast_eq_natCast_iff _ _ _).1\n    (by simpa using ringHom_add_pow_prime_eq p hp (Nat.castRingHom (ZMod p)) a b)\n</proof>\n<proof name=\"NumberTheory.add_pow_prime_int_modeq\">\n:= (ZMod.intCast_eq_intCast_iff _ _ _).1\n    (by simpa using ringHom_add_pow_prime_eq p hp (Int.castRingHom (ZMod p)) a b)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=139 after=236\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nG is the freshman's dream $(x+y)^p = x^p + y^p$ in `ZMod p` for arbitrary elements. It takes a bare primality hypothesis instead of a `Fact` instance. Both targets are its specialization to cast elements: $\\mathbb{N}$-casts for `Nat.ModEq` and $\\mathbb{Z}$-casts for `Int.ModEq`. Each congruence is turned into an equality in `ZMod p` with the `ZMod` cast-iff lemma, the casts are pushed inward, and G closes the goal. Proving G once and reusing it in both proofs is what shortens the library.\n</analysis>\n<new_declarations>\ntheorem zmod_add_pow_prime (p : ℕ) (hp : p.Prime) (a b : ZMod p) : (a + b) ^ p = a ^ p + b ^ p := by\n  have := Fact.mk hp\n  exact add_pow_char _ _ _\n</new_declarations>\n<proof name=\"NumberTheory.add_pow_prime_modeq\">\n:= (ZMod.natCast_eq_natCast_iff _ _ _).1 (by push_cast; exact zmod_add_pow_prime p hp _ _)\n</proof>\n<proof name=\"NumberTheory.add_pow_prime_int_modeq\">\n:= (ZMod.intCast_eq_intCast_iff _ _ _).1 (by push_cast; exact zmod_add_pow_prime p hp _ _)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=139 after=183\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is the freshman's dream $(x+y)^p = x^p + y^p$ for arbitrary elements $x, y$ of `ZMod p`, with $p$ prime given as a plain hypothesis. Both targets are this identity applied to cast elements: natural numbers for `Nat.ModEq` and integers for `Int.ModEq`. In each proof, `simp` rewrites the congruence backwards into an equality in `ZMod p`, pushes the casts inside, and closes the goal with G. G is declared in term mode and both proofs are single `simp` calls to keep the token count low. My own count puts the result at roughly 75 tokens against about 59 for the original proofs, so this may still not shorten the library. I found no way to compress further.\n</analysis>\n<new_declarations>\ntheorem G (p : ℕ) (hp : p.Prime) (a b : ZMod p) : (a + b) ^ p = a ^ p + b ^ p :=\n  haveI := Fact.mk hp; add_pow_char _ _ _\n</new_declarations>\n<proof name=\"NumberTheory.add_pow_prime_modeq\">\n:= by simp [← ZMod.natCast_eq_natCast_iff, G p hp]\n</proof>\n<proof name=\"NumberTheory.add_pow_prime_int_modeq\">\n:= by simp [← ZMod.intCast_eq_intCast_iff, G p hp]\n</proof>",
+  "prompt_tokens": 2651,
+  "completion_tokens": 7186,
+  "cost_usd": 0.1697564,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 70.41237330436707
+ }
+}

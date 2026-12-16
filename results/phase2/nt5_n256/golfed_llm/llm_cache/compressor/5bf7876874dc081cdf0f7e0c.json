@@ -1,0 +1,36 @@
+{
+ "key": "5bf7876874dc081cdf0f7e0c",
+ "timestamp": "2026-12-16T14:32:02+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_cube_mod_nine`\n```lean\ntheorem int_cube_mod_nine (n : ℤ) : n ^ 3 % 9 = 0 ∨ n ^ 3 % 9 = 1 ∨ n ^ 3 % 9 = 8 := by\n  have h := (Int.mod_modEq n 9).pow 3\n  unfold Int.ModEq at h\n  rw [← h]\n  have := Int.emod_nonneg n (by norm_num : (9:ℤ) ≠ 0)\n  have := Int.emod_lt_of_pos n (by norm_num : (0:ℤ) < 9)\n  generalize n % 9 = r at *\n  interval_cases r <;> norm_num\n```\n\nFull name: `NumberTheory.sum_three_cubes_mod_nine_ne_four`\n```lean\ntheorem sum_three_cubes_mod_nine_ne_four (x y z : ℤ) : (x ^ 3 + y ^ 3 + z ^ 3) % 9 ≠ 4 := by\n  intro h\n  have key : ∀ a b c : ZMod 9, a^3 + b^3 + c^3 ≠ 4 := by decide\n  apply key x y z\n  have := (ZMod.intCast_eq_intCast_iff' (x^3+y^3+z^3) 4 9).2 (by omega)\n  push_cast at this\n  exact this\n```\n\nFull name: `NumberTheory.no_int_cube_add_cube_eq_four`\n```lean\ntheorem no_int_cube_add_cube_eq_four : ¬ ∃ x y : ℤ, x ^ 3 + y ^ 3 = 4 := by\n  rintro ⟨x, y, h⟩\n  have : ∀ a b : ZMod 9, a^3 + b^3 ≠ 4 := by decide\n  exact this x y (by exact_mod_cast congrArg (Int.cast : ℤ → ZMod 9) h)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The shared structure is reducing an integer statement modulo 9 to a finite check in `ZMod 9`, which `decide` can do.\n\n<analysis>\n**General theorem.** For any natural modulus `m` and any `k` with `0 ≤ k < m`, the residue statement `x % m = k` over ℤ is equivalent to `(x : ZMod m) = k`. This is a generalization: it abstracts the modulus 9 and the residue.\n\n**How the targets follow.**\n- **Cubes mod 9:** `decide` checks that every cube in `ZMod 9` is 0, 1 or 8. The general theorem converts each of these back to a statement about `n ^ 3 % 9`.\n- **Sum of three cubes ≠ 4:** the general theorem sends the hypothesis `(x³+y³+z³) % 9 = 4` into `ZMod 9`. There `decide` rules out the value 4.\n- **x³ + y³ ≠ 4:** `x³ + y³ = 4` gives `(x³+y³) % 9 = 4` by `omega`. The general theorem then moves this into `ZMod 9`, where `decide` refutes it.\n\nOne point is not checked: the proofs rely on `((9 : ℕ) : ℤ)` and the literal `(9 : ℤ)` being accepted as definitionally equal when terms are passed with `exact` or applied directly.\n</analysis>\n<new_declarations>\ntheorem intEmod_eq_iff_zmod (m : ℕ) (x k : ℤ) (hk : 0 ≤ k) (hk2 : k < (m : ℤ)) :\n    x % (m : ℤ) = k ↔ (x : ZMod m) = (k : ZMod m) := by\n  rw [ZMod.intCast_eq_intCast_iff', Int.emod_eq_of_lt hk hk2]\n</new_declarations>\n<proof name=\"NumberTheory.int_cube_mod_nine\">\n:= by\n  have key : ∀ a : ZMod 9, a^3 = 0 ∨ a^3 = 1 ∨ a^3 = 8 := by decide\n  rcases key n with h | h | h\n  · left; exact (intEmod_eq_iff_zmod 9 (n^3) 0 (by norm_num) (by norm_num)).2 (by push_cast; exact h)\n  · right; left; exact (intEmod_eq_iff_zmod 9 (n^3) 1 (by norm_num) (by norm_num)).2 (by push_cast; exact h)\n  · right; right; exact (intEmod_eq_iff_zmod 9 (n^3) 8 (by norm_num) (by norm_num)).2 (by push_cast; exact h)\n</proof>\n<proof name=\"NumberTheory.sum_three_cubes_mod_nine_ne_four\">\n:= by\n  intro h\n  have key : ∀ a b c : ZMod 9, a^3 + b^3 + c^3 ≠ 4 := by decide\n  apply key x y z\n  have := (intEmod_eq_iff_zmod 9 (x^3+y^3+z^3) 4 (by norm_num) (by norm_num)).1 h\n  push_cast at this\n  exact this\n</proof>\n<proof name=\"NumberTheory.no_int_cube_add_cube_eq_four\">\n:= by\n  rintro ⟨x, y, h⟩\n  have key : ∀ a b : ZMod 9, a^3 + b^3 ≠ 4 := by decide\n  apply key x y\n  have := (intEmod_eq_iff_zmod 9 (x^3+y^3) 4 (by norm_num) (by norm_num)).1 (by omega)\n  push_cast at this\n  exact this\n</proof>",
+  "prompt_tokens": 1648,
+  "completion_tokens": 3616,
+  "cost_usd": 0.0868032,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 30.98976707458496
+ }
+}

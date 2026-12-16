@@ -1,0 +1,36 @@
+{
+ "key": "7709c5f081d5f278afe85fe0",
+ "timestamp": "2026-12-16T06:20:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.cube_mod_nine_aux`\n```lean\nlemma cube_mod_nine_aux (x : ℤ) : x ^ 3 % 9 = 0 ∨ x ^ 3 % 9 = 1 ∨ x ^ 3 % 9 = 8 := by\n  have h : x % 9 = 0 ∨ x % 9 = 1 ∨ x % 9 = 2 ∨ x % 9 = 3 ∨ x % 9 = 4 ∨ x % 9 = 5 ∨ x % 9 = 6 ∨ x % 9 = 7 ∨ x % 9 = 8 := by omega\n  rcases h with h | h | h | h | h | h | h | h | h <;> simp [pow_succ, Int.mul_emod, h]\n```\n\nFull name: `NumberTheory.cube_mod_seven_cases`\n```lean\ntheorem cube_mod_seven_cases (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := by\n  have h : n % 7 = 0 ∨ n % 7 = 1 ∨ n % 7 = 2 ∨ n % 7 = 3 ∨ n % 7 = 4 ∨ n % 7 = 5 ∨ n % 7 = 6 := by omega\n  rcases h with h | h | h | h | h | h | h <;> simp [pow_succ, Int.mul_emod, h]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The common structure is that, for any positive modulus `m`, the cube of an integer mod `m` equals the cube of some residue `r < m` mod `m`.\n\n<analysis>\n**General theorem.** For any `m > 0`, there is a residue `r : Fin m` with `x^3 % m = r^3 % m`. The proof takes `r = x % m`, which lies in `[0, m)`. It then uses that `x % m ≡ x [ZMOD m]` is preserved by cubing.\n\n**Targets.** Both targets are the instances `m = 9` and `m = 7`. Each is finished by rewriting with `G`, enumerating the finitely many residues with `fin_cases`, and evaluating with `norm_num`.\n\n**Unverified detail.** I have not compiled this. Each target first rewrites the literal modulus `(9 : ℤ)` or `(7 : ℤ)` into the cast form `((9 : ℕ) : ℤ)` or `((7 : ℕ) : ℤ)`, so that `G`'s equation applies syntactically. That `rw [show …]` step and the final `norm_num` evaluation are the parts most likely to need adjustment.\n</analysis>\n<new_declarations>\ntheorem cube_mod_fin (x : ℤ) (m : ℕ) (hm : 0 < m) : ∃ r : Fin m, x ^ 3 % (m : ℤ) = ((r : ℕ) : ℤ) ^ 3 % (m : ℤ) := by\n  have h0 := Int.emod_nonneg x (by omega : (m : ℤ) ≠ 0)\n  have h1 := Int.emod_lt_of_pos x (by omega : (0 : ℤ) < m)\n  refine ⟨⟨(x % m).toNat, by omega⟩, ?_⟩\n  show x ^ 3 % m = (((x % m).toNat : ℕ) : ℤ) ^ 3 % m\n  rw [Int.toNat_of_nonneg h0]\n  exact (Int.ModEq.pow 3 (Int.mod_modEq x m)).symm\n</new_declarations>\n<proof name=\"NumberTheory.cube_mod_nine_aux\">\n:= by\n  obtain ⟨r, h⟩ := cube_mod_fin x 9 (by norm_num)\n  rw [show (9 : ℤ) = ((9 : ℕ) : ℤ) by norm_num, h]\n  fin_cases r <;> norm_num\n</proof>\n<proof name=\"NumberTheory.cube_mod_seven_cases\">\n:= by\n  obtain ⟨r, h⟩ := cube_mod_fin n 7 (by norm_num)\n  rw [show (7 : ℤ) = ((7 : ℕ) : ℤ) by norm_num, h]\n  fin_cases r <;> norm_num\n</proof>",
+  "prompt_tokens": 1499,
+  "completion_tokens": 3066,
+  "cost_usd": 0.0740476,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 27.518513441085815
+ }
+}

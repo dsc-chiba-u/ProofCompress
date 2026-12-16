@@ -1,0 +1,36 @@
+{
+ "key": "98b3be823fa9e19f6abaf6ca",
+ "timestamp": "2026-12-16T16:23:00+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.totient_two_mul_of_odd`\n```lean\ntheorem totient_two_mul_of_odd (n : ℕ) (h : Odd n) : Nat.totient (2 * n) = Nat.totient n := by rw [Nat.totient_mul (Nat.coprime_two_left.2 h), Nat.totient_two, one_mul]\n```\n\nFull name: `NumberTheory.totient_mul_distinct_primes`\n```lean\ntheorem totient_mul_distinct_primes (p q : ℕ) (hp : p.Prime) (hq : q.Prime) (h : p ≠ q) : Nat.totient (p * q) = (p - 1) * (q - 1) := by\n  rw [Nat.totient_mul ((Nat.coprime_primes hp hq).mpr h), Nat.totient_prime hp, Nat.totient_prime hq]\n```\n\nFull name: `NumberTheory.totient_two_pow`\n```lean\ntheorem totient_two_pow (k : ℕ) (hk : 0 < k) : Nat.totient (2 ^ k) = 2 ^ (k - 1) := by simp [Nat.totient_prime_pow Nat.prime_two hk]\n```\n\nFull name: `NumberTheory.totient_two_mul_prime`\n```lean\ntheorem totient_two_mul_prime (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : Nat.totient (2 * p) = p - 1 := by\n  rw [Nat.totient_mul ((Nat.coprime_primes Nat.prime_two hp).2 (Ne.symm h)), Nat.totient_prime hp, Nat.totient_two, one_mul]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets compute the totient of a number of the form p^k * n, where p is a prime that does not divide n. The general theorem G states that for a prime p, k > 0 and ¬ p ∣ n, φ(p^k * n) = p^(k-1) * (p-1) * φ(n). It follows from `Nat.totient_mul`, using the coprimality of p^k and n, together with `Nat.totient_prime_pow`. The targets are instances:\n- Odd n: p = 2, k = 1.\n- Distinct primes p, q: k = 1, n = q.\n- Power of two: p = 2, n = 1.\n- 2 times an odd prime p: the prime 2, k = 1, n = p.\n\nIn each case `simp` cleans up the remaining arithmetic.\n</analysis>\n<new_declarations>\ntheorem totient_prime_pow_mul_of_not_dvd (p k n : ℕ) (hp : p.Prime) (hk : 0 < k) (h : ¬ p ∣ n) :\n    Nat.totient (p ^ k * n) = p ^ (k - 1) * (p - 1) * Nat.totient n := by\n  rw [Nat.totient_mul (Nat.Coprime.pow_left _ ((Nat.Prime.coprime_iff_not_dvd hp).2 h)),\n    Nat.totient_prime_pow hp hk]\n</new_declarations>\n<proof name=\"NumberTheory.totient_two_mul_of_odd\">\n:= by\n  simpa using totient_prime_pow_mul_of_not_dvd 2 1 n Nat.prime_two one_pos\n    (by rwa [Nat.two_dvd_ne_zero, ← Nat.odd_iff])\n</proof>\n<proof name=\"NumberTheory.totient_mul_distinct_primes\">\n:= by\n  simpa [Nat.totient_prime hq] using totient_prime_pow_mul_of_not_dvd p 1 q hp one_pos\n    ((Nat.prime_dvd_prime_iff_eq hp hq).not.2 h)\n</proof>\n<proof name=\"NumberTheory.totient_two_pow\">\n:= by\n  simpa using totient_prime_pow_mul_of_not_dvd 2 k 1 Nat.prime_two hk (by norm_num)\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_prime\">\n:= by\n  simpa [Nat.totient_prime hp] using totient_prime_pow_mul_of_not_dvd 2 1 p Nat.prime_two one_pos\n    (fun hd => h ((Nat.prime_dvd_prime_iff_eq Nat.prime_two hp).1 hd).symm)\n</proof>",
+  "prompt_tokens": 1557,
+  "completion_tokens": 2226,
+  "cost_usd": 0.055822800000000006,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.171780347824097
+ }
+}

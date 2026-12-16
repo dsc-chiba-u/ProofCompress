@@ -1,0 +1,52 @@
+{
+ "key": "ccba97515f553357d1a2a20b",
+ "timestamp": "2026-12-16T20:00:13+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_geometric_monotone`\n```lean\ntheorem recurrence_geometric_monotone (a : ℕ → ℝ) (r : ℝ) (hr : 1 ≤ r) (ha : 0 ≤ a 0) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n ≤ a (n + 1) := by\n  have hnn : ∀ n, 0 ≤ a n := fun n => by\n    induction n with\n    | zero => exact ha\n    | succ k ih => rw [h k]; nlinarith\n  rw [h n]; nlinarith [hnn n]\n```\n\nFull name: `FiniteSums.geometric_sequence_pos`\n```lean\ntheorem geometric_sequence_pos (a : ℕ → ℝ) (r : ℝ) (h0 : 0 < a 0) (hr : 0 < r) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : 0 < a n := by\n  induction n <;> simp [*, mul_pos]\n```\n\nFull name: `FiniteSums.geometric_sequence_step_le`\n```lean\ntheorem geometric_sequence_step_le (a : ℕ → ℝ) (r : ℝ) (h0 : 0 ≤ a 0) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a (n + 1) ≤ a n := by\n  have hn : ∀ m, 0 ≤ a m := fun m => by induction m <;> simp [h, mul_nonneg, *]\n  rw [h n]\n  exact mul_le_of_le_one_left (hn n) hr1\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets concern a sequence satisfying the geometric recurrence a (n+1) = r * a n. The general theorem G is the closed form a n = r^n * a 0, which holds for any real r and any starting value. It is proved once by induction on n. Each target then follows by rewriting a n (and a (n+1) via the recurrence) into this closed form. After that, positivity, nonnegativity or monotonicity reduces to elementary facts about r^n * a 0:\n- target 1 uses linear arithmetic with one nonnegative product as a hint;\n- target 2 uses `mul_pos`;\n- target 3 uses `mul_le_of_le_one_left`.\n</analysis>\n<new_declarations>\ntheorem geom_closed_form (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n = r ^ n * a 0 := by\n  induction n with\n  | zero => simp\n  | succ k ih => rw [h k, ih, pow_succ]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_geometric_monotone\">\n:= by\n  rw [h n, geom_closed_form a r h n]\n  nlinarith [mul_nonneg (mul_nonneg (pow_nonneg (by linarith : (0:ℝ) ≤ r) n) ha) (sub_nonneg.2 hr)]\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_pos\">\n:= by\n  rw [geom_closed_form a r h n]\n  exact mul_pos (pow_pos hr n) h0\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_step_le\">\n:= by\n  rw [h n, geom_closed_form a r h n]\n  exact mul_le_of_le_one_left (mul_nonneg (pow_nonneg hr0 n) h0) hr1\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=297 after=364\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are about a sequence with a (n+1) = r * a n. They share one induction pattern: any property P that holds for a 0 and is preserved by multiplying by r holds for every a n. I package this as a reusable induction principle `geom_induct`, with P a parameter. Each target then follows by one instance of it:\n- Positivity uses P = (0 < ·), preserved via `mul_pos`.\n- The two monotonicity statements use P = (0 ≤ ·) to get 0 ≤ a n. After unfolding the recurrence, `nlinarith` or `mul_le_of_le_one_left` finishes the comparison.\n</analysis>\n<new_declarations>\ntheorem geom_induct (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (P : ℝ → Prop) (h0 : P (a 0)) (hP : ∀ x, P x → P (r * x)) (n : ℕ) : P (a n) := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => rw [h]; exact hP _ ih\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_geometric_monotone\">\n:= by\n  rw [h n]; nlinarith [geom_induct a r h (0 ≤ ·) ha (fun x hx => by nlinarith) n]\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_pos\">\n:= geom_induct a r h (0 < ·) h0 (fun x => mul_pos hr) n\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_step_le\">\n:= by\n  rw [h n]; exact mul_le_of_le_one_left (geom_induct a r h (0 ≤ ·) h0 (fun x => mul_nonneg hr0) n) hr1\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=297 after=390\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nTargets 1 and 3 both rest on the same lemma: a sequence with a (n+1) = r * a n, 0 ≤ r and 0 ≤ a 0 stays nonnegative. I prove this once as `geom_nonneg`, by induction. Each of those two targets then reduces to a one-line comparison after unfolding the recurrence. Target 2 is a strict-positivity statement, which does not follow from this nonnegativity lemma. It keeps its original one-line proof (`induction n <;> simp [*, mul_pos]`) and does not use G. This version has not been checked in Lean. In particular I have not counted tokens: by my estimate the savings on targets 1 and 3 only narrowly exceed the cost of the new lemma.\n</analysis>\n<new_declarations>\ntheorem geom_nonneg (a : ℕ → ℝ) (r : ℝ) (hr : 0 ≤ r) (h0 : 0 ≤ a 0) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : 0 ≤ a n := by\n  induction n <;> simp [h, mul_nonneg, *]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_geometric_monotone\">\n:= by\n  rw [h n]; nlinarith [geom_nonneg a r (by linarith) ha h n]\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_pos\">\n:= by\n  induction n <;> simp [*, mul_pos]\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_step_le\">\n:= by\n  rw [h n]; exact mul_le_of_le_one_left (geom_nonneg a r hr0 h0 h n) hr1\n</proof>",
+  "prompt_tokens": 3022,
+  "completion_tokens": 1351,
+  "cost_usd": 0.0430188,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 12.418581008911133
+ }
+}

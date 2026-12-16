@@ -1,0 +1,44 @@
+{
+ "key": "0af11c23159e559dbb95aec7",
+ "timestamp": "2026-12-15T23:56:20+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem fermat_pseudoprime_341 : ¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The statement is `¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1`.\n\nFor the first part, 341 = 11 · 31, so `decide` or `norm_num` can show it is not prime. `norm_num` has a `Nat.Prime` extension that handles this directly.\n\nFor the second part, `2 ^ 340 % 341 = 1` can be evaluated by `norm_num` (the number has about 100 digits, which is easy), and `decide` would also work via kernel `Nat.pow` evaluation, which is GMP-accelerated.\n\nThe proof is `constructor` followed by `norm_num` for each goal.\n\n<proof>\n:= by\n  constructor\n  · norm_num\n  · norm_num\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile your proof:\n\nNumberTheory.lean:8:4: warning: exponent 340 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold\nNumberTheory.lean:8:2: error: unsolved goals\ncase right\n⊢ 2 ^ 340 % 341 = 1\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first part, `¬ Nat.Prime 341`, is handled by `norm_num`. The second part failed because `norm_num` refuses to evaluate `2 ^ 340` (exponent above the 256 threshold), and I can't raise that threshold with `set_option`.\n\nTo avoid the large power, I rewrite 2^340 as (2^10)^34 and apply `Nat.pow_mod`. Since 2^10 = 1024 = 3·341 + 1, we get 2^10 % 341 = 1, so the whole expression reduces to 1^34 % 341 = 1. I haven't compiled this version myself, so the `first | ... ` block covers a few ways of proving the exponent rewrite in case one fails.\n\n<proof>\n:= by\n  constructor\n  · norm_num\n  · have h : (2:ℕ) ^ 340 = (2 ^ 10) ^ 34 := by\n      first\n        | exact pow_mul 2 10 34\n        | (rw [← pow_mul])\n        | norm_num [← pow_mul]\n    rw [h, Nat.pow_mod]\n    norm_num\n</proof>",
+  "prompt_tokens": 735,
+  "completion_tokens": 1247,
+  "cost_usd": 0.015334,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 8.296249389648438
+ }
+}

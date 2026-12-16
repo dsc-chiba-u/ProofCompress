@@ -1,0 +1,52 @@
+{
+ "key": "03d52742b5affddca6da6eac",
+ "timestamp": "2026-12-16T05:58:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_choose_add_diagonal`\n```lean\ntheorem sum_choose_add_diagonal (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.choose (m + i) i = Nat.choose (m + n + 1) n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, Nat.choose_succ_succ']\n    rfl\n```\n\nFull name: `FiniteSums.sum_choose_add_two_two`\n```lean\ntheorem sum_choose_add_two_two (n : ℕ) : ∑ i ∈ Finset.range n, Nat.choose (i + 2) 2 = Nat.choose (n + 2) 3 := by\n  induction n with\n  | zero => rfl\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    show _ = Nat.choose (n + 2 + 1) (2 + 1)\n    rw [Nat.choose_succ_succ (n + 2) 2]\n    exact Nat.add_comm _ _\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the hockey-stick identity in column form: ∑_{i<n} C(i+k, k) = C(n+k, k+1).\n\n- **Second target:** it is exactly the case k = 2.\n- **First target (diagonal form):** take k = m with n+1 terms. Then apply the symmetry C(a+b, a) = C(a+b, b) twice: once to each summand, and once to the right-hand side.\n</analysis>\n<new_declarations>\ntheorem hockey_col (k n : ℕ) : ∑ i ∈ Finset.range n, Nat.choose (i + k) k = Nat.choose (n + k) (k + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, show n + 1 + k = (n + k) + 1 by omega, Nat.choose_succ_succ]\n    exact Nat.add_comm _ _\n</new_declarations>\n<proof name=\"FiniteSums.sum_choose_add_diagonal\">\n:= by\n  have h := hockey_col m (n + 1)\n  rw [show n + 1 + m = n + (m + 1) by omega, ← @Nat.choose_symm_add n (m + 1)] at h\n  rw [show m + n + 1 = n + (m + 1) by omega, ← h]\n  refine Finset.sum_congr rfl fun i _ => ?_\n  rw [add_comm m i, Nat.choose_symm_add]\n</proof>\n<proof name=\"FiniteSums.sum_choose_add_two_two\">\n:= hockey_col 2 n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=150 after=245\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": ""
+   },
+   {
+    "role": "user",
+    "content": "Your answer did not follow the required output format.\n\nmissing <new_declarations> block\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is a telescoping, or \"running-total\", principle. Suppose a sequence s starts at f 0 and satisfies s (n+1) = s n + f (n+1). Then the sum of f over range (n+1) equals s n. Both hockey-stick identities are instances, and each needs only one Pascal step:\n- **Diagonal target:** take f i = C(m+i, i) and s n = C(m+n+1, n). The step is `Nat.choose_succ_succ'`.\n- **Column target:** this uses n terms rather than n+1, so it needs a case split on n. Take f i = C(i+2, 2) and s k = C(k+3, 3). The step is `Nat.choose_succ_succ` followed by commutativity of addition.\n</analysis>\n<new_declarations>\ntheorem sum_range_succ_telescope (f s : ℕ → ℕ) (h0 : s 0 = f 0) (h : ∀ n, s (n + 1) = s n + f (n + 1)) (n : ℕ) : ∑ i ∈ Finset.range (n + 1), f i = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_choose_add_diagonal\">\n:= sum_range_succ_telescope (fun i => Nat.choose (m + i) i) (fun n => Nat.choose (m + n + 1) n) rfl (fun n => Nat.choose_succ_succ' (m + n + 1) n) n\n</proof>\n<proof name=\"FiniteSums.sum_choose_add_two_two\">\n:= by\n  cases n\n  rfl\n  exact sum_range_succ_telescope (fun i => Nat.choose (i + 2) 2) (fun k => Nat.choose (k + 3) 3) rfl (fun k => (Nat.choose_succ_succ (k + 3) 2).trans (Nat.add_comm _ _)) _\n</proof>",
+  "prompt_tokens": 2053,
+  "completion_tokens": 5026,
+  "cost_usd": 0.1196052,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 48.146808385849
+ }
+}

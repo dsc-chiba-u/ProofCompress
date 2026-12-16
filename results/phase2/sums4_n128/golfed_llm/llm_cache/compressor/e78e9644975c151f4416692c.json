@@ -1,0 +1,52 @@
+{
+ "key": "e78e9644975c151f4416692c",
+ "timestamp": "2026-12-16T19:32:00+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.arithmetic_progression_sum_closed_form`\n```lean\ntheorem arithmetic_progression_sum_closed_form (a d : ℝ) (n : ℕ) : ∑ i ∈ Finset.range n, (a + i * d) = n * a + d * (n * (n - 1) / 2) := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n  ring\n```\n\nFull name: `FiniteSums.arithmetic_sequence_partial_sum_from_start`\n```lean\ntheorem arithmetic_sequence_partial_sum_from_start (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe second target is already the general statement: any arithmetic sequence `a` with common difference `d` satisfies `2 * ∑_{i<n} a i = n * (2 * a 0 + (n - 1) * d)`. I take that as G, stated for an arbitrary sequence `a : ℕ → ℝ`. The first target is the instance `a i = a + i * d`. Its recurrence holds by `push_cast; ring`. Halving the identity with `linear_combination` gives the stated closed form.\n</analysis>\n<new_declarations>\ntheorem arith_seq_sum_general (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_progression_sum_closed_form\">\n:= by\n  have := arith_seq_sum_general (fun i => a + i * d) d (fun k => by push_cast; ring) n\n  simp only [Nat.cast_zero] at this\n  linear_combination this / 2\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_partial_sum_from_start\">\n:= arith_seq_sum_general a d h n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: FiniteSums.arith_seq_sum_general contains the statement of FiniteSums.arithmetic_sequence_partial_sum_from_start\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem G is the arithmetic-sequence sum identity `2 * ∑_{i<n} a i = n * (2 * a 0 + (n - 1) * d)`, stated for any commutative ring `R` rather than just `ℝ`. It is a genuine generalization: the identity has no division, so the proof only needs ring arithmetic. The second target is G with `R := ℝ`. The first target is G applied to the sequence `a i = a + i * d`, whose recurrence holds by `push_cast; ring`. Halving the identity with `linear_combination` then gives the stated closed form.\n</analysis>\n<new_declarations>\ntheorem arith_seq_sum_general {R : Type*} [CommRing R] (a : ℕ → R) (d : R) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : R) * (2 * a 0 + ((n : R) - 1) * d) := by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : R) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_progression_sum_closed_form\">\n:= by\n  have := arith_seq_sum_general (fun i : ℕ => a + (i : ℝ) * d) d (fun k => by push_cast; ring) n\n  simp only [Nat.cast_zero] at this\n  linear_combination this / 2\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_partial_sum_from_start\">\n:= arith_seq_sum_general a d h n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=207 after=335\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is the arithmetic-sequence sum identity `2 * ∑_{i<n} a i = n * (2 * a 0 + (n - 1) * d)`, stated for any commutative ring `R` rather than only `ℝ`. The identity involves no division, so it holds in that generality, and the statement no longer coincides with the second target. The second target is G with `R := ℝ`. The first target is G applied to the sequence `fun i => a + i * d`, whose recurrence holds by `push_cast; ring`, followed by halving with `linear_combination`.\n\nTo save tokens, G's proof inducts on `n` while generalizing `a`. Peeling off the first term with `Finset.sum_range_succ'` and applying the induction hypothesis to the shifted sequence `fun i => a (i + 1)` closes the step. The only extra fact needed is `h 0 : a 1 = a 0 + d`, so the separate closed-form lemma for `a n` is no longer needed.\n\nI have not compiled this version. By my rough count it is shorter than the previous attempt but probably still not below the original 207 tokens: G's statement alone is close to the original proof budget.\n</analysis>\n<new_declarations>\ntheorem arith_seq_sum_general {R} [CommRing R] (a : ℕ → R) (d) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = n * (2 * a 0 + (n - 1) * d) := by\n  induction n generalizing a with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ', Nat.cast_succ]\n    linear_combination ih (fun i => a (i + 1)) (fun _ => h _) + 2 * n * h 0\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_progression_sum_closed_form\">\n:= by\n  have := arith_seq_sum_general (fun i : ℕ => a + (i : ℝ) * d) d (fun k => by push_cast; ring) n\n  simp only [Nat.cast_zero] at this\n  linear_combination this / 2\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_partial_sum_from_start\">\n:= arith_seq_sum_general a d h n\n</proof>",
+  "prompt_tokens": 2861,
+  "completion_tokens": 11241,
+  "cost_usd": 0.2598904,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 109.92135691642761
+ }
+}

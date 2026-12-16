@@ -1,0 +1,36 @@
+{
+ "key": "fcb6d5f93c65d7f3871c124a",
+ "timestamp": "2026-12-16T08:38:30+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.prod_fermat_numbers_add_one`\n```lean\ntheorem prod_fermat_numbers_add_one (n : ℕ) : (∏ i ∈ Finset.range n, (2 ^ (2 ^ i) + 1)) + 1 = 2 ^ (2 ^ n) := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.prod_range_succ, pow_succ, pow_mul, ← ih]; ring\n```\n\nFull name: `FiniteSums.sum_four_pow_nat`\n```lean\ntheorem sum_four_pow_nat (n : ℕ) : 3 * ∑ i ∈ Finset.range n, 4 ^ i + 1 = 4 ^ n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, pow_succ]; omega\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The two targets share only an induction pattern, not deeper algebra. In both, a quantity `Φ n + 1` equals a target `w n`. The step `n → n+1` is checked directly from the hypothesis for `n`:\n\n- **Fermat product:** `Φ n = ∏_{i<n} (2^(2^i)+1)` and `w n = 2^(2^n)`.\n- **Geometric sum:** `Φ n = 3 * ∑_{i<n} 4^i` and `w n = 4^n`.\n\nThe generalization G states this principle for arbitrary sequences `Φ, w : ℕ → ℕ`. It is close to plain natural-number induction, so it is a weak generalization.\n\nThe proofs below have not been compiled. Two risks remain:\n- I added `beta_reduce at ih ⊢` in case Lean leaves `(fun n => …) (n+1)` unreduced in the step goal, which would block the rewrites.\n- G adds tokens of its own and the original proofs were already short, so the library may not end up shorter overall.\n\n<analysis>\nBoth targets have the form `Φ n + 1 = w n` and are proved by induction, with each step derived from the hypothesis for `n`. For the Fermat product, `Φ` is the product of `2^(2^i)+1` and `w n = 2^(2^n)`. For the geometric sum, `Φ` is `3 * ∑ 4^i` and `w n = 4^n`. G abstracts the sequences `Φ` and `w`: from a base case and a step implication it gives `Φ n + 1 = w n` for all `n`. Each target is obtained by choosing `Φ` and `w` and supplying the original base and step arguments.\n</analysis>\n<new_declarations>\ntheorem succ_eq_seq_of_step (Φ w : ℕ → ℕ) (h0 : Φ 0 + 1 = w 0)\n    (hs : ∀ n, Φ n + 1 = w n → Φ (n+1) + 1 = w (n+1)) : ∀ n, Φ n + 1 = w n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact hs n ih\n</new_declarations>\n<proof name=\"FiniteSums.prod_fermat_numbers_add_one\">\n:= by\n  refine succ_eq_seq_of_step (fun n => ∏ i ∈ Finset.range n, (2 ^ (2 ^ i) + 1)) (fun n => 2 ^ (2 ^ n)) (by simp) (fun n ih => ?_) n\n  beta_reduce at ih ⊢\n  rw [Finset.prod_range_succ, pow_succ, pow_mul, ← ih]; ring\n</proof>\n<proof name=\"FiniteSums.sum_four_pow_nat\">\n:= by\n  refine succ_eq_seq_of_step (fun n => 3 * ∑ i ∈ Finset.range n, 4 ^ i) (fun n => 4 ^ n) (by simp) (fun n ih => ?_) n\n  beta_reduce at ih ⊢\n  rw [Finset.sum_range_succ, pow_succ]; omega\n</proof>",
+  "prompt_tokens": 1287,
+  "completion_tokens": 2770,
+  "cost_usd": 0.0666028,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 27.76173758506775
+ }
+}

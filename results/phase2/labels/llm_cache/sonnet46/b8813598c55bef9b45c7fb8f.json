@@ -1,0 +1,36 @@
+{
+ "key": "b8813598c55bef9b45c7fb8f",
+ "timestamp": "2026-12-16T10:44:53+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.sum_three_cubes_mod_nine_ne_four_five, NumberTheory.sq_mod_three_zero_or_one, NumberTheory.sq_ne_five_mul_add_two\n\n```diff\n--- before\n+++ after\n@@ -3,21 +3,34 @@\n namespace NumberTheory\n \n+theorem pow_emod_eq_zmod_val (n : ℕ) [NeZero n] (k : ℕ) (x : ℤ) :\n+    x ^ k % (n : ℤ) = ((((x : ZMod n) ^ k).val : ℕ) : ℤ) := by\n+  rw [← Int.cast_pow, ZMod.val_intCast]\n+\n theorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n-  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h | h | h <;> rw [pow_two, Int.mul_emod, h] <;> norm_num\n+  have h := pow_emod_eq_zmod_val 3 2 n\n+  simp only [Nat.cast_ofNat] at h\n+  rw [h]\n+  generalize (n : ZMod 3) = x\n+  revert x\n+  decide\n \n theorem sum_three_cubes_mod_nine_ne_four_five (a b c : ℤ) : (a ^ 3 + b ^ 3 + c ^ 3) % 9 ≠ 4 ∧ (a ^ 3 + b ^ 3 + c ^ 3) % 9 ≠ 5 := by\n-  have h : ∀ x : ℤ, x^3 % 9 = 0 ∨ x^3 % 9 = 1 ∨ x^3 % 9 = 8 := by\n-    intro x\n-    rcases (by omega : x % 9 = 0 ∨ x % 9 = 1 ∨ x % 9 = 2 ∨ x % 9 = 3 ∨ x % 9 = 4 ∨ x % 9 = 5 ∨ x % 9 = 6 ∨ x % 9 = 7 ∨ x % 9 = 8) with h | h | h | h | h | h | h | h | h <;>\n-      simp [pow_succ, Int.mul_emod, h]\n-  have := h a\n-  have := h b\n-  have := h c\n+  have key : ∀ x : ℤ, x^3 % 9 = 0 ∨ x^3 % 9 = 1 ∨ x^3 % 9 = 8 := fun x => by\n+    have := pow_emod_eq_zmod_val 9 3 x\n+    have h : ∀ y : ZMod 9, (y^3).val = 0 ∨ (y^3).val = 1 ∨ (y^3).val = 8 := by decide\n+    have := h x\n+    omega\n+  have := key a\n+  have := key b\n+  have := key c\n   constructor <;> omega\n \n theorem sq_ne_five_mul_add_two : ¬ ∃ x y : ℤ, x ^ 2 = 5 * y + 2 := by\n   rintro ⟨x, y, h⟩\n-  have h2 : x ^ 2 % 5 = x % 5 * (x % 5) % 5 := by rw [pow_two, Int.mul_emod]\n-  rcases (by omega : x % 5 = 0 ∨ x % 5 = 1 ∨ x % 5 = 2 ∨ x % 5 = 3 ∨ x % 5 = 4) with h3 | h3 | h3 | h3 | h3 <;> rw [h3] at h2 <;> omega\n+  have h1 := pow_emod_eq_zmod_val 5 2 x\n+  have h2 : ∀ z : ZMod 5, (((z ^ 2).val : ℕ) : ℤ) ≠ 2 := by decide\n+  simp only [Nat.cast_ofNat] at h1\n+  rw [h] at h1\n+  exact h2 (x : ZMod 5) (by omega)\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `pow_emod_eq_zmod_val` bridges integer modular arithmetic with ZMod values, allowing the target theorems to reduce their modular arithmetic proofs to finite `decide` computations. Each target still needs its own further reasoning after applying this helper.</interpretation>",
+  "prompt_tokens": 1988,
+  "completion_tokens": 126,
+  "cost_usd": 0.0086394,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.5575892925262451
+ }
+}

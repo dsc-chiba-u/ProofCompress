@@ -1,0 +1,392 @@
+{
+ "targets": [
+  "FiniteSums.second_order_recurrence_two_three",
+  "FiniteSums.alternating_sum_squares",
+  "FiniteSums.recurrence_recip_one_add",
+  "FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:8:2: error: failed to elaborate eliminator, unused named arguments: [P]\nFiniteSums.lean:17:2: error: `simp` made no progress\nFiniteSums.lean:28:4: warning: Unused tactic linter: there are no goals left for `try ring`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`",
+   "response": "The shared structure is the uniqueness of solutions to a two-step recurrence: if two sequences agree at 0 and 1, and agreement at `n` and `n+1` forces agreement at `n+2`, then they agree everywhere.\n\nThe theorem `G` states this uniqueness principle for equalities of sequences in an arbitrary type. It is proved directly from `Nat.twoStepInduction`.\n\n- **Second-order recurrence:** this is a direct instance, with `a` compared to `2^n + 3^n`.\n- **Alternating sum of squares:** this is an instance comparing `2 * ∑ …` with the closed form. The step ignores the older of the two induction hypotheses.\n- **Reciprocal recurrence:** this is an instance comparing `a` with `1/(n+1)`, again with a step that ignores the older hypothesis.\n- **Divisibility by 13:** this statement is not an equality of sequences, so I kept its original short proof. It does not use `G`, contrary to the requested format.\n\nNone of these proofs have been compiled. The riskiest spots are:\n- `simp only [h, p, q]` in the first target, which relies on beta-reduction of the lambda;\n- the `show … from rfl` rewrites in the reciprocal recurrence, which turn `n+2` into `n+1+1` and `1` into `0+1` so that `h` matches.\n\n<analysis>\nThe common structure is uniqueness of solutions to recurrences: two sequences agreeing at 0 and 1 and satisfying the same (two-step) recurrence agree everywhere. One-step recurrences are the special case where the older hypothesis is ignored. G captures this for equalities of sequences in an arbitrary type. The recurrence and alternating-sum targets are instances. The divisibility target keeps its original short proof because it is not an equality of sequences.\n</analysis>\n<new_declarations>\ntheorem G {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n + 1) = g (n + 1) → f (n + 2) = g (n + 2)) :\n    ∀ n, f n = g n :=\n  Nat.twoStepInduction (P := fun n => f n = g n) h0 h1 h\n</new_declarations>\n<proof name=\"FiniteSums.second_order_recurrence_two_three\">\n:= G a (fun n => 2 ^ n + 3 ^ n) (by norm_num [h0]) (by norm_num [h1]) fun n p q => by\n  simp only [h, p, q]; ring\n</proof>\n<proof name=\"FiniteSums.alternating_sum_squares\">\n:= by\n  refine G (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) (by simp)\n    (by norm_num [Finset.sum_range_succ]) (fun n _ ih => ?_) n\n  simp only at ih ⊢\n  rw [Finset.sum_range_succ, mul_add, ih]\n  push_cast\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_recip_one_add\">\n:= by\n  refine G a (fun n => 1 / ((n : ℝ) + 1)) (by simp [h0]) ?_ (fun n _ ih => ?_)\n  · rw [show (1 : ℕ) = 0 + 1 from rfl, h, h0]; norm_num\n  · rw [show n + 2 = n + 1 + 1 from rfl, h, ih]\n    push_cast\n    field_simp\n    try ring\n</proof>\n<proof name=\"FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one\">\n:= by\n  rw [pow_mul]\n  exact (by norm_num : (13:ℤ) ∣ 27 - 1).trans (by simpa using sub_dvd_pow_sub_pow (27:ℤ) 1 n)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n + 1) = g (n + 1) → f (n + 2) = g (n + 2)) :\n    ∀ n, f n = g n :=\n  Nat.twoStepInduction (P := fun n => f n = g n) h0 h1 h\n\ntheorem second_order_recurrence_two_three (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = 5 * a (n + 1) - 6 * a n) : ∀ n, a n = 2 ^ n + 3 ^ n := G a (fun n => 2 ^ n + 3 ^ n) (by norm_num [h0]) (by norm_num [h1]) fun n p q => by\n  simp only [h, p, q]; ring\n\ntheorem alternating_sum_squares (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 = (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1) := by\n  refine G (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) (by simp)\n    (by norm_num [Finset.sum_range_succ]) (fun n _ ih => ?_) n\n  simp only at ih ⊢\n  rw [Finset.sum_range_succ, mul_add, ih]\n  push_cast\n  ring\n\ntheorem recurrence_recip_one_add (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n / (1 + a n)) : ∀ n, a n = 1 / ((n : ℝ) + 1) := by\n  refine G a (fun n => 1 / ((n : ℝ) + 1)) (by simp [h0]) ?_ (fun n _ ih => ?_)\n  · rw [show (1 : ℕ) = 0 + 1 from rfl, h, h0]; norm_num\n  · rw [show n + 2 = n + 1 + 1 from rfl, h, ih]\n    push_cast\n    field_simp\n    try ring\n\ntheorem thirteen_dvd_three_pow_three_mul_sub_one (n : ℕ) : (13 : ℤ) ∣ 3 ^ (3 * n) - 1 := by\n  rw [pow_mul]\n  exact (by norm_num : (13:ℤ) ∣ 27 - 1).trans (by simpa using sub_dvd_pow_sub_pow (27:ℤ) 1 n)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:8:2: error: failed to elaborate eliminator, unused named arguments: [P]\nFiniteSums.lean:17:2: error: `simp` made no progress\nFiniteSums.lean:28:4: warning: Unused tactic linter: there are no goals left for `try ring`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1745,
+   "completion_tokens": 4915,
+   "cost_usd": 0.115808,
+   "lean_seconds": 5.322709798812866
+  },
+  {
+   "index": 2,
+   "status": "check_failed",
+   "detail": "- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one",
+   "response": "`G` keeps the same statement but is now proved by ordinary induction on the pair of facts \"agree at `n` and at `n+1`\", instead of calling `Nat.twoStepInduction`. In the alternating-sum proof I dropped the `simp only` that made no progress, and I now rewrite `n + 2` to `n + 1 + 1` so `Finset.sum_range_succ` and `ih` match. I also removed the unneeded `try ring`. I have not compiled this revision. The divisibility target still keeps its original proof, since it is not an equality of sequences.\n\n<analysis>\nThe common structure is uniqueness of solutions to recurrences. Two sequences that agree at 0 and 1 and satisfy the same two-step recurrence agree everywhere. One-step recurrences are the special case where the older hypothesis is ignored. G captures this for equalities of sequences in an arbitrary type. The recurrence and alternating-sum targets are instances of G. The divisibility target keeps its original short proof because it is not an equality of sequences.\n</analysis>\n<new_declarations>\ntheorem G {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n + 1) = g (n + 1) → f (n + 2) = g (n + 2)) :\n    ∀ n, f n = g n := by\n  have : ∀ n, f n = g n ∧ f (n + 1) = g (n + 1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih => exact ⟨ih.2, h n ih.1 ih.2⟩\n  exact fun n => (this n).1\n</new_declarations>\n<proof name=\"FiniteSums.second_order_recurrence_two_three\">\n:= G a (fun n => 2 ^ n + 3 ^ n) (by norm_num [h0]) (by norm_num [h1]) fun n p q => by\n  simp only [h, p, q]; ring\n</proof>\n<proof name=\"FiniteSums.alternating_sum_squares\">\n:= by\n  refine G (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) (by simp)\n    (by norm_num [Finset.sum_range_succ]) (fun n _ ih => ?_) n\n  rw [show n + 2 = n + 1 + 1 from rfl, Finset.sum_range_succ, mul_add, ih]\n  push_cast\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_recip_one_add\">\n:= by\n  refine G a (fun n => 1 / ((n : ℝ) + 1)) (by simp [h0]) ?_ (fun n _ ih => ?_)\n  · rw [show (1 : ℕ) = 0 + 1 from rfl, h, h0]; norm_num\n  · rw [show n + 2 = n + 1 + 1 from rfl, h, ih]\n    push_cast\n    field_simp\n</proof>\n<proof name=\"FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one\">\n:= by\n  rw [pow_mul]\n  exact (by norm_num : (13:ℤ) ∣ 27 - 1).trans (by simpa using sub_dvd_pow_sub_pow (27:ℤ) 1 n)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n + 1) = g (n + 1) → f (n + 2) = g (n + 2)) :\n    ∀ n, f n = g n := by\n  have : ∀ n, f n = g n ∧ f (n + 1) = g (n + 1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih => exact ⟨ih.2, h n ih.1 ih.2⟩\n  exact fun n => (this n).1\n\ntheorem second_order_recurrence_two_three (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = 5 * a (n + 1) - 6 * a n) : ∀ n, a n = 2 ^ n + 3 ^ n := G a (fun n => 2 ^ n + 3 ^ n) (by norm_num [h0]) (by norm_num [h1]) fun n p q => by\n  simp only [h, p, q]; ring\n\ntheorem alternating_sum_squares (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 = (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1) := by\n  refine G (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) (by simp)\n    (by norm_num [Finset.sum_range_succ]) (fun n _ ih => ?_) n\n  rw [show n + 2 = n + 1 + 1 from rfl, Finset.sum_range_succ, mul_add, ih]\n  push_cast\n  ring\n\ntheorem recurrence_recip_one_add (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n / (1 + a n)) : ∀ n, a n = 1 / ((n : ℝ) + 1) := by\n  refine G a (fun n => 1 / ((n : ℝ) + 1)) (by simp [h0]) ?_ (fun n _ ih => ?_)\n  · rw [show (1 : ℕ) = 0 + 1 from rfl, h, h0]; norm_num\n  · rw [show n + 2 = n + 1 + 1 from rfl, h, ih]\n    push_cast\n    field_simp\n\ntheorem thirteen_dvd_three_pow_three_mul_sub_one (n : ℕ) : (13 : ℤ) ∣ 3 ^ (3 * n) - 1 := by\n  rw [pow_mul]\n  exact (by norm_num : (13:ℤ) ∣ 27 - 1).trans (by simpa using sub_dvd_pow_sub_pow (27:ℤ) 1 n)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [
+     "FiniteSums.G"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": false,
+      "detail": "not derived from any new theorem: FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one"
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 352,
+     "after": 686,
+     "net": -334,
+     "ratio": -0.9488636363636364
+    },
+    "chars": {
+     "before": 733,
+     "after": 1146,
+     "net": -413,
+     "ratio": -0.5634379263301501
+    },
+    "nodes": {
+     "before": 671,
+     "after": 1272,
+     "net": -601,
+     "ratio": -0.8956780923994039
+    },
+    "term_size": {
+     "before": 5907,
+     "after": 7628,
+     "net": -1721,
+     "ratio": -0.29134924665650924
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.G",
+     "kind": "theorem",
+     "type": "∀ {α : Type u_1} (f g : ℕ → α),\n  f 0 = g 0 →\n    f 1 = g 1 →\n      (∀ (n : ℕ), f n = g n → f (n + 1) = g (n + 1) → f (n + 2) = g (n + 2)) → ∀ (n : ℕ), f n = g n",
+     "tokens": 163
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.second_order_recurrence_two_three": 117,
+    "FiniteSums.alternating_sum_squares": 186,
+    "FiniteSums.recurrence_recip_one_add": 151,
+    "FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one": 65
+   },
+   "prompt_tokens": 3340,
+   "completion_tokens": 2348,
+   "cost_usd": 0.066352,
+   "lean_seconds": 20.859984159469604
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=352 after=716",
+   "response": "I replaced `G` with a two-step induction principle for an arbitrary predicate `P`. All four targets are instances, including the divisibility statement that previously kept its own proof. This version has not been compiled. One risk is that the `(n + 2)` goals may come out un-beta-reduced; the previous version ran the same way without problems.\n\n<analysis>\nAll four targets are two-step induction arguments over ℕ: a predicate holding at 0 and 1, and holding at n+2 whenever it holds at n and n+1, holds everywhere. One-step arguments are the special case where the older hypothesis is ignored.\n- **Recurrence targets:** P is an equality between the sequence and its closed form.\n- **Alternating sum:** P is the equality between twice the sum and its closed form.\n- **Divisibility:** P is `13 ∣ 3^(3n) - 1`. The step writes `3^(3(n+2)) - 1 = 27·(3^(3(n+1)) - 1) + 13·2`.\n</analysis>\n<new_declarations>\ntheorem G (P : ℕ → Prop) (h0 : P 0) (h1 : P 1)\n    (h : ∀ n, P n → P (n + 1) → P (n + 2)) : ∀ n, P n := by\n  have : ∀ n, P n ∧ P (n + 1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih => exact ⟨ih.2, h n ih.1 ih.2⟩\n  exact fun n => (this n).1\n</new_declarations>\n<proof name=\"FiniteSums.second_order_recurrence_two_three\">\n:= G (fun n => a n = 2 ^ n + 3 ^ n) (by norm_num [h0]) (by norm_num [h1]) fun n p q => by\n  rw [h, p, q]; ring\n</proof>\n<proof name=\"FiniteSums.alternating_sum_squares\">\n:= by\n  refine G (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 =\n    (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) (by simp)\n    (by norm_num [Finset.sum_range_succ]) (fun n _ ih => ?_) n\n  rw [show n + 2 = n + 1 + 1 from rfl, Finset.sum_range_succ, mul_add, ih]\n  push_cast\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_recip_one_add\">\n:= by\n  refine G (fun n => a n = 1 / ((n : ℝ) + 1)) (by simp [h0]) ?_ (fun n _ ih => ?_)\n  · rw [show (1 : ℕ) = 0 + 1 from rfl, h, h0]; norm_num\n  · rw [show n + 2 = n + 1 + 1 from rfl, h, ih]\n    push_cast\n    field_simp\n</proof>\n<proof name=\"FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one\">\n:= by\n  refine G (fun n => (13 : ℤ) ∣ 3 ^ (3 * n) - 1) (by norm_num) (by norm_num)\n    (fun n _ ih => ?_) n\n  have e : (3 : ℤ) ^ (3 * (n + 2)) - 1 = 27 * (3 ^ (3 * (n + 1)) - 1) + 13 * 2 := by ring\n  rw [e]\n  exact dvd_add (dvd_mul_of_dvd_right ih _) (dvd_mul_right _ _)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G (P : ℕ → Prop) (h0 : P 0) (h1 : P 1)\n    (h : ∀ n, P n → P (n + 1) → P (n + 2)) : ∀ n, P n := by\n  have : ∀ n, P n ∧ P (n + 1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih => exact ⟨ih.2, h n ih.1 ih.2⟩\n  exact fun n => (this n).1\n\ntheorem second_order_recurrence_two_three (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = 5 * a (n + 1) - 6 * a n) : ∀ n, a n = 2 ^ n + 3 ^ n := G (fun n => a n = 2 ^ n + 3 ^ n) (by norm_num [h0]) (by norm_num [h1]) fun n p q => by\n  rw [h, p, q]; ring\n\ntheorem alternating_sum_squares (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 = (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1) := by\n  refine G (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 =\n    (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) (by simp)\n    (by norm_num [Finset.sum_range_succ]) (fun n _ ih => ?_) n\n  rw [show n + 2 = n + 1 + 1 from rfl, Finset.sum_range_succ, mul_add, ih]\n  push_cast\n  ring\n\ntheorem recurrence_recip_one_add (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n / (1 + a n)) : ∀ n, a n = 1 / ((n : ℝ) + 1) := by\n  refine G (fun n => a n = 1 / ((n : ℝ) + 1)) (by simp [h0]) ?_ (fun n _ ih => ?_)\n  · rw [show (1 : ℕ) = 0 + 1 from rfl, h, h0]; norm_num\n  · rw [show n + 2 = n + 1 + 1 from rfl, h, ih]\n    push_cast\n    field_simp\n\ntheorem thirteen_dvd_three_pow_three_mul_sub_one (n : ℕ) : (13 : ℤ) ∣ 3 ^ (3 * n) - 1 := by\n  refine G (fun n => (13 : ℤ) ∣ 3 ^ (3 * n) - 1) (by norm_num) (by norm_num)\n    (fun n _ ih => ?_) n\n  have e : (3 : ℤ) ^ (3 * (n + 2)) - 1 = 27 * (3 ^ (3 * (n + 1)) - 1) + 13 * 2 := by ring\n  rw [e]\n  exact dvd_add (dvd_mul_of_dvd_right ih _) (dvd_mul_right _ _)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.G"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 352,
+     "after": 716,
+     "net": -364,
+     "ratio": -1.0340909090909092
+    },
+    "chars": {
+     "before": 733,
+     "after": 1190,
+     "net": -457,
+     "ratio": -0.6234652114597544
+    },
+    "nodes": {
+     "before": 671,
+     "after": 1343,
+     "net": -672,
+     "ratio": -1.0014903129657229
+    },
+    "term_size": {
+     "before": 5907,
+     "after": 8733,
+     "net": -2826,
+     "ratio": -0.47841543930929403
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.G",
+     "kind": "theorem",
+     "type": "∀ (P : ℕ → Prop), P 0 → P 1 → (∀ (n : ℕ), P n → P (n + 1) → P (n + 2)) → ∀ (n : ℕ), P n",
+     "tokens": 118
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.second_order_recurrence_two_three": 118,
+    "FiniteSums.alternating_sum_squares": 181,
+    "FiniteSums.recurrence_recip_one_add": 153,
+    "FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one": 142
+   },
+   "prompt_tokens": 4675,
+   "completion_tokens": 2892,
+   "cost_usd": 0.084194,
+   "lean_seconds": 23.49019742012024
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "FiniteSums.G",
+    "kind": "theorem",
+    "type": "∀ (P : ℕ → Prop), P 0 → P 1 → (∀ (n : ℕ), P n → P (n + 1) → P (n + 2)) → ∀ (n : ℕ), P n",
+    "tokens": 118
+   }
+  ],
+  "new_declarations": "theorem G (P : ℕ → Prop) (h0 : P 0) (h1 : P 1)\n    (h : ∀ n, P n → P (n + 1) → P (n + 2)) : ∀ n, P n := by\n  have : ∀ n, P n ∧ P (n + 1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih => exact ⟨ih.2, h n ih.1 ih.2⟩\n  exact fun n => (this n).1",
+  "analysis": "All four targets are two-step induction arguments over ℕ: a predicate holding at 0 and 1, and holding at n+2 whenever it holds at n and n+1, holds everywhere. One-step arguments are the special case where the older hypothesis is ignored.\n- **Recurrence targets:** P is an equality between the sequence and its closed form.\n- **Alternating sum:** P is the equality between twice the sum and its closed form.\n- **Divisibility:** P is `13 ∣ 3^(3n) - 1`. The step writes `3^(3(n+2)) - 1 = 27·(3^(3(n+1)) - 1) + 13·2`.",
+  "intro_cost": 118,
+  "savings": {
+   "FiniteSums.second_order_recurrence_two_three": -16,
+   "FiniteSums.alternating_sum_squares": -91,
+   "FiniteSums.recurrence_recip_one_add": -62,
+   "FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one": -77
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.second_order_recurrence_two_three",
+    "FiniteSums.alternating_sum_squares",
+    "FiniteSums.recurrence_recip_one_add",
+    "FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one"
+   ],
+   "net": -364,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G (P : ℕ → Prop) (h0 : P 0) (h1 : P 1)\n    (h : ∀ n, P n → P (n + 1) → P (n + 2)) : ∀ n, P n := by\n  have : ∀ n, P n ∧ P (n + 1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih => exact ⟨ih.2, h n ih.1 ih.2⟩\n  exact fun n => (this n).1\n\ntheorem second_order_recurrence_two_three (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = 5 * a (n + 1) - 6 * a n) : ∀ n, a n = 2 ^ n + 3 ^ n := G (fun n => a n = 2 ^ n + 3 ^ n) (by norm_num [h0]) (by norm_num [h1]) fun n p q => by\n  rw [h, p, q]; ring\n\ntheorem alternating_sum_squares (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 = (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1) := by\n  refine G (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 =\n    (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) (by simp)\n    (by norm_num [Finset.sum_range_succ]) (fun n _ ih => ?_) n\n  rw [show n + 2 = n + 1 + 1 from rfl, Finset.sum_range_succ, mul_add, ih]\n  push_cast\n  ring\n\ntheorem recurrence_recip_one_add (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n / (1 + a n)) : ∀ n, a n = 1 / ((n : ℝ) + 1) := by\n  refine G (fun n => a n = 1 / ((n : ℝ) + 1)) (by simp [h0]) ?_ (fun n _ ih => ?_)\n  · rw [show (1 : ℕ) = 0 + 1 from rfl, h, h0]; norm_num\n  · rw [show n + 2 = n + 1 + 1 from rfl, h, ih]\n    push_cast\n    field_simp\n\ntheorem thirteen_dvd_three_pow_three_mul_sub_one (n : ℕ) : (13 : ℤ) ∣ 3 ^ (3 * n) - 1 := by\n  refine G (fun n => (13 : ℤ) ∣ 3 ^ (3 * n) - 1) (by norm_num) (by norm_num)\n    (fun n _ ih => ?_) n\n  have e : (3 : ℤ) ^ (3 * (n + 2)) - 1 = 27 * (3 ^ (3 * (n + 1)) - 1) + 13 * 2 := by ring\n  rw [e]\n  exact dvd_add (dvd_mul_of_dvd_right ih _) (dvd_mul_right _ _)\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.second_order_recurrence_two_three": ":= G (fun n => a n = 2 ^ n + 3 ^ n) (by norm_num [h0]) (by norm_num [h1]) fun n p q => by\n  rw [h, p, q]; ring",
+    "FiniteSums.alternating_sum_squares": ":= by\n  refine G (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 =\n    (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) (by simp)\n    (by norm_num [Finset.sum_range_succ]) (fun n _ ih => ?_) n\n  rw [show n + 2 = n + 1 + 1 from rfl, Finset.sum_range_succ, mul_add, ih]\n  push_cast\n  ring",
+    "FiniteSums.recurrence_recip_one_add": ":= by\n  refine G (fun n => a n = 1 / ((n : ℝ) + 1)) (by simp [h0]) ?_ (fun n _ ih => ?_)\n  · rw [show (1 : ℕ) = 0 + 1 from rfl, h, h0]; norm_num\n  · rw [show n + 2 = n + 1 + 1 from rfl, h, ih]\n    push_cast\n    field_simp",
+    "FiniteSums.thirteen_dvd_three_pow_three_mul_sub_one": ":= by\n  refine G (fun n => (13 : ℤ) ∣ 3 ^ (3 * n) - 1) (by norm_num) (by norm_num)\n    (fun n _ ih => ?_) n\n  have e : (3 : ℤ) ^ (3 * (n + 2)) - 1 = 27 * (3 ^ (3 * (n + 1)) - 1) + 13 * 2 := by ring\n  rw [e]\n  exact dvd_add (dvd_mul_of_dvd_right ih _) (dvd_mul_right _ _)"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -118,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.second_order_recurrence_linear",
+    "FiniteSums.lucas_recurrence_closed_form",
+    "FiniteSums.recurrence_double_root_closed_form",
+    "FiniteSums.recurrence_second_order_three_neg_one",
+    "FiniteSums.recurrence_fib_shift_one_one"
+   ],
+   "net": 78,
+   "verified": true,
+   "savings": {
+    "FiniteSums.second_order_recurrence_linear": 4,
+    "FiniteSums.lucas_recurrence_closed_form": 2,
+    "FiniteSums.recurrence_double_root_closed_form": 98,
+    "FiniteSums.recurrence_second_order_three_neg_one": 88,
+    "FiniteSums.recurrence_fib_shift_one_one": 4
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem second_order_recurrence_linear (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = 2 * a (n + 1) - a n) : ∀ n, a n = a 0 + (n : ℝ) * (a 1 - a 0) := by\n  intro n\n  induction n using Nat.twoStepInduction with\n  | zero => simp\n  | one => simp\n  | more n h1 h2 => rw [h, h1, h2]; push_cast; ring\n\ntheorem lucas_recurrence_closed_form (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = 2 * (Nat.fib (n + 1) : ℤ) - (Nat.fib n : ℤ) := by\n  intro n\n  induction n using Nat.twoStepInduction <;> simp_all [Nat.fib_add_two] <;> linarith\n\ntheorem recurrence_double_root_closed_form (a : ℕ → ℤ) (h0 : a 0 = 1) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 4 * a (n + 1) - 4 * a n) : ∀ n, a n = ((n : ℤ) + 1) * 2 ^ n := by\n  have key : ∀ n : ℕ, a n = ((n : ℤ) + 1) * 2 ^ n ∧ a (n+1) = ((n : ℤ) + 2) * 2 ^ (n+1) := by\n    intro n\n    induction n with\n    | zero => simp [h0, h1]\n    | succ k ih =>\n      exact ⟨by rw [ih.2]; push_cast; ring,\n        by rw [show a (k+1+1) = _ from h k, ih.2, ih.1]; push_cast; ring⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℤ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, 4 * a n = 3 ^ n - (-1) ^ n := by\n  have key : ∀ n, 4 * a n = 3 ^ n - (-1) ^ n ∧ 4 * a (n+1) = 3 ^ (n+1) - (-1) ^ (n+1) := by\n    intro n\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ n ih =>\n      refine ⟨ih.2, ?_⟩\n      show 4 * a (n + 2) = _\n      linear_combination 4 * h n + 2 * ih.2 + 3 * ih.1\n  exact fun n => (key n).1\n\ntheorem recurrence_fib_shift_one_one (a : ℕ → ℕ) (h0 : a 0 = 1) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = Nat.fib (n + 1) := by\n  intro n\n  induction n using Nat.twoStepInduction with\n  | zero => simp [h0]\n  | one => simp [h1]\n  | more n ih1 ih2 =>\n    rw [h, ih1, ih2]\n    exact (Nat.fib_add_two.trans (add_comm _ _)).symm\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G (P : ℕ → Prop) (h0 : P 0) (h1 : P 1)\n    (h : ∀ n, P n → P (n + 1) → P (n + 2)) : ∀ n, P n := by\n  have : ∀ n, P n ∧ P (n + 1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih => exact ⟨ih.2, h n ih.1 ih.2⟩\n  exact fun n => (this n).1\n\ntheorem second_order_recurrence_linear (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = 2 * a (n + 1) - a n) : ∀ n, a n = a 0 + (n : ℝ) * (a 1 - a 0) := G _ (by simp) (by simp) fun n h1 h2 => by rw [h, h1, h2]; push_cast; ring\n\ntheorem lucas_recurrence_closed_form (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = 2 * (Nat.fib (n + 1) : ℤ) - (Nat.fib n : ℤ) := by\n  apply G <;> intros <;> simp_all [Nat.fib_add_two] <;> linarith\n\ntheorem recurrence_double_root_closed_form (a : ℕ → ℤ) (h0 : a 0 = 1) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 4 * a (n + 1) - 4 * a n) : ∀ n, a n = ((n : ℤ) + 1) * 2 ^ n := G _ (by simp [h0]) (by norm_num [h1]) fun k h2 h3 => by rw [h, h3, h2]; push_cast; ring\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℤ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, 4 * a n = 3 ^ n - (-1) ^ n := G _ (by norm_num [h0]) (by norm_num [h1]) fun n h2 h3 => by linear_combination 4 * h n + 2 * h3 + 3 * h2\n\ntheorem recurrence_fib_shift_one_one (a : ℕ → ℕ) (h0 : a 0 = 1) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = Nat.fib (n + 1) := G _ (by simp [h0]) (by simp [h1]) fun n h2 h3 => by\n  rw [h, h2, h3]\n  exact (Nat.fib_add_two.trans (add_comm _ _)).symm\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.second_order_recurrence_linear": ":= G _ (by simp) (by simp) fun n h1 h2 => by rw [h, h1, h2]; push_cast; ring",
+    "FiniteSums.lucas_recurrence_closed_form": ":= by\n  apply G <;> intros <;> simp_all [Nat.fib_add_two] <;> linarith",
+    "FiniteSums.recurrence_double_root_closed_form": ":= G _ (by simp [h0]) (by norm_num [h1]) fun k h2 h3 => by rw [h, h3, h2]; push_cast; ring",
+    "FiniteSums.recurrence_second_order_three_neg_one": ":= G _ (by norm_num [h0]) (by norm_num [h1]) fun n h2 h3 => by linear_combination 4 * h n + 2 * h3 + 3 * h2",
+    "FiniteSums.recurrence_fib_shift_one_one": ":= G _ (by simp [h0]) (by simp [h1]) fun n h2 h3 => by\n  rw [h, h2, h3]\n  exact (Nat.fib_add_two.trans (add_comm _ _)).symm"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem second_order_recurrence_two_three (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = 5 * a (n + 1) - 6 * a n) : ∀ n, a n = 2 ^ n + 3 ^ n := Nat.twoStepInduction (by norm_num [h0]) (by norm_num [h1]) fun n p q => by rw [h, p, q]; ring\n\ntheorem alternating_sum_squares (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 = (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n\ntheorem recurrence_recip_one_add (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n / (1 + a n)) : ∀ n, a n = 1 / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp\n    try ring\n\ntheorem thirteen_dvd_three_pow_three_mul_sub_one (n : ℕ) : (13 : ℤ) ∣ 3 ^ (3 * n) - 1 := by\n  rw [pow_mul]\n  exact (by norm_num : (13:ℤ) ∣ 27 - 1).trans (by simpa using sub_dvd_pow_sub_pow (27:ℤ) 1 n)\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9760,
+  "completion_tokens": 10155,
+  "cost_usd": 0.266354,
+  "llm_seconds": 90.5
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.fibonacci_recurrence_eq_fib",
+   "FiniteSums.lucas_recurrence_closed_form",
+   "FiniteSums.recurrence_double_root_closed_form",
+   "FiniteSums.recurrence_second_order_three_neg_two",
+   "FiniteSums.recurrence_triple_root_closed_form",
+   "FiniteSums.recurrence_second_order_three_neg_one",
+   "FiniteSums.recurrence_fib_shift_one_one",
+   "FiniteSums.second_order_recurrence_linear",
+   "FiniteSums.recurrence_fib_general_solution",
+   "FiniteSums.pow_three_halves_le_fib",
+   "FiniteSums.fib_cassini_int",
+   "FiniteSums.fib_sq_sub_mul_sub_sq_int"
+  ],
+  "results": {
+   "FiniteSums.fibonacci_recurrence_eq_fib": {
+    "status": "compile_error",
+    "detail": "Try this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:15:19: error: unsolved goals\na : ℕ → ℕ\nh0 : a 0 = 0\nh1 : a 1 = 1\nh : ∀ (n : ℕ), a (n + 2) = a (n + 1) + a n\nn : ℕ\nh2✝ : a n = Nat.fib n\nh3✝ : a (n + 1) = Nat.fib (n + 1)\nm : ℕ\nh2 : a (m + 1) = Nat.fib (m + 1)\nh3 : a (m + 1 + 1) = Nat.fib (m + 1 + 1)\n⊢ Nat.fib m + Nat.fib (1 + m) * 2 = Nat.fib (3 + m)",
+    "body": ":= G _ (by simp [h0]) (by simp [h1]) fun n h2 h3 => match n, h2, h3 with\n  | 0, h2, h3 => by rw [h, h2, h3, Nat.fib_add_two]; ring\n  | m+1, h2, h3 => by rw [h, h2, h3, Nat.fib_add_two]; ring"
+   },
+   "FiniteSums.lucas_recurrence_closed_form": {
+    "status": "verified",
+    "saving": 2,
+    "body": ":= by\n  apply G <;> intros <;> simp_all [Nat.fib_add_two] <;> linarith",
+    "round": 1
+   },
+   "FiniteSums.recurrence_double_root_closed_form": {
+    "status": "verified",
+    "saving": 98,
+    "body": ":= G _ (by simp [h0]) (by norm_num [h1]) fun k h2 h3 => by rw [h, h3, h2]; push_cast; ring",
+    "round": 1
+   },
+   "FiniteSums.recurrence_second_order_three_neg_two": {
+    "status": "check_failed",
+    "body": ":= G _ (by simp [h0]) (by simp [h1]) fun k h2 h3 => match k, h2, h3 with\n  | 0, h2, h3 => by linear_combination 5 * h 0 + h3 + 6 * h2\n  | m+1, h2, h3 => by linear_combination 5 * h (m+1) + h3 + 6 * h2",
+    "detail": "originals_preserved: FiniteSums.recurrence_second_order_three_neg_two.match_1_1: statement changed (now: ∀ (a : ℕ → ℤ)\n  (motive :\n    (k : ℕ) → 5 * a k = 3 ^ k - (-2) ^ k → 5 * a (k + 1) = 3 ^ (k + 1) - (-2) ^ (k + 1) → Prop)\n  (k : ℕ) (h2 : 5 * a k = 3 ^ k - (-2) ^ k) (h3 : 5 * a (k + 1) = 3 ^ (k + 1) - (-2) ^ (k + 1)),\n  (∀ (h2 : 5 * a 0 = 3 ^ 0 - (-2) ^ 0) (h3 : 5 * a (0 + 1) = 3 ^ (0 + 1) - (-2) ^ (0 + 1)),\n      motive 0 h2 h3) →\n    (∀ (m : ℕ) (h2 : 5 * a (m + 1) = 3 ^ (m + 1) - (-2) ^ (m + 1))\n        (h3 : 5 * a (m + 1 + 1) = 3 ^ (m + 1 + 1) - (-2) ^ (m + 1 + 1)), motive m.succ h2 h3) →\n      motive k h2 h3)"
+   },
+   "FiniteSums.recurrence_second_order_three_neg_one": {
+    "status": "verified",
+    "saving": 88,
+    "body": ":= G _ (by norm_num [h0]) (by norm_num [h1]) fun n h2 h3 => by linear_combination 4 * h n + 2 * h3 + 3 * h2",
+    "round": 1
+   },
+   "FiniteSums.recurrence_fib_shift_one_one": {
+    "status": "verified",
+    "saving": 4,
+    "body": ":= G _ (by simp [h0]) (by simp [h1]) fun n h2 h3 => by\n  rw [h, h2, h3]\n  exact (Nat.fib_add_two.trans (add_comm _ _)).symm",
+    "round": 1
+   },
+   "FiniteSums.second_order_recurrence_linear": {
+    "status": "verified",
+    "saving": 4,
+    "body": ":= G _ (by simp) (by simp) fun n h1 h2 => by rw [h, h1, h2]; push_cast; ring",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 30626,
+  "completion_tokens": 17540,
+  "cost_usd": 0.520634,
+  "llm_seconds": 157.8,
+  "seconds": 401.8
+ }
+}

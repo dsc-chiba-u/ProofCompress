@@ -1,0 +1,36 @@
+{
+ "key": "11b3ec6780900a02e0b7f9f2",
+ "timestamp": "2026-12-16T00:58:09+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem alternating_sum_range_two_mul_id (n : ℕ) : ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * (i : ℤ)) = -(n : ℤ)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n: the sum over range(2(n+1)) equals the sum over range(2n) plus the terms i = 2n and i = 2n+1.\n\nThose terms are (-1)^(2n)·2n = 2n and (-1)^(2n+1)·(2n+1) = -(2n+1), which add to -1. So the total goes from -n to -(n+1).\n\nIn Lean, rewrite `2*(n+1) = 2*n+1+1`, then use `Finset.sum_range_succ` twice. Then `pow_succ` and `pow_mul` give (-1)^(2n) = ((-1)^2)^n = 1.\n\nThe proof:\n```lean\ninduction n with\n| zero => simp\n| succ k ih =>\n  have h : 2 * (k+1) = 2*k+1+1 := by ring\n  rw [h, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n  have h2 : ((-1:ℤ))^(2*k) = 1 := by\n    rw [pow_mul]; simp\n  rw [pow_succ, h2]\n  push_cast\n  ring\n```\n\nAfter `rw [pow_succ, h2]`, the first occurrence of the pattern `?a^(?n+1)` is rewritten. The goal contains (-1)^(2*k) and (-1)^(2*k+1). `pow_succ` with metavariables unifies with the first match. Could `2*k` match `?n+1`? Not syntactically, though instances could unify up to reducible defeq; this is unlikely to succeed on a multiplication. The safer choice is to state the facts explicitly:\n\nhave h3 : ((-1:ℤ))^(2*k+1) = -1 := by rw [pow_succ, h2]; simp\n\nThen `rw [h2, h3]`. The `rw [h2]` rewrites (-1)^(2*k) only. The term (-1)^(2*k+1) doesn't contain (-1)^(2*k) syntactically, so it is unaffected. Then h3 rewrites the other term. After the cast, push_cast and ring close the goal: the sum is -k + 1*(2k) + (-1)*(2k+1) = -k-1, and the goal is -((k+1:ℕ):ℤ), which push_cast turns into -(k+1). The casts in the goal are `((2*k : ℕ) : ℤ)` and `((2*k+1 : ℕ) : ℤ)`, which push_cast handles.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    have h : 2 * (k+1) = 2*k+1+1 := by ring\n    rw [h, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    have h2 : ((-1:ℤ))^(2*k) = 1 := by\n      rw [pow_mul]; simp\n    have h3 : ((-1:ℤ))^(2*k+1) = -1 := by\n      rw [pow_succ, h2]; simp\n    rw [h2, h3]\n    push_cast\n    ring\n</proof>",
+  "prompt_tokens": 371,
+  "completion_tokens": 1028,
+  "cost_usd": 0.0121242,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.751317024230957
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "a00edbb5119375aca63e0171",
+ "timestamp": "2026-12-16T14:23:47+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.prime_cancel_left_modeq`\n```lean\ntheorem prime_cancel_left_modeq (p : ℕ) (hp : p.Prime) (a b c : ℤ) (ha : ¬ (p : ℤ) ∣ a) (h : a * b ≡ a * c [ZMOD p]) : b ≡ c [ZMOD p] := Int.modEq_iff_dvd.mpr (((Nat.prime_iff_prime_int.mp hp).dvd_or_dvd (by rw [mul_sub]; exact Int.modEq_iff_dvd.mp h)).resolve_left ha)\n```\n\nFull name: `NumberTheory.int_modeq_cancel_of_gcd_one`\n```lean\ntheorem int_modeq_cancel_of_gcd_one (a b c m : ℤ) (hc : Int.gcd c m = 1) (h : c * a ≡ c * b [ZMOD m]) : a ≡ b [ZMOD m] := by\n  exact Int.modEq_iff_dvd.mpr ((Int.isCoprime_iff_gcd_eq_one.mpr (by rwa [Int.gcd_comm])).dvd_of_dvd_mul_left (by rw [mul_sub]; exact Int.modEq_iff_dvd.mp h))\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets cancel a factor c from a congruence c·a ≡ c·b (mod m). The proofs only use one fact about m and c: m ∣ c·x implies m ∣ x. G takes exactly this cancellation property as its hypothesis.\n\n- For a prime p not dividing a, the property follows from primality via `dvd_or_dvd`.\n- When gcd(c, m) = 1, it follows from `IsCoprime.dvd_of_dvd_mul_left`.\n</analysis>\n<new_declarations>\ntheorem modeq_cancel_of_dvd_cancel (m c a b : ℤ) (hc : ∀ x, m ∣ c * x → m ∣ x) (h : c * a ≡ c * b [ZMOD m]) : a ≡ b [ZMOD m] :=\n  Int.modEq_iff_dvd.mpr (hc _ (by rw [mul_sub]; exact Int.modEq_iff_dvd.mp h))\n</new_declarations>\n<proof name=\"NumberTheory.prime_cancel_left_modeq\">\n:= modeq_cancel_of_dvd_cancel _ _ _ _ (fun x hx => ((Nat.prime_iff_prime_int.mp hp).dvd_or_dvd hx).resolve_left ha) h\n</proof>\n<proof name=\"NumberTheory.int_modeq_cancel_of_gcd_one\">\n:= modeq_cancel_of_dvd_cancel _ _ _ _ (fun x hx => (Int.isCoprime_iff_gcd_eq_one.mpr (by rwa [Int.gcd_comm])).dvd_of_dvd_mul_left hx) h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=160 after=220\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "Both targets cancel a factor c from c·a ≡ c·b (mod m), and the only fact used is that m is coprime to c. G is stated directly with `IsCoprime m c`, which keeps it short: the hypothesis is applied with `IsCoprime.dvd_of_dvd_mul_left` to m ∣ c·(b − a).\n\n- **gcd target:** `IsCoprime m c` comes from `Int.isCoprime_iff_gcd_eq_one` after swapping the gcd arguments with `Int.gcd_comm`.\n- **prime target:** `IsCoprime p a` comes from `Prime.coprime_iff_not_dvd` applied to the integer prime p. I have not checked that this lemma exists under exactly this name in current Mathlib. If it does not, `Irreducible.coprime_iff_not_dvd` via `.irreducible` should work instead.\n\nI have not recounted tokens after this revision.\n\n<analysis>\nBoth targets cancel a factor c from c·a ≡ c·b (mod m) using only that m and c are coprime. G states this cancellation with an `IsCoprime m c` hypothesis. In the prime case, coprimality comes from primality plus non-divisibility. In the gcd case, it comes from gcd = 1.\n</analysis>\n<new_declarations>\ntheorem modeq_cancel_of_isCoprime {m c a b : ℤ} (hc : IsCoprime m c) (h : c * a ≡ c * b [ZMOD m]) : a ≡ b [ZMOD m] :=\n  Int.modEq_of_dvd (hc.dvd_of_dvd_mul_left (by rw [mul_sub]; exact h.dvd))\n</new_declarations>\n<proof name=\"NumberTheory.prime_cancel_left_modeq\">\n:= modeq_cancel_of_isCoprime ((Nat.prime_iff_prime_int.mp hp).coprime_iff_not_dvd.mpr ha) h\n</proof>\n<proof name=\"NumberTheory.int_modeq_cancel_of_gcd_one\">\n:= modeq_cancel_of_isCoprime (Int.isCoprime_iff_gcd_eq_one.mpr (by rwa [Int.gcd_comm])) h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=160 after=181\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 2917,
+  "completion_tokens": 5200,
+  "cost_usd": 0.1272348,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 48.21762180328369
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "68837fe5c0592c2d2d08769c",
+ "timestamp": "2026-12-16T17:50:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.fib_cassini_int`\n```lean\ntheorem fib_cassini_int (n : ℕ) : ((Nat.fib (n + 1) : ℤ)) ^ 2 = (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    simp only [Nat.fib_add_two, Nat.cast_add] at *\n    linear_combination -ih\n```\n\nFull name: `FiniteSums.recurrence_pell_cassini`\n```lean\ntheorem recurrence_pell_cassini (a : ℕ → ℤ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + a n) : ∀ n, a (n + 1) ^ 2 - 2 * a n * a (n + 1) - a n ^ 2 = (-1) ^ n := by\n  intro n\n  induction n with\n  | zero => simp [h0, h1]\n  | succ n ih =>\n    have e : a (n + 1 + 1) = _ := h n\n    linear_combination -ih + (a (n + 1 + 1) + a n) * e\n```\n\nFull name: `FiniteSums.fib_sq_sub_mul_sub_sq_int`\n```lean\ntheorem fib_sq_sub_mul_sub_sq_int (n : ℕ) : (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2 = (-1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have h : Nat.fib (n+1+1) = Nat.fib n + Nat.fib (n+1) := Nat.fib_add_two\n    rw [h]\n    push_cast\n    linear_combination -ih\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets are Cassini-type identities for a sequence satisfying a(n+2) = p·a(n+1) + a(n). For such a sequence the quantity a(n+1)² − p·a(n)·a(n+1) − a(n)² equals (−1)ⁿ times its value at n = 0.\n\nG states this over any commutative ring, with the multiplier p and the initial values left as parameters. The targets are instances:\n- Fibonacci cast to ℤ is the case p = 1, a 0 = 0, a 1 = 1.\n- The Pell sequence is the case p = 2, a 0 = 0, a 1 = 1.\n- The first Cassini form additionally needs fib(n+2) rewritten via `Nat.fib_add_two`.\n</analysis>\n<new_declarations>\ntheorem gen_cassini {R : Type*} [CommRing R] (a : ℕ → R) (p : R) (h : ∀ n, a (n + 2) = p * a (n + 1) + a n) (n : ℕ) : a (n + 1) ^ 2 - p * a n * a (n + 1) - a n ^ 2 = (-1) ^ n * (a 1 ^ 2 - p * a 0 * a 1 - a 0 ^ 2) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have e : a (n + 1 + 1) = _ := h n\n    linear_combination -ih + (a (n + 1 + 1) + a n) * e\n\ntheorem fib_gen_cassini (n : ℕ) : (Nat.fib (n + 1) : ℤ) ^ 2 - 1 * (Nat.fib n : ℤ) * (Nat.fib (n + 1) : ℤ) - (Nat.fib n : ℤ) ^ 2 = (-1) ^ n := by\n  have := gen_cassini (fun n => (Nat.fib n : ℤ)) 1 (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n  simp only [Nat.fib_zero, Nat.fib_one, Nat.cast_zero, Nat.cast_one] at this\n  linear_combination this\n</new_declarations>\n<proof name=\"FiniteSums.fib_cassini_int\">\n:= by\n  have := fib_gen_cassini n\n  rw [Nat.fib_add_two]\n  push_cast\n  linear_combination this\n</proof>\n<proof name=\"FiniteSums.recurrence_pell_cassini\">\n:= by\n  intro n\n  have := gen_cassini a 2 h n\n  rw [h0, h1] at this\n  linear_combination this\n</proof>\n<proof name=\"FiniteSums.fib_sq_sub_mul_sub_sq_int\">\n:= by\n  have := fib_gen_cassini n\n  linear_combination this\n</proof>",
+  "prompt_tokens": 1673,
+  "completion_tokens": 2879,
+  "cost_usd": 0.0706992,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 25.035170793533325
+ }
+}

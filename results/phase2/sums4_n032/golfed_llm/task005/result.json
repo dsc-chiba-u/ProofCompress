@@ -1,0 +1,230 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_triangular_closed_form",
+  "FiniteSums.recurrence_cube_increments",
+  "FiniteSums.recurrence_add_inv_consecutive_products"
+ ],
+ "stop_reason": "declined",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:14:17: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:14:57: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:20:17: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:20:57: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:31:2: error: linarith failed to find a contradiction\ncase h1\na : ℕ → ℝ\nh0 : a 0 = 1\nh : ∀ (n : ℕ), a (n + 1) = a n + 1 / ((↑n + 1) * (↑n + 2))\nn : ℕ\nthis : a n = 2 - (↑n + 1)⁻¹\na✝ : a n < 2 - 1 / (↑n + 1)\n⊢ False\nfailed",
+   "response": "<analysis>\nAll three targets are telescoping recurrences. If two sequences g and f in an additive commutative monoid have the same increments d n, then g n + f 0 = f n + g 0. This needs no cancellation, so it also covers ℕ. The instances are:\n- Target 1: g = 2a, f n = n(n+1), d n = 2(n+1), over ℕ.\n- Target 2: g = a, f n = n³, d n = 3n²+3n+1, over ℤ.\n- Target 3: g = a, f n = 2 − 1/(n+1), d n = 1/((n+1)(n+2)), over ℝ.\n</analysis>\n<new_declarations>\ntheorem tele_general {M : Type*} [AddCommMonoid M] (g f d : ℕ → M)\n    (hg : ∀ n, g (n+1) = g n + d n) (hf : ∀ n, f (n+1) = f n + d n) (n : ℕ) :\n    g n + f 0 = f n + g 0 := by\n  induction n with\n  | zero => exact add_comm _ _\n  | succ n ih => rw [hg, hf, add_right_comm, ih, add_right_comm]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_closed_form\">\n:= by\n  have := tele_general (fun n => 2 * a n) (fun n => n * (n + 1)) (fun n => 2 * (n + 1))\n    (by intro n; beta_reduce; rw [h]; ring) (by intro n; beta_reduce; ring) n\n  beta_reduce at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= by\n  have := tele_general a (fun n => (n : ℤ) ^ 3) (fun n => 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1)\n    (by intro n; beta_reduce; rw [h]; ring) (by intro n; beta_reduce; push_cast; ring) n\n  beta_reduce at this\n  push_cast at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_add_inv_consecutive_products\">\n:= by\n  have := tele_general a (fun n => 2 - 1 / ((n : ℝ) + 1))\n    (fun n => 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) h\n    (by intro n; beta_reduce; push_cast; field_simp; ring) n\n  beta_reduce at this\n  norm_num [h0] at this\n  linarith\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele_general {M : Type*} [AddCommMonoid M] (g f d : ℕ → M)\n    (hg : ∀ n, g (n+1) = g n + d n) (hf : ∀ n, f (n+1) = f n + d n) (n : ℕ) :\n    g n + f 0 = f n + g 0 := by\n  induction n with\n  | zero => exact add_comm _ _\n  | succ n ih => rw [hg, hf, add_right_comm, ih, add_right_comm]\n\ntheorem recurrence_triangular_closed_form (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1)) (n : ℕ) : 2 * a n = 2 * a 0 + n * (n + 1) := by\n  have := tele_general (fun n => 2 * a n) (fun n => n * (n + 1)) (fun n => 2 * (n + 1))\n    (by intro n; beta_reduce; rw [h]; ring) (by intro n; beta_reduce; ring) n\n  beta_reduce at this\n  linarith\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  have := tele_general a (fun n => (n : ℤ) ^ 3) (fun n => 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1)\n    (by intro n; beta_reduce; rw [h]; ring) (by intro n; beta_reduce; push_cast; ring) n\n  beta_reduce at this\n  push_cast at this\n  linarith\n\ntheorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n  have := tele_general a (fun n => 2 - 1 / ((n : ℝ) + 1))\n    (fun n => 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) h\n    (by intro n; beta_reduce; push_cast; field_simp; ring) n\n  beta_reduce at this\n  norm_num [h0] at this\n  linarith\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:14:17: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:14:57: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:20:17: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:20:57: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:31:2: error: linarith failed to find a contradiction\ncase h1\na : ℕ → ℝ\nh0 : a 0 = 1\nh : ∀ (n : ℕ), a (n + 1) = a n + 1 / ((↑n + 1) * (↑n + 2))\nn : ℕ\nthis : a n = 2 - (↑n + 1)⁻¹\na✝ : a n < 2 - 1 / (↑n + 1)\n⊢ False\nfailed"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1520,
+   "completion_tokens": 2749,
+   "cost_usd": 0.067166,
+   "lean_seconds": 3.476973533630371
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=275 after=563",
+   "response": "The first two proofs compiled; the only problems there were `beta_reduce` calls that did nothing, which are now removed. In the third proof, `norm_num` turned `1 / (↑n + 1)` in the hypothesis into `(↑n + 1)⁻¹`. The goal still had `1 / (↑n + 1)`, so `linarith` treated them as different terms. Rewriting the goal with `one_div` before `linarith` makes the two forms match. I have not re-run the compiler on this version.\n\n<analysis>\nAll three targets are telescoping recurrences. If two sequences g and f in an additive commutative monoid have the same increments d n, then g n + f 0 = f n + g 0. This needs no cancellation, so it also covers ℕ. The instances are:\n- Target 1: g = 2a, f n = n(n+1), d n = 2(n+1), over ℕ.\n- Target 2: g = a, f n = n³, d n = 3n²+3n+1, over ℤ.\n- Target 3: g = a, f n = 2 − 1/(n+1), d n = 1/((n+1)(n+2)), over ℝ.\n</analysis>\n<new_declarations>\ntheorem tele_general {M : Type*} [AddCommMonoid M] (g f d : ℕ → M)\n    (hg : ∀ n, g (n+1) = g n + d n) (hf : ∀ n, f (n+1) = f n + d n) (n : ℕ) :\n    g n + f 0 = f n + g 0 := by\n  induction n with\n  | zero => exact add_comm _ _\n  | succ n ih => rw [hg, hf, add_right_comm, ih, add_right_comm]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_closed_form\">\n:= by\n  have := tele_general (fun n => 2 * a n) (fun n => n * (n + 1)) (fun n => 2 * (n + 1))\n    (by intro n; rw [h]; ring) (by intro n; ring) n\n  beta_reduce at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= by\n  have := tele_general a (fun n => (n : ℤ) ^ 3) (fun n => 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1)\n    (by intro n; rw [h]; ring) (by intro n; push_cast; ring) n\n  beta_reduce at this\n  push_cast at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_add_inv_consecutive_products\">\n:= by\n  have := tele_general a (fun n => 2 - 1 / ((n : ℝ) + 1))\n    (fun n => 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) h\n    (by intro n; beta_reduce; push_cast; field_simp; ring) n\n  beta_reduce at this\n  norm_num [h0] at this\n  rw [one_div]\n  linarith\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele_general {M : Type*} [AddCommMonoid M] (g f d : ℕ → M)\n    (hg : ∀ n, g (n+1) = g n + d n) (hf : ∀ n, f (n+1) = f n + d n) (n : ℕ) :\n    g n + f 0 = f n + g 0 := by\n  induction n with\n  | zero => exact add_comm _ _\n  | succ n ih => rw [hg, hf, add_right_comm, ih, add_right_comm]\n\ntheorem recurrence_triangular_closed_form (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1)) (n : ℕ) : 2 * a n = 2 * a 0 + n * (n + 1) := by\n  have := tele_general (fun n => 2 * a n) (fun n => n * (n + 1)) (fun n => 2 * (n + 1))\n    (by intro n; rw [h]; ring) (by intro n; ring) n\n  beta_reduce at this\n  linarith\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  have := tele_general a (fun n => (n : ℤ) ^ 3) (fun n => 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1)\n    (by intro n; rw [h]; ring) (by intro n; push_cast; ring) n\n  beta_reduce at this\n  push_cast at this\n  linarith\n\ntheorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n  have := tele_general a (fun n => 2 - 1 / ((n : ℝ) + 1))\n    (fun n => 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) h\n    (by intro n; beta_reduce; push_cast; field_simp; ring) n\n  beta_reduce at this\n  norm_num [h0] at this\n  rw [one_div]\n  linarith\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.tele_general"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 275,
+     "after": 563,
+     "net": -288,
+     "ratio": -1.0472727272727274
+    },
+    "chars": {
+     "before": 508,
+     "after": 1002,
+     "net": -494,
+     "ratio": -0.9724409448818898
+    },
+    "nodes": {
+     "before": 510,
+     "after": 1037,
+     "net": -527,
+     "ratio": -1.0333333333333334
+    },
+    "term_size": {
+     "before": 7735,
+     "after": 10479,
+     "net": -2744,
+     "ratio": -0.3547511312217195
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.tele_general",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (g f d : ℕ → M),\n  (∀ (n : ℕ), g (n + 1) = g n + d n) →\n    (∀ (n : ℕ), f (n + 1) = f n + d n) → ∀ (n : ℕ), g n + f 0 = f n + g 0",
+     "tokens": 106
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_triangular_closed_form": 127,
+    "FiniteSums.recurrence_cube_increments": 147,
+    "FiniteSums.recurrence_add_inv_consecutive_products": 179
+   },
+   "prompt_tokens": 2915,
+   "completion_tokens": 1396,
+   "cost_usd": 0.043538,
+   "lean_seconds": 18.416669845581055
+  },
+  {
+   "index": 3,
+   "status": "declined",
+   "detail": "I cannot make the library shorter: the three original proofs together are only about 65–80 tokens, and any shared lemma plus the code to apply it to each target costs more. The common structure is real: they are all telescoping recurrences, and my `tele_general` lemma captures it and compiled. But that version made the library longer (563 tokens against 275), and my estimate is that no tighter generalization beats the original either.",
+   "response": "<decline>\nI cannot make the library shorter: the three original proofs together are only about 65–80 tokens, and any shared lemma plus the code to apply it to each target costs more. The common structure is real: they are all telescoping recurrences, and my `tele_general` lemma captures it and compiled. But that version made the library longer (563 tokens against 275), and my estimate is that no tighter generalization beats the original either.\n</decline>",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 4014,
+   "completion_tokens": 1845,
+   "cost_usd": 0.05825160000000001,
+   "lean_seconds": 0.0
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.tele_general",
+    "kind": "theorem",
+    "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (g f d : ℕ → M),\n  (∀ (n : ℕ), g (n + 1) = g n + d n) →\n    (∀ (n : ℕ), f (n + 1) = f n + d n) → ∀ (n : ℕ), g n + f 0 = f n + g 0",
+    "tokens": 106
+   }
+  ],
+  "new_declarations": "theorem tele_general {M : Type*} [AddCommMonoid M] (g f d : ℕ → M)\n    (hg : ∀ n, g (n+1) = g n + d n) (hf : ∀ n, f (n+1) = f n + d n) (n : ℕ) :\n    g n + f 0 = f n + g 0 := by\n  induction n with\n  | zero => exact add_comm _ _\n  | succ n ih => rw [hg, hf, add_right_comm, ih, add_right_comm]",
+  "analysis": "All three targets are telescoping recurrences. If two sequences g and f in an additive commutative monoid have the same increments d n, then g n + f 0 = f n + g 0. This needs no cancellation, so it also covers ℕ. The instances are:\n- Target 1: g = 2a, f n = n(n+1), d n = 2(n+1), over ℕ.\n- Target 2: g = a, f n = n³, d n = 3n²+3n+1, over ℤ.\n- Target 3: g = a, f n = 2 − 1/(n+1), d n = 1/((n+1)(n+2)), over ℝ.",
+  "intro_cost": 106,
+  "savings": {
+   "FiniteSums.recurrence_triangular_closed_form": -50,
+   "FiniteSums.recurrence_cube_increments": -66,
+   "FiniteSums.recurrence_add_inv_consecutive_products": -66
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_triangular_closed_form",
+    "FiniteSums.recurrence_cube_increments",
+    "FiniteSums.recurrence_add_inv_consecutive_products"
+   ],
+   "net": -288,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele_general {M : Type*} [AddCommMonoid M] (g f d : ℕ → M)\n    (hg : ∀ n, g (n+1) = g n + d n) (hf : ∀ n, f (n+1) = f n + d n) (n : ℕ) :\n    g n + f 0 = f n + g 0 := by\n  induction n with\n  | zero => exact add_comm _ _\n  | succ n ih => rw [hg, hf, add_right_comm, ih, add_right_comm]\n\ntheorem recurrence_triangular_closed_form (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1)) (n : ℕ) : 2 * a n = 2 * a 0 + n * (n + 1) := by\n  have := tele_general (fun n => 2 * a n) (fun n => n * (n + 1)) (fun n => 2 * (n + 1))\n    (by intro n; rw [h]; ring) (by intro n; ring) n\n  beta_reduce at this\n  linarith\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  have := tele_general a (fun n => (n : ℤ) ^ 3) (fun n => 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1)\n    (by intro n; rw [h]; ring) (by intro n; push_cast; ring) n\n  beta_reduce at this\n  push_cast at this\n  linarith\n\ntheorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n  have := tele_general a (fun n => 2 - 1 / ((n : ℝ) + 1))\n    (fun n => 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) h\n    (by intro n; beta_reduce; push_cast; field_simp; ring) n\n  beta_reduce at this\n  norm_num [h0] at this\n  rw [one_div]\n  linarith\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_triangular_closed_form": ":= by\n  have := tele_general (fun n => 2 * a n) (fun n => n * (n + 1)) (fun n => 2 * (n + 1))\n    (by intro n; rw [h]; ring) (by intro n; ring) n\n  beta_reduce at this\n  linarith",
+    "FiniteSums.recurrence_cube_increments": ":= by\n  have := tele_general a (fun n => (n : ℤ) ^ 3) (fun n => 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1)\n    (by intro n; rw [h]; ring) (by intro n; push_cast; ring) n\n  beta_reduce at this\n  push_cast at this\n  linarith",
+    "FiniteSums.recurrence_add_inv_consecutive_products": ":= by\n  have := tele_general a (fun n => 2 - 1 / ((n : ℝ) + 1))\n    (fun n => 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) h\n    (by intro n; beta_reduce; push_cast; field_simp; ring) n\n  beta_reduce at this\n  norm_num [h0] at this\n  rw [one_div]\n  linarith"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -106,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -106,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_triangular_closed_form (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1)) (n : ℕ) : 2 * a n = 2 * a 0 + n * (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h]; nlinarith\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  induction n <;> simp [h, *] <;> ring\n\ntheorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => norm_num [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 8449,
+  "completion_tokens": 5990,
+  "cost_usd": 0.168956,
+  "llm_seconds": 54.0
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.five_mul_sum_quad_products",
+   "FiniteSums.three_mul_sum_odd_squares",
+   "FiniteSums.four_mul_sum_triple_products_range",
+   "FiniteSums.two_mul_sum_fib_three_mul_add_one",
+   "FiniteSums.geom_sum_third_closed_form",
+   "FiniteSums.sum_range_two_mul_div_two_add",
+   "FiniteSums.sum_ite_even_count"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 13651,
+  "completion_tokens": 7598,
+  "cost_usd": 0.22722,
+  "llm_seconds": 68.2,
+  "seconds": 107.4
+ }
+}

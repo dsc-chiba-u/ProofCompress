@@ -1,0 +1,36 @@
+{
+ "key": "418969766563af01c80eb920",
+ "timestamp": "2026-12-16T03:56:35+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sum_mul_sub_index_int (n : ℕ) : 6 * ∑ i ∈ Finset.range (n + 1), (i : ℤ) * ((n : ℤ) - (i : ℤ)) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Proof by induction on n. Let S(n) = ∑_{i=0}^{n} i(n−i). Then S(n+1) = ∑_{i=0}^{n+1} i(n+1−i) = ∑_{i=0}^{n} i(n−i) + ∑_{i=0}^{n} i + (n+1)·0, so S(n+1) = S(n) + n(n+1)/2.\n\nRather than relying on this recurrence, it is easier to use a generalized statement inside the induction, with the sum over range (n+1) of i*(n+1−i) split as follows.\n\nUsing `Finset.sum_range_succ`, the last term for n+1 is (n+1)*((n+1)−(n+1)) = 0. The remaining sum is ∑_{i<n+1} i*((n:ℤ)+1−i) = ∑ i*(n−i) + ∑ i. For ∑ i, I need 2∑_{i<n+1} i = n(n+1), which I prove as a separate `have` by induction.\n\nWrite the proof:\n- h1: ∀ n, 2 * ∑ i ∈ range (n+1), (i:ℤ) = n*(n+1), by induction with `Finset.sum_range_succ`, then push_cast and nlinarith/ring.\n- Main: induction n. Base: simp. Step: rw [Finset.sum_range_succ], then show the sum equals the previous one plus the sum of i. This uses `have : ∑ i ∈ range (n+1), (i:ℤ)*(((n+1:ℕ):ℤ) - i) = ∑ i ∈ range (n+1), ((i:ℤ)*((n:ℤ) - i) + i)` by `Finset.sum_congr rfl` with push_cast; ring. Then rw `Finset.sum_add_distrib`. Then linarith with ih and h1 n, after a ring-normalization of the goal. The goal after the rewrite is 6*(A + B + (n+1)*((n+1) − (n+1))) = ..., which is nonlinear only in the n-terms; ih gives 6A = (n−1)n(n+1) and h1 gives 2B = n(n+1). Then `nlinarith` or `linarith` after ring_nf works, since the goal is linear in A and B with polynomial atoms; linarith's preprocessing runs ring normalization on the atoms, so linear arithmetic over monomials should work. I use `nlinarith [ih, h1 n]` for safety.\n\n<proof>\n:= by\n  have h1 : ∀ m : ℕ, 2 * ∑ i ∈ Finset.range (m + 1), (i : ℤ) = (m : ℤ) * ((m : ℤ) + 1) := by\n    intro m\n    induction m with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, mul_add, ih]\n      push_cast\n      ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    have h2 : ∑ i ∈ Finset.range (n + 1), (i : ℤ) * (((n + 1 : ℕ) : ℤ) - (i : ℤ)) = ∑ i ∈ Finset.range (n + 1), ((i : ℤ) * ((n : ℤ) - (i : ℤ)) + (i : ℤ)) := by\n      apply Finset.sum_congr rfl\n      intro i _\n      push_cast\n      ring\n    rw [h2, Finset.sum_add_distrib]\n    have h3 := h1 n\n    push_cast\n    nlinarith [ih, h3]\n</proof>",
+  "prompt_tokens": 402,
+  "completion_tokens": 1232,
+  "cost_usd": 0.0144364,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 8.158636093139648
+ }
+}

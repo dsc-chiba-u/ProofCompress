@@ -1,0 +1,36 @@
+{
+ "key": "b765aa3b3081640ce145594a",
+ "timestamp": "2026-12-16T00:10:02+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem twentyfour_dvd_four_consecutive_product (n : ℕ) : 24 ∣ n * (n + 1) * (n + 2) * (n + 3)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Approach: the product depends only on n mod 24, so I reduce to the 24 residues and check each by `decide`.\n\nWrite n = 24q + r. The product mod 24 is determined by n mod 24, via `Nat.mul_mod` and `Nat.add_mod`.\n\nPlan: use `Nat.dvd_of_mod_eq_zero`. Then, with h : n % 24 < 24, rewrite the goal as a statement about n % 24.\n\nFirst show `n * (n+1) * (n+2) * (n+3) % 24 = (n%24) * ((n%24+1)) * ((n%24+2)) * ((n%24+3)) % 24`. Simplifying with `Nat.mul_mod` and `Nat.add_mod` may loop or produce messy terms, so I use a `ZMod`-free approach instead: `Nat.ModEq`.\n\nAlternative: `have : ∀ r < 24, r*(r+1)*(r+2)*(r+3) % 24 = 0 := by decide`. Then for the general n, take r = n % 24. We need `n*(n+1)*(n+2)*(n+3) ≡ r*(r+1)*(r+2)*(r+3) [MOD 24]`. With `h : n ≡ r [MOD 24]` given by `(Nat.mod_modEq n 24).symm`, the congruence follows from `Nat.ModEq.mul` and `Nat.ModEq.add_right`:\n\n`((h.mul (h.add_right 1)).mul (h.add_right 2)).mul (h.add_right 3)`.\n\nThen `Nat.ModEq` unfolds to `a % 24 = b % 24`, and the right side is 0 by the lemma. Finish with `Nat.dvd_of_mod_eq_zero`.\n\n`Nat.mod_modEq n 24 : n % 24 ≡ n [MOD 24]`, so `.symm : n ≡ n % 24 [MOD 24]`. That is the direction I need.\n\n<proof>\n:= by\n  have key : ∀ r, r < 24 → r*(r+1)*(r+2)*(r+3) % 24 = 0 := by decide\n  have h : n ≡ n % 24 [MOD 24] := (Nat.mod_modEq n 24).symm\n  have h2 : n * (n + 1) * (n + 2) * (n + 3) ≡ (n % 24) * (n % 24 + 1) * (n % 24 + 2) * (n % 24 + 3) [MOD 24] :=\n    ((h.mul (h.add_right 1)).mul (h.add_right 2)).mul (h.add_right 3)\n  apply Nat.dvd_of_mod_eq_zero\n  have := key (n % 24) (Nat.mod_lt _ (by norm_num))\n  unfold Nat.ModEq at h2\n  rw [h2]\n  exact this\n</proof>",
+  "prompt_tokens": 348,
+  "completion_tokens": 967,
+  "cost_usd": 0.0114026,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.6026763916015625
+ }
+}

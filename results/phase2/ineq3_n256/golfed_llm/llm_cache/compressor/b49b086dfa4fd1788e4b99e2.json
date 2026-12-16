@@ -1,0 +1,44 @@
+{
+ "key": "b49b086dfa4fd1788e4b99e2",
+ "timestamp": "2026-12-16T18:10:44+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.add_pow_succ_le_two_pow_mul_add_pow`\n```lean\ntheorem add_pow_succ_le_two_pow_mul_add_pow (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : (a + b) ^ (n + 1) ≤ 2 ^ n * (a ^ (n + 1) + b ^ (n + 1)) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    have h : 0 ≤ (a^(k+1)-b^(k+1))*(a-b) := by\n      rcases le_total a b with h|h\n      · exact mul_nonneg_of_nonpos_of_nonpos (sub_nonpos.2 (pow_le_pow_left₀ ha h _)) (sub_nonpos.2 h)\n      · exact mul_nonneg (sub_nonneg.2 (pow_le_pow_left₀ hb h _)) (sub_nonneg.2 h)\n    simp only [pow_succ] at *\n    nlinarith [mul_le_mul_of_nonneg_right ih (add_nonneg ha hb), mul_nonneg (pow_nonneg (zero_le_two (α := ℝ)) k) h]\n```\n\nFull name: `Inequalities.add_cube_le_four_mul_cube_sum`\n```lean\ntheorem add_cube_le_four_mul_cube_sum (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : (a + b) ^ 3 ≤ 4 * (a ^ 3 + b ^ 3) := by\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.add_cube_le_four_mul_nat`\n```lean\ntheorem add_cube_le_four_mul_nat (a b : ℕ) : (a + b) ^ 3 ≤ 4 * (a ^ 3 + b ^ 3) := by\n  zify\n  nlinarith [mul_nonneg (by positivity : (0:ℤ) ≤ a + b) (sq_nonneg ((a:ℤ)-b))]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of the power-mean-type inequality (a+b)^(n+1) ≤ 2^n·(a^(n+1)+b^(n+1)) for nonnegative a, b. I state it over an arbitrary linearly ordered field instead of only ℝ, and prove it by the original induction.\n\n- The ℝ statement is the direct specialization R = ℝ.\n- The real cube statement is the case n = 2, normalized by `norm_num`.\n- The ℕ cube statement is the case n = 2 applied to the real casts of a and b, then transferred back to ℕ with `exact_mod_cast`.\n</analysis>\n<new_declarations>\ntheorem add_pow_succ_le_gen {R : Type*} [Field R] [LinearOrder R] [IsStrictOrderedRing R]\n    (a b : R) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) :\n    (a + b) ^ (n + 1) ≤ 2 ^ n * (a ^ (n + 1) + b ^ (n + 1)) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    have h : 0 ≤ (a^(k+1)-b^(k+1))*(a-b) := by\n      rcases le_total a b with h|h\n      · exact mul_nonneg_of_nonpos_of_nonpos (sub_nonpos.2 (pow_le_pow_left₀ ha h _)) (sub_nonpos.2 h)\n      · exact mul_nonneg (sub_nonneg.2 (pow_le_pow_left₀ hb h _)) (sub_nonneg.2 h)\n    simp only [pow_succ] at *\n    nlinarith [mul_le_mul_of_nonneg_right ih (add_nonneg ha hb), mul_nonneg (pow_nonneg (zero_le_two (α := R)) k) h]\n</new_declarations>\n<proof name=\"Inequalities.add_pow_succ_le_two_pow_mul_add_pow\">\n:= add_pow_succ_le_gen a b ha hb n\n</proof>\n<proof name=\"Inequalities.add_cube_le_four_mul_cube_sum\">\n:= by\n  have h := add_pow_succ_le_gen a b ha hb 2\n  norm_num at h\n  linarith\n</proof>\n<proof name=\"Inequalities.add_cube_le_four_mul_nat\">\n:= by\n  have h := add_pow_succ_le_gen (a:ℝ) (b:ℝ) (by positivity) (by positivity) 2\n  norm_num at h\n  exact_mod_cast h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=331 after=420\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared statement is the power-mean bound 2·(a+b)^n ≤ 2^n·(a^n+b^n) for nonnegative a, b. G states it over an arbitrary linearly ordered commutative ring (not just ℝ) and for all n, including n = 0. It is proved by induction, using (a^k−b^k)(a−b) ≥ 0 in the step.\n\n- **Target 1 (ℝ, exponent n+1):** take G at n+1, rewrite 2^(n+1) = 2^n·2, and divide by 2 with `linarith`.\n- **Target 2 (real cube):** G at n = 3 has only numeral exponents, so `nlinarith` closes it.\n- **Target 3 (ℕ cube):** `zify` moves the goal to ℤ, where G at n = 3 again closes it via `nlinarith`.\n\nThis version is not yet verified. It relies on `linarith`/`nlinarith` working over a general ordered commutative ring and expanding powers with numeral exponents.\n</analysis>\n<new_declarations>\ntheorem pow_mean_le {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]\n    (a b : R) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) :\n    (a + b) ^ n * 2 ≤ 2 ^ n * (a ^ n + b ^ n) := by\n  induction n with\n  | zero => norm_num\n  | succ k ih =>\n    have h : 0 ≤ (a^k-b^k)*(a-b) := by\n      rcases le_total a b with h|h\n      · nlinarith [pow_le_pow_left₀ ha h k]\n      · nlinarith [pow_le_pow_left₀ hb h k]\n    simp only [pow_succ] at *\n    nlinarith [mul_le_mul_of_nonneg_right ih (add_nonneg ha hb), mul_nonneg (pow_nonneg (zero_le_two (α := R)) k) h]\n</new_declarations>\n<proof name=\"Inequalities.add_pow_succ_le_two_pow_mul_add_pow\">\n:= by\n  have := pow_mean_le a b ha hb (n+1)\n  rw [pow_succ (2:ℝ)] at this\n  linarith\n</proof>\n<proof name=\"Inequalities.add_cube_le_four_mul_cube_sum\">\n:= by\n  nlinarith [pow_mean_le a b ha hb 3]\n</proof>\n<proof name=\"Inequalities.add_cube_le_four_mul_nat\">\n:= by\n  zify\n  nlinarith [pow_mean_le (a:ℤ) b (by positivity) (by positivity) 3]\n</proof>",
+  "prompt_tokens": 2702,
+  "completion_tokens": 13226,
+  "cost_usd": 0.3028608,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 120.2665503025055
+ }
+}

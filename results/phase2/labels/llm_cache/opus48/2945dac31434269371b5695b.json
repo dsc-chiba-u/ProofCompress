@@ -1,0 +1,36 @@
+{
+ "key": "2945dac31434269371b5695b",
+ "timestamp": "2026-12-16T10:41:49+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.strictMono_of_arithmetic_pos_diff, FiniteSums.recurrence_add_inv_consecutive_products, FiniteSums.strictAnti_of_geometric_lt_one, FiniteSums.tendsto_partial_sums_half_pow_succ\n\n```diff\n--- before\n+++ after\n@@ -3,25 +3,34 @@\n namespace FiniteSums\n \n-theorem strictMono_of_arithmetic_pos_diff (a : ℕ → ℝ) (d : ℝ) (hd : 0 < d) (h : ∀ k, a (k + 1) = a k + d) : StrictMono a := strictMono_nat_of_lt_succ fun n => by linarith [h n]\n+theorem recurrence_invariant (a : ℕ → ℝ) (F : ℕ → ℝ → ℝ) (P : ℕ → ℝ → Prop) (h0 : P 0 (a 0))\n+    (ha : ∀ n, a (n + 1) = F n (a n)) (hP : ∀ n x, P n x → P (n + 1) (F n x)) :\n+    ∀ n, P n (a n) := by\n+  intro n\n+  induction n with\n+  | zero => exact h0\n+  | succ n ih => rw [ha]; exact hP n _ ih\n+\n+theorem strictMono_of_arithmetic_pos_diff (a : ℕ → ℝ) (d : ℝ) (hd : 0 < d) (h : ∀ k, a (k + 1) = a k + d) : StrictMono a := strictMono_nat_of_lt_succ fun n => by\n+  have this : a n < a n + d := recurrence_invariant a (fun _ x => x + d) (fun _ x => x < x + d)\n+    (by beta_reduce; linarith) h (fun _ x _ => by beta_reduce; linarith) n\n+  linarith [h n]\n \n theorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n-  induction n with\n-  | zero => norm_num [h0]\n-  | succ n ih =>\n-    rw [h, ih]\n-    push_cast\n-    field_simp\n-    ring\n+  exact recurrence_invariant a (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2)))\n+    (fun n x => x = 2 - 1 / ((n : ℝ) + 1)) (by norm_num [h0]) h\n+    (fun n x hx => by subst hx; beta_reduce; push_cast; field_simp; ring) n\n \n-theorem strictAnti_of_geometric_lt_one (a : ℕ → ℝ) (r : ℝ) (hr0 : 0 < r) (hr1 : r < 1) (h0 : 0 < a 0) (h : ∀ k, a (k + 1) = r * a k) : StrictAnti a := strictAnti_nat_of_succ_lt fun k => by\n-  have : 0 < a k := by induction k <;> simp_all [mul_pos]\n-  rw [h k]; nlinarith\n+theorem strictAnti_of_geometric_lt_one (a : ℕ → ℝ) (r : ℝ) (hr0 : 0 < r) (hr1 : r < 1) (h0 : 0 < a 0) (h : ∀ k, a (k + 1) = r * a k) : StrictAnti a := by\n+  have pos : ∀ k, 0 < a k := recurrence_invariant a (fun _ x => r * x) (fun _ x => 0 < x) h0 h\n+    (fun _ x hx => mul_pos hr0 hx)\n+  exact strictAnti_nat_of_succ_lt fun k => by\n+    have := pos k\n+    rw [h k]; nlinarith\n \n theorem tendsto_partial_sums_half_pow_succ : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1)) Filter.atTop (nhds 1) := by\n-  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1) = 1 - ((1 : ℝ) / 2) ^ n := by\n-    intro n\n-    induction n with\n-    | zero => simp\n-    | succ k ih => rw [Finset.sum_range_succ, ih]; ring\n+  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1) = 1 - ((1 : ℝ) / 2) ^ n :=\n+    recurrence_invariant (fun n : ℕ => ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1))\n+      (fun n x => x + ((1 : ℝ) / 2) ^ (n + 1)) (fun n x => x = 1 - ((1 : ℝ) / 2) ^ n) (by simp)\n+      (fun n => Finset.sum_range_succ _ _) (fun n x hx => by beta_reduce; rw [hx]; ring)\n   simp only [h]\n   simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num : (1/2:ℝ) < 1)).const_sub 1\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `recurrence_invariant` is a general induction principle for recurrences. Each target still needs further reasoning after applying it.\n\n<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma is a general invariant-preservation induction principle for sequences defined by recurrences; each target uses it to establish an invariant but then does additional work (linarith, StrictMono/Anti conversion, limit computation).</interpretation>",
+  "prompt_tokens": 2938,
+  "completion_tokens": 205,
+  "cost_usd": 0.0217965,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 3.126345157623291
+ }
+}

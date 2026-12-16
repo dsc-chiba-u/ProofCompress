@@ -1,0 +1,36 @@
+{
+ "key": "214e1674911bed0c47eb6e99",
+ "timestamp": "2026-12-16T00:13:30+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem nine_le_sum_mul_sum_inv (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 9 ≤ (a + b + c) * (1 / a + 1 / b + 1 / c)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Expand the product: (a+b+c)(1/a+1/b+1/c) = 3 + a/b + b/a + a/c + c/a + b/c + c/b, and each pair sums to at least 2.\n\nIn Lean, I clear denominators. The goal is 9 ≤ (a+b+c)(1/a+1/b+1/c). Rewrite with `div_add_div _ _ (ne_of_gt ha) (ne_of_gt hb)`, then `div_add_div`, then `le_div_iff₀`. That is fiddly, so I use a more direct route instead.\n\nSince 1/a + 1/b + 1/c = (bc+ac+ab)/(abc), the goal becomes 9 ≤ (a+b+c)*(ab+bc+ca)/(abc). I prove this as:\nhave h : (a+b+c)*(1/a+1/b+1/c) = (a+b+c)*(b*c+a*c+a*b)/(a*b*c) := by field_simp; ring.\nThen rewrite with h and apply `le_div_iff₀` (positivity of abc). The remaining goal is 9*(a*b*c) ≤ (a+b+c)*(b*c+a*c+a*b), which `nlinarith` should handle with the hints mul_pos, sq_nonneg (a-b), etc. Indeed, the difference is a(b-c)² + b(a-c)² + c(a-b)², so the hints are mul_nonneg ha.le (sq_nonneg (b-c)) and similar.\n\nThe `field_simp; ring` step may fail if `field_simp` already closes the goal, in which case `ring` errors with \"no goals\". To be safe I write `by field_simp` followed by `ring_nf` guarded with `<;>`: `field_simp <;> ring` does not error if there are no goals, since `<;>` runs on all resulting goals, of which there are none.\n\n<proof>\n:= by\n  have h : (a+b+c)*(1/a+1/b+1/c) = (a+b+c)*(b*c+a*c+a*b)/(a*b*c) := by\n    field_simp <;> ring\n  rw [h, le_div_iff₀ (by positivity)]\n  nlinarith [mul_nonneg ha.le (sq_nonneg (b-c)), mul_nonneg hb.le (sq_nonneg (a-c)), mul_nonneg hc.le (sq_nonneg (a-b))]\n</proof>",
+  "prompt_tokens": 382,
+  "completion_tokens": 815,
+  "cost_usd": 0.009805399999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.1935248374938965
+ }
+}

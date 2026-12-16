@@ -1,0 +1,52 @@
+{
+ "key": "738aa6f37c3e07e7d321f4ad",
+ "timestamp": "2026-12-16T20:02:53+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_add_index_closed_form`\n```lean\ntheorem recurrence_add_index_closed_form (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n + (n : ℝ)) : ∀ n, 2 * a n = 2 * a 0 + (n : ℝ) * ((n : ℝ) - 1) := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [h]\n    push_cast\n    nlinarith\n```\n\nFull name: `FiniteSums.recurrence_add_recip_product`\n```lean\ntheorem recurrence_add_recip_product (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h n, ih]; push_cast; field_simp; ring\n```\n\nFull name: `FiniteSums.recurrence_system_linear`\n```lean\ntheorem recurrence_system_linear (a b : ℕ → ℝ) (ha : ∀ n, a (n + 1) = a n + b n) (hb : ∀ n, b (n + 1) = b n) : ∀ n, a n = a 0 + (n : ℝ) * b 0 := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [ha, ih, show b k = b 0 from Nat.rec rfl (fun k ih => (hb k).trans ih) k]\n    push_cast\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of one telescoping principle. Suppose a sequence `a` satisfies `a (n+1) = a n + d n`, and some closed form `F` satisfies the same recurrence `F (n+1) = F n + d n`. Then `a n = a 0 - F 0 + F n` for every `n`. Each target picks a concrete increment `d` and closed form `F`:\n- **Index sum:** `d n = n` and `F n = n(n-1)/2`.\n- **Reciprocal products:** `d n = 1/((n+1)(n+2))` and `F n = n/(n+1)`.\n- **Linear system:** `d = b`, which is constant (shown by a quick induction), and `F n = n·b 0`.\n</analysis>\n<new_declarations>\ntheorem telescope_closed_form (a F d : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n + d n) (hF : ∀ n, F (n + 1) = F n + d n) : ∀ n, a n = a 0 - F 0 + F n := by\n  intro n\n  induction n with\n  | zero => ring\n  | succ n ih => rw [h, hF, ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_index_closed_form\">\n:= by\n  intro n\n  have := telescope_closed_form a (fun n : ℕ => (n:ℝ)*((n:ℝ)-1)/2) _ h (fun n => by push_cast; ring) n\n  simp only [Nat.cast_zero] at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_add_recip_product\">\n:= by\n  intro n\n  have := telescope_closed_form a (fun n : ℕ => (n:ℝ)/((n:ℝ)+1)) _ h (fun n => by push_cast; field_simp; ring) n\n  rw [this, h0]\n  simp\n</proof>\n<proof name=\"FiniteSums.recurrence_system_linear\">\n:= by\n  intro n\n  have hb' : ∀ k, b k = b 0 := fun k => Nat.rec rfl (fun k ih => (hb k).trans ih) k\n  have := telescope_closed_form a (fun n : ℕ => (n:ℝ) * b 0) b ha (fun n => by simp only [hb' n]; push_cast; ring) n\n  simp only [Nat.cast_zero] at this\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=327 after=517\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets follow from one telescoping uniqueness principle. Suppose two sequences `a` and `F` agree at `0` and have the same increments, `a (n+1) - a n = F (n+1) - F n`. Then `a n = F n` for all `n`. Each target is this principle with `F` taken as the claimed closed form:\n- **First target:** apply it to `2 * a n`, with `F n = 2 * a 0 + n(n-1)`.\n- **Second target:** apply it to `a`, with `F n = n/(n+1)`.\n- **Third target:** apply it to `a`, with `F n = a 0 + n * b 0`, using that `b` is constant.\n\nBoth sequences are left as `_`, so Lean has to infer them by higher-order unification against the target statement. That inference was not checked here.\n</analysis>\n<new_declarations>\ntheorem telescope_eq (a F : ℕ → ℝ) (h0 : a 0 = F 0) (h : ∀ n, a (n + 1) - a n = F (n + 1) - F n) : ∀ n, a n = F n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => linarith [h n]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_index_closed_form\">\n:= telescope_eq _ _ (by simp) fun n => by rw [h]; push_cast; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_add_recip_product\">\n:= telescope_eq _ _ (by simp [h0]) fun n => by rw [h]; push_cast; field_simp; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_system_linear\">\n:= telescope_eq _ _ (by simp) fun n => by\n  rw [ha, show b n = b 0 from Nat.rec rfl (fun k ih => (hb k).trans ih) n]; push_cast; ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=327 after=395\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets follow from one telescoping principle. If two real sequences `a` and `F` agree at `0` and have the same increments, then `a n = F n` for every `n`. Each target applies this with `F` taken as the claimed closed form:\n- **Index sum:** the sequence `2 * a n`, with closed form `2 * a 0 + n(n-1)`.\n- **Reciprocal products:** the sequence `a`, with closed form `n/(n+1)`.\n- **Linear system:** the sequence `a`, with closed form `a 0 + n * b 0`. Here the principle is also reused to show `b` is constant, by comparing `b` with the constant sequence `b 0`.\n\nChanges from the previous attempt, all aimed at reducing token count:\n- **Statement:** `G` is renamed to the one-letter `T`.\n- **Proof of `T`:** it is now a single `Nat.rec` term instead of an `induction` block.\n- **Third target:** the explicit `Nat.rec` argument for `b` is replaced by a call to `T`.\n\nNothing here has been checked by Lean, including whether the library is now shorter. By my rough count it probably still is not. The previous answer's targets saved only about 15 tokens, and `T` costs more than that.\n</analysis>\n<new_declarations>\ntheorem T (a F : ℕ → ℝ) (h0 : a 0 = F 0) (h : ∀ n, a (n + 1) - a n = F (n + 1) - F n) : ∀ n, a n = F n := fun n => Nat.rec h0 (fun n ih => by linarith [h n]) n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_index_closed_form\">\n:= T _ _ (by simp) fun n => by rw [h]; push_cast; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_add_recip_product\">\n:= T _ _ (by simp [h0]) fun n => by rw [h]; push_cast; field_simp; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_system_linear\">\n:= T _ _ (by simp) fun n => by\n  rw [ha, show b n = b 0 from T _ _ rfl (fun k => by simp [hb]) n]; push_cast; ring\n</proof>",
+  "prompt_tokens": 3223,
+  "completion_tokens": 6475,
+  "cost_usd": 0.1566312,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 62.335668087005615
+ }
+}

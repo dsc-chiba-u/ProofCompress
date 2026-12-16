@@ -1,0 +1,52 @@
+{
+ "key": "930a1484869d719035bf515c",
+ "timestamp": "2026-12-16T18:57:18+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.convex_combination_sq_le`\n```lean\ntheorem convex_combination_sq_le (a b t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1) : (t * a + (1 - t) * b) ^ 2 ≤ t * a ^ 2 + (1 - t) * b ^ 2 := by\n  nlinarith [mul_nonneg (mul_nonneg h0 (sub_nonneg.2 h1)) (sq_nonneg (a - b))]\n```\n\nFull name: `Inequalities.three_mul_sub_two_le_cube`\n```lean\ntheorem three_mul_sub_two_le_cube (a : ℝ) (ha : -2 ≤ a) : 3 * a - 2 ≤ a ^ 3 := by\n  nlinarith [mul_nonneg (sq_nonneg (a-1)) (sub_nonneg.2 ha)]\n```\n\nFull name: `Inequalities.cube_le_sq_le_self_of_le_one`\n```lean\ntheorem cube_le_sq_le_self_of_le_one (x : ℝ) (h0 : 0 ≤ x) (h1 : x ≤ 1) : x ^ 3 ≤ x ^ 2 ∧ x ^ 2 ≤ x := by\n  constructor <;> nlinarith [mul_nonneg h0 (sub_nonneg.mpr h1), mul_nonneg (sq_nonneg x) (sub_nonneg.mpr h1)]\n```\n\nFull name: `Inequalities.cube_le_cube_of_le`\n```lean\ntheorem cube_le_cube_of_le (x y : ℝ) (h : x ≤ y) : x ^ 3 ≤ y ^ 3 := by\n  nlinarith [mul_nonneg (sub_nonneg.2 h) (add_nonneg (sq_nonneg (x+y)) (add_nonneg (sq_nonneg x) (sq_nonneg y)))]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nEach target has the form p ≤ q, where q − p factors as a product of two nonnegative quantities. The general lemma G says: if 0 ≤ u, 0 ≤ v and q − p = u·v, then p ≤ q. Each target is then an instance of G:\n- Convex-combination inequality: the gap is t·((1−t)(a−b)²).\n- Cubic bound: the gap is (a−1)²·(a+2).\n- Cube/square chain: the gaps are x²·(1−x) and x·(1−x).\n- Monotonicity of the cube: the gap is (y−x)·((x+y)²+x²+y²)/2.\n\nIn every case the factorisation identity is closed by `ring`.\n</analysis>\n<new_declarations>\ntheorem sub_eq_mul_nonneg_le {p q u v : ℝ} (hu : 0 ≤ u) (hv : 0 ≤ v) (h : q - p = u * v) : p ≤ q := by\n  nlinarith [mul_nonneg hu hv]\n</new_declarations>\n<proof name=\"Inequalities.convex_combination_sq_le\">\n:= sub_eq_mul_nonneg_le h0 (mul_nonneg (sub_nonneg.2 h1) (sq_nonneg (a - b))) (by ring)\n</proof>\n<proof name=\"Inequalities.three_mul_sub_two_le_cube\">\n:= sub_eq_mul_nonneg_le (sq_nonneg (a - 1)) (by linarith : (0:ℝ) ≤ a + 2) (by ring)\n</proof>\n<proof name=\"Inequalities.cube_le_sq_le_self_of_le_one\">\n:= ⟨sub_eq_mul_nonneg_le (sq_nonneg x) (sub_nonneg.2 h1) (by ring), sub_eq_mul_nonneg_le h0 (sub_nonneg.2 h1) (by ring)⟩\n</proof>\n<proof name=\"Inequalities.cube_le_cube_of_le\">\n:= sub_eq_mul_nonneg_le (sub_nonneg.2 h) (by positivity : (0:ℝ) ≤ ((x + y) ^ 2 + x ^ 2 + y ^ 2) / 2) (by ring)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=263 after=338\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nEach target has the form p ≤ q, where q − p factors as (b − a)·v with a ≤ b and 0 ≤ v. The general lemma G says: from a ≤ b, 0 ≤ v and q − p = (b − a)·v, conclude p ≤ q. To keep the target proofs short, the nonnegativity of v and the factorisation identity are auto-parameters, discharged by `positivity` and `ring`. G's own proof relies on `nlinarith` multiplying the hypotheses a ≤ b and 0 ≤ v; this step is the one most likely to need the explicit hint `[mul_nonneg (sub_nonneg.2 hab) hv]` if bare `nlinarith` fails.\n\nThe targets are instances as follows:\n- **Convex-combination inequality:** the gap is (1 − t)·(t(a − b)²).\n- **Cubic bound:** the gap is (a − (−2))·(a − 1)².\n- **Cube/square chain:** the gaps are (1 − x)·x² and (1 − x)·x.\n- **Monotonicity of the cube:** the gap is (y − x)·((x + y)² + x² + y²)/2.\n</analysis>\n<new_declarations>\ntheorem le_of_sub_mul_nonneg {p q a b v : ℝ} (hab : a ≤ b) (hv : 0 ≤ v := by positivity) (h : q - p = (b - a) * v := by ring) : p ≤ q := by\n  nlinarith\n</new_declarations>\n<proof name=\"Inequalities.convex_combination_sq_le\">\n:= le_of_sub_mul_nonneg h1 (mul_nonneg h0 (sq_nonneg (a - b)))\n</proof>\n<proof name=\"Inequalities.three_mul_sub_two_le_cube\">\n:= le_of_sub_mul_nonneg ha (sq_nonneg (a - 1))\n</proof>\n<proof name=\"Inequalities.cube_le_sq_le_self_of_le_one\">\n:= ⟨le_of_sub_mul_nonneg h1 (sq_nonneg x), le_of_sub_mul_nonneg h1 h0⟩\n</proof>\n<proof name=\"Inequalities.cube_le_cube_of_le\">\n:= le_of_sub_mul_nonneg h (v := ((x + y) ^ 2 + x ^ 2 + y ^ 2) / 2)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=263 after=272\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nEach target has the form p ≤ q, where q − p factors as (b − a)·v with a ≤ b and 0 ≤ v. The general lemma `L` says: from a ≤ b, 0 ≤ v and q − p = (b − a)·v, conclude p ≤ q. The nonnegativity of v and the factorisation identity are auto-parameters, discharged by `positivity` and `ring`. The only change from the previous answer is a much shorter name for the lemma, since it is used six times; this is meant to cut the token count.\n\nThe targets are instances as follows:\n- **Convex-combination inequality:** the gap is (1 − t)·(t(a − b)²).\n- **Cubic bound:** the gap is (a + 2)·(a − 1)².\n- **Cube/square chain:** the gaps are (1 − x)·x² and (1 − x)·x.\n- **Monotonicity of the cube:** the gap is (y − x)·((x + y)² + x² + y²)/2.\n</analysis>\n<new_declarations>\ntheorem L {p q a b v : ℝ} (h : a ≤ b) (k : 0 ≤ v := by positivity) (e : q - p = (b - a) * v := by ring) : p ≤ q := by\n  nlinarith\n</new_declarations>\n<proof name=\"Inequalities.convex_combination_sq_le\">\n:= L h1 (mul_nonneg h0 (sq_nonneg (a - b)))\n</proof>\n<proof name=\"Inequalities.three_mul_sub_two_le_cube\">\n:= L ha (sq_nonneg (a - 1))\n</proof>\n<proof name=\"Inequalities.cube_le_sq_le_self_of_le_one\">\n:= ⟨L h1 (sq_nonneg x), L h1 h0⟩\n</proof>\n<proof name=\"Inequalities.cube_le_cube_of_le\">\n:= L h (v := ((x + y) ^ 2 + x ^ 2 + y ^ 2) / 2)\n</proof>",
+  "prompt_tokens": 3405,
+  "completion_tokens": 1462,
+  "cost_usd": 0.047146,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 13.376795530319214
+ }
+}

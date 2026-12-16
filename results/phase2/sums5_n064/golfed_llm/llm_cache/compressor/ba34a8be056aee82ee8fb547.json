@@ -1,0 +1,52 @@
+{
+ "key": "ba34a8be056aee82ee8fb547",
+ "timestamp": "2026-12-16T18:42:42+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geom_sum_four_nat`\n```lean\ntheorem geom_sum_four_nat (n : ℕ) : 3 * ∑ i ∈ Finset.range n, 4 ^ i + 1 = 4 ^ n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, pow_succ]\n    linarith\n```\n\nFull name: `FiniteSums.geom_sum_seven_nat`\n```lean\ntheorem geom_sum_seven_nat (n : ℕ) : 6 * ∑ i ∈ Finset.range n, 7 ^ i + 1 = 7 ^ n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, pow_succ]\n    omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the identity b · ∑_{i<n} (b+1)^i + 1 = (b+1)^n over ℕ. The first is the case b = 3 and the second is the case b = 6. G proves this identity for arbitrary b by induction on n. Each target then follows by specializing b and letting simp normalize `3+1` to `4` and `6+1` to `7`.\n</analysis>\n<new_declarations>\ntheorem geom_sum_general (b n : ℕ) : b * ∑ i ∈ Finset.range n, (b + 1) ^ i + 1 = (b + 1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, pow_succ, ← ih]\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_four_nat\">\n:= by\n  simpa using geom_sum_general 3 n\n</proof>\n<proof name=\"FiniteSums.geom_sum_seven_nat\">\n:= by\n  simpa using geom_sum_general 6 n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=96 after=130\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the identity b · ∑_{i<n} (b+1)^i + 1 = (b+1)^n over ℕ, with b = 3 and b = 6. To keep the library short, G gets this identity directly from Mathlib's `geom_sum_mul_add` after one commutation of the product. Each target is then the term `G 3 n` or `G 6 n`. This relies on Lean accepting `3 + 1` as definitionally equal to `4` and `6 + 1` as equal to `7` for ℕ literals. I have not compiled this revised version.\n</analysis>\n<new_declarations>\ntheorem G (b n : ℕ) : b * ∑ i ∈ Finset.range n, (b + 1) ^ i + 1 = (b + 1) ^ n := by\n  rw [mul_comm]; exact geom_sum_mul_add b n\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_four_nat\">\n:= G 3 n\n</proof>\n<proof name=\"FiniteSums.geom_sum_seven_nat\">\n:= G 6 n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=96 after=109\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are the identity b · ∑_{i<n} (b+1)^i + 1 = (b+1)^n over ℕ, with b = 3 and b = 6. G is this identity for arbitrary b and n, in the form (∑_{i<n} (b+1)^i) · b + 1 = (b+1)^n. It is taken directly from Mathlib's `geom_sum_mul_add`, and its type is left to inference to keep the declaration short. Each target specializes G to b = 3 or b = 6. `simpa [mul_comm]` then normalizes `3+1` to `4` (resp. `6+1` to `7`) and fixes the order of the product. I have not compiled this version or counted its tokens. One risk: if `def` with an inferred proof type is rejected, G would need an explicit statement, which costs tokens.\n</analysis>\n<new_declarations>\ndef G (b n : ℕ) := geom_sum_mul_add b n\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_four_nat\">\n:= by simpa [mul_comm] using G 3 n\n</proof>\n<proof name=\"FiniteSums.geom_sum_seven_nat\">\n:= by simpa [mul_comm] using G 6 n\n</proof>",
+  "prompt_tokens": 2164,
+  "completion_tokens": 2326,
+  "cost_usd": 0.0606936,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 22.61450695991516
+ }
+}

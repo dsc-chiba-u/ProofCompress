@@ -1,0 +1,44 @@
+{
+ "key": "4d7e76627b1736748d71c3e0",
+ "timestamp": "2026-12-16T20:03:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geom_recurrence_shift`\n```lean\ntheorem geom_recurrence_shift (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n k : ℕ) : a (n + k) = a n * r ^ k := by\n  induction k <;> simp [*, ← add_assoc] <;> ring\n```\n\nFull name: `FiniteSums.sum_geom_recurrence_mul`\n```lean\ntheorem sum_geom_recurrence_mul (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have ha : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, ha k]\n    ring\n```\n\nFull name: `FiniteSums.tendsto_zero_of_geom_recurrence`\n```lean\ntheorem tendsto_zero_of_geom_recurrence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : Filter.Tendsto a Filter.atTop (nhds 0) := by\n  have h1 : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ n ih => rw [h, ih]; ring\n  rw [funext h1]\n  simpa using (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets rest on the closed form of a geometric recurrence. The general theorem G states the shift identity `a (n + k) = a n * r ^ k` for an arbitrary commutative semiring rather than ℝ. Target 1 is G specialized to ℝ. Specializing G to `n = 0` gives `a n = a 0 * r ^ n`. That closed form replaces the induction that targets 2 and 3 each repeat before their main argument.\n</analysis>\n<new_declarations>\ntheorem geom_shift_gen {R : Type*} [CommSemiring R] (a : ℕ → R) (r : R) (h : ∀ n, a (n + 1) = r * a n) (n k : ℕ) : a (n + k) = a n * r ^ k := by\n  induction k <;> simp [*, ← add_assoc] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.geom_recurrence_shift\">\n:= geom_shift_gen a r h n k\n</proof>\n<proof name=\"FiniteSums.sum_geom_recurrence_mul\">\n:= by\n  have ha : ∀ n, a n = a 0 * r ^ n := fun n => by simpa using geom_shift_gen a r h 0 n\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, ha k]\n    ring\n</proof>\n<proof name=\"FiniteSums.tendsto_zero_of_geom_recurrence\">\n:= by\n  have h1 : ∀ n, a n = a 0 * r ^ n := fun n => by simpa using geom_shift_gen a r h 0 n\n  rw [funext h1]\n  simpa using (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=314 after=362\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first attempt failed on length because two of the three proofs re-derived the closed form inside a `simpa`. This version makes the closed form `a n = a 0 * r ^ n` itself the general theorem, generalized from ℝ to any commutative semiring. I have not compiled it; the riskiest step is the `simp only [← Finset.mul_sum, ← mul_geom_sum]` rewrite in the sum proof.\n\n<analysis>\nAll three targets follow from the closed form `a n = a 0 * r ^ n` of a geometric recurrence, proved here over any commutative semiring.\n- **Shift identity:** rewrite both `a (n + k)` and `a n` by the closed form, then apply `pow_add`.\n- **Sum identity:** substitute the closed form, pull `a 0` out of the sum, and apply Mathlib's `mul_geom_sum`.\n- **Tendsto result:** substitute the closed form and use `tendsto_pow_atTop_nhds_zero_of_abs_lt_one`.\n</analysis>\n<new_declarations>\ntheorem geom_closed_gen {R : Type*} [CommSemiring R] (a : ℕ → R) (r : R) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n = a 0 * r ^ n := by\n  induction n <;> simp [*, pow_succ] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.geom_recurrence_shift\">\n:= by\n  rw [geom_closed_gen a r h, geom_closed_gen a r h n, pow_add, mul_assoc]\n</proof>\n<proof name=\"FiniteSums.sum_geom_recurrence_mul\">\n:= by\n  rw [funext (geom_closed_gen a r h)]\n  simp only [← Finset.mul_sum, ← mul_geom_sum]\n  ring\n</proof>\n<proof name=\"FiniteSums.tendsto_zero_of_geom_recurrence\">\n:= by\n  rw [funext (geom_closed_gen a r h)]\n  simpa using (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0)\n</proof>",
+  "prompt_tokens": 2342,
+  "completion_tokens": 3538,
+  "cost_usd": 0.0881408,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 32.18097686767578
+ }
+}

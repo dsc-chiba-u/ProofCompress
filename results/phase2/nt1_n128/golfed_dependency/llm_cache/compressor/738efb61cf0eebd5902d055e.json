@@ -1,0 +1,36 @@
+{
+ "key": "738efb61cf0eebd5902d055e",
+ "timestamp": "2026-12-16T14:17:37+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.prime_triple_p_add_two_add_four`\n```lean\ntheorem prime_triple_p_add_two_add_four (p : ℕ) (hp : p.Prime) (h2 : (p + 2).Prime) (h4 : (p + 4).Prime) : p = 3 := by\n  have := hp.two_le\n  rcases (by omega : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2) with h | h | h\n  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).1 (by omega); omega\n  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h2).1 (by omega); omega\n  · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h4).1 (by omega); omega\n```\n\nFull name: `NumberTheory.odd_prime_mod_four_cases`\n```lean\ntheorem odd_prime_mod_four_cases (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : p % 4 = 1 ∨ p % 4 = 3 := by have := hp.eq_two_or_odd; omega\n```\n\nFull name: `NumberTheory.prime_mod_three_cases`\n```lean\ntheorem prime_mod_three_cases (p : ℕ) (hp : p.Prime) (h : p ≠ 3) : p % 3 = 1 ∨ p % 3 = 2 := by\n  have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).not.2 (Ne.symm h)\n  omega\n```\n\nFull name: `NumberTheory.odd_prime_mod_eight_cases`\n```lean\ntheorem odd_prime_mod_eight_cases (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by\n  have := Nat.odd_iff.1 (hp.odd_of_ne_two h)\n  omega\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets rest on one fact: a prime p that differs from a prime q is not divisible by q, i.e. p % q ≠ 0.\n\n- The mod-4 and mod-8 statements are this fact with q = 2, followed by `omega`.\n- The mod-3 statement is this fact with q = 3, followed by `omega`.\n- For the prime triple, assume p ≠ 3. Then p, p+2 and p+4 are all primes different from 3 (using p ≥ 2), so none is ≡ 0 mod 3. But one of the three must be ≡ 0 mod 3, which `omega` turns into a contradiction.\n</analysis>\n<new_declarations>\ntheorem prime_mod_ne_zero_of_ne (p q : ℕ) (hq : q.Prime) (hp : p.Prime) (h : p ≠ q) : p % q ≠ 0 :=\n  fun hd => h ((Nat.prime_dvd_prime_iff_eq hq hp).1 (Nat.dvd_of_mod_eq_zero hd)).symm\n</new_declarations>\n<proof name=\"NumberTheory.prime_triple_p_add_two_add_four\">\n:= by\n  have := hp.two_le\n  by_contra hne\n  have := prime_mod_ne_zero_of_ne p 3 Nat.prime_three hp hne\n  have := prime_mod_ne_zero_of_ne (p+2) 3 Nat.prime_three h2 (by omega)\n  have := prime_mod_ne_zero_of_ne (p+4) 3 Nat.prime_three h4 (by omega)\n  omega\n</proof>\n<proof name=\"NumberTheory.odd_prime_mod_four_cases\">\n:= by\n  have := prime_mod_ne_zero_of_ne p 2 Nat.prime_two hp h\n  omega\n</proof>\n<proof name=\"NumberTheory.prime_mod_three_cases\">\n:= by\n  have := prime_mod_ne_zero_of_ne p 3 Nat.prime_three hp h\n  omega\n</proof>\n<proof name=\"NumberTheory.odd_prime_mod_eight_cases\">\n:= by\n  have := prime_mod_ne_zero_of_ne p 2 Nat.prime_two hp h\n  omega\n</proof>",
+  "prompt_tokens": 1715,
+  "completion_tokens": 1193,
+  "cost_usd": 0.033792,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 12.384411096572876
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "59a7bc47fa06526bb88e4447",
+ "timestamp": "2026-12-16T09:08:00+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sq_lt_two_pow_of_five_le`\n```lean\ntheorem sq_lt_two_pow_of_five_le (n : ℕ) (hn : 5 ≤ n) : n ^ 2 < 2 ^ n := by\n  induction n, hn using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2 n]\n    nlinarith\n```\n\nFull name: `Inequalities.succ_sq_le_two_mul_sq`\n```lean\ntheorem succ_sq_le_two_mul_sq (n : ℕ) (hn : 3 ≤ n) : (n + 1) ^ 2 ≤ 2 * n ^ 2 := by nlinarith\n```\n\nFull name: `Inequalities.sum_range_succ_le_sq_nat`\n```lean\ntheorem sum_range_succ_le_sq_nat (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) ≤ n ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith\n```\n\nFull name: `Inequalities.two_pow_le_central_binom`\n```lean\ntheorem two_pow_le_central_binom (n : ℕ) : 2 ^ n ≤ Nat.choose (2 * n) n := by\n  rw [← Nat.centralBinom_eq_two_mul_choose]\n  induction n with\n  | zero => simp [Nat.centralBinom]\n  | succ n ih =>\n    have h := Nat.succ_mul_centralBinom_succ n\n    rw [pow_succ]\n    nlinarith [Nat.zero_le n, Nat.zero_le (Nat.centralBinom n)]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe four targets are instances of one induction principle for comparing two functions ℕ → ℕ from a starting index `a`. If f a ≤ g a, and for every n ≥ a the inequality f n ≤ g n implies f (n+1) ≤ g (n+1), then f n ≤ g n holds for all n ≥ a. The theorem G (`le_induction_le`) abstracts the base index and both sides of the inequality:\n- The strict inequality n² < 2ⁿ is the case f n = n² + 1, since `n^2 < m` is definitionally `n^2 + 1 ≤ m` in ℕ.\n- The two inequalities that hold for all n use a = 0.\n- The non-inductive inequality (n+1)² ≤ 2n² uses a = 3 and a step that ignores the induction hypothesis.\n- The central-binomial bound is stated for `centralBinom` first and then rewritten into `choose (2n) n`.\n</analysis>\n<new_declarations>\ntheorem le_induction_le {f g : ℕ → ℕ} {a : ℕ} (h0 : f a ≤ g a)\n    (hs : ∀ n ≥ a, f n ≤ g n → f (n + 1) ≤ g (n + 1)) : ∀ n ≥ a, f n ≤ g n := fun n hn => by\n  induction n, hn using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih => exact hs n hn ih\n</new_declarations>\n<proof name=\"Inequalities.sq_lt_two_pow_of_five_le\">\n:= by\n  have := le_induction_le (f := fun n => n ^ 2 + 1) (g := fun n => 2 ^ n) (a := 5) (by norm_num)\n    (fun n _ ih => by\n      simp only at *\n      rw [pow_succ]\n      nlinarith) n hn\n  simp only at this\n  omega\n</proof>\n<proof name=\"Inequalities.succ_sq_le_two_mul_sq\">\n:= by\n  have := le_induction_le (f := fun n => (n + 1) ^ 2) (g := fun n => 2 * n ^ 2) (a := 3)\n    (by norm_num) (fun n hn _ => by simp only; nlinarith) n hn\n  simpa using this\n</proof>\n<proof name=\"Inequalities.sum_range_succ_le_sq_nat\">\n:= by\n  have := le_induction_le (f := fun n => ∑ i ∈ Finset.range n, (i + 1)) (g := fun n => n ^ 2)\n    (a := 0) (by simp) (fun n _ ih => by\n      simp only [Finset.sum_range_succ] at *\n      nlinarith) n (Nat.zero_le n)\n  simpa using this\n</proof>\n<proof name=\"Inequalities.two_pow_le_central_binom\">\n:= by\n  rw [← Nat.centralBinom_eq_two_mul_choose]\n  have := le_induction_le (f := fun n => 2 ^ n) (g := Nat.centralBinom) (a := 0)\n    (by simp [Nat.centralBinom]) (fun n _ ih => by\n      simp only at *\n      have h := Nat.succ_mul_centralBinom_succ n\n      rw [pow_succ]\n      nlinarith [Nat.zero_le n, Nat.zero_le (Nat.centralBinom n)]) n (Nat.zero_le n)\n  simpa using this\n</proof>",
+  "prompt_tokens": 1596,
+  "completion_tokens": 2791,
+  "cost_usd": 0.0684244,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 26.177320957183838
+ }
+}

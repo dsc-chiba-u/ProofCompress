@@ -1,0 +1,52 @@
+{
+ "key": "203025377d119aaad0006802",
+ "timestamp": "2026-12-16T17:19:33+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_mul_sum_range_le_sq_nat`\n```lean\ntheorem two_mul_sum_range_le_sq_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range n, i ≤ n ^ 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> nlinarith\n```\n\nFull name: `Inequalities.sq_div_two_le_sum_range_succ`\n```lean\ntheorem sq_div_two_le_sum_range_succ (n : ℕ) : (n : ℝ) ^ 2 / 2 ≤ ∑ i ∈ Finset.range n, ((i : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    nlinarith [ih]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are inequality consequences of one exact identity for triangular numbers: `2 * ∑_{i<n} i + n = n^2`. I prove it over ℕ by induction.\n\n- **Target 1** follows directly: `2 * ∑ i ≤ 2 * ∑ i + n = n^2`.\n- **Target 2**: cast the identity to ℝ. Split `∑ (i + 1)` into `∑ i + n`. The bound then reduces to `n^2/2 ≤ (n^2 - n)/2 + n`, which follows by linear arithmetic.\n</analysis>\n<new_declarations>\ntheorem two_mul_sum_range_add_eq_sq (n : ℕ) : 2 * ∑ i ∈ Finset.range n, i + n = n ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith [ih]\n</new_declarations>\n<proof name=\"Inequalities.two_mul_sum_range_le_sq_nat\">\n:= by\n  rw [← two_mul_sum_range_add_eq_sq n]\n  exact Nat.le_add_right _ _\n</proof>\n<proof name=\"Inequalities.sq_div_two_le_sum_range_succ\">\n:= by\n  have h := congrArg (Nat.cast : ℕ → ℝ) (two_mul_sum_range_add_eq_sq n)\n  push_cast at h\n  simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one]\n  nlinarith [h]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=95 after=157\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The library still does not get shorter with this version: by my rough count it lands around 110 tokens against 95 before, so it will likely be rejected again. Neither version below has been compiled.\n\nThe reason is structural. The original two proofs cost only about 30–35 tokens together. Any shared identity strong enough to give both bounds needs about 20 tokens just to state, plus about 10 to prove. That leaves almost nothing for the two target proofs. I don't see a statement that fits; this submission is the smallest version I found. The main token savings over the previous answer:\n- a one-line induction proof of G;\n- a `linarith` one-liner for target 1;\n- a short cast-and-`simp` proof for target 2.\n\n<analysis>\nBoth targets are inequality consequences of one exact identity for triangular numbers, `2 * ∑_{i<n} i + n = n^2`, proved over ℕ by induction.\n- **Target 1:** drop the nonnegative `n` from the identity.\n- **Target 2:** cast the identity to ℝ and split `∑ (i + 1)` into `∑ i + n`. The bound `n^2/2 ≤ ∑ (i + 1)` then reduces to `n^2/2 ≤ (n^2 - n)/2 + n`, which is linear arithmetic.\n</analysis>\n<new_declarations>\ntheorem sum_id_eq (n : ℕ) : 2 * ∑ i ∈ Finset.range n, i + n = n ^ 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> nlinarith\n</new_declarations>\n<proof name=\"Inequalities.two_mul_sum_range_le_sq_nat\">\n:= by linarith [sum_id_eq n]\n</proof>\n<proof name=\"Inequalities.sq_div_two_le_sum_range_succ\">\n:= by\n  have := congrArg (Nat.cast : ℕ → ℝ) (sum_id_eq n)\n  simp [Finset.sum_add_distrib] at *\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=95 after=128\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "This answer will very likely be rejected again for length, and I have not compiled it. I estimate about 120 tokens against 95 before, and I don't see a way under the limit.\n\nThe problem is fixed cost. By my estimate the two fixed statements take about 55 of the 95 tokens, leaving roughly 40 for proofs. The shared identity alone costs about 22 tokens to state and 12 to prove. That leaves only a few tokens for the two target proofs, which is not achievable. Any generalization covering both targets needs this identity in some form: target 1 is an upper bound on the sum and target 2 is a lower bound, so neither implies the other.\n\nThis version is shorter than the last one. Target 2 now uses `rify` instead of an explicit cast, which works only if `rify` pushes the cast through the sum.\n\n<analysis>\nBoth targets follow from one exact identity for triangular numbers, `2 * ∑_{i<n} i + n = n^2`, proved over ℕ by induction.\n- **Target 1:** drop the nonnegative `n` from the identity.\n- **Target 2:** cast the identity to ℝ and split `∑ (i + 1)` into `∑ i + n`. The bound then reduces to linear arithmetic.\n</analysis>\n<new_declarations>\ntheorem sum_id_eq (n : ℕ) : 2 * ∑ i ∈ Finset.range n, i + n = n ^ 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> nlinarith\n</new_declarations>\n<proof name=\"Inequalities.two_mul_sum_range_le_sq_nat\">\n:= by linarith [sum_id_eq n]\n</proof>\n<proof name=\"Inequalities.sq_div_two_le_sum_range_succ\">\n:= by\n  have := sum_id_eq n\n  rify at this\n  simp [Finset.sum_add_distrib]\n  linarith\n</proof>",
+  "prompt_tokens": 2673,
+  "completion_tokens": 3204,
+  "cost_usd": 0.0822492,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 32.33448338508606
+ }
+}

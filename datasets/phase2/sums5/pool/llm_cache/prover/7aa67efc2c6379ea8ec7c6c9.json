@@ -1,0 +1,36 @@
+{
+ "key": "7aa67efc2c6379ea8ec7c6c9",
+ "timestamp": "2026-12-16T00:49:20+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem geom_sum_le_inv_one_sub (x : ℝ) (h0 : 0 ≤ x) (h1 : x < 1) (n : ℕ) : ∑ i ∈ Finset.range n, x ^ i ≤ 1 / (1 - x)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Use the closed form of the geometric sum: `geom_sum_eq` requires `x ≠ 1` and gives `∑ i in range n, x^i = (x^n - 1)/(x - 1)`.\n\nSince `1 - x > 0`, the sum equals `(1 - x^n)/(1 - x)`. Because `x^n ≥ 0`, we have `(1 - x^n)/(1 - x) ≤ 1/(1 - x)`.\n\nProof plan:\n- `have hx : x ≠ 1 := ne_of_lt h1`.\n- `rw [geom_sum_eq hx]`, so the goal is `(x^n - 1)/(x - 1) ≤ 1/(1 - x)`.\n- Rewrite `(x^n - 1)/(x - 1) = (1 - x^n)/(1 - x)`. This follows from `neg_div_neg_eq`: `(-a)/(-b) = a/b`. Instead, I prove it with `have : (x^n - 1)/(x - 1) = (1 - x^n)/(1 - x) := by rw [← neg_sub 1 x, ← neg_sub 1 (x^n), neg_div_neg_eq]`. This is fragile, so I use `field_simp` with the nonzero facts instead.\n- After the rewrite, apply `div_le_div_of_nonneg_right` (name may vary), or use `div_le_div_iff_of_pos_right`. The safest option is `gcongr`, with the goal `(1 - x^n)/(1 - x) ≤ 1/(1 - x)`. `gcongr` needs `1 - x^n ≤ 1`, which it reduces to `0 ≤ x^n`, and `0 ≤ 1 - x`. It should discharge the positivity side goals, and the main goal `1 - x^n ≤ 1` is closed by `linarith [pow_nonneg h0 n]`.\n\nFor the equality, I use `have h2 : x - 1 ≠ 0 := by linarith`-style reasoning: `sub_ne_zero.mpr hx`, and `h3 : 1 - x ≠ 0`. Then `field_simp` followed by `ring` should close it. If `field_simp` closes the goal outright, the following `ring` would error, so I use `rw [div_eq_div_iff h2 h3]; ring` instead. That gives `(x^n - 1) * (1 - x) = (1 - x^n) * (x - 1)`, which `ring` proves.\n\n<proof>\n:= by\n  have hx : x ≠ 1 := ne_of_lt h1\n  have h2 : x - 1 ≠ 0 := sub_ne_zero.mpr hx\n  have h3 : 1 - x ≠ 0 := by\n    intro h\n    apply hx\n    linarith\n  have hpos : 0 < 1 - x := by linarith\n  rw [geom_sum_eq hx]\n  have e : (x ^ n - 1) / (x - 1) = (1 - x ^ n) / (1 - x) := by\n    rw [div_eq_div_iff h2 h3]\n    ring\n  rw [e]\n  apply div_le_div_of_nonneg_right _ hpos.le\n  linarith [pow_nonneg h0 n]\n</proof>",
+  "prompt_tokens": 383,
+  "completion_tokens": 1094,
+  "cost_usd": 0.0128766,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.141853094100952
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "f6e9d21d1806b338686c7f54",
+ "timestamp": "2026-12-16T17:55:13+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_range_id_double`\n```lean\ntheorem sum_range_id_double (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := by\n  rw [mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n```\n\nFull name: `FiniteSums.sum_range_id_two_mul_succ`\n```lean\ntheorem sum_range_id_two_mul_succ (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), i = n * (2 * n + 1) := by\n  rw [Finset.sum_range_id, Nat.add_sub_cancel, mul_comm (2 * n + 1), mul_assoc, Nat.mul_div_cancel_left _ two_pos]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are specializations of one closed form: twice the sum of the first n+1 naturals equals n(n+1). G states this for an arbitrary upper index n, and is proved from Mathlib's `Finset.sum_range_id_mul_two`.\n\nTarget 1 is G at n, with the factor 2 moved to the other side. Target 2 is G at 2n, which gives sum·2 = 2n(2n+1). Halving that is linear once the nonlinear products are treated as atoms, so `linarith` should finish both targets after ring normalization. This was not compiled.\n</analysis>\n<new_declarations>\ntheorem sum_range_succ_id_mul_two_gen (n : ℕ) : (∑ i ∈ Finset.range (n + 1), i) * 2 = n * (n + 1) := by\n  rw [Finset.sum_range_id_mul_two, Nat.add_sub_cancel]\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_id_double\">\n:= by\n  linarith [sum_range_succ_id_mul_two_gen n]\n</proof>\n<proof name=\"FiniteSums.sum_range_id_two_mul_succ\">\n:= by\n  have h := sum_range_succ_id_mul_two_gen (2 * n)\n  ring_nf at h ⊢\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:5:101: error: unsolved goals\nn : ℕ\n⊢ (n + 1) * n = n * (n + 1)\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The compile error came from G's proof: after the two rewrites the goal was `(n + 1) * n = n * (n + 1)`, which `rw` could not close. Adding a final `mul_comm` rewrite turns the left side into the right side, so the goal now closes by `rfl`. G's statement and the target proofs are unchanged; the target proofs were not reached in the failed build, so they are still untested.\n\n<analysis>\nBoth targets are specializations of one closed form: twice the sum of the first n+1 naturals equals n(n+1). G states this for an arbitrary upper index n, and is proved from Mathlib's `Finset.sum_range_id_mul_two`.\n\nTarget 1 is G at n, with the factor 2 moved to the other side. Target 2 is G at 2n, which gives sum·2 = 2n(2n+1). Halving that is linear once the nonlinear products are treated as atoms, so `linarith` should finish both targets after ring normalization.\n</analysis>\n<new_declarations>\ntheorem sum_range_succ_id_mul_two_gen (n : ℕ) : (∑ i ∈ Finset.range (n + 1), i) * 2 = n * (n + 1) := by\n  rw [Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_id_double\">\n:= by\n  linarith [sum_range_succ_id_mul_two_gen n]\n</proof>\n<proof name=\"FiniteSums.sum_range_id_two_mul_succ\">\n:= by\n  have h := sum_range_succ_id_mul_two_gen (2 * n)\n  ring_nf at h ⊢\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=104 after=136\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "G now has exactly the statement of the first target, for arbitrary n, and keeps that target's original rewrite proof. Not compiled.\n\nThe previous attempt was longer (136 vs 104 tokens) because it added a separate lemma and longer target proofs on top of the existing material. Now the first target is just `G n`. The second target is G at 2n followed by one `linarith` call, with no `ring_nf`. That call relies on `linarith` multiplying out `n * (2 * n + 1)` into monomials itself.\n\n<analysis>\nThe general fact is that twice the sum of 0..n equals n(n+1), for any n. The first target is literally this fact. The second target is the instance at 2n: there the fact reads 2·S = 2n(2n+1), and halving gives S = n(2n+1). That step is linear in the atoms S, n² and n.\n</analysis>\n<new_declarations>\ntheorem sum_range_id_double_gen (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := by\n  rw [mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_id_double\">\n:= sum_range_id_double_gen n\n</proof>\n<proof name=\"FiniteSums.sum_range_id_two_mul_succ\">\n:= by\n  linarith [sum_range_id_double_gen (2 * n)]\n</proof>",
+  "prompt_tokens": 2494,
+  "completion_tokens": 2193,
+  "cost_usd": 0.0592196,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.78934144973755
+ }
+}

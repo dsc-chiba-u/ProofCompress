@@ -1,0 +1,44 @@
+{
+ "key": "7f8c81229b68f07d960eb45f",
+ "timestamp": "2026-12-16T17:57:19+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_factorial_closed_form`\n```lean\ntheorem recurrence_factorial_closed_form (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = (n + 1) * a n) : ∀ n, a n = Nat.factorial n := by\n  intro n\n  induction n <;> simp [*, Nat.factorial_succ]\n```\n\nFull name: `FiniteSums.recurrence_add_succ_mul_factorial`\n```lean\ntheorem recurrence_add_succ_mul_factorial (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) * Nat.factorial (n + 1)) : ∀ n, a n + 1 = Nat.factorial (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, Nat.factorial_succ (n+1), ← ih]\n    ring\n```\n\nFull name: `FiniteSums.recurrence_mul_succ_factorial`\n```lean\ntheorem recurrence_mul_succ_factorial (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = (n + 2) * a n) : ∀ n, a n = Nat.factorial (n + 1) := by\n  intro n\n  induction n <;> simp_all [Nat.factorial_succ]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets say that a sequence defined by an initial value and a first-order recurrence equals a known closed form. The general theorem G is the uniqueness principle for such recursions. Any two sequences that agree at 0 and satisfy the same recurrence `x (n+1) = f n (x n)` are equal everywhere.\n\nEach target is an instance, choosing the two sequences and `f` as follows:\n- **Target 1:** the sequences are `a` and `n!`, with `f n x = (n+1)*x`.\n- **Target 2:** the sequences are `a n + 1` and `(n+1)!`, with `f n x = x + (n+1)*(n+1)!`.\n- **Target 3:** the sequences are `a` and `(n+1)!`, with `f n x = (n+2)*x`.\n</analysis>\n<new_declarations>\ntheorem rec_unique {α : Type*} (a b : ℕ → α) (f : ℕ → α → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) :\n    ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_factorial_closed_form\">\n:= rec_unique a Nat.factorial (fun n x => (n + 1) * x) h0 h Nat.factorial_succ\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_mul_factorial\">\n:= rec_unique (fun n => a n + 1) (fun n => Nat.factorial (n + 1))\n    (fun n x => x + (n + 1) * Nat.factorial (n + 1)) (by simp [h0])\n    (fun n => by show a (n + 1) + 1 = a n + 1 + (n + 1) * Nat.factorial (n + 1); rw [h]; ring)\n    (fun n => by\n      show Nat.factorial (n + 1 + 1) = Nat.factorial (n + 1) + (n + 1) * Nat.factorial (n + 1)\n      rw [Nat.factorial_succ (n + 1)]; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_mul_succ_factorial\">\n:= rec_unique a (fun n => Nat.factorial (n + 1)) (fun n x => (n + 2) * x) (by simp [h0]) h\n    (fun n => by\n      show Nat.factorial (n + 1 + 1) = (n + 2) * Nat.factorial (n + 1)\n      rw [Nat.factorial_succ (n + 1)])\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=233 after=541\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first version cost 541 tokens against 233. This revision is shorter than that, but I expect it to still exceed 233, and it has not been compiled.\n\n- **Why it is likely still too long:** the original three proofs total only about 60 tokens. Any genuine G needs about 50 tokens for its statement alone, which leaves almost nothing for the three specializations.\n- **What changed:** I switched G to the induction-step form below. It needs no recurrence function, so its statement is shorter. Its proof is the term `n.rec h0 h`, which avoids a tactic block.\n\n<analysis>\nG is the uniqueness principle for first-order recursions in induction-step form. Two sequences `a`, `b : ℕ → ℕ` that agree at 0, and whose agreement at `n` forces agreement at `n+1`, agree everywhere. Each target is an instance:\n- **Target 1:** `b = n!`. The step is `a(n+1) = (n+1)·a n = (n+1)·n! = (n+1)!`.\n- **Target 2:** `a ↦ a n + 1` and `b = (n+1)!`. The step is `(n+2)! = (n+2)(n+1)!`, rewritten using the hypothesis at `n`.\n- **Target 3:** `b = (n+1)!`. The step is `a(n+1) = (n+2)·a n = (n+2)(n+1)! = (n+2)!`.\n</analysis>\n<new_declarations>\ntheorem G {a b : ℕ → ℕ} (h0 : a 0 = b 0) (h : ∀ n, a n = b n → a (n+1) = b (n+1)) n : a n = b n := n.rec h0 h\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_factorial_closed_form\">\n:= G h0 fun n e => by simp [h, e, Nat.factorial_succ]\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_mul_factorial\">\n:= G (by simp [h0]) fun n e => by rw [h, Nat.factorial_succ (n+1), ← e]; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_mul_succ_factorial\">\n:= G h0 fun n e => by simp [h, e, Nat.factorial_succ]\n</proof>",
+  "prompt_tokens": 2511,
+  "completion_tokens": 13293,
+  "cost_usd": 0.3034944,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 123.7142550945282
+ }
+}

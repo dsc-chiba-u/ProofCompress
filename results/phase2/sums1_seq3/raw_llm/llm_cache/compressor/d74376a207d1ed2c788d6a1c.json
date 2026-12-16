@@ -1,0 +1,52 @@
+{
+ "key": "d74376a207d1ed2c788d6a1c",
+ "timestamp": "2026-12-16T06:08:21+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.telescoping_sum_log_ratio`\n```lean\ntheorem telescoping_sum_log_ratio (n : ℕ) : ∑ i ∈ Finset.range n, Real.log (((i : ℝ) + 2) / ((i : ℝ) + 1)) = Real.log ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have hn : (n : ℝ) + 1 ≠ 0 := by positivity\n    rw [Finset.sum_range_succ, ih, ← Real.log_mul hn (by positivity)]\n    congr 1\n    push_cast\n    field_simp <;> ring\n```\n\nFull name: `FiniteSums.telescoping_sum_fourth_power_differences`\n```lean\ntheorem telescoping_sum_fourth_power_differences (n : ℕ) : ∑ i ∈ Finset.range n, (((i : ℤ) + 1) ^ 4 - (i : ℤ) ^ 4) = (n : ℤ) ^ 4 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are telescoping sums. The common generalization is the identity ∑_{i<n} (f(i+1) − f i) = f n − f 0, stated for an arbitrary function f : ℕ → G into any additive commutative group. The fourth-power sum is the instance f i = i⁴ in ℤ. The log sum is the instance f i = log(i+1) in ℝ, after splitting each term with `Real.log_div`.\n</analysis>\n<new_declarations>\ntheorem telescope_general {G : Type*} [AddCommGroup G] (f : ℕ → G) (n : ℕ) :\n    ∑ i ∈ Finset.range n, (f (i + 1) - f i) = f n - f 0 :=\n  Finset.sum_range_sub f n\n</new_declarations>\n<proof name=\"FiniteSums.telescoping_sum_log_ratio\">\n:= by\n  have h := telescope_general (fun i : ℕ => Real.log ((i : ℝ) + 1)) n\n  simp only [Nat.cast_succ, Nat.cast_zero, zero_add, Real.log_one, sub_zero] at h\n  rw [← h]\n  refine Finset.sum_congr rfl fun i _ => ?_\n  rw [Real.log_div (by positivity) (by positivity)]\n  ring_nf\n</proof>\n<proof name=\"FiniteSums.telescoping_sum_fourth_power_differences\">\n:= by\n  have h := telescope_general (fun i : ℕ => (i : ℤ) ^ 4) n\n  simp only [Nat.cast_succ] at h\n  rw [h]\n  simp\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=179 after=265\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is a telescoping sum. G states that if each term satisfies g i = f (i+1) − f i in an additive commutative group, then ∑_{i<n} g i = f n − f 0. The fourth-power target is the instance f i = i⁴ in ℤ. The log target is the instance f i = log(i+1) in ℝ, where the term-wise hypothesis comes from `Real.log_div`. The previous attempt was too long, so G now takes the term-wise identity as a hypothesis, and each target becomes a single `rw [G ...]` followed by short side goals.\n</analysis>\n<new_declarations>\ntheorem telescope_general {G : Type*} [AddCommGroup G] (f g : ℕ → G)\n    (h : ∀ i, g i = f (i + 1) - f i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i = f n - f 0 := by\n  simp only [h]\n  exact Finset.sum_range_sub f n\n</new_declarations>\n<proof name=\"FiniteSums.telescoping_sum_log_ratio\">\n:= by\n  rw [telescope_general fun i : ℕ => Real.log (i + 1)]\n  · simp\n  · intro i\n    push_cast\n    rw [← Real.log_div (by positivity) (by positivity)]\n    ring_nf\n</proof>\n<proof name=\"FiniteSums.telescoping_sum_fourth_power_differences\">\n:= by\n  rw [telescope_general fun i : ℕ => (i : ℤ) ^ 4] <;> simp\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=179 after=237\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of one telescoping-sum principle. In an additive commutative group, suppose s 0 = 0 and every term satisfies f i = s (i+1) − s i. Then ∑_{i<n} f i = s n. G is this principle, proved directly from `Finset.sum_range_induction`. The fourth-power target uses s n = nⁿ⁴ in ℤ, i.e. s n = n⁴. The log target uses s n = log(n+1) in ℝ, with the term-wise identity coming from `Real.log_div`. In both targets, `apply G` infers f and s from the goal, so each proof only discharges two small side goals. None of this was compiled yet; the main risk is that `apply G` fails to infer f and s.\n</analysis>\n<new_declarations>\ntheorem T {M} [AddCommGroup M] {f s : ℕ → M} (h0 : s 0 = 0) (h : ∀ i, f i = s (i + 1) - s i) n :\n    (Finset.range n).sum f = s n :=\n  Finset.sum_range_induction f s h0 (by simp [h]) n\n</new_declarations>\n<proof name=\"FiniteSums.telescoping_sum_log_ratio\">\n:= by\n  apply T\n  simp\n  intro i\n  push_cast\n  rw [← Real.log_div (by positivity) (by positivity)]\n  ring_nf\n</proof>\n<proof name=\"FiniteSums.telescoping_sum_fourth_power_differences\">\n:= by\n  apply T <;> simp\n</proof>",
+  "prompt_tokens": 2634,
+  "completion_tokens": 11041,
+  "cost_usd": 0.2544916,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 105.93011093139648
+ }
+}

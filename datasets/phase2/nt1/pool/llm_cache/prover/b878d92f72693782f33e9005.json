@@ -1,0 +1,36 @@
+{
+ "key": "b878d92f72693782f33e9005",
+ "timestamp": "2026-12-16T00:08:43+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem pythagorean_triple_three_dvd_mul (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : 3 ∣ a * b\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Work modulo 3. If 3 divides neither a nor b, then a² ≡ 1 and b² ≡ 1 (mod 3), so a² + b² ≡ 2. But squares mod 3 are only 0 or 1, so c² ≢ 2, a contradiction. Hence 3 divides a or b, and so 3 ∣ a * b.\n\nIn Lean, I case on a % 3, b % 3 and c % 3 and compute the squares mod 3, using `Int.emod_emod_of_dvd` and `Int.add_emod`/`Int.mul_emod`.\n\nThe plan is to show `(a*b) % 3 = 0`. Take h' : (a^2+b^2) % 3 = c^2 % 3 from h. Then rcases on a % 3 ∈ {0,1,2} and b % 3 ∈ {0,1,2}, and c % 3 ∈ {0,1,2}. In each case, rewrite with `pow_two`, `Int.add_emod`, `Int.mul_emod` and the case hypotheses, then `simp`/`omega`.\n\nA cleaner way: use `ZMod 3`. Cast h to ZMod 3, then `decide` over all values: `∀ x y z : ZMod 3, x^2+y^2=z^2 → x*y=0` by `decide`. Then `(ZMod.intCast_zmod_eq_zero_iff_dvd (a*b) 3).mp`, which needs the `Fact` instance for 3 only in other lemmas. This lemma is `ZMod.intCast_zmod_eq_zero_iff_dvd (a : ℤ) (b : ℕ) [NeZero b] : ((a : ZMod b) = 0) ↔ (b:ℤ) ∣ a`. The cast of the natural 3 gives `((3:ℕ):ℤ) ∣ a*b`, which should be convertible via `by exact_mod_cast`.\n\n<proof>\n:= by\n  have key : ∀ x y z : ZMod 3, x^2 + y^2 = z^2 → x * y = 0 := by decide\n  have h1 : ((a : ZMod 3))^2 + ((b : ZMod 3))^2 = ((c : ZMod 3))^2 := by\n    exact_mod_cast congrArg (fun t : ℤ => (t : ZMod 3)) h\n  have h2 := key _ _ _ h1\n  have h3 : ((a * b : ℤ) : ZMod 3) = 0 := by\n    push_cast\n    exact h2\n  have h4 := (ZMod.intCast_zmod_eq_zero_iff_dvd (a * b) 3).mp h3\n  exact_mod_cast h4\n</proof>",
+  "prompt_tokens": 356,
+  "completion_tokens": 912,
+  "cost_usd": 0.0108152,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.291107416152954
+ }
+}

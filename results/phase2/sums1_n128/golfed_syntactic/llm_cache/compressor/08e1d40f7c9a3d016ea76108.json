@@ -1,0 +1,52 @@
+{
+ "key": "08e1d40f7c9a3d016ea76108",
+ "timestamp": "2026-12-16T19:51:24+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_double_minus_one`\n```lean\ntheorem recurrence_double_minus_one (a : ℕ → ℤ) (h0 : a 0 = 3) (h : ∀ n, a (n + 1) = 2 * a n - 1) : ∀ n, a n = 2 ^ (n + 1) + 1 := by\n  intro n\n  induction n with\n  | zero => norm_num [h0]\n  | succ k ih => rw [h, ih]; ring\n```\n\nFull name: `FiniteSums.recurrence_double_plus_three_pow`\n```lean\ntheorem recurrence_double_plus_three_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 3 ^ n) : ∀ n, a n = 3 ^ n - 2 ^ n := by\n  intro n\n  induction n <;> simp [h, h0, *] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_triple_plus_two_pow`\n```lean\ntheorem recurrence_triple_plus_two_pow (a : ℕ → ℤ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 3 * a n + 2 ^ n) : ∀ n, a n = 2 * 3 ^ n - 2 ^ n := by intro n; induction n <;> simp [*]; ring\n```\n\nFull name: `FiniteSums.recurrence_triple_minus_two`\n```lean\ntheorem recurrence_triple_minus_two (a : ℕ → ℤ) (h0 : a 0 = 2) (h : ∀ n, a (n + 1) = 3 * a n - 2) : ∀ n, a n = 3 ^ n + 1 := by\n  intro n\n  induction n <;> simp [*] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets say the same thing: a sequence given by a first-order recurrence a(n+1) = g n (a n) is uniquely determined by its initial value. So if a closed form f has the same initial value and satisfies the same recurrence, then a = f. The general theorem G states exactly this, for an arbitrary step function g and closed form f. Each target is G instantiated with its specific g and f. What remains in each target is checking the initial value with `norm_num` and checking the recurrence for f with `ring`.\n</analysis>\n<new_declarations>\ntheorem rec_unique {α : Type*} (a f : ℕ → α) (g : ℕ → α → α) (h0 : a 0 = f 0)\n    (h : ∀ n, a (n + 1) = g n (a n)) (hf : ∀ n, f (n + 1) = g n (f n)) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ k ih => rw [h, ih, hf]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_double_minus_one\">\n:= rec_unique a (fun n => 2 ^ (n + 1) + 1) (fun _ x => 2 * x - 1) (by norm_num [h0]) h\n    (fun n => by beta_reduce; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_double_plus_three_pow\">\n:= rec_unique a (fun n => 3 ^ n - 2 ^ n) (fun n x => 2 * x + 3 ^ n) (by norm_num [h0]) h\n    (fun n => by beta_reduce; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_plus_two_pow\">\n:= rec_unique a (fun n => 2 * 3 ^ n - 2 ^ n) (fun n x => 3 * x + 2 ^ n) (by norm_num [h0]) h\n    (fun n => by beta_reduce; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_minus_two\">\n:= rec_unique a (fun n => 3 ^ n + 1) (fun _ x => 3 * x - 2) (by norm_num [h0]) h\n    (fun n => by beta_reduce; ring)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=290 after=525\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets have the form \"a n equals a closed form f n for every n\", proved by induction on n. G is that induction principle stated for an arbitrary closed form f. Take any sequence a and any target f: if a 0 = f 0, and a n = f n implies a (n+1) = f (n+1), then a = f pointwise. Each target is G with f read off from its goal statement. The base case is checked with `norm_num [h0]`. The inductive step is checked by rewriting with the recurrence `h` and the induction hypothesis, then `ring`.\n</analysis>\n<new_declarations>\ntheorem rec_unique {a f : ℕ → ℤ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n + 1) = f (n + 1)) : ∀ n, a n = f n :=\n  fun n => Nat.rec h0 h n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_double_minus_one\">\n:= rec_unique (by norm_num [h0]) fun n ih => by rw [h, ih]; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_double_plus_three_pow\">\n:= rec_unique (by norm_num [h0]) fun n ih => by rw [h, ih]; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_plus_two_pow\">\n:= rec_unique (by norm_num [h0]) fun n ih => by rw [h, ih]; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_minus_two\">\n:= rec_unique (by norm_num [h0]) fun n ih => by rw [h, ih]; ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=290 after=375\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets say that a sequence `a : ℕ → ℤ` equals a closed form `f` for every `n`. G is the induction principle stated for an arbitrary closed form `f`: if `a 0 = f 0` and `a n = f n` implies `a (n+1) = f (n+1)`, then `a n = f n` for all `n`. Each target is G with `f` unified from its goal. The base case and the inductive step are then closed by `intros <;> simp [*] <;> ring`. I am unsure this version is shorter overall. The original proofs total only about 60 tokens, and G alone costs roughly 50. Even at about 12 tokens per new proof, the total probably still exceeds the original.\n</analysis>\n<new_declarations>\ntheorem G {a f : ℕ → ℤ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n + 1) = f (n + 1)) : ∀ n, a n = f n :=\n  fun n => Nat.rec h0 h n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_double_minus_one\">\n:= by apply G <;> intros <;> simp [*] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_double_plus_three_pow\">\n:= by apply G <;> intros <;> simp [*] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_plus_two_pow\">\n:= by apply G <;> intros <;> simp [*] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_minus_two\">\n:= by apply G <;> intros <;> simp [*] <;> ring\n</proof>",
+  "prompt_tokens": 3123,
+  "completion_tokens": 6488,
+  "cost_usd": 0.1564772,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 62.72991061210632
+ }
+}

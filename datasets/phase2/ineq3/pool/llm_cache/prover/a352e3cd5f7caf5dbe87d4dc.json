@@ -1,0 +1,36 @@
+{
+ "key": "a352e3cd5f7caf5dbe87d4dc",
+ "timestamp": "2026-12-16T02:50:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem div_one_add_add_le_sum (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : (a + b) / (1 + a + b) ≤ a / (1 + a) + b / (1 + b)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We need (a+b)/(1+a+b) ≤ a/(1+a) + b/(1+b).\n\nSince a/(1+a) ≤ a/(1+a+b) fails (the denominator on the right is larger, so the right side is smaller), the direction needed is the opposite one: a/(1+a) ≥ a/(1+a+b), because 1+a ≤ 1+a+b. Likewise b/(1+b) ≥ b/(1+a+b). Summing gives the result.\n\nIn Lean:\n- have h1 : a/(1+a+b) ≤ a/(1+a) via `div_le_div_of_nonneg_left ha (by positivity) (by linarith)`.\n- The argument order of that lemma has changed across versions: `div_le_div_of_nonneg_left : 0 ≤ a → 0 < c → c ≤ b → a / b ≤ a / c`. To be robust, I use `div_le_div_iff` style instead, or prove directly with `rw [div_add_div _ _ (ne) (ne), div_le_div_iff (pos) (pos)]` and then `nlinarith`.\n\nDirect approach: after clearing denominators, the goal is (a+b)(1+a)(1+b) ≤ (a(1+b)+b(1+a))(1+a+b). Expanding the left: (a+b)(1+a+b+ab) = (a+b)(1+a+b) + ab(a+b). The right: (a+b+2ab)(1+a+b) = (a+b)(1+a+b) + 2ab(1+a+b). The difference is 2ab(1+a+b) − ab(a+b) = ab(2+a+b) ≥ 0. So nlinarith needs the product terms; I provide `mul_nonneg ha hb`, and `mul_nonneg (mul_nonneg ha hb) ha`, and `mul_nonneg (mul_nonneg ha hb) hb`.\n\n<proof>\n:= by\n  have h1 : (0:ℝ) < 1 + a := by linarith\n  have h2 : (0:ℝ) < 1 + b := by linarith\n  have h3 : (0:ℝ) < 1 + a + b := by linarith\n  rw [div_add_div _ _ h1.ne' h2.ne', div_le_div_iff₀ h3 (mul_pos h1 h2)]\n  nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha, mul_nonneg (mul_nonneg ha hb) hb]\n</proof>",
+  "prompt_tokens": 375,
+  "completion_tokens": 852,
+  "cost_usd": 0.010197,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.696845054626465
+ }
+}

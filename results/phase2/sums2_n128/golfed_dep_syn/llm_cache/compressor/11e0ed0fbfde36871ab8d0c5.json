@@ -1,0 +1,36 @@
+{
+ "key": "11e0ed0fbfde36871ab8d0c5",
+ "timestamp": "2026-12-16T17:19:14+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.fibonacci_recurrence_eq_fib`\n```lean\ntheorem fibonacci_recurrence_eq_fib (a : ℕ → ℕ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = Nat.fib n := by\n  intro n\n  induction n using Nat.strong_induction_on with\n  | _ n ih =>\n    match n, ih with\n    | 0, _ => simp [h0]\n    | 1, _ => simp [h1]\n    | n+2, ih =>\n      rw [h, ih (n+1) (by omega), ih n (by omega), Nat.fib_add_two]\n      ring\n```\n\nFull name: `FiniteSums.recurrence_add_two_pow`\n```lean\ntheorem recurrence_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 2 ^ n) : ∀ n, a n + 1 = 2 ^ n := fun n => by induction n <;> simp_all [pow_succ] <;> omega\n```\n\nFull name: `FiniteSums.recurrence_second_order_three_neg_two`\n```lean\ntheorem recurrence_second_order_three_neg_two (a : ℕ → ℤ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + 6 * a n) : ∀ n, 5 * a n = 3 ^ n - (-2) ^ n := by\n  intro n\n  induction n using Nat.strong_induction_on with\n  | _ n ih =>\n    match n with\n    | 0 => simp [h0]\n    | 1 => simp [h1]\n    | k+2 => linear_combination 5 * h k + ih (k+1) (by omega) + 6 * ih k (by omega)\n```\n\nFull name: `FiniteSums.recurrence_fib_shift_one_one`\n```lean\ntheorem recurrence_fib_shift_one_one (a : ℕ → ℕ) (h0 : a 0 = 1) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = Nat.fib (n + 1) := by\n  intro n\n  induction n using Nat.twoStepInduction with\n  | zero => simp [h0]\n  | one => simp [h1]\n  | more n ih1 ih2 =>\n    rw [h, ih1, ih2]\n    exact (Nat.fib_add_two.trans (add_comm _ _)).symm\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are uniqueness statements for recurrences. Two sequences that satisfy the same (possibly index-dependent) second-order recurrence `x (n+2) = f n (x (n+1)) (x n)` and agree at 0 and 1 agree everywhere. Each target instantiates this:\n- **Fibonacci:** `f = x + y`, compared against `Nat.fib`.\n- **Shifted Fibonacci:** the same `f`, compared against `fib (n+1)`.\n- **Integer recurrence:** the sequences `5 * a n` and `3^n - (-2)^n`, with `f = x + 6y`.\n- **Powers of two:** the first-order recurrence lifted to second order. The sequences are `a n + 1` and `2^n`, with `f n x y = x + 2^(n+1)`.\n</analysis>\n<new_declarations>\ntheorem rec2_unique {R : Type*} (f : ℕ → R → R → R) (a b : ℕ → R) (h0 : a 0 = b 0) (h1 : a 1 = b 1)\n    (ha : ∀ n, a (n + 2) = f n (a (n + 1)) (a n)) (hb : ∀ n, b (n + 2) = f n (b (n + 1)) (b n)) :\n    ∀ n, a n = b n := by\n  intro n\n  induction n using Nat.twoStepInduction with\n  | zero => exact h0\n  | one => exact h1\n  | more n ih1 ih2 => rw [ha, hb, ih1, ih2]\n</new_declarations>\n<proof name=\"FiniteSums.fibonacci_recurrence_eq_fib\">\n:= rec2_unique (fun _ x y => x + y) a Nat.fib (by simp [h0]) (by simp [h1]) h\n    (fun n => Nat.fib_add_two.trans (add_comm _ _))\n</proof>\n<proof name=\"FiniteSums.recurrence_add_two_pow\">\n:= rec2_unique (R := ℕ) (fun n x _ => x + 2 ^ (n + 1)) (fun n => a n + 1) (fun n => 2 ^ n)\n    (by simp [h0]) (by have := h 0; simp [h0] at this; simp [this])\n    (fun n => by\n      beta_reduce\n      rw [show a (n + 2) = a (n + 1) + 2 ^ (n + 1) from h (n + 1)]\n      ring)\n    (fun n => by beta_reduce; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_second_order_three_neg_two\">\n:= rec2_unique (R := ℤ) (fun _ x y => x + 6 * y) (fun n => 5 * a n) (fun n => 3 ^ n - (-2) ^ n)\n    (by norm_num [h0]) (by norm_num [h1])\n    (fun n => by beta_reduce; linear_combination 5 * h n)\n    (fun n => by beta_reduce; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_fib_shift_one_one\">\n:= rec2_unique (fun _ x y => x + y) a (fun n => Nat.fib (n + 1)) (by simp [h0]) (by simp [h1]) h\n    (fun n => (Nat.fib_add_two (n := n + 1)).trans (add_comm _ _))\n</proof>",
+  "prompt_tokens": 1901,
+  "completion_tokens": 6433,
+  "cost_usd": 0.1498904,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 57.82009530067444
+ }
+}

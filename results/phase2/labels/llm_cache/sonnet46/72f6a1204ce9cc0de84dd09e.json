@@ -1,0 +1,36 @@
+{
+ "key": "72f6a1204ce9cc0de84dd09e",
+ "timestamp": "2026-12-16T10:47:28+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.tendsto_telescoping_inv_sub_inv, FiniteSums.recurrence_harmonic_sum\n\n```diff\n--- before\n+++ after\n@@ -3,24 +3,22 @@\n namespace FiniteSums\n \n+theorem telescope_general {M : Type*} [AddCommGroup M] (f : ℕ → M) (n : ℕ) :\n+    ∑ i ∈ Finset.range n, (f (i + 1) - f i) = f n - f 0 := by\n+  induction n with\n+  | zero => simp\n+  | succ k ih => rw [Finset.sum_range_succ, ih]; abel\n+\n theorem tendsto_telescoping_inv_sub_inv : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2))) Filter.atTop (nhds 1) := by\n-  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n-    intro n\n-    induction n with\n-    | zero => simp\n-    | succ n ih =>\n-      rw [Finset.sum_range_succ, ih]\n-      push_cast\n-      have : (n : ℝ) + 1 + 1 = (n : ℝ) + 2 := by ring\n-      rw [this]\n-      ring\n   have h2 : Filter.Tendsto (fun n : ℕ => 1 - 1 / ((n : ℝ) + 1)) Filter.atTop (nhds (1 - 0)) :=\n     tendsto_const_nhds.sub tendsto_one_div_add_atTop_nhds_zero_nat\n   rw [sub_zero] at h2\n-  exact h2.congr (fun n => (h n).symm)\n+  refine h2.congr fun n => ?_\n+  convert (telescope_general (fun k : ℕ => -(1 / ((k : ℝ) + 1))) n).symm using 1\n+  · push_cast; ring\n+  · exact Finset.sum_congr rfl fun i _ => by push_cast; ring\n \n theorem recurrence_harmonic_sum (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / ((n : ℝ) + 1)) (n : ℕ) : a n = ∑ i ∈ Finset.range n, 1 / ((i : ℝ) + 1) := by\n-  induction n with\n-  | zero => simp [h0]\n-  | succ n ih => rw [h n, ih, Finset.sum_range_succ]\n+  rw [← sub_zero (a n), ← h0, ← telescope_general a]\n+  simp [h]\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Finset.sum_range_succ_sub_sum or Finset.sum_range_sub</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `telescope_general` captures the telescoping sum identity for any AddCommGroup, which is used as a shared proof fragment in both targets but neither target is a direct substitution instance of it (both still require additional algebraic manipulation).</interpretation>",
+  "prompt_tokens": 1581,
+  "completion_tokens": 140,
+  "cost_usd": 0.007527299999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.813166856765747
+ }
+}

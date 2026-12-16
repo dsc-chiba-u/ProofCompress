@@ -1,0 +1,431 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_alternating_sign",
+  "FiniteSums.geometric_progression_prod_sq",
+  "FiniteSums.recurrence_averaging_invariant",
+  "FiniteSums.prod_cos_doubling_angles"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "no_gain",
+   "detail": "tokens: before=451 after=798",
+   "response": "<analysis>\nAll four targets are instances of one uniqueness principle for recursively defined sequences. Two sequences `f`, `g` that agree at 0 and satisfy the same recursion `x (n+1) = φ n (x n)` are equal. Each target picks `f` as one side of its identity and `g` as the other. The step function `φ` is:\n- negation for the alternating-sign recurrence;\n- the identity for the averaging invariant;\n- `y ↦ 2·y·cos(2ⁿx)` for the cosine product;\n- for the geometric product, `y ↦ r·y` (giving `a k = r^k a 0`) and then `y ↦ y·(rⁿ a₀)²` (giving the squared product), so G is used twice.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_rec {α : Type*} (f g : ℕ → α) (φ : ℕ → α → α) (h0 : f 0 = g 0)\n    (hf : ∀ n, f (n+1) = φ n (f n)) (hg : ∀ n, g (n+1) = φ n (g n)) : ∀ n, f n = g n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [hf, hg, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_alternating_sign\">\n:= seq_eq_of_rec a (fun n => (-1) ^ n * a 0) (fun _ y => -y) (by simp) h\n    (fun n => by beta_reduce; ring)\n</proof>\n<proof name=\"FiniteSums.geometric_progression_prod_sq\">\n:= by\n  have ha : ∀ k, a k = r ^ k * a 0 :=\n    seq_eq_of_rec a (fun k => r ^ k * a 0) (fun _ y => r * y) (by simp) h\n      (fun k => by beta_reduce; ring)\n  exact seq_eq_of_rec (fun n => (∏ i ∈ Finset.range n, a i) ^ 2)\n    (fun n => (a 0) ^ (2 * n) * r ^ (n * (n - 1))) (fun n y => y * (r ^ n * a 0) ^ 2)\n    (by simp)\n    (fun n => by beta_reduce; rw [Finset.prod_range_succ, ha n]; ring)\n    (fun n => by\n      beta_reduce\n      rw [show (n+1)*(n+1-1) = n*(n-1) + 2*n from (by\n        rcases n with _ | m\n        · rfl\n        simp only [Nat.add_sub_cancel]\n        ring)]\n      ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_averaging_invariant\">\n:= seq_eq_of_rec (fun n => 2 * a (n + 1) + a n) (fun _ => 2 * a 1 + a 0) (fun _ y => y) rfl\n    (fun n => by beta_reduce; linarith [(h n : a (n+1+1) = _)]) (fun _ => rfl)\n</proof>\n<proof name=\"FiniteSums.prod_cos_doubling_angles\">\n:= seq_eq_of_rec (fun n => 2 ^ n * Real.sin x * ∏ i ∈ Finset.range n, Real.cos (2 ^ i * x))\n    (fun n => Real.sin (2 ^ n * x)) (fun n y => 2 * y * Real.cos (2 ^ n * x)) (by simp)\n    (fun n => by beta_reduce; rw [Finset.prod_range_succ]; ring)\n    (fun n => by\n      beta_reduce\n      rw [pow_succ', mul_assoc (2:ℝ) (2^n) x, Real.sin_two_mul]) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_rec {α : Type*} (f g : ℕ → α) (φ : ℕ → α → α) (h0 : f 0 = g 0)\n    (hf : ∀ n, f (n+1) = φ n (f n)) (hg : ∀ n, g (n+1) = φ n (g n)) : ∀ n, f n = g n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [hf, hg, ih]\n\ntheorem recurrence_alternating_sign (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = -a n) : ∀ n, a n = (-1) ^ n * a 0 := seq_eq_of_rec a (fun n => (-1) ^ n * a 0) (fun _ y => -y) (by simp) h\n    (fun n => by beta_reduce; ring)\n\ntheorem geometric_progression_prod_sq (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (∏ i ∈ Finset.range n, a i) ^ 2 = (a 0) ^ (2 * n) * r ^ (n * (n - 1)) := by\n  have ha : ∀ k, a k = r ^ k * a 0 :=\n    seq_eq_of_rec a (fun k => r ^ k * a 0) (fun _ y => r * y) (by simp) h\n      (fun k => by beta_reduce; ring)\n  exact seq_eq_of_rec (fun n => (∏ i ∈ Finset.range n, a i) ^ 2)\n    (fun n => (a 0) ^ (2 * n) * r ^ (n * (n - 1))) (fun n y => y * (r ^ n * a 0) ^ 2)\n    (by simp)\n    (fun n => by beta_reduce; rw [Finset.prod_range_succ, ha n]; ring)\n    (fun n => by\n      beta_reduce\n      rw [show (n+1)*(n+1-1) = n*(n-1) + 2*n from (by\n        rcases n with _ | m\n        · rfl\n        simp only [Nat.add_sub_cancel]\n        ring)]\n      ring) n\n\ntheorem recurrence_averaging_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := seq_eq_of_rec (fun n => 2 * a (n + 1) + a n) (fun _ => 2 * a 1 + a 0) (fun _ y => y) rfl\n    (fun n => by beta_reduce; linarith [(h n : a (n+1+1) = _)]) (fun _ => rfl)\n\ntheorem prod_cos_doubling_angles (x : ℝ) (n : ℕ) : 2 ^ n * Real.sin x * ∏ i ∈ Finset.range n, Real.cos (2 ^ i * x) = Real.sin (2 ^ n * x) := seq_eq_of_rec (fun n => 2 ^ n * Real.sin x * ∏ i ∈ Finset.range n, Real.cos (2 ^ i * x))\n    (fun n => Real.sin (2 ^ n * x)) (fun n y => 2 * y * Real.cos (2 ^ n * x)) (by simp)\n    (fun n => by beta_reduce; rw [Finset.prod_range_succ]; ring)\n    (fun n => by\n      beta_reduce\n      rw [pow_succ', mul_assoc (2:ℝ) (2^n) x, Real.sin_two_mul]) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.seq_eq_of_rec"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 451,
+     "after": 798,
+     "net": -347,
+     "ratio": -0.7694013303769401
+    },
+    "chars": {
+     "before": 919,
+     "after": 1424,
+     "net": -505,
+     "ratio": -0.5495103373231773
+    },
+    "nodes": {
+     "before": 850,
+     "after": 1465,
+     "net": -615,
+     "ratio": -0.7235294117647059
+    },
+    "term_size": {
+     "before": 7104,
+     "after": 7299,
+     "net": -195,
+     "ratio": -0.027449324324324325
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.seq_eq_of_rec",
+     "kind": "theorem",
+     "type": "∀ {α : Type u_1} (f g : ℕ → α) (φ : ℕ → α → α),\n  f 0 = g 0 →\n    (∀ (n : ℕ), f (n + 1) = φ n (f n)) → (∀ (n : ℕ), g (n + 1) = φ n (g n)) → ∀ (n : ℕ), f n = g n",
+     "tokens": 111
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_alternating_sign": 88,
+    "FiniteSums.geometric_progression_prod_sq": 294,
+    "FiniteSums.recurrence_averaging_invariant": 141,
+    "FiniteSums.prod_cos_doubling_angles": 160
+   },
+   "prompt_tokens": 1864,
+   "completion_tokens": 3807,
+   "cost_usd": 0.09195560000000001,
+   "lean_seconds": 32.880778312683105
+  },
+  {
+   "index": 2,
+   "status": "check_failed",
+   "detail": "- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.prod_cos_doubling_angles",
+   "response": "<analysis>\nG is the closed form of a geometric recurrence: if `a (n+1) = r * a n` for all `n`, then `a n = r ^ n * a 0`. Three targets are direct instances:\n- **Alternating sign:** this is G with `r = -1`.\n- **Squared geometric product:** G replaces the inner induction that proved `a k = r^k * a 0`. The exponent bookkeeping is also shortened by a case split on `n`.\n- **Averaging invariant:** this is G with `r = 1`, applied to the sequence `2 * a (n+1) + a n`.\n\nThe cosine doubling product is not geometric with a constant ratio (its step multiplies by `2 cos(2ⁿx)`), so G does not apply to it. Its original proof is kept unchanged. That theorem does not follow from G, which falls short of the requirement that every target be derived from G. A version of G covering all four targets was verified earlier but made the library longer.\n</analysis>\n<new_declarations>\ntheorem geom_rec_closed (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n+1) = r * a n) (n : ℕ) : a n = r ^ n * a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_alternating_sign\">\n:= geom_rec_closed a (-1) (by simp [h])\n</proof>\n<proof name=\"FiniteSums.geometric_progression_prod_sq\">\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, geom_rec_closed a r h n]\n    cases n <;> simp only [Nat.add_sub_cancel] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_averaging_invariant\">\n:= fun n => by\n  simpa using geom_rec_closed (fun n => 2 * a (n + 1) + a n) 1 (fun n => by linarith [(h n : a (n+1+1) = _)]) n\n</proof>\n<proof name=\"FiniteSums.prod_cos_doubling_angles\">\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, pow_succ', mul_assoc (2:ℝ) (2^n) x, Real.sin_two_mul, ← ih]\n    ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem geom_rec_closed (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n+1) = r * a n) (n : ℕ) : a n = r ^ n * a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih]; ring\n\ntheorem recurrence_alternating_sign (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = -a n) : ∀ n, a n = (-1) ^ n * a 0 := geom_rec_closed a (-1) (by simp [h])\n\ntheorem geometric_progression_prod_sq (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (∏ i ∈ Finset.range n, a i) ^ 2 = (a 0) ^ (2 * n) * r ^ (n * (n - 1)) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, geom_rec_closed a r h n]\n    cases n <;> simp only [Nat.add_sub_cancel] <;> ring\n\ntheorem recurrence_averaging_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := fun n => by\n  simpa using geom_rec_closed (fun n => 2 * a (n + 1) + a n) 1 (fun n => by linarith [(h n : a (n+1+1) = _)]) n\n\ntheorem prod_cos_doubling_angles (x : ℝ) (n : ℕ) : 2 ^ n * Real.sin x * ∏ i ∈ Finset.range n, Real.cos (2 ^ i * x) = Real.sin (2 ^ n * x) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, pow_succ', mul_assoc (2:ℝ) (2^n) x, Real.sin_two_mul, ← ih]\n    ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [
+     "FiniteSums.geom_rec_closed"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": false,
+      "detail": "not derived from any new theorem: FiniteSums.prod_cos_doubling_angles"
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 451,
+     "after": 455,
+     "net": -4,
+     "ratio": -0.008869179600886918
+    },
+    "chars": {
+     "before": 919,
+     "after": 926,
+     "net": -7,
+     "ratio": -0.007616974972796518
+    },
+    "nodes": {
+     "before": 850,
+     "after": 837,
+     "net": 13,
+     "ratio": 0.015294117647058824
+    },
+    "term_size": {
+     "before": 7104,
+     "after": 7642,
+     "net": -538,
+     "ratio": -0.07573198198198199
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.geom_rec_closed",
+     "kind": "theorem",
+     "type": "∀ (a : ℕ → ℝ) (r : ℝ), (∀ (n : ℕ), a (n + 1) = r * a n) → ∀ (n : ℕ), a n = r ^ n * a 0",
+     "tokens": 70
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_alternating_sign": 60,
+    "FiniteSums.geometric_progression_prod_sq": 117,
+    "FiniteSums.recurrence_averaging_invariant": 118,
+    "FiniteSums.prod_cos_doubling_angles": 86
+   },
+   "prompt_tokens": 3227,
+   "completion_tokens": 8783,
+   "cost_usd": 0.2074248,
+   "lean_seconds": 27.548547983169556
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=451 after=552",
+   "response": "<analysis>\nG is the closed form of a first-order linear recurrence with a variable ratio. If `a (n+1) = r n * a n` for all `n`, then `a n = (∏ i ∈ range n, r i) * a 0`. Each target is an instance:\n- **Alternating sign:** take `r ≡ -1`, so the product becomes `(-1)^n`.\n- **Squared geometric product:** take `r` constant, which gives `a n = r^n * a 0`. This replaces the inner induction.\n- **Averaging invariant:** take `r ≡ 1` and apply G to the sequence `2 a(n+1) + a n`.\n- **Cosine doubling product:** take `r i = 2 cos(2^i x)` and apply G to the sequence `sin(2^n x)`. The double-angle formula gives the step, and splitting the product `∏ (2 cos)` into `2^n · ∏ cos` gives the identity.\n</analysis>\n<new_declarations>\ntheorem lin_rec_closed (a r : ℕ → ℝ) (h : ∀ n, a (n+1) = r n * a n) (n : ℕ) : a n = (∏ i ∈ Finset.range n, r i) * a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih, Finset.prod_range_succ]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_alternating_sign\">\n:= fun n => by simpa using lin_rec_closed a (fun _ => -1) (by simpa using h) n\n</proof>\n<proof name=\"FiniteSums.geometric_progression_prod_sq\">\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, (by simpa using lin_rec_closed a (fun _ => r) h n : a n = r ^ n * a 0)]\n    cases n <;> simp only [Nat.add_sub_cancel] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_averaging_invariant\">\n:= fun n => by\n  simpa using lin_rec_closed (fun n => 2 * a (n + 1) + a n) (fun _ => 1) (fun n => by beta_reduce; linarith [(h n : a (n+1+1) = _)]) n\n</proof>\n<proof name=\"FiniteSums.prod_cos_doubling_angles\">\n:= by\n  have := lin_rec_closed (fun n => Real.sin (2 ^ n * x)) (fun i => 2 * Real.cos (2 ^ i * x))\n    (fun n => by beta_reduce; rw [pow_succ', mul_assoc (2:ℝ) (2^n) x, Real.sin_two_mul]; ring) n\n  simp only [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_range, pow_zero, one_mul] at this\n  rw [this]; ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem lin_rec_closed (a r : ℕ → ℝ) (h : ∀ n, a (n+1) = r n * a n) (n : ℕ) : a n = (∏ i ∈ Finset.range n, r i) * a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih, Finset.prod_range_succ]; ring\n\ntheorem recurrence_alternating_sign (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = -a n) : ∀ n, a n = (-1) ^ n * a 0 := fun n => by simpa using lin_rec_closed a (fun _ => -1) (by simpa using h) n\n\ntheorem geometric_progression_prod_sq (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (∏ i ∈ Finset.range n, a i) ^ 2 = (a 0) ^ (2 * n) * r ^ (n * (n - 1)) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, (by simpa using lin_rec_closed a (fun _ => r) h n : a n = r ^ n * a 0)]\n    cases n <;> simp only [Nat.add_sub_cancel] <;> ring\n\ntheorem recurrence_averaging_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := fun n => by\n  simpa using lin_rec_closed (fun n => 2 * a (n + 1) + a n) (fun _ => 1) (fun n => by beta_reduce; linarith [(h n : a (n+1+1) = _)]) n\n\ntheorem prod_cos_doubling_angles (x : ℝ) (n : ℕ) : 2 ^ n * Real.sin x * ∏ i ∈ Finset.range n, Real.cos (2 ^ i * x) = Real.sin (2 ^ n * x) := by\n  have := lin_rec_closed (fun n => Real.sin (2 ^ n * x)) (fun i => 2 * Real.cos (2 ^ i * x))\n    (fun n => by beta_reduce; rw [pow_succ', mul_assoc (2:ℝ) (2^n) x, Real.sin_two_mul]; ring) n\n  simp only [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_range, pow_zero, one_mul] at this\n  rw [this]; ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.lin_rec_closed"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 451,
+     "after": 552,
+     "net": -101,
+     "ratio": -0.22394678492239467
+    },
+    "chars": {
+     "before": 919,
+     "after": 1176,
+     "net": -257,
+     "ratio": -0.279651795429815
+    },
+    "nodes": {
+     "before": 850,
+     "after": 1020,
+     "net": -170,
+     "ratio": -0.2
+    },
+    "term_size": {
+     "before": 7104,
+     "after": 7496,
+     "net": -392,
+     "ratio": -0.05518018018018018
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.lin_rec_closed",
+     "kind": "theorem",
+     "type": "∀ (a r : ℕ → ℝ),\n  (∀ (n : ℕ), a (n + 1) = r n * a n) → ∀ (n : ℕ), a n = (∏ i ∈ Finset.range n, r i) * a 0",
+     "tokens": 77
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_alternating_sign": 69,
+    "FiniteSums.geometric_progression_prod_sq": 139,
+    "FiniteSums.recurrence_averaging_invariant": 126,
+    "FiniteSums.prod_cos_doubling_angles": 137
+   },
+   "prompt_tokens": 4188,
+   "completion_tokens": 2693,
+   "cost_usd": 0.0776732,
+   "lean_seconds": 28.111665964126587
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "FiniteSums.lin_rec_closed",
+    "kind": "theorem",
+    "type": "∀ (a r : ℕ → ℝ),\n  (∀ (n : ℕ), a (n + 1) = r n * a n) → ∀ (n : ℕ), a n = (∏ i ∈ Finset.range n, r i) * a 0",
+    "tokens": 77
+   }
+  ],
+  "new_declarations": "theorem lin_rec_closed (a r : ℕ → ℝ) (h : ∀ n, a (n+1) = r n * a n) (n : ℕ) : a n = (∏ i ∈ Finset.range n, r i) * a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih, Finset.prod_range_succ]; ring",
+  "analysis": "G is the closed form of a first-order linear recurrence with a variable ratio. If `a (n+1) = r n * a n` for all `n`, then `a n = (∏ i ∈ range n, r i) * a 0`. Each target is an instance:\n- **Alternating sign:** take `r ≡ -1`, so the product becomes `(-1)^n`.\n- **Squared geometric product:** take `r` constant, which gives `a n = r^n * a 0`. This replaces the inner induction.\n- **Averaging invariant:** take `r ≡ 1` and apply G to the sequence `2 a(n+1) + a n`.\n- **Cosine doubling product:** take `r i = 2 cos(2^i x)` and apply G to the sequence `sin(2^n x)`. The double-angle formula gives the step, and splitting the product `∏ (2 cos)` into `2^n · ∏ cos` gives the identity.",
+  "intro_cost": 77,
+  "savings": {
+   "FiniteSums.recurrence_alternating_sign": -1,
+   "FiniteSums.geometric_progression_prod_sq": 55,
+   "FiniteSums.recurrence_averaging_invariant": -27,
+   "FiniteSums.prod_cos_doubling_angles": -51
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_alternating_sign",
+    "FiniteSums.geometric_progression_prod_sq",
+    "FiniteSums.recurrence_averaging_invariant",
+    "FiniteSums.prod_cos_doubling_angles"
+   ],
+   "net": -101,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem lin_rec_closed (a r : ℕ → ℝ) (h : ∀ n, a (n+1) = r n * a n) (n : ℕ) : a n = (∏ i ∈ Finset.range n, r i) * a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih, Finset.prod_range_succ]; ring\n\ntheorem recurrence_alternating_sign (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = -a n) : ∀ n, a n = (-1) ^ n * a 0 := fun n => by simpa using lin_rec_closed a (fun _ => -1) (by simpa using h) n\n\ntheorem geometric_progression_prod_sq (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (∏ i ∈ Finset.range n, a i) ^ 2 = (a 0) ^ (2 * n) * r ^ (n * (n - 1)) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, (by simpa using lin_rec_closed a (fun _ => r) h n : a n = r ^ n * a 0)]\n    cases n <;> simp only [Nat.add_sub_cancel] <;> ring\n\ntheorem recurrence_averaging_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := fun n => by\n  simpa using lin_rec_closed (fun n => 2 * a (n + 1) + a n) (fun _ => 1) (fun n => by beta_reduce; linarith [(h n : a (n+1+1) = _)]) n\n\ntheorem prod_cos_doubling_angles (x : ℝ) (n : ℕ) : 2 ^ n * Real.sin x * ∏ i ∈ Finset.range n, Real.cos (2 ^ i * x) = Real.sin (2 ^ n * x) := by\n  have := lin_rec_closed (fun n => Real.sin (2 ^ n * x)) (fun i => 2 * Real.cos (2 ^ i * x))\n    (fun n => by beta_reduce; rw [pow_succ', mul_assoc (2:ℝ) (2^n) x, Real.sin_two_mul]; ring) n\n  simp only [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_range, pow_zero, one_mul] at this\n  rw [this]; ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_alternating_sign": ":= fun n => by simpa using lin_rec_closed a (fun _ => -1) (by simpa using h) n",
+    "FiniteSums.geometric_progression_prod_sq": ":= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, (by simpa using lin_rec_closed a (fun _ => r) h n : a n = r ^ n * a 0)]\n    cases n <;> simp only [Nat.add_sub_cancel] <;> ring",
+    "FiniteSums.recurrence_averaging_invariant": ":= fun n => by\n  simpa using lin_rec_closed (fun n => 2 * a (n + 1) + a n) (fun _ => 1) (fun n => by beta_reduce; linarith [(h n : a (n+1+1) = _)]) n",
+    "FiniteSums.prod_cos_doubling_angles": ":= by\n  have := lin_rec_closed (fun n => Real.sin (2 ^ n * x)) (fun i => 2 * Real.cos (2 ^ i * x))\n    (fun n => by beta_reduce; rw [pow_succ', mul_assoc (2:ℝ) (2^n) x, Real.sin_two_mul]; ring) n\n  simp only [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_range, pow_zero, one_mul] at this\n  rw [this]; ring"
+   }
+  },
+  "b": {
+   "targets": [
+    "FiniteSums.geometric_progression_prod_sq"
+   ],
+   "net": -22,
+   "verified": false,
+   "savings": {
+    "FiniteSums.geometric_progression_prod_sq": 55
+   }
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.geometric_progression_prod_sq",
+    "FiniteSums.recurrence_geometric_tendsto_zero"
+   ],
+   "net": -18,
+   "verified": true,
+   "savings": {
+    "FiniteSums.geometric_progression_prod_sq": 55,
+    "FiniteSums.recurrence_geometric_tendsto_zero": 4
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_geometric_tendsto_zero (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : Filter.Tendsto a Filter.atTop (nhds 0) := by\n  have h1 : ∀ n, a n = a 0 * r ^ n := fun n => by\n    induction n with\n    | zero => simp\n    | succ n ih =>\n      rw [h n, ih, pow_succ]\n      ring\n  rw [funext h1, ← mul_zero (a 0)]\n  exact (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul _\n\ntheorem geometric_progression_prod_sq (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (∏ i ∈ Finset.range n, a i) ^ 2 = (a 0) ^ (2 * n) * r ^ (n * (n - 1)) := by\n  have ha : ∀ k, a k = r ^ k * a 0 := fun k => by\n    induction k with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, ha n, show (n+1)*(n+1-1) = n*(n-1) + 2*n from (by\n      rcases n with _ | m\n      · rfl\n      simp only [Nat.add_sub_cancel]\n      ring)]\n    ring\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem lin_rec_closed (a r : ℕ → ℝ) (h : ∀ n, a (n+1) = r n * a n) (n : ℕ) : a n = (∏ i ∈ Finset.range n, r i) * a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih, Finset.prod_range_succ]; ring\n\ntheorem recurrence_geometric_tendsto_zero (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : Filter.Tendsto a Filter.atTop (nhds 0) := by\n  have h1 : ∀ n, a n = a 0 * r ^ n := fun n => by\n    rw [lin_rec_closed a (fun _ => r) h n]\n    simp [mul_comm]\n  rw [funext h1, ← mul_zero (a 0)]\n  exact (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul _\n\ntheorem geometric_progression_prod_sq (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (∏ i ∈ Finset.range n, a i) ^ 2 = (a 0) ^ (2 * n) * r ^ (n * (n - 1)) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, (by simpa using lin_rec_closed a (fun _ => r) h n : a n = r ^ n * a 0)]\n    cases n <;> simp only [Nat.add_sub_cancel] <;> ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.geometric_progression_prod_sq": ":= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, (by simpa using lin_rec_closed a (fun _ => r) h n : a n = r ^ n * a 0)]\n    cases n <;> simp only [Nat.add_sub_cancel] <;> ring",
+    "FiniteSums.recurrence_geometric_tendsto_zero": ":= by\n  have h1 : ∀ n, a n = a 0 * r ^ n := fun n => by\n    rw [lin_rec_closed a (fun _ => r) h n]\n    simp [mul_comm]\n  rw [funext h1, ← mul_zero (a 0)]\n  exact (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul _"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_alternating_sign (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = -a n) : ∀ n, a n = (-1) ^ n * a 0 := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih]; ring\n\ntheorem geometric_progression_prod_sq (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (∏ i ∈ Finset.range n, a i) ^ 2 = (a 0) ^ (2 * n) * r ^ (n * (n - 1)) := by\n  have ha : ∀ k, a k = r ^ k * a 0 := fun k => by\n    induction k with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, mul_pow, ih, ha n, show (n+1)*(n+1-1) = n*(n-1) + 2*n from (by\n      rcases n with _ | m\n      · rfl\n      simp only [Nat.add_sub_cancel]\n      ring)]\n    ring\n\ntheorem recurrence_averaging_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := by\n  intro n\n  induction n with\n  | zero => rfl\n  | succ n ih => linarith [(h n : a (n+1+1) = _)]\n\ntheorem prod_cos_doubling_angles (x : ℝ) (n : ℕ) : 2 ^ n * Real.sin x * ∏ i ∈ Finset.range n, Real.cos (2 ^ i * x) = Real.sin (2 ^ n * x) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, pow_succ', mul_assoc (2:ℝ) (2^n) x, Real.sin_two_mul, ← ih]\n    ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9279,
+  "completion_tokens": 15283,
+  "cost_usd": 0.377054,
+  "llm_seconds": 135.4
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_prod_of_ratios",
+   "FiniteSums.recurrence_halving_closed_form",
+   "FiniteSums.recurrence_geometric_tendsto_zero",
+   "FiniteSums.geometric_progression_sum_formula",
+   "FiniteSums.recurrence_geometric_strict_mono_of_one_lt"
+  ],
+  "results": {
+   "FiniteSums.recurrence_prod_of_ratios": {
+    "status": "verified",
+    "saving": 0,
+    "body": ":= fun n => by rw [lin_rec_closed a b h n, mul_comm]",
+    "round": 1
+   },
+   "FiniteSums.recurrence_geometric_tendsto_zero": {
+    "status": "verified",
+    "saving": 4,
+    "body": ":= by\n  have h1 : ∀ n, a n = a 0 * r ^ n := fun n => by\n    rw [lin_rec_closed a (fun _ => r) h n]\n    simp [mul_comm]\n  rw [funext h1, ← mul_zero (a 0)]\n  exact (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul _",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 22333,
+  "completion_tokens": 17517,
+  "cost_usd": 0.483639,
+  "llm_seconds": 154.3,
+  "seconds": 366.3
+ }
+}

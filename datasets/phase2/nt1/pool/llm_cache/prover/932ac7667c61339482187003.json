@@ -1,0 +1,36 @@
+{
+ "key": "932ac7667c61339482187003",
+ "timestamp": "2026-12-16T00:10:02+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem int_fourth_pow_mod_sixteen (n : ℤ) : n ^ 4 % 16 = 0 ∨ n ^ 4 % 16 = 1\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We need n^4 mod 16 ∈ {0,1}. It depends only on n mod 16, so we can case on n % 16.\n\nApproach: write n^4 % 16 = ((n % 16)^4) % 16 via `Int.emod_emod_of_dvd` and `pow_mod`-style lemmas. In Lean, `Int.emod_emod_of_dvd` isn't needed; instead use `Int.ModEq`.\n\nAlternative: n = 16q + r with r = n % 16, then n^4 = (16q+r)^4, and a case split over r ∈ [0,16) with `omega` is impossible because of nonlinearity.\n\nUse `Int.pow_mod`? Not certain it exists. Use `Int.ModEq.pow`: `(Int.mod_modEq n 16)` states `n % 16 ≡ n [ZMOD 16]`. Then `.pow 4` gives `(n % 16)^4 ≡ n^4 [ZMOD 16]`, which unfolds to `(n%16)^4 % 16 = n^4 % 16`.\n\nThen have h : n % 16 = 0 ∨ ... ∨ = 15 by omega. Rcases and for each case rewrite: `rw [← this, h]` then `norm_num`. After the rewrite, the goal is `(r)^4 % 16 = 0 ∨ ...`, closed by `norm_num` (or `decide`).\n\nWrite: \nhave h1 : (n % 16)^4 % 16 = n^4 % 16 := (Int.mod_modEq n 16).pow 4\nrw [← h1]\nThen rcases h with h|h|... <;> simp [h]. For the case split I use `have h : 0 ≤ n % 16 ∧ n % 16 < 16 := by omega`, then `interval_cases (n % 16)`. Interval_cases on the expression n % 16 should work by generalizing; to be safe, generalize: `generalize n % 16 = r at *` then obtain bounds first.\n\n<proof>\n:= by\n  have h1 : (n % 16)^4 % 16 = n^4 % 16 := (Int.mod_modEq n 16).pow 4\n  rw [← h1]\n  have h0 : 0 ≤ n % 16 := by omega\n  have h2 : n % 16 < 16 := by omega\n  generalize n % 16 = r at h0 h2 ⊢\n  interval_cases r <;> norm_num\n</proof>",
+  "prompt_tokens": 350,
+  "completion_tokens": 818,
+  "cost_usd": 0.009768,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.97568154335022
+ }
+}

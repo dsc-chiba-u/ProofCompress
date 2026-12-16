@@ -1,0 +1,36 @@
+{
+ "key": "ebdc03c91a60f41fa1c77dca",
+ "timestamp": "2026-12-16T00:19:57+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem four_dvd_sq_add_sq_imp_even (a b : ℤ) (h : (4 : ℤ) ∣ a ^ 2 + b ^ 2) : Even a ∧ Even b\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Squares mod 4 are 0 or 1, so a² + b² ≡ 0 (mod 4) forces both squares to be 0 mod 4, hence both a and b are even.\n\nThe proof works by contradiction on each variable, using a case split on a % 4 and b % 4.\n\nWrite a = 4k + r with r = a % 4. Then a² % 4 depends only on a % 4. For a clean Lean proof, I use the equivalence `Int.even_iff : Even n ↔ n % 2 = 0`. Then I do a case analysis on a % 4 and b % 4, each in {0,1,2,3}, and derive the contradiction with omega.\n\nomega does not handle a^2 directly, so the facts about squares must be stated explicitly. I get h' : (a^2 + b^2) % 4 = 0 from h via `Int.emod_emod_of_dvd` or omega. For the squares, I use `Int.emod_emod_of_dvd` and `pow_two`, with `Int.mul_emod`.\n\nSetup: have ha : a % 4 = 0 ∨ a % 4 = 1 ∨ a % 4 = 2 ∨ a % 4 = 3 := by omega, and similarly for b. Then rcases both. In each case, compute (a^2+b^2) % 4 by `Int.add_emod`, `pow_two`, `Int.mul_emod`, and rewrite with the case hypotheses. Then `simp [..] at h'` should yield the contradiction or the goal.\n\nConcretely, I get h' : (a^2+b^2) % 4 = 0 by omega from h (omega understands ∣ with a literal numeral, and treats a^2 and b^2 as atoms; this should be fine). Then rewrite h' with `Int.add_emod, pow_two, Int.mul_emod a a, Int.mul_emod b b` and substitute the cases. For the goal, I use `Int.even_iff` and omega using the case hypotheses (the goal a % 2 = 0 follows from a % 4 = 0 or 2). In the contradictory cases, `simp [ha, hb] at h'` closes the goal. To keep it uniform, I use `rcases ... <;> rcases ... <;> simp [Int.even_iff, h1, h2] at h' ⊢ <;> omega`. This is risky when simp closes goals, so I use `first` combinators.\n\n<proof>\n:= by\n  have h' : (a ^ 2 + b ^ 2) % 4 = 0 := by omega\n  rw [Int.add_emod, pow_two, pow_two, Int.mul_emod a a, Int.mul_emod b b] at h'\n  have ha : a % 4 = 0 ∨ a % 4 = 1 ∨ a % 4 = 2 ∨ a % 4 = 3 := by omega\n  have hb : b % 4 = 0 ∨ b % 4 = 1 ∨ b % 4 = 2 ∨ b % 4 = 3 := by omega\n  rw [Int.even_iff, Int.even_iff]\n  rcases ha with h1 | h1 | h1 | h1 <;> rcases hb with h2 | h2 | h2 | h2 <;>\n    rw [h1, h2] at h' <;> first | omega | (exfalso; norm_num at h')\n</proof>",
+  "prompt_tokens": 361,
+  "completion_tokens": 1107,
+  "cost_usd": 0.0129712,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.8582422733306885
+ }
+}

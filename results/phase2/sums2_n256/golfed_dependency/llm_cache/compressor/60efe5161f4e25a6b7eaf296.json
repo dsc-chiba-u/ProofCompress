@@ -1,0 +1,44 @@
+{
+ "key": "60efe5161f4e25a6b7eaf296",
+ "timestamp": "2026-12-16T18:34:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.lucas_recurrence_closed_form`\n```lean\ntheorem lucas_recurrence_closed_form (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = 2 * (Nat.fib (n + 1) : ℤ) - (Nat.fib n : ℤ) := by\n  intro n\n  induction n using Nat.twoStepInduction <;> simp_all [Nat.fib_add_two] <;> linarith\n```\n\nFull name: `FiniteSums.recurrence_fib_general_solution`\n```lean\ntheorem recurrence_fib_general_solution (a : ℕ → ℤ) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a (n + 1) = a 0 * (Nat.fib n : ℤ) + a 1 * (Nat.fib (n + 1) : ℤ) := by\n  intro n\n  induction n using Nat.twoStepInduction\n  · simp\n  · have := h 0\n    simp [Nat.fib_two] at this ⊢\n    linarith\n  · rename_i n ih1 ih2\n    have := h (n+1)\n    simp [Nat.fib_add_two] at *\n    linarith\n```\n\nFull name: `FiniteSums.sum_of_fibonacci_type_recurrence`\n```lean\ntheorem sum_of_fibonacci_type_recurrence (a : ℕ → ℤ) (h : ∀ n, a (n + 2) = a (n + 1) + a n) (n : ℕ) : ∑ i ∈ Finset.range n, a i = a (n + 1) - a 1 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, h k]\n    linarith\n```\n\nFull name: `FiniteSums.recurrence_alternating_increment`\n```lean\ntheorem recurrence_alternating_increment (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (-1) ^ n) : ∀ n, 2 * a n = 1 - (-1) ^ n := by\n  intro n\n  induction n <;> simp [*, pow_succ] <;> linarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is uniqueness for second-order recurrences. If two sequences satisfy the same step rule x(n+2) = F n (x(n+1)) (x n) and agree at 0 and 1, then they agree everywhere. Each target is an instance with a suitable F:\n- **Lucas:** F = (+), comparing a with 2·fib(n+1) − fib n.\n- **General Fibonacci solution:** F = (+), comparing the shifted sequence a(n+1) with a0·fib n + a1·fib(n+1).\n- **Partial sums:** F n u _ = u + a(n+1), comparing the partial sums with a(n+1) − a 1.\n- **Alternating increment:** F n u _ = u + 2(−1)^(n+1), comparing 2·a n with 1 − (−1)^n. This first-order case is treated as second order with F ignoring its last argument.\n</analysis>\n<new_declarations>\ntheorem two_step_unique {α : Type*} (F : ℕ → α → α → α) (x y : ℕ → α)\n    (hx : ∀ n, x (n+2) = F n (x (n+1)) (x n)) (hy : ∀ n, y (n+2) = F n (y (n+1)) (y n))\n    (h0 : x 0 = y 0) (h1 : x 1 = y 1) : ∀ n, x n = y n := by\n  intro n\n  induction n using Nat.twoStepInduction\n  · exact h0\n  · exact h1\n  · rename_i n a b\n    rw [hx, hy, a, b]\n</new_declarations>\n<proof name=\"FiniteSums.lucas_recurrence_closed_form\">\n:= two_step_unique (fun _ (u v : ℤ) => u + v) a (fun n => 2 * (Nat.fib (n + 1) : ℤ) - (Nat.fib n : ℤ)) h\n    (fun n => by simp [Nat.fib_add_two] <;> ring) (by norm_num [h0]) (by norm_num [h1, Nat.fib_two])\n</proof>\n<proof name=\"FiniteSums.recurrence_fib_general_solution\">\n:= two_step_unique (fun _ (u v : ℤ) => u + v) (fun n => a (n+1)) (fun n => a 0 * (Nat.fib n : ℤ) + a 1 * (Nat.fib (n + 1) : ℤ)) (fun n => h (n+1))\n    (fun n => by simp [Nat.fib_add_two] <;> ring) (by simp)\n    (by have := h 0; simp [Nat.fib_two] at this ⊢; linarith)\n</proof>\n<proof name=\"FiniteSums.sum_of_fibonacci_type_recurrence\">\n:= two_step_unique (fun n (u _ : ℤ) => u + a (n+1)) (fun n => ∑ i ∈ Finset.range n, a i) (fun n => a (n+1) - a 1)\n    (fun n => Finset.sum_range_succ _ _)\n    (fun n => by\n      show a (n+1+2) - a 1 = a (n+1+1) - a 1 + a (n+1)\n      rw [h (n+1)]\n      ring)\n    (by simp) (by have := h 0; simp at this ⊢; linarith) n\n</proof>\n<proof name=\"FiniteSums.recurrence_alternating_increment\">\n:= two_step_unique (fun n (u _ : ℤ) => u + 2 * (-1) ^ (n+1)) (fun n => 2 * a n) (fun n => 1 - (-1) ^ n)\n    (fun n => by\n      show 2 * a (n+1+1) = 2 * a (n+1) + 2 * (-1) ^ (n+1)\n      rw [h (n+1)]\n      ring)\n    (fun n => by\n      show (1:ℤ) - (-1) ^ (n+2) = 1 - (-1) ^ (n+1) + 2 * (-1) ^ (n+1)\n      ring)\n    (by simp [h0]) (by have := h 0; simp [h0] at this; norm_num [this])\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=372 after=947\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 3257,
+  "completion_tokens": 16000,
+  "cost_usd": 0.3663308,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 153.35624432563782
+ }
+}

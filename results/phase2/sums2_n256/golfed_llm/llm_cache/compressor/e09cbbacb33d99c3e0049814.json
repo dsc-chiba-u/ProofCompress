@@ -1,0 +1,36 @@
+{
+ "key": "e09cbbacb33d99c3e0049814",
+ "timestamp": "2026-12-16T17:53:59+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.prod_one_add_inv_succ`\n```lean\ntheorem prod_one_add_inv_succ (n : ℕ) : ∏ i ∈ Finset.range n, (1 + 1 / ((i : ℝ) + 1)) = (n : ℝ) + 1 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, ih]\n    push_cast\n    field_simp\n```\n\nFull name: `FiniteSums.prod_odd_ratio`\n```lean\ntheorem prod_odd_ratio (n : ℕ) : ∏ i ∈ Finset.range n, ((2 * (i : ℝ) + 3) / (2 * (i : ℝ) + 1)) = 2 * (n : ℝ) + 1 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, ih]\n    have h : (2 * (n : ℝ) + 1) ≠ 0 := by positivity\n    push_cast\n    field_simp <;> ring\n```\n\nFull name: `FiniteSums.prod_three_gap_ratio`\n```lean\ntheorem prod_three_gap_ratio (n : ℕ) : ∏ i ∈ Finset.range n, (((i : ℝ) + 3) / ((i : ℝ) + 1)) = ((n : ℝ) + 1) * ((n : ℝ) + 2) / 2 := by\n  induction n with\n  | zero => norm_num\n  | succ k ih =>\n    rw [Finset.prod_range_succ, ih]\n    push_cast\n    field_simp <;> ring\n```\n\nFull name: `FiniteSums.prod_ratio_gap_two_inv`\n```lean\ntheorem prod_ratio_gap_two_inv (n : ℕ) : ∏ i ∈ Finset.range n, (((i : ℝ) + 1) / ((i : ℝ) + 3)) = 2 / (((n : ℝ) + 1) * ((n : ℝ) + 2)) := by\n  induction n with\n  | zero => norm_num\n  | succ n ih =>\n    rw [Finset.prod_range_succ, ih]\n    push_cast\n    field_simp <;> ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The four targets are instances of one telescoping-product lemma over ℝ: for any `f : ℕ → ℝ` that is never zero, `∏ i ∈ range n, f (i+1) / f i = f n / f 0`.\n\nEach target picks a suitable `f`:\n- `prod_one_add_inv_succ`: `f i = i + 1`.\n- `prod_odd_ratio`: `f i = 2i + 1`.\n- `prod_three_gap_ratio`: `f i = (i+1)(i+2)/2`.\n- `prod_ratio_gap_two_inv`: `f i = 2/((i+1)(i+2))`.\n\nThe last two are scaled so that `f 0 = 1`, which keeps the right-hand side simple.\n\nEach target proof applies `convert … using 1` to the lemma and then closes two goals:\n- **Factors:** each factor of the target product must equal `f (i+1) / f i`. This is done with `Finset.prod_congr` plus `push_cast` and `field_simp`.\n- **Right-hand side:** the target's right-hand side must equal `f n / f 0`. This is done with `norm_num`.\n\nI have not compiled this; the `field_simp` and `norm_num` steps are the places most likely to need adjustment.\n\n<analysis>\nAll four targets are instances of a telescoping product over ℝ: if f : ℕ → ℝ is never zero, then ∏_{i<n} f(i+1)/f(i) = f n / f 0. The choices are f i = i+1, f i = 2i+1, f i = (i+1)(i+2)/2 and f i = 2/((i+1)(i+2)). Each target follows by matching the factors pointwise with field_simp and the right-hand side with norm_num.\n</analysis>\n<new_declarations>\ntheorem prod_telescope_real (f : ℕ → ℝ) (h : ∀ i, f i ≠ 0) (n : ℕ) :\n    ∏ i ∈ Finset.range n, (f (i + 1) / f i) = f n / f 0 := by\n  induction n with\n  | zero => simp [h 0]\n  | succ n ih =>\n    rw [Finset.prod_range_succ, ih, div_mul_div_comm, mul_comm (f n),\n      mul_div_mul_right _ _ (h n)]\n</new_declarations>\n<proof name=\"FiniteSums.prod_one_add_inv_succ\">\n:= by\n  convert prod_telescope_real (fun i : ℕ => (i : ℝ) + 1) (fun i => by positivity) n using 1\n  · exact Finset.prod_congr rfl fun i _ => by push_cast; field_simp; try ring\n  · norm_num\n</proof>\n<proof name=\"FiniteSums.prod_odd_ratio\">\n:= by\n  convert prod_telescope_real (fun i : ℕ => 2 * (i : ℝ) + 1) (fun i => by positivity) n using 1\n  · exact Finset.prod_congr rfl fun i _ => by push_cast; field_simp; try ring\n  · norm_num\n</proof>\n<proof name=\"FiniteSums.prod_three_gap_ratio\">\n:= by\n  convert prod_telescope_real (fun i : ℕ => ((i : ℝ) + 1) * ((i : ℝ) + 2) / 2)\n    (fun i => by positivity) n using 1\n  · exact Finset.prod_congr rfl fun i _ => by push_cast; field_simp; try ring\n  · norm_num\n</proof>\n<proof name=\"FiniteSums.prod_ratio_gap_two_inv\">\n:= by\n  convert prod_telescope_real (fun i : ℕ => 2 / (((i : ℝ) + 1) * ((i : ℝ) + 2)))\n    (fun i => by positivity) n using 1\n  · exact Finset.prod_congr rfl fun i _ => by push_cast; field_simp; try ring\n  · norm_num\n</proof>",
+  "prompt_tokens": 1751,
+  "completion_tokens": 4460,
+  "cost_usd": 0.1058244,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 39.85827112197876
+ }
+}

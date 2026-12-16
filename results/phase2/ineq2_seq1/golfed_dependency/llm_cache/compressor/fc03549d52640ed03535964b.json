@@ -1,0 +1,36 @@
+{
+ "key": "fc03549d52640ed03535964b",
+ "timestamp": "2026-12-16T13:38:14+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.nat_add_le_mul_add_one`\n```lean\ntheorem nat_add_le_mul_add_one (a b : ℕ) (ha : 1 ≤ a) (hb : 1 ≤ b) : a + b ≤ a * b + 1 := by nlinarith\n```\n\nFull name: `Inequalities.nat_sum_succ_le_sq`\n```lean\ntheorem nat_sum_succ_le_sq (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) ≤ n ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith\n```\n\nFull name: `Inequalities.nat_sum_succ_le_two_pow`\n```lean\ntheorem nat_sum_succ_le_two_pow (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) ≤ 2 ^ n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, pow_succ]\n    linarith [nat_succ_le_two_pow_aux k]\n```\n\nFull name: `Inequalities.nat_two_mul_fib_le_fib_add_two`\n```lean\ntheorem nat_two_mul_fib_le_fib_add_two (n : ℕ) : 2 * Nat.fib n ≤ Nat.fib (n + 2) := by linarith [@Nat.fib_add_two n, @Nat.fib_le_fib_succ n]\n```\n\nOther declarations of the library (context only; statements, no proofs).\nThose appearing before the first target in the file may be used:\n- [after] `Inequalities.nat_succ_le_two_pow_aux` : ∀ (m : ℕ), m + 1 ≤ 2 ^ m"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth sum bounds follow one telescoping-by-induction principle. If each new summand fits into the increment of the bounding function, that is f k + g k ≤ g (k+1), then ∑_{i<n} f i ≤ g n. The base case is free because g 0 ≥ 0 in ℕ. The two sum targets are instances with f i = i+1, and g n = n² or g n = 2ⁿ. G does not apply to `nat_add_le_mul_add_one` or `nat_two_mul_fib_le_fib_add_two`, so they keep their original one-line proofs.\n</analysis>\n<new_declarations>\ntheorem sum_le_of_step (f g : ℕ → ℕ) (h : ∀ k, f k + g k ≤ g (k + 1)) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i ≤ g n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    linarith [h k]\n</new_declarations>\n<proof name=\"Inequalities.nat_add_le_mul_add_one\">\n:= by nlinarith\n</proof>\n<proof name=\"Inequalities.nat_sum_succ_le_sq\">\n:= sum_le_of_step _ (fun n => n ^ 2) (fun k => by nlinarith) n\n</proof>\n<proof name=\"Inequalities.nat_sum_succ_le_two_pow\">\n:= sum_le_of_step _ (fun n => 2 ^ n) (fun k => by\n    show k + 1 + 2 ^ k ≤ 2 ^ (k + 1)\n    rw [pow_succ]; linarith [nat_succ_le_two_pow_aux k]) n\n</proof>\n<proof name=\"Inequalities.nat_two_mul_fib_le_fib_add_two\">\n:= by linarith [@Nat.fib_add_two n, @Nat.fib_le_fib_succ n]\n</proof>",
+  "prompt_tokens": 1613,
+  "completion_tokens": 1616,
+  "cost_usd": 0.0426492,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 14.669021129608154
+ }
+}

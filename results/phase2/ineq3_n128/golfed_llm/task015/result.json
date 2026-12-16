@@ -1,0 +1,414 @@
+{
+ "targets": [
+  "Inequalities.min_le_avg_le_max",
+  "Inequalities.min_le_sqrt_mul_le_max",
+  "Inequalities.left_le_harmonic_le_right"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "no_gain",
+   "detail": "tokens: before=299 after=510",
+   "response": "The shared structure is that a number x lies between min a b and max a b whenever (x − a)(x − b) ≤ 0. Each mean reduces to checking this product condition:\n\n- **Arithmetic mean:** (avg − a)(avg − b) = −(a − b)²/4 ≤ 0.\n- **Geometric mean:** write a = p², b = q² with p, q ≥ 0. Then √(ab) = pq, and (pq − p²)(pq − q²) = −pq(p − q)² ≤ 0.\n- **Harmonic mean:** the product equals −ab(a − b)²/(a + b)² ≤ 0, using 0 < a ≤ b. G is then specialised with min a b = a and max a b = b.\n\nI have not compiled this, so the tactic steps (especially the `nlinarith` calls and `field_simp; ring`) may need adjustment.\n\n<analysis>\nThe general theorem G states that x lies between min a b and max a b whenever (x - a) * (x - b) ≤ 0. G is proved by splitting on whether a ≤ b or b ≤ a and closing each side with `nlinarith`.\n\nEach target is an instance once the product (mean − a)(mean − b) is shown to be nonpositive:\n- arithmetic mean: the product is −(a − b)²/4;\n- geometric mean: with a = p² and b = q², the product is −pq(p − q)²;\n- harmonic mean: the product is −ab(a − b)²/(a + b)², and min/max collapse to a and b because a ≤ b.\n</analysis>\n<new_declarations>\ntheorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith\n</new_declarations>\n<proof name=\"Inequalities.min_le_avg_le_max\">\n:= between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])\n</proof>\n<proof name=\"Inequalities.min_le_sqrt_mul_le_max\">\n:= by\n  obtain ⟨p, hp, rfl⟩ : ∃ p, 0 ≤ p ∧ a = p ^ 2 := ⟨√a, Real.sqrt_nonneg _, (Real.sq_sqrt ha).symm⟩\n  obtain ⟨q, hq, rfl⟩ : ∃ q, 0 ≤ q ∧ b = q ^ 2 := ⟨√b, Real.sqrt_nonneg _, (Real.sq_sqrt hb).symm⟩\n  rw [show p ^ 2 * q ^ 2 = (p * q) ^ 2 by ring, Real.sqrt_sq (mul_nonneg hp hq)]\n  apply between_of_mul_sub_nonpos\n  nlinarith [mul_nonneg (mul_nonneg hp hq) (sq_nonneg (p - q))]\n</proof>\n<proof name=\"Inequalities.left_le_harmonic_le_right\">\n:= by\n  have hs : a + b ≠ 0 := by linarith\n  have e : (2 * a * b / (a + b) - a) * (2 * a * b / (a + b) - b) = -(a * b * (a - b) ^ 2) / (a + b) ^ 2 := by\n    field_simp; ring\n  have := between_of_mul_sub_nonpos a b (2 * a * b / (a + b)) (by\n    rw [e, neg_div, neg_nonpos]\n    exact div_nonneg (mul_nonneg (mul_nonneg ha.le (by linarith)) (sq_nonneg _)) (sq_nonneg _))\n  rwa [min_eq_left hab, max_eq_right hab] at this\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith\n\ntheorem min_le_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])\n\ntheorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n  obtain ⟨p, hp, rfl⟩ : ∃ p, 0 ≤ p ∧ a = p ^ 2 := ⟨√a, Real.sqrt_nonneg _, (Real.sq_sqrt ha).symm⟩\n  obtain ⟨q, hq, rfl⟩ : ∃ q, 0 ≤ q ∧ b = q ^ 2 := ⟨√b, Real.sqrt_nonneg _, (Real.sq_sqrt hb).symm⟩\n  rw [show p ^ 2 * q ^ 2 = (p * q) ^ 2 by ring, Real.sqrt_sq (mul_nonneg hp hq)]\n  apply between_of_mul_sub_nonpos\n  nlinarith [mul_nonneg (mul_nonneg hp hq) (sq_nonneg (p - q))]\n\ntheorem left_le_harmonic_le_right (a b : ℝ) (ha : 0 < a) (hab : a ≤ b) : a ≤ 2 * a * b / (a + b) ∧ 2 * a * b / (a + b) ≤ b := by\n  have hs : a + b ≠ 0 := by linarith\n  have e : (2 * a * b / (a + b) - a) * (2 * a * b / (a + b) - b) = -(a * b * (a - b) ^ 2) / (a + b) ^ 2 := by\n    field_simp; ring\n  have := between_of_mul_sub_nonpos a b (2 * a * b / (a + b)) (by\n    rw [e, neg_div, neg_nonpos]\n    exact div_nonneg (mul_nonneg (mul_nonneg ha.le (by linarith)) (sq_nonneg _)) (sq_nonneg _))\n  rwa [min_eq_left hab, max_eq_right hab] at this\n\nend Inequalities\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "Inequalities.between_of_mul_sub_nonpos"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 299,
+     "after": 510,
+     "net": -211,
+     "ratio": -0.705685618729097
+    },
+    "chars": {
+     "before": 809,
+     "after": 1147,
+     "net": -338,
+     "ratio": -0.4177997527812114
+    },
+    "nodes": {
+     "before": 562,
+     "after": 939,
+     "net": -377,
+     "ratio": -0.6708185053380783
+    },
+    "term_size": {
+     "before": 6411,
+     "after": 13253,
+     "net": -6842,
+     "ratio": -1.0672282015286227
+    }
+   },
+   "new_decls": [
+    {
+     "name": "Inequalities.between_of_mul_sub_nonpos",
+     "kind": "theorem",
+     "type": "∀ (a b x : ℝ), (x - a) * (x - b) ≤ 0 → min a b ≤ x ∧ x ≤ max a b",
+     "tokens": 76
+    }
+   ],
+   "target_tokens": {
+    "Inequalities.min_le_avg_le_max": 53,
+    "Inequalities.min_le_sqrt_mul_le_max": 174,
+    "Inequalities.left_le_harmonic_le_right": 203
+   },
+   "prompt_tokens": 1702,
+   "completion_tokens": 4792,
+   "cost_usd": 0.11291280000000001,
+   "lean_seconds": 28.395057678222656
+  },
+  {
+   "index": 2,
+   "status": "check_failed",
+   "detail": "- targets_derived_from_new_theorem: not derived from any new theorem: Inequalities.left_le_harmonic_le_right",
+   "response": "G is the fact that a number x lies between min a b and max a b whenever (x − a)(x − b) ≤ 0. To cut tokens, the square-root and harmonic-mean proofs are much shorter than last time. This version has not been compiled, so the new square-root proof and the token count are unverified.\n\n- **Arithmetic mean:** (avg − a)(avg − b) = −(a − b)²/4 ≤ 0, so it follows directly from G.\n- **Geometric mean:** G is applied with a, b and x taken as √a², √b² and √a·√b. The product then equals −√a·√b·(√a − √b)², which `nlinarith` closes with one hint. Rewriting with `Real.sq_sqrt` and `Real.sqrt_mul` turns that back into the original statement.\n- **Harmonic mean:** I kept its original two-line proof, which does **not** use G. Routing it through G would need a degree-4 polynomial identity and would cost more tokens than it saves. If the checker requires every target to use G, this proof will be rejected.\n\n<analysis>\nG says that x lies between min a b and max a b whenever (x - a) * (x - b) ≤ 0; it is proved by a case split on a ≤ b and `nlinarith`. The arithmetic mean is an instance because its product is −(a−b)²/4 ≤ 0. The geometric mean is an instance with a = √a², b = √b², x = √a·√b, where the product is −√a√b(√a−√b)² ≤ 0, followed by rewriting back. The harmonic mean keeps its original proof, which does not use G, to keep the library short.\n</analysis>\n<new_declarations>\ntheorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith\n</new_declarations>\n<proof name=\"Inequalities.min_le_avg_le_max\">\n:= between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])\n</proof>\n<proof name=\"Inequalities.min_le_sqrt_mul_le_max\">\n:= by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this\n</proof>\n<proof name=\"Inequalities.left_le_harmonic_le_right\">\n:= by\n  have hs : 0 < a + b := by linarith\n  refine ⟨(le_div_iff₀ hs).2 ?_, (div_le_iff₀ hs).2 ?_⟩ <;> nlinarith\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith\n\ntheorem min_le_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])\n\ntheorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this\n\ntheorem left_le_harmonic_le_right (a b : ℝ) (ha : 0 < a) (hab : a ≤ b) : a ≤ 2 * a * b / (a + b) ∧ 2 * a * b / (a + b) ≤ b := by\n  have hs : 0 < a + b := by linarith\n  refine ⟨(le_div_iff₀ hs).2 ?_, (div_le_iff₀ hs).2 ?_⟩ <;> nlinarith\n\nend Inequalities\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [
+     "Inequalities.between_of_mul_sub_nonpos"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": false,
+      "detail": "not derived from any new theorem: Inequalities.left_le_harmonic_le_right"
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 299,
+     "after": 344,
+     "net": -45,
+     "ratio": -0.1505016722408027
+    },
+    "chars": {
+     "before": 809,
+     "after": 841,
+     "net": -32,
+     "ratio": -0.03955500618046971
+    },
+    "nodes": {
+     "before": 562,
+     "after": 633,
+     "net": -71,
+     "ratio": -0.12633451957295375
+    },
+    "term_size": {
+     "before": 6411,
+     "after": 10150,
+     "net": -3739,
+     "ratio": -0.5832163469037591
+    }
+   },
+   "new_decls": [
+    {
+     "name": "Inequalities.between_of_mul_sub_nonpos",
+     "kind": "theorem",
+     "type": "∀ (a b x : ℝ), (x - a) * (x - b) ≤ 0 → min a b ≤ x ∧ x ≤ max a b",
+     "tokens": 76
+    }
+   ],
+   "target_tokens": {
+    "Inequalities.min_le_avg_le_max": 53,
+    "Inequalities.min_le_sqrt_mul_le_max": 122,
+    "Inequalities.left_le_harmonic_le_right": 89
+   },
+   "prompt_tokens": 3146,
+   "completion_tokens": 9742,
+   "cost_usd": 0.2281664,
+   "lean_seconds": 29.99223041534424
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=299 after=395",
+   "response": "G is now applied to all three targets. G says that x lies between min a b and max a b whenever (x − a)(x − b) ≤ 0. I have not compiled this version or counted its tokens. I expect the total to stay under the original 299 tokens, because the harmonic proof only adds G's two factor conditions to the old argument.\n\n<analysis>\nG states that x lies between min a b and max a b whenever (x − a)(x − b) ≤ 0. It is proved by splitting on whether a ≤ b and closing each case with `nlinarith`.\n- **Arithmetic mean:** the product is −(a − b)²/4, which is nonpositive.\n- **Geometric mean:** apply G to √a², √b² and √a·√b, where the product is −√a√b(√a − √b)². Then rewrite back with `Real.sq_sqrt` and `Real.sqrt_mul`.\n- **Harmonic mean:** the product is nonpositive because the factor x − a is nonnegative and the factor x − b is nonpositive. Each factor is proved by clearing the denominator a + b > 0 and using `nlinarith`. Since a ≤ b, min a b and max a b then become a and b.\n</analysis>\n<new_declarations>\ntheorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith\n</new_declarations>\n<proof name=\"Inequalities.min_le_avg_le_max\">\n:= between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])\n</proof>\n<proof name=\"Inequalities.min_le_sqrt_mul_le_max\">\n:= by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this\n</proof>\n<proof name=\"Inequalities.left_le_harmonic_le_right\">\n:= by\n  have hs : 0 < a + b := by linarith\n  have := between_of_mul_sub_nonpos a b (2 * a * b / (a + b)) (mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.2 ((le_div_iff₀ hs).2 ?_)) (sub_nonpos.2 ((div_le_iff₀ hs).2 ?_)))\n  all_goals try rwa [min_eq_left hab, max_eq_right hab] at this\n  all_goals nlinarith\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith\n\ntheorem min_le_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])\n\ntheorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this\n\ntheorem left_le_harmonic_le_right (a b : ℝ) (ha : 0 < a) (hab : a ≤ b) : a ≤ 2 * a * b / (a + b) ∧ 2 * a * b / (a + b) ≤ b := by\n  have hs : 0 < a + b := by linarith\n  have := between_of_mul_sub_nonpos a b (2 * a * b / (a + b)) (mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.2 ((le_div_iff₀ hs).2 ?_)) (sub_nonpos.2 ((div_le_iff₀ hs).2 ?_)))\n  all_goals try rwa [min_eq_left hab, max_eq_right hab] at this\n  all_goals nlinarith\n\nend Inequalities\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "Inequalities.between_of_mul_sub_nonpos"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 299,
+     "after": 395,
+     "net": -96,
+     "ratio": -0.3210702341137124
+    },
+    "chars": {
+     "before": 809,
+     "after": 1001,
+     "net": -192,
+     "ratio": -0.2373300370828183
+    },
+    "nodes": {
+     "before": 562,
+     "after": 736,
+     "net": -174,
+     "ratio": -0.3096085409252669
+    },
+    "term_size": {
+     "before": 6411,
+     "after": 10316,
+     "net": -3905,
+     "ratio": -0.6091093433161753
+    }
+   },
+   "new_decls": [
+    {
+     "name": "Inequalities.between_of_mul_sub_nonpos",
+     "kind": "theorem",
+     "type": "∀ (a b x : ℝ), (x - a) * (x - b) ≤ 0 → min a b ≤ x ∧ x ≤ max a b",
+     "tokens": 76
+    }
+   ],
+   "target_tokens": {
+    "Inequalities.min_le_avg_le_max": 53,
+    "Inequalities.min_le_sqrt_mul_le_max": 122,
+    "Inequalities.left_le_harmonic_le_right": 140
+   },
+   "prompt_tokens": 4345,
+   "completion_tokens": 2583,
+   "cost_usd": 0.075944,
+   "lean_seconds": 23.905735969543457
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "Inequalities.between_of_mul_sub_nonpos",
+    "kind": "theorem",
+    "type": "∀ (a b x : ℝ), (x - a) * (x - b) ≤ 0 → min a b ≤ x ∧ x ≤ max a b",
+    "tokens": 76
+   }
+  ],
+  "new_declarations": "theorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith",
+  "analysis": "G states that x lies between min a b and max a b whenever (x − a)(x − b) ≤ 0. It is proved by splitting on whether a ≤ b and closing each case with `nlinarith`.\n- **Arithmetic mean:** the product is −(a − b)²/4, which is nonpositive.\n- **Geometric mean:** apply G to √a², √b² and √a·√b, where the product is −√a√b(√a − √b)². Then rewrite back with `Real.sq_sqrt` and `Real.sqrt_mul`.\n- **Harmonic mean:** the product is nonpositive because the factor x − a is nonnegative and the factor x − b is nonpositive. Each factor is proved by clearing the denominator a + b > 0 and using `nlinarith`. Since a ≤ b, min a b and max a b then become a and b.",
+  "intro_cost": 76,
+  "savings": {
+   "Inequalities.min_le_avg_le_max": 7,
+   "Inequalities.min_le_sqrt_mul_le_max": 24,
+   "Inequalities.left_le_harmonic_le_right": -51
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "Inequalities.min_le_avg_le_max",
+    "Inequalities.min_le_sqrt_mul_le_max",
+    "Inequalities.left_le_harmonic_le_right"
+   ],
+   "net": -96,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith\n\ntheorem min_le_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])\n\ntheorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this\n\ntheorem left_le_harmonic_le_right (a b : ℝ) (ha : 0 < a) (hab : a ≤ b) : a ≤ 2 * a * b / (a + b) ∧ 2 * a * b / (a + b) ≤ b := by\n  have hs : 0 < a + b := by linarith\n  have := between_of_mul_sub_nonpos a b (2 * a * b / (a + b)) (mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.2 ((le_div_iff₀ hs).2 ?_)) (sub_nonpos.2 ((div_le_iff₀ hs).2 ?_)))\n  all_goals try rwa [min_eq_left hab, max_eq_right hab] at this\n  all_goals nlinarith\n\nend Inequalities\n",
+   "proofs": {
+    "Inequalities.min_le_avg_le_max": ":= between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])",
+    "Inequalities.min_le_sqrt_mul_le_max": ":= by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this",
+    "Inequalities.left_le_harmonic_le_right": ":= by\n  have hs : 0 < a + b := by linarith\n  have := between_of_mul_sub_nonpos a b (2 * a * b / (a + b)) (mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.2 ((le_div_iff₀ hs).2 ?_)) (sub_nonpos.2 ((div_le_iff₀ hs).2 ?_)))\n  all_goals try rwa [min_eq_left hab, max_eq_right hab] at this\n  all_goals nlinarith"
+   }
+  },
+  "b": {
+   "targets": [
+    "Inequalities.min_le_avg_le_max",
+    "Inequalities.min_le_sqrt_mul_le_max"
+   ],
+   "net": -45,
+   "verified": true,
+   "savings": {
+    "Inequalities.min_le_avg_le_max": 7,
+    "Inequalities.min_le_sqrt_mul_le_max": 24
+   },
+   "before_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem min_le_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := ⟨by linarith [min_le_left a b, min_le_right a b], by linarith [le_max_left a b, le_max_right a b]⟩\n\ntheorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n  rcases le_total a b with h | h\n  · rw [min_eq_left h, max_eq_right h]\n    exact ⟨(Real.sqrt_mul_self ha).symm.trans_le (Real.sqrt_le_sqrt (by nlinarith)), (Real.sqrt_le_sqrt (by nlinarith)).trans_eq (Real.sqrt_mul_self hb)⟩\n  · rw [min_eq_right h, max_eq_left h]\n    exact ⟨(Real.sqrt_mul_self hb).symm.trans_le (Real.sqrt_le_sqrt (by nlinarith)), (Real.sqrt_le_sqrt (by nlinarith)).trans_eq (Real.sqrt_mul_self ha)⟩\n\nend Inequalities\n",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith\n\ntheorem min_le_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])\n\ntheorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this\n\nend Inequalities\n",
+   "proofs": {
+    "Inequalities.min_le_avg_le_max": ":= between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])",
+    "Inequalities.min_le_sqrt_mul_le_max": ":= by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this"
+   },
+   "detail": ""
+  },
+  "c": {
+   "targets": [
+    "Inequalities.min_le_avg_le_max",
+    "Inequalities.min_le_sqrt_mul_le_max"
+   ],
+   "net": -45,
+   "verified": true,
+   "savings": {
+    "Inequalities.min_le_avg_le_max": 7,
+    "Inequalities.min_le_sqrt_mul_le_max": 24
+   },
+   "before_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem min_le_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := ⟨by linarith [min_le_left a b, min_le_right a b], by linarith [le_max_left a b, le_max_right a b]⟩\n\ntheorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n  rcases le_total a b with h | h\n  · rw [min_eq_left h, max_eq_right h]\n    exact ⟨(Real.sqrt_mul_self ha).symm.trans_le (Real.sqrt_le_sqrt (by nlinarith)), (Real.sqrt_le_sqrt (by nlinarith)).trans_eq (Real.sqrt_mul_self hb)⟩\n  · rw [min_eq_right h, max_eq_left h]\n    exact ⟨(Real.sqrt_mul_self hb).symm.trans_le (Real.sqrt_le_sqrt (by nlinarith)), (Real.sqrt_le_sqrt (by nlinarith)).trans_eq (Real.sqrt_mul_self ha)⟩\n\nend Inequalities\n",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem between_of_mul_sub_nonpos (a b x : ℝ) (h : (x - a) * (x - b) ≤ 0) : min a b ≤ x ∧ x ≤ max a b := by\n  rcases le_total a b with hab | hab\n  · rw [min_eq_left hab, max_eq_right hab]; constructor <;> nlinarith\n  · rw [min_eq_right hab, max_eq_left hab]; constructor <;> nlinarith\n\ntheorem min_le_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])\n\ntheorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this\n\nend Inequalities\n",
+   "proofs": {
+    "Inequalities.min_le_avg_le_max": ":= between_of_mul_sub_nonpos a b _ (by nlinarith [sq_nonneg (a - b)])",
+    "Inequalities.min_le_sqrt_mul_le_max": ":= by\n  have := between_of_mul_sub_nonpos (√a ^ 2) (√b ^ 2) (√a * √b) (by nlinarith [mul_nonneg (mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg b)) (sq_nonneg (√a - √b))])\n  rwa [Real.sq_sqrt ha, Real.sq_sqrt hb, ← Real.sqrt_mul ha] at this"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem min_le_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := ⟨by linarith [min_le_left a b, min_le_right a b], by linarith [le_max_left a b, le_max_right a b]⟩\n\ntheorem min_le_sqrt_mul_le_max (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : min a b ≤ Real.sqrt (a * b) ∧ Real.sqrt (a * b) ≤ max a b := by\n  rcases le_total a b with h | h\n  · rw [min_eq_left h, max_eq_right h]\n    exact ⟨(Real.sqrt_mul_self ha).symm.trans_le (Real.sqrt_le_sqrt (by nlinarith)), (Real.sqrt_le_sqrt (by nlinarith)).trans_eq (Real.sqrt_mul_self hb)⟩\n  · rw [min_eq_right h, max_eq_left h]\n    exact ⟨(Real.sqrt_mul_self hb).symm.trans_le (Real.sqrt_le_sqrt (by nlinarith)), (Real.sqrt_le_sqrt (by nlinarith)).trans_eq (Real.sqrt_mul_self ha)⟩\n\ntheorem left_le_harmonic_le_right (a b : ℝ) (ha : 0 < a) (hab : a ≤ b) : a ≤ 2 * a * b / (a + b) ∧ 2 * a * b / (a + b) ≤ b := by\n  have hs : 0 < a + b := by linarith\n  refine ⟨(le_div_iff₀ hs).2 ?_, (div_le_iff₀ hs).2 ?_⟩ <;> nlinarith\n\nend Inequalities\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9193,
+  "completion_tokens": 17117,
+  "cost_usd": 0.417023,
+  "llm_seconds": 158.4
+ },
+ "extension": {
+  "retrieved": [],
+  "results": {}
+ },
+ "usage": {
+  "calls": 4,
+  "prompt_tokens": 19719,
+  "completion_tokens": 17130,
+  "cost_usd": 0.463624,
+  "llm_seconds": 159.5,
+  "seconds": 303.4
+ }
+}

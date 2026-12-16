@@ -1,0 +1,44 @@
+{
+ "key": "6003b1514dc5a3d77f6648b0",
+ "timestamp": "2026-12-16T19:02:06+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.arithmetic_progression_sum_closed_form`\n```lean\ntheorem arithmetic_progression_sum_closed_form (a d : ℝ) (n : ℕ) : ∑ i ∈ Finset.range n, (a + i * d) = n * a + d * (n * (n - 1) / 2) := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n  ring\n```\n\nFull name: `FiniteSums.geom_sum_half_lt_two`\n```lean\ntheorem geom_sum_half_lt_two (n : ℕ) : ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ i < 2 := by\n  rw [geom_sum_eq (by norm_num), div_lt_iff_of_neg (by norm_num)]\n  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]\n```\n\nFull name: `FiniteSums.geom_sum_third_closed_form`\n```lean\ntheorem geom_sum_third_closed_form (n : ℕ) : ∑ i ∈ Finset.range n, ((1 : ℝ) / 3) ^ i = 3 / 2 * (1 - ((1 : ℝ) / 3) ^ n) := by\n  rw [geom_sum_eq (by norm_num)]\n  ring\n```\n\nFull name: `FiniteSums.tendsto_partial_sums_half_pow_succ`\n```lean\ntheorem tendsto_partial_sums_half_pow_succ : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1)) Filter.atTop (nhds 1) := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1) = 1 - ((1 : ℝ) / 2) ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih => rw [Finset.sum_range_succ, ih]; ring\n  simp only [h]\n  simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num : (1/2:ℝ) < 1)).const_sub 1\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are closed forms of partial sums over `Finset.range n`. The general theorem is the discrete \"fundamental theorem\": if `F 0 = 0` and `F (n+1) = F n + f n` for every `n`, then `∑ i ∈ range n, f i = F n`. The arithmetic-progression sum is the instance `F n = n*a + d*n(n-1)/2`. The three geometric facts are instances with `F n` equal to `2 - 2(1/2)^n`, `3/2(1-(1/3)^n)` and `1-(1/2)^n`. For the inequality and the limit, the closed form obtained from G is then finished off as in the original proofs.\n</analysis>\n<new_declarations>\ntheorem sum_range_eq_of_step (f F : ℕ → ℝ) (h0 : F 0 = 0) (h : ∀ n, F (n + 1) = F n + f n) (n : ℕ) : ∑ i ∈ Finset.range n, f i = F n := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_progression_sum_closed_form\">\n:= sum_range_eq_of_step (fun i : ℕ => a + i * d) (fun n : ℕ => (n : ℝ) * a + d * (n * (n - 1) / 2)) (by simp) (fun n => by push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.geom_sum_half_lt_two\">\n:= by\n  rw [sum_range_eq_of_step (fun i => ((1 : ℝ) / 2) ^ i) (fun n => 2 - 2 * ((1 : ℝ) / 2) ^ n) (by norm_num) (fun n => by simp only [pow_succ]; ring) n]\n  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]\n</proof>\n<proof name=\"FiniteSums.geom_sum_third_closed_form\">\n:= sum_range_eq_of_step (fun i => ((1 : ℝ) / 3) ^ i) (fun n => 3 / 2 * (1 - ((1 : ℝ) / 3) ^ n)) (by norm_num) (fun n => by simp only [pow_succ]; ring) n\n</proof>\n<proof name=\"FiniteSums.tendsto_partial_sums_half_pow_succ\">\n:= by\n  have h := fun n => sum_range_eq_of_step (fun i => ((1 : ℝ) / 2) ^ (i + 1)) (fun n => 1 - ((1 : ℝ) / 2) ^ n) (by norm_num) (fun n => by simp only [pow_succ]; ring) n\n  simp only [h]\n  simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num : (1/2:ℝ) < 1)).const_sub 1\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=345 after=569\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is the discrete fundamental theorem for sums over `Finset.range n`: if `F 0 = 0` and `F (n+1) = F n + f n` for every `n`, then `∑ i ∈ range n, f i = F n`. Each target is an instance with a specific step function `f` and closed form `F`:\n- **Arithmetic progression:** `F n = n*a + d*(n*(n-1)/2)`.\n- **Geometric sum with ratio 1/3:** `F n = 3/2*(1-(1/3)^n)`.\n- **Geometric sum with ratio 1/2:** `F n = 2 - 2*(1/2)^n`, which yields the bound `< 2`.\n- **Shifted geometric sum with ratio 1/2:** `F n = 1 - (1/2)^n`, which yields the limit 1.\n\nTo save tokens, `f` and `F` are implicit in G. Where the goal is the closed form itself, they are recovered by unification against the goal. Where G is used inside `rw` or `simp only`, they are supplied by name, so that the `by ring` side goals can be elaborated.\n</analysis>\n<new_declarations>\ntheorem sum_range_eq_of_step {f F : ℕ → ℝ} (h0 : F 0 = 0) (h : ∀ n, F (n + 1) = F n + f n) (n : ℕ) : ∑ i ∈ Finset.range n, f i = F n := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_progression_sum_closed_form\">\n:= sum_range_eq_of_step (by simp) (fun n => by push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.geom_sum_half_lt_two\">\n:= by\n  rw [sum_range_eq_of_step (f := fun i => ((1 : ℝ) / 2) ^ i) (F := fun n => 2 - 2 * ((1 : ℝ) / 2) ^ n) (by simp) (fun n => by ring) n]\n  linarith [pow_pos (by norm_num : (0:ℝ) < 1/2) n]\n</proof>\n<proof name=\"FiniteSums.geom_sum_third_closed_form\">\n:= sum_range_eq_of_step (by simp) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.tendsto_partial_sums_half_pow_succ\">\n:= by\n  simp only [sum_range_eq_of_step (f := fun i => ((1 : ℝ) / 2) ^ (i + 1)) (F := fun n => 1 - ((1 : ℝ) / 2) ^ n) (by simp) (fun n => by ring)]\n  simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num : (1/2:ℝ) < 1)).const_sub 1\n</proof>",
+  "prompt_tokens": 2871,
+  "completion_tokens": 3269,
+  "cost_usd": 0.0845504,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 31.87716817855835
+ }
+}

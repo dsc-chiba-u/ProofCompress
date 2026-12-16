@@ -1,0 +1,36 @@
+{
+ "key": "ab00d2a2b1f4b72e499b6cc0",
+ "timestamp": "2026-12-16T09:02:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.nat_add_div_le_div_add_div_add_one`\n```lean\ntheorem nat_add_div_le_div_add_div_add_one (a b c : ℕ) (hc : 0 < c) : (a + b) / c ≤ a / c + b / c + 1 := by\n  have h1 := Nat.div_add_mod a c\n  have h2 := Nat.div_add_mod b c\n  have h3 := Nat.mod_lt a hc\n  have h4 := Nat.mod_lt b hc\n  have h : (a + b) / c < a / c + b / c + 2 := by\n    rw [Nat.div_lt_iff_lt_mul hc]\n    nlinarith\n  omega\n```\n\nFull name: `Inequalities.ceil_add_ceil_le_ceil_add_add_one`\n```lean\ntheorem ceil_add_ceil_le_ceil_add_add_one (x y : ℝ) : ⌈x⌉ + ⌈y⌉ ≤ ⌈x + y⌉ + 1 := by\n  have h1 := Int.ceil_lt_add_one x\n  have h2 := Int.ceil_lt_add_one y\n  have h3 := Int.le_ceil (x + y)\n  have h : ((⌈x⌉ + ⌈y⌉ : ℤ) : ℝ) < ((⌈x + y⌉ + 2 : ℤ) : ℝ) := by\n    push_cast\n    linarith\n  have := Int.cast_lt.mp h\n  omega\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The shared step in both proofs is that an integer strictly below another integer plus 2 (compared in ℝ) is at most that integer plus 1. I have not compiled this, and the token saving is marginal, so it may not pass the \"library gets shorter\" check.\n\n<analysis>\nBoth targets come down to the same step. In each, two integer-valued quantities `m` and `n` satisfy a strict inequality `m < n + 2`. The first proof gets this from division-with-remainder bounds, the second from ceiling bounds, and both then use integrality to conclude `m ≤ n + 1`.\n\nG captures that step for integers compared after casting into ℝ: if `(m : ℝ) < n + 2` then `m ≤ n + 1`.\n- **Ceiling target:** apply G with `m = ⌈x⌉ + ⌈y⌉` and `n = ⌈x + y⌉`, supplying the strict bound by `linarith` from the standard ceiling lemmas.\n- **Natural-number target:** derive the strict bound in ℕ as in the original proof, then transport it through the casts ℕ → ℤ → ℝ to apply G.\n\nThe ℕ-target step that needs checking is the cast handling (`exact_mod_cast`) through ℕ → ℤ → ℝ.\n</analysis>\n<new_declarations>\ntheorem int_le_add_one_of_cast_lt_add_two (m n : ℤ) (h : (m : ℝ) < n + 2) : m ≤ n + 1 := by\n  have : m < n + 2 := by exact_mod_cast h\n  omega\n</new_declarations>\n<proof name=\"Inequalities.nat_add_div_le_div_add_div_add_one\">\n:= by\n  have h1 := Nat.div_add_mod a c\n  have h2 := Nat.div_add_mod b c\n  have h3 := Nat.mod_lt a hc\n  have h4 := Nat.mod_lt b hc\n  have h : (a + b) / c < a / c + b / c + 2 := by\n    rw [Nat.div_lt_iff_lt_mul hc]\n    nlinarith\n  exact_mod_cast int_le_add_one_of_cast_lt_add_two ((a + b) / c : ℕ) ((a / c + b / c : ℕ)) (by exact_mod_cast h)\n</proof>\n<proof name=\"Inequalities.ceil_add_ceil_le_ceil_add_add_one\">\n:= by\n  apply int_le_add_one_of_cast_lt_add_two\n  push_cast\n  linarith [Int.ceil_lt_add_one x, Int.ceil_lt_add_one y, Int.le_ceil (x + y)]\n</proof>",
+  "prompt_tokens": 1489,
+  "completion_tokens": 2835,
+  "cost_usd": 0.0689216,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 29.268741607666016
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "a101cf5b068fc88b1175f1a9",
+ "timestamp": "2026-12-16T03:41:42+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem arithmetic_progression_sum_formula (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), a i = ((n : ℝ) + 1) * (a 0 + a n)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n, first establishing the closed form a n = a 0 + n d.\n\nThe closed form: `a n = a 0 + n * d` by induction. The base case is simp. For the step, a (n+1) = a n + d = a 0 + n d + d, and push_cast with ring finishes it.\n\nMain induction:\n- Base case n = 0: 2 * a 0 = 1 * (a 0 + a 0). With `Finset.sum_range_one`, simp and ring close it.\n- Step: rewrite `Finset.sum_range_succ`, so 2*(S + a(n+1)) = 2*S + 2*a(n+1). By the IH 2*S = (n+1)(a0 + a n), and the goal is (n+1+1)(a0 + a(n+1)). Rewriting everything via the closed form makes it a ring identity. Rather than using the IH in that form, I keep the IH as is and rewrite a (n+1) with the closed form and a n with the closed form.\n\nTo be safe, the step does `rw [Finset.sum_range_succ, mul_add, ih, hc (n+1), hc n]`, then push_cast and ring. Here `ih` rewrites `2 * ∑ ...`, which appears after mul_add as `2 * ∑ i in range (n+1), a i + 2 * a (n+1)`, so it matches. But rewriting `hc n` after `hc (n+1)` could be a problem: `hc (n+1)` rewrites `a (n+1)`, and then `a n` remains in the IH's right side, which `hc n` handles. Since hc n : a n = a 0 + n*d, the rewrite of a n is fine, and `a 0` is not affected (unless n is literally 0, but n is a variable). The statement for n+1 has the cast `((n+1 : ℕ) : ℝ)`, which push_cast handles.\n\n<proof>\n:= by\n  have hc : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [h k, ih]\n      push_cast\n      ring\n  induction n with\n  | zero => simp [Finset.sum_range_one]; ring\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, hc (n+1), hc n]\n    push_cast\n    ring\n</proof>",
+  "prompt_tokens": 408,
+  "completion_tokens": 799,
+  "cost_usd": 0.0096866,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.504202842712402
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "28dafef8e15824fa64489914",
+ "timestamp": "2026-12-16T10:30:56+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.three_dvd_pythagorean_leg_product, NumberTheory.not_three_dvd_sq_add_one, NumberTheory.not_seven_dvd_sq_add_one, NumberTheory.two_dvd_both_of_four_dvd_sum_two_squares\n\n```diff\n--- before\n+++ after\n@@ -3,17 +3,20 @@\n namespace NumberTheory\n \n+theorem int_dvd_zmod (n : ℕ) (a : ℤ) : (n : ℤ) ∣ a ↔ ((a : ℤ) : ZMod n) = 0 :=\n+  (ZMod.intCast_zmod_eq_zero_iff_dvd a n).symm\n+\n theorem three_dvd_pythagorean_leg_product (x y z : ℤ) (h : x ^ 2 + y ^ 2 = z ^ 2) : 3 ∣ x * y := by\n-  have h1 : (x*x + y*y) % 3 = (z*z) % 3 := by rw [← sq, ← sq, ← sq, h]\n-  have hx : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n-  have hy : y % 3 = 0 ∨ y % 3 = 1 ∨ y % 3 = 2 := by omega\n-  have hz : z % 3 = 0 ∨ z % 3 = 1 ∨ z % 3 = 2 := by omega\n-  rw [Int.add_emod, Int.mul_emod x x, Int.mul_emod y y, Int.mul_emod z z] at h1\n-  rw [Int.dvd_iff_emod_eq_zero, Int.mul_emod]\n-  rcases hx with hx | hx | hx <;> rcases hy with hy | hy | hy <;> rcases hz with hz | hz | hz <;>\n-    simp [hx, hy, hz] at h1 ⊢\n+  have h' := congrArg (fun t : ℤ => (t : ZMod 3)) h\n+  apply (int_dvd_zmod 3 _).2\n+  push_cast at h' ⊢\n+  generalize (x : ZMod 3) = a at h' ⊢\n+  generalize (y : ZMod 3) = b at h' ⊢\n+  generalize (z : ZMod 3) = c at h' ⊢\n+  revert a b c\n+  decide\n \n theorem not_three_dvd_sq_add_one (n : ℤ) : ¬ ((3 : ℤ) ∣ n ^ 2 + 1) := by\n   intro h\n-  have := (ZMod.intCast_zmod_eq_zero_iff_dvd _ 3).2 h\n+  have := (int_dvd_zmod 3 _).1 h\n   push_cast at this\n   generalize (n : ZMod 3) = x at this\n@@ -23,5 +26,5 @@\n theorem not_seven_dvd_sq_add_one (n : ℤ) : ¬ ((7 : ℤ) ∣ n ^ 2 + 1) := by\n   intro h\n-  have := (ZMod.intCast_zmod_eq_zero_iff_dvd _ 7).2 h\n+  have := (int_dvd_zmod 7 _).1 h\n   push_cast at this\n   generalize (n : ZMod 7) = x at this\n@@ -30,9 +33,15 @@\n \n theorem two_dvd_both_of_four_dvd_sum_two_squares (x y : ℤ) (h : (4 : ℤ) ∣ x ^ 2 + y ^ 2) : (2 : ℤ) ∣ x ∧ (2 : ℤ) ∣ y := by\n-  obtain ⟨c, hc⟩ := h\n+  have hc := (int_dvd_zmod 4 _).1 h\n   obtain ⟨a, rfl | rfl⟩ := Int.even_or_odd' x <;>\n   obtain ⟨b, rfl | rfl⟩ := Int.even_or_odd' y\n   · exact ⟨⟨a, rfl⟩, b, rfl⟩\n-  all_goals exfalso; ring_nf at hc; omega\n+  all_goals\n+    exfalso\n+    push_cast at hc\n+    generalize (a : ZMod 4) = u at hc\n+    generalize (b : ZMod 4) = v at hc\n+    revert u v\n+    decide\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>B</primary>\n<secondary>D</secondary>\n<mathlib>exact</mathlib>\n<mathlib_name>ZMod.intCast_zmod_eq_zero_iff_dvd</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new helper `int_dvd_zmod` restates Mathlib's `ZMod.intCast_zmod_eq_zero_iff_dvd` with the iff flipped, so that divisibility of an integer by n is read as vanishing in `ZMod n`. The four targets are then reproved by reducing divisibility to a finite check in ZMod 3, 4 or 7 and deciding it, so the helper is a shared conversion step rather than a generalization of the targets.</interpretation>",
+  "prompt_tokens": 2490,
+  "completion_tokens": 859,
+  "cost_usd": 0.00074635,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.5324645042419434
+ }
+}

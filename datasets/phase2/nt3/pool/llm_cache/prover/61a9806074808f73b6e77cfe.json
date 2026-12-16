@@ -1,0 +1,36 @@
+{
+ "key": "61a9806074808f73b6e77cfe",
+ "timestamp": "2026-12-15T23:58:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem divisors_thirty : Nat.divisors 30 = {1, 2, 3, 5, 6, 10, 15, 30}\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The goal is a concrete finite computation, so `decide` should settle it. `Nat.divisors 30` is defined by filtering `Finset.Ico 1 31`, and `decide` has to evaluate the equality of two finsets. Deciding equality of `Finset ℕ` goes through `Multiset` quotient decidability, which usually kernel-reduces fine for numbers this small.\n\n`rfl` is another option, but it could fail because the set literal `{1,2,...}` is built with `insert`, which produces a different list order than the filter. So `rfl` is unreliable.\n\n`decide` is the safer choice. If the default `maxRecDepth` were a problem, `simp` would be a fallback, and so would `ext n; simp [Nat.mem_divisors]; constructor ...`, though that is more work. I could chain them with `first | decide | rfl | simp | ...`.\n\nA more robust alternative is `by ext n; simp only [Nat.mem_divisors, Finset.mem_insert, Finset.mem_singleton]; constructor`. For the forward direction, `n ∣ 30` gives `n ≤ 30` via `Nat.le_of_dvd`, and then `interval_cases n` with `omega` or `simp_all` closes each case. For the reverse direction, `rintro (rfl | rfl | ...) <;> norm_num`.\n\nI'll use `first | decide | rfl | (ext n; ...)`, with the long version as the last fallback.\n\n<proof>\n:= by\n  first\n  | decide\n  | rfl\n  | (ext n\n     simp only [Nat.mem_divisors, Finset.mem_insert, Finset.mem_singleton]\n     constructor\n     · rintro ⟨h, _⟩\n       have : n ≤ 30 := Nat.le_of_dvd (by norm_num) h\n       interval_cases n <;> simp_all <;> omega\n     · rintro (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> norm_num)\n</proof>",
+  "prompt_tokens": 335,
+  "completion_tokens": 676,
+  "cost_usd": 0.008173,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.044448137283325
+ }
+}

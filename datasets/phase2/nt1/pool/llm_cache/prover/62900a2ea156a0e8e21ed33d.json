@@ -1,0 +1,36 @@
+{
+ "key": "62900a2ea156a0e8e21ed33d",
+ "timestamp": "2026-12-16T00:38:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem four_dvd_sum_three_squares_imp (x y z : ℤ) (h : 4 ∣ x ^ 2 + y ^ 2 + z ^ 2) : 2 ∣ x ∧ 2 ∣ y ∧ 2 ∣ z\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "A square is 0 or 1 mod 4, and is 0 mod 4 exactly when the base is even. So the sum of three squares is 0 mod 4 only when all three squares are 0 mod 4.\n\nThe proof works mod 4 on the residues of x, y, z. Each of x % 4, y % 4, z % 4 can be 0, 1, 2 or 3, which gives 64 cases. The hypothesis is turned into `(x^2+y^2+z^2) % 4 = 0`, and the goal is turned into `x % 2 = 0` etc. via `Int.dvd_iff_emod_eq_zero`.\n\nFor each case we need the squares' residues mod 4 and the residues of x mod 2. The first follows from `Int.add_emod` and `Int.mul_emod` after rewriting with the residue. The second follows from `omega` once we know x % 4.\n\nA cleaner route is to prove helper facts for each variable: `x % 2 = 0 ∨ x^2 % 4 = 1`, and `x % 2 = 0 → x^2 % 4 = 0`. Then omega closes the goal. For x: if x is even, x = 2k, so x^2 = 4k^2. If x is odd, x = 2k+1, so x^2 = 4(k^2+k)+1. Having these as linear facts with x^2 as an atom, omega can finish.\n\nConcretely, for each variable `a` the fact is `(a % 2 = 0 ∧ a^2 % 4 = 0) ∨ (a % 2 = 1 ∧ a^2 % 4 = 1)`. To prove it, case on `Int.emod_two_eq_zero_or_one a`. In the even case, obtain k with a = 2*k via `Int.dvd_of_emod_eq_zero`, then substitute and use `ring_nf` with omega. It is simpler to write a = 2*k, so a^2 = 4*(k*k), and use `Int.mul_emod_right`. I give the witness explicitly: `have : a^2 = 4*(k*k) := by rw [hk]; ring`, then omega treats `k*k` as an atom (omega may fail on nonlinear terms, so I generalize `k*k` first). Instead I use `Int.mul_emod_right` as `simp [this]`, which is safer: `4*(k*k) % 4 = 0` is exactly `Int.mul_emod_right 4 (k*k)`. In the odd case, a = 2k+1 gives a^2 = 4*(k*k+k)+1, and omega gets `(4*m+1) % 4 = 1` after generalizing m.\n\n<proof>\n:= by\n  have key : ∀ a : ℤ, (a % 2 = 0 ∧ a^2 % 4 = 0) ∨ (a % 2 = 1 ∧ a^2 % 4 = 1) := by\n    intro a\n    rcases Int.emod_two_eq_zero_or_one a with h0 | h1\n    · left\n      refine ⟨h0, ?_⟩\n      obtain ⟨k, hk⟩ := Int.dvd_of_emod_eq_zero h0\n      have : a^2 = 4*(k*k) := by rw [hk]; ring\n      rw [this]\n      exact Int.mul_emod_right 4 (k*k)\n    · right\n      refine ⟨h1, ?_⟩\n      have hk : a = 2*(a/2) + 1 := by omega\n      have : a^2 = 4*((a/2)*(a/2) + a/2) + 1 := by\n        conv_lhs => rw [hk]\n        ring\n      rw [this]\n      generalize (a/2)*(a/2) + a/2 = m\n      omega\n  have hx := key x\n  have hy := key y\n  have hz := key z\n  have h' : (x^2 + y^2 + z^2) % 4 = 0 := Int.emod_eq_zero_of_dvd h\n  refine ⟨?_, ?_, ?_⟩ <;> omega\n</proof>",
+  "prompt_tokens": 384,
+  "completion_tokens": 1335,
+  "cost_usd": 0.0155298,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 9.000072717666626
+ }
+}

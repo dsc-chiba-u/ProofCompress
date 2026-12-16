@@ -1,0 +1,52 @@
+{
+ "key": "bf7314a6de20c5cd92241c25",
+ "timestamp": "2026-12-16T19:38:56+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.prod_one_sub_inv_add_two`\n```lean\ntheorem prod_one_sub_inv_add_two (n : ℕ) : ∏ i ∈ Finset.range n, (1 - 1 / ((i : ℝ) + 2)) = 1 / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n```\n\nFull name: `FiniteSums.recurrence_triple_plus_one_nat`\n```lean\ntheorem recurrence_triple_plus_one_nat (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 3 * a n + 1) : ∀ n, 2 * a n + 1 = 3 ^ n := by\n  intro n\n  induction n <;> simp_all [pow_succ]\n  omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets assert that a sequence defined by a first-order recurrence equals a closed form. G says: two sequences with the same initial value that satisfy the same step recurrence `x ↦ F n x` agree everywhere. It is proved by induction.\n\n- For the product, F n x = x · (1 − 1/(n+2)). The left sequence satisfies the recurrence by `Finset.prod_range_succ`. The closed form 1/(n+1) satisfies it by `field_simp`.\n- For the natural-number recurrence, F n x = 3x. The left sequence is 2·aₙ+1 and the closed form is 3ⁿ.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_rec {α : Type*} (F : ℕ → α → α) (u v : ℕ → α) (h0 : u 0 = v 0)\n    (hu : ∀ n, u (n + 1) = F n (u n)) (hv : ∀ n, v (n + 1) = F n (v n)) : ∀ n, u n = v n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [hu, hv, ih]\n</new_declarations>\n<proof name=\"FiniteSums.prod_one_sub_inv_add_two\">\n:= seq_eq_of_rec (fun n x => x * (1 - 1 / ((n : ℝ) + 2)))\n    (fun n => ∏ i ∈ Finset.range n, (1 - 1 / ((i : ℝ) + 2)))\n    (fun n => 1 / ((n : ℝ) + 1)) (by simp) (fun n => Finset.prod_range_succ _ _)\n    (fun n => by push_cast; field_simp; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_plus_one_nat\">\n:= seq_eq_of_rec (fun _ x => 3 * x) (fun n => 2 * a n + 1) (fun n => 3 ^ n)\n    (by simp [h0]) (fun n => by simp only [h]; ring) (fun n => pow_succ' 3 n)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=137 after=382\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "No version of this will make the library shorter. The two original proofs are only about 40 tokens together, and any statement of the general lemma already costs more than that. I am still submitting the generalization as compact as I can make it, as instructed.\n\nThis version has not been compiled. The one risky step is the `simp [*]` in the lemma's proof.\n\n<analysis>\nBoth targets say that a sequence given by a first-order recurrence equals a closed form. The general lemma G says: two sequences with the same initial value that satisfy the same step recurrence `x ↦ F n x` agree everywhere.\n\n- **Product target:** take F n x = x·(1 − 1/(n+2)). The left side satisfies the recurrence by `Finset.prod_range_succ`, and the closed form 1/(n+1) satisfies it by `field_simp`.\n- **Natural-number target:** take F n x = 3x, applied to 2·aₙ+1 and to 3ⁿ.\n</analysis>\n<new_declarations>\ntheorem G {α} (F : ℕ → α → α) (u v : ℕ → α) (h0 : u 0 = v 0)\n    (hu : ∀ n, u (n+1) = F n (u n)) (hv : ∀ n, v (n+1) = F n (v n)) n : u n = v n := by\n  induction n <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.prod_one_sub_inv_add_two\">\n:= G (fun n x => x * (1 - 1 / ((n : ℝ) + 2)))\n    (fun n => ∏ i ∈ Finset.range n, (1 - 1 / ((i : ℝ) + 2)))\n    (fun n => 1 / ((n : ℝ) + 1)) (by simp) (fun _ => Finset.prod_range_succ _ _)\n    (fun n => by push_cast; field_simp; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_plus_one_nat\">\n:= G (fun _ x => 3 * x) (2 * a · + 1) (3 ^ ·)\n    (by simp [h0]) (fun n => by simp only [h]; ring) (fun n => pow_succ' 3 n)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=137 after=358\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "Getting under 137 tokens does not look achievable. The two original proof bodies total only about 50 tokens, and the statement of any honest \"same recurrence ⇒ equal sequences\" lemma already takes about 60. Each use of it also has to name the step function F, which costs more than the `induction`/`simp` lines it replaces.\n\nThe version below is the most compact I can produce. I expect it to land around 150 tokens, still above 137. I could not compile it, and its main risk is elaboration rather than length:\n- `u` and `v` are now implicit, so Lean must infer them from the goal, e.g. `?u n =?= ∏ i ∈ range n, …`. This is the standard pattern case and should work.\n- If inference fails, adding `(u := …) (v := …)` to the two calls fixes it, at the cost of more tokens.\n\n<analysis>\nBoth targets say that a sequence given by a first-order recurrence equals a closed form. G says that two sequences with the same initial value, both satisfying the same step x ↦ F n x, agree everywhere.\n\n- **Product target:** take F n x = x·(1 − 1/(n+2)). The product satisfies the step by `Finset.prod_range_succ`, and the closed form 1/(n+1) satisfies it by `field_simp`.\n- **Recurrence target:** take F n x = 3x, applied to 2·aₙ+1 and to 3ⁿ.\n\nThe sequences are left implicit and inferred from the goal, to keep the specializations short.\n</analysis>\n<new_declarations>\ntheorem G {α} (F : ℕ → α → α) {u v : ℕ → α} (h0 : u 0 = v 0)\n    (hu : ∀ n, u (n+1) = F n (u n)) (hv : ∀ n, v (n+1) = F n (v n)) n : u n = v n := by\n  induction n <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.prod_one_sub_inv_add_two\">\n:= G (fun n x => x * (1 - 1 / ((n : ℝ) + 2))) (by simp) (fun _ => Finset.prod_range_succ _ _)\n    (fun n => by push_cast; field_simp; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_plus_one_nat\">\n:= G (fun _ x => 3 * x) (by simp [h0]) (fun n => by simp only [h]; ring) (pow_succ' 3)\n</proof>",
+  "prompt_tokens": 2926,
+  "completion_tokens": 2243,
+  "cost_usd": 0.0622204,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.474151849746704
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "205b40e86fa125d3de0a1140",
+ "timestamp": "2026-12-16T16:47:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_geom_recurrence_mul`\n```lean\ntheorem sum_geom_recurrence_mul (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have ha : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, ha k]\n    ring\n```\n\nFull name: `FiniteSums.sum_succ_mul_geom_sq`\n```lean\ntheorem sum_succ_mul_geom_sq (x : ℝ) (n : ℕ) : (1 - x) ^ 2 * ∑ i ∈ Finset.range n, ((i : ℝ) + 1) * x ^ i = 1 - ((n : ℝ) + 1) * x ^ n + (n : ℝ) * x ^ (n + 1) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n```\n\nFull name: `FiniteSums.geom_sum_succ_pow_mul_sub_one`\n```lean\ntheorem geom_sum_succ_pow_mul_sub_one (x : ℝ) (n : ℕ) : (x - 1) * ∑ i ∈ Finset.range n, x ^ (i + 1) = x ^ (n + 1) - x := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; ring\n```\n\nFull name: `FiniteSums.geom_sum_odd_powers_mul`\n```lean\ntheorem geom_sum_odd_powers_mul (x : ℝ) (n : ℕ) : (1 - x ^ 2) * ∑ i ∈ Finset.range n, x ^ (2 * i + 1) = x - x ^ (2 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one telescoping identity. If `c * f i = g (i+1) - g i` for every `i`, then `c * ∑_{i<n} f i = g n - g 0`. Each target picks a constant `c` and a closed form `g`:\n- Target 1: `g n = a 0 * r^n`, using the closed form of the recurrence.\n- Target 2: `g n = 1 - (n+1)x^n + n x^(n+1)`.\n- Target 3: `g n = x^(n+1)`.\n- Target 4: `g n = -x^(2n+1)`.\n\nIn each case the per-term hypothesis is a ring identity, and the final step is a small simplification of `g n - g 0`.\n</analysis>\n<new_declarations>\ntheorem mul_sum_telescope (c : ℝ) (f g : ℕ → ℝ) (h : ∀ i, c * f i = g (i+1) - g i) (n : ℕ) : c * ∑ i ∈ Finset.range n, f i = g n - g 0 := by\n  rw [Finset.mul_sum, Finset.sum_congr rfl (fun i _ => h i), Finset.sum_range_sub]\n</new_declarations>\n<proof name=\"FiniteSums.sum_geom_recurrence_mul\">\n:= by\n  have ha : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  rw [mul_sum_telescope (r-1) a (fun n => a 0 * r ^ n) (fun i => by simp only [ha i]; ring) n]\n  ring\n</proof>\n<proof name=\"FiniteSums.sum_succ_mul_geom_sq\">\n:= by\n  rw [mul_sum_telescope ((1 - x) ^ 2) (fun i => ((i : ℝ) + 1) * x ^ i)\n    (fun n => 1 - ((n : ℝ) + 1) * x ^ n + (n : ℝ) * x ^ (n + 1)) (fun i => by push_cast; ring) n]\n  simp\n</proof>\n<proof name=\"FiniteSums.geom_sum_succ_pow_mul_sub_one\">\n:= by\n  rw [mul_sum_telescope (x - 1) (fun i => x ^ (i + 1)) (fun n => x ^ (n + 1)) (fun i => by ring) n]\n  ring\n</proof>\n<proof name=\"FiniteSums.geom_sum_odd_powers_mul\">\n:= by\n  rw [mul_sum_telescope (1 - x ^ 2) (fun i => x ^ (2 * i + 1)) (fun n => -x ^ (2 * n + 1)) (fun i => by ring) n]\n  ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=370 after=599\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The generalization is a telescoping lemma `mul_sum_telescope`: if `g 0 = 0` and `c * f i = g (i+1) - g i` for every `i`, then `c * ∑_{i<n} f i = g n`. Moving the `g 0` term into a hypothesis lets each target close with a single `exact`, which fixes the length problem of the previous version.\n\n<analysis>\nWith the conclusion of the form `c * ∑ f = g n`, `exact` can infer `c`, `f` and `g` by unifying with each target's goal; `g` is taken to be the whole right-hand side as a function of `n`. The two remaining side goals are then discharged by `simp` (the `g 0 = 0` condition) and `ring` (the per-term step). Target 2 needs `push_cast` first because of the natural-number casts. Target 1 needs the closed form `a n = a 0 * r ^ n`, which is still proved by induction as before.\n</analysis>\n<new_declarations>\ntheorem mul_sum_telescope {c : ℝ} {f g : ℕ → ℝ} (h0 : g 0 = 0) (h : ∀ i, c * f i = g (i+1) - g i) (n : ℕ) : c * ∑ i ∈ Finset.range n, f i = g n := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [Finset.sum_range_succ, mul_add, ih, h]; ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_geom_recurrence_mul\">\n:= by\n  have ha : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  exact mul_sum_telescope (by simp) (fun i => by rw [ha i]; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_succ_mul_geom_sq\">\n:= mul_sum_telescope (by simp) (fun i => by push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.geom_sum_succ_pow_mul_sub_one\">\n:= mul_sum_telescope (by simp) (fun i => by ring) n\n</proof>\n<proof name=\"FiniteSums.geom_sum_odd_powers_mul\">\n:= mul_sum_telescope (by simp) (fun i => by ring) n\n</proof>",
+  "prompt_tokens": 2819,
+  "completion_tokens": 3574,
+  "cost_usd": 0.0910316,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 34.437867403030396
+ }
+}

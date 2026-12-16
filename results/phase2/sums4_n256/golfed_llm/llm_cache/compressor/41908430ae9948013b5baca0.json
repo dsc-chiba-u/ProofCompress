@@ -1,0 +1,52 @@
+{
+ "key": "41908430ae9948013b5baca0",
+ "timestamp": "2026-12-16T16:37:01+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_first_odd_numbers_eq_square`\n```lean\ntheorem sum_first_odd_numbers_eq_square (n : ℕ) : ∑ i ∈ Finset.range n, (2 * i + 1) = n ^ 2 := by induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_Ico_odd_numbers`\n```lean\ntheorem sum_Ico_odd_numbers (m n : ℕ) (h : m ≤ n) : ∑ i ∈ Finset.Ico m n, (2 * (i : ℤ) + 1) = (n : ℤ) ^ 2 - (m : ℤ) ^ 2 := by\n  induction n, h using Nat.le_induction <;> simp [Finset.sum_Ico_succ_top, *] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one identity, stated for any commutative semiring R. The identity is a telescoping sum of odd numbers over an interval: for m ≤ n, ∑_{i∈[m,n)} (2i+1) + m² = n². The first target is the case R = ℕ, m = 0, after rewriting `range n` as `Ico 0 n`. The second target is the case R = ℤ, after moving m² to the other side of the equation.\n</analysis>\n<new_declarations>\ntheorem odd_sum_Ico_general {R : Type*} [CommSemiring R] (m n : ℕ) (h : m ≤ n) :\n    ∑ i ∈ Finset.Ico m n, (2 * (i : R) + 1) + (m : R) ^ 2 = (n : R) ^ 2 := by\n  induction n, h using Nat.le_induction with\n  | base => simp\n  | succ n hmn ih =>\n    rw [Finset.sum_Ico_succ_top hmn, add_right_comm, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_first_odd_numbers_eq_square\">\n:= by\n  rw [Finset.range_eq_Ico]\n  simpa using odd_sum_Ico_general (R := ℕ) 0 n n.zero_le\n</proof>\n<proof name=\"FiniteSums.sum_Ico_odd_numbers\">\n:= by\n  rw [eq_sub_iff_add_eq]\n  exact odd_sum_Ico_general m n h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=114 after=205\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem G states the target-2 identity over an arbitrary commutative ring R: ∑_{i∈[m,n)} (2i+1) = n² − m². It is proved by the same one-line induction as the original target 2, so G costs little. Target 2 is then exactly G at R = ℤ. Target 1 is G at R = ℤ with m = 0: simp turns `Ico 0 n` into `range n` and clears the `- 0 ^ 2` term, and `exact_mod_cast` transfers the result back to ℕ.\n</analysis>\n<new_declarations>\ntheorem odd_sum_Ico_general {R : Type*} [CommRing R] (m n : ℕ) (h : m ≤ n) : ∑ i ∈ Finset.Ico m n, (2 * (i : R) + 1) = (n : R) ^ 2 - (m : R) ^ 2 := by\n  induction n, h using Nat.le_induction <;> simp [Finset.sum_Ico_succ_top, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_first_odd_numbers_eq_square\">\n:= by\n  have := odd_sum_Ico_general (R := ℤ) 0 n n.zero_le\n  simp at this\n  exact_mod_cast this\n</proof>\n<proof name=\"FiniteSums.sum_Ico_odd_numbers\">\n:= odd_sum_Ico_general m n h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=114 after=188\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe general theorem G is the odd-number square identity over any commutative semiring R: ∑_{i<n} (2i+1) = n².\n- **Target 1** is G at R = ℕ; `simpa` removes the trivial casts.\n- **Target 2** is the case R = ℤ. Mathlib's `Finset.sum_Ico_eq_sub` rewrites the Ico sum as a difference of two range sums, and G evaluates each one.\n\nI could not check whether this version is actually shorter than the original 114 tokens. My estimate is that it is still longer (very roughly 70 proof tokens against about 45). G repeats the original one-line induction and adds a statement of its own, while target 1's proof shrinks only modestly.\n</analysis>\n<new_declarations>\ntheorem odd_sum_range_general {R : Type*} [CommSemiring R] (n : ℕ) : ∑ i ∈ Finset.range n, (2 * (i : R) + 1) = n ^ 2 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_first_odd_numbers_eq_square\">\n:= by simpa using odd_sum_range_general (R := ℕ) n\n</proof>\n<proof name=\"FiniteSums.sum_Ico_odd_numbers\">\n:= by rw [Finset.sum_Ico_eq_sub _ h, odd_sum_range_general, odd_sum_range_general]\n</proof>",
+  "prompt_tokens": 2447,
+  "completion_tokens": 1796,
+  "cost_usd": 0.050278800000000005,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.72732663154602
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "34b845c3237e24462660eb99",
+ "timestamp": "2026-12-16T08:46:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_fourth_pow_mod_five_of_not_dvd`\n```lean\ntheorem int_fourth_pow_mod_five_of_not_dvd (n : ℤ) (h : ¬ 5 ∣ n) : n ^ 4 % 5 = 1 := by\n  have h5 : n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4 := by\n    have : ¬ (n % 5 = 0) := fun h0 => h (by omega)\n    omega\n  rcases h5 with h|h|h|h <;>\n    simp [pow_succ, Int.mul_emod, h]\n```\n\nFull name: `NumberTheory.prime_sq_mod_twelve`\n```lean\ntheorem prime_sq_mod_twelve (p : ℕ) (hp : p.Prime) (h : 3 < p) : p ^ 2 % 12 = 1 := by\n  have h2 : ¬ 2 ∣ p := fun hd => by\n    have := (Nat.prime_dvd_prime_iff_eq Nat.prime_two hp).mp hd\n    omega\n  have h3 : ¬ 3 ∣ p := fun hd => by\n    have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp hd\n    omega\n  have h12 : p % 12 = 1 ∨ p % 12 = 5 ∨ p % 12 = 7 ∨ p % 12 = 11 := by omega\n  rcases h12 with h|h|h|h <;>\n    simp [pow_two, Nat.mul_mod, h]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one principle. Let n^k mod m be determined by n mod m. If every residue r < m that is coprime to m satisfies r^k ≡ 1 (mod m), then every n coprime to m does too. For the first target take m = 5, k = 4 and apply this to |n|, using that 4 is even. For the second take m = 12, k = 2, with p coprime to 12 because p is a prime greater than 3. The finitely many residue checks are discharged by `interval_cases` and `norm_num`.\n</analysis>\n<new_declarations>\ntheorem pow_mod_eq_one_of_coprime (n m k : ℕ) (hm : 0 < m)\n    (hr : ∀ r < m, Nat.Coprime r m → r ^ k % m = 1) (hn : Nat.Coprime n m) :\n    n ^ k % m = 1 := by\n  rw [Nat.pow_mod]\n  exact hr _ (Nat.mod_lt _ hm) (by rw [Nat.Coprime, ← Nat.gcd_rec]; exact hn.symm)\n</new_declarations>\n<proof name=\"NumberTheory.int_fourth_pow_mod_five_of_not_dvd\">\n:= by\n  have h1 := pow_mod_eq_one_of_coprime n.natAbs 5 4 (by norm_num)\n    (by intro r hr; interval_cases r <;> norm_num)\n    ((Nat.Prime.coprime_iff_not_dvd Nat.prime_five).2 (fun h' => h (Int.natCast_dvd.2 h'))).symm\n  have : (n.natAbs : ℤ) ^ 4 = n ^ 4 := by\n    rw [Int.natCast_natAbs, Even.pow_abs ⟨2, rfl⟩]\n  rw [← this]\n  exact_mod_cast h1\n</proof>\n<proof name=\"NumberTheory.prime_sq_mod_twelve\">\n:= by\n  have c := fun q (hq : q.Prime) (h' : q < p) => (Nat.coprime_primes hp hq).2 (by omega)\n  have cop : Nat.Coprime p (2 ^ 2 * 3) :=\n    ((c 2 Nat.prime_two (by omega)).pow_right 2).mul_right (c 3 Nat.prime_three h)\n  exact pow_mod_eq_one_of_coprime p 12 2 (by norm_num)\n    (by intro r hr; interval_cases r <;> norm_num) cop\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=226 after=319\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "G turns the residue reduction into a lemma over ℤ: if the property holds for the residue r = n % m, then it holds for n. Both targets are instances. The first applies G with m = 5, k = 4. The second applies G to `(p : ℤ)` with m = 12, k = 2 and casts back to ℕ with `exact_mod_cast`. In each proof the possible residues are listed by `omega`, and each case is closed by `norm_num`. I have not compiled this revision, and I have not recounted its tokens.\n\n<analysis>\nThe shared structure is that `n ^ k % m` depends only on the residue `n % m`. G states that over ℤ: if `r ^ k % m = 1` whenever `r = n % m`, then `n ^ k % m = 1`. It is proved from `Int.mod_modEq` and `Int.ModEq.pow`. For the first target (m = 5, k = 4), `¬ 5 ∣ n` lets `omega` list the residues 1–4. For the second (m = 12, k = 2), apply G to `(p : ℤ)` and recover the ℕ statement with `exact_mod_cast`. There, `Nat.Prime.eq_one_or_self_of_dvd` for 2 and 3 lets `omega` list the residues 1, 5, 7, 11. Each concrete case closes by `norm_num`.\n</analysis>\n<new_declarations>\ntheorem pow_emod_of_residue (n m : ℤ) (k : ℕ) (h : ∀ r, r = n % m → r ^ k % m = 1) :\n    n ^ k % m = 1 := by\n  have := (Int.mod_modEq n m).pow k\n  unfold Int.ModEq at this\n  rw [← this]\n  exact h _ rfl\n</new_declarations>\n<proof name=\"NumberTheory.int_fourth_pow_mod_five_of_not_dvd\">\n:= pow_emod_of_residue n 5 4 fun r e => by\n  have : r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 := by omega\n  rcases this with rfl|rfl|rfl|rfl <;> norm_num\n</proof>\n<proof name=\"NumberTheory.prime_sq_mod_twelve\">\n:= by\n  have := hp.eq_one_or_self_of_dvd 2\n  have := hp.eq_one_or_self_of_dvd 3\n  exact_mod_cast pow_emod_of_residue (p : ℤ) 12 2 fun r e => by\n    have : r = 1 ∨ r = 5 ∨ r = 7 ∨ r = 11 := by omega\n    rcases this with rfl|rfl|rfl|rfl <;> norm_num\n</proof>",
+  "prompt_tokens": 2476,
+  "completion_tokens": 4513,
+  "cost_usd": 0.1101804,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 43.214131116867065
+ }
+}

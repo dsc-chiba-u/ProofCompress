@@ -1,0 +1,52 @@
+{
+ "key": "9d9b178f65a3193dee7ce184",
+ "timestamp": "2026-12-16T08:17:38+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geometric_sequence_tendsto_partial_sums`\n```lean\ntheorem geometric_sequence_tendsto_partial_sums (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ k, a (k + 1) = r * a k) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, a i) Filter.atTop (nhds (a 0 / (1 - r))) := by\n  have ha : ∀ k, a k = a 0 * r ^ k := by\n    intro k\n    induction k with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  rw [div_eq_mul_inv]\n  exact ((hasSum_geometric_of_abs_lt_one hr).mul_left (a 0)).tendsto_sum_nat.congr fun n => Finset.sum_congr rfl fun i _ => (ha i).symm\n```\n\nFull name: `FiniteSums.tendsto_partial_sums_half_pow_succ`\n```lean\ntheorem tendsto_partial_sums_half_pow_succ : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1)) Filter.atTop (nhds 1) := by\n  have hs : Summable fun n : ℕ => ((1 : ℝ) / 2) ^ (n + 1) :=\n    (summable_nat_add_iff 1).2 summable_geometric_two\n  have ht := hs.hasSum.tendsto_sum_nat\n  rwa [tsum_half_pow_succ_eq_one] at ht\n```\n\nFull name: `FiniteSums.tendsto_partial_sums_geometric`\n```lean\ntheorem tendsto_partial_sums_geometric (r : ℝ) (hr : |r| < 1) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, r ^ i) Filter.atTop (nhds (1 / (1 - r))) := by simpa using (hasSum_geometric_of_abs_lt_one hr).tendsto_sum_nat\n```\n\nOther declarations of the library (context only; statements, no proofs).\nThose appearing before the first target in the file may be used:\n- [after] `FiniteSums.tsum_half_pow_succ_eq_one` : ∑' (n : ℕ), (1 / 2) ^ (n + 1) = 1"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of one fact: the partial sums of a geometric series `c * r^i` with `|r| < 1` tend to `c / (1 - r)`. The general theorem abstracts both the first term `c` and the ratio `r`. Each target then follows by choosing `c` and `r`:\n- the general recurrence version uses `c = a 0`, after rewriting `a k = a 0 * r^k`;\n- the `(1/2)^(i+1)` version uses `c = r = 1/2`, via `pow_succ'`, and `(1/2)/(1-1/2) = 1`;\n- the plain `r^i` version uses `c = 1`.\n</analysis>\n<new_declarations>\ntheorem geom_partial_sums_tendsto_general (c r : ℝ) (hr : |r| < 1) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, c * r ^ i) Filter.atTop (nhds (c / (1 - r))) := by\n  rw [div_eq_mul_inv]\n  exact ((hasSum_geometric_of_abs_lt_one hr).mul_left c).tendsto_sum_nat\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sequence_tendsto_partial_sums\">\n:= by\n  have ha : ∀ k, a k = a 0 * r ^ k := by\n    intro k\n    induction k with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  exact (geom_partial_sums_tendsto_general (a 0) r hr).congr fun n => Finset.sum_congr rfl fun i _ => (ha i).symm\n</proof>\n<proof name=\"FiniteSums.tendsto_partial_sums_half_pow_succ\">\n:= by\n  convert geom_partial_sums_tendsto_general (1/2) (1/2) (by rw [abs_of_pos] <;> norm_num) using 1\n  · funext n\n    exact Finset.sum_congr rfl fun i _ => pow_succ' _ _\n  · norm_num\n</proof>\n<proof name=\"FiniteSums.tendsto_partial_sums_geometric\">\n:= by simpa using geom_partial_sums_tendsto_general 1 r hr\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=352 after=410\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem lifts the recurrence version (target 1) from ℝ to any complete normed field. It states that if `a (k+1) = r * a k` and `‖r‖ < 1`, then the partial sums of `a` tend to `a 0 / (1 - r)`. Each target is an instance:\n- Target 1 is the case `K = ℝ`, using `‖r‖ = |r|`.\n- The `(1/2)^(i+1)` target takes `a i = (1/2)^(i+1)` and `r = 1/2`.\n- The plain `r^i` target takes `a i = r^i`.\n\nIn both of the last two cases the recurrence is `pow_succ'`. To save tokens, the induction for `a k = a 0 * r ^ k` is written compactly, and the specializations are one-liners.\n</analysis>\n<new_declarations>\ntheorem geom_seq_tendsto_general {K : Type*} [NormedField K] [CompleteSpace K] (a : ℕ → K) (r : K) (hr : ‖r‖ < 1) (h : ∀ k, a (k + 1) = r * a k) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, a i) Filter.atTop (nhds (a 0 / (1 - r))) := by\n  have ha (k : ℕ) : a k = a 0 * r ^ k := by\n    induction k <;> simp [pow_succ, *] <;> ring\n  rw [div_eq_mul_inv]\n  exact ((hasSum_geometric_of_norm_lt_one hr).mul_left (a 0)).tendsto_sum_nat.congr fun n => Finset.sum_congr rfl fun i _ => (ha i).symm\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sequence_tendsto_partial_sums\">\n:= geom_seq_tendsto_general a r (by rwa [Real.norm_eq_abs]) h\n</proof>\n<proof name=\"FiniteSums.tendsto_partial_sums_half_pow_succ\">\n:= by\n  convert geom_seq_tendsto_general (fun i => ((1 : ℝ) / 2) ^ (i + 1)) (1 / 2) (by norm_num) fun _ => pow_succ' _ _ using 2\n  norm_num\n</proof>\n<proof name=\"FiniteSums.tendsto_partial_sums_geometric\">\n:= by simpa using geom_seq_tendsto_general (r ^ ·) r (by rwa [Real.norm_eq_abs]) (pow_succ' r)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=352 after=461\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe general theorem G states the recurrence version as a `HasSum` statement: if `a (k+1) = r * a k` and `|r| < 1`, then `HasSum a (a 0 / (1 - r))`. The targets follow as instances:\n- The first target is `G a r hr h` followed by `.tendsto_sum_nat`.\n- The `(1/2)^(i+1)` target is G applied to `a i = (1/2)^(i+1)` with `r = 1/2`. The recurrence is `pow_succ'`, and the limit value `(1/2)/(1-1/2) = 1` is closed by `norm_num`.\n- The plain `r^i` target is the case `a i = r^i`, again with recurrence `pow_succ'`.\n\nTo keep the library short, G and its proof are kept compact.\n</analysis>\n<new_declarations>\ntheorem geom_hasSum_rec (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ k, a (k + 1) = r * a k) : HasSum a (a 0 / (1 - r)) := by\n  have ha (k : ℕ) : a k = a 0 * r ^ k := by\n    induction k <;> simp [pow_succ, *] <;> ring\n  convert (hasSum_geometric_of_abs_lt_one hr).mul_left (a 0) using 1\n  exacts [funext ha, div_eq_mul_inv _ _]\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sequence_tendsto_partial_sums\">\n:= (geom_hasSum_rec a r hr h).tendsto_sum_nat\n</proof>\n<proof name=\"FiniteSums.tendsto_partial_sums_half_pow_succ\">\n:= by\n  convert (geom_hasSum_rec (fun i => ((1 : ℝ) / 2) ^ (i + 1)) _ (by norm_num) fun _ => pow_succ' _ _).tendsto_sum_nat\n  norm_num\n</proof>\n<proof name=\"FiniteSums.tendsto_partial_sums_geometric\">\n:= by simpa using (geom_hasSum_rec (r ^ ·) r hr (pow_succ' r)).tendsto_sum_nat\n</proof>",
+  "prompt_tokens": 3639,
+  "completion_tokens": 4821,
+  "cost_usd": 0.1220736,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 43.314197301864624
+ }
+}

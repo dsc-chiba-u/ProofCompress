@@ -1,0 +1,44 @@
+{
+ "key": "571ee0714d1c84e6f976ad20",
+ "timestamp": "2026-12-16T17:38:22+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_cubes_closed_form`\n```lean\ntheorem sum_cubes_closed_form (n : ℕ) : 4 * ∑ i ∈ Finset.range (n + 1), i ^ 3 = n ^ 2 * (n + 1) ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_fib_squares`\n```lean\ntheorem sum_fib_squares (n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.fib i ^ 2 = Nat.fib n * Nat.fib (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, show Nat.fib (n+1+1) = _ from Nat.fib_add_two]\n    ring\n```\n\nFull name: `FiniteSums.sum_even_squares`\n```lean\ntheorem sum_even_squares (n : ℕ) : 3 * ∑ i ∈ Finset.range (n + 1), (2 * i) ^ 2 = 2 * n * (n + 1) * (2 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_even_cubes`\n```lean\ntheorem sum_even_cubes (n : ℕ) : ∑ i ∈ Finset.range (n + 1), (2 * i) ^ 3 = 2 * n ^ 2 * (n + 1) ^ 2 := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n  ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one telescoping identity. If `c * f 0 = g 0` and `g n + c * f (n+1) = g (n+1)` for every `n`, then `c * ∑_{i ≤ n} f i = g n`. The cube and even-square sums use `c = 4` and `c = 3`. The Fibonacci and even-cube sums use `c = 1`, and the leftover `1 *` is removed with `one_mul`. In each case the step condition is a short `ring` computation; the Fibonacci case first rewrites with `Nat.fib_add_two`.\n</analysis>\n<new_declarations>\ntheorem tele_sum (c : ℕ) (f g : ℕ → ℕ) (h0 : c * f 0 = g 0)\n    (hs : ∀ n, g n + c * f (n+1) = g (n+1)) (n : ℕ) :\n    c * ∑ i ∈ Finset.range (n + 1), f i = g n := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, hs]\n</new_declarations>\n<proof name=\"FiniteSums.sum_cubes_closed_form\">\n:= tele_sum 4 (fun i => i ^ 3) (fun n => n ^ 2 * (n + 1) ^ 2) (by simp) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_fib_squares\">\n:= by\n  have := tele_sum 1 (fun i => Nat.fib i ^ 2) (fun n => Nat.fib n * Nat.fib (n + 1)) (by simp)\n    (fun n => by rw [show n + 1 + 1 = n + 2 from rfl, Nat.fib_add_two]; ring) n\n  rwa [one_mul] at this\n</proof>\n<proof name=\"FiniteSums.sum_even_squares\">\n:= tele_sum 3 (fun i => (2 * i) ^ 2) (fun n => 2 * n * (n + 1) * (2 * n + 1)) (by simp) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_even_cubes\">\n:= by\n  have := tele_sum 1 (fun i => (2 * i) ^ 3) (fun n => 2 * n ^ 2 * (n + 1) ^ 2) (by simp)\n    (fun n => by ring) n\n  rwa [one_mul] at this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=260 after=501\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version was too long because each target spelled out `f` and `g` and needed extra steps to remove a factor `1 *`. This version shortens it in three ways:\n\n- **No constant in G.** `tele_sum` no longer carries a factor `c`. For the two targets with a constant factor, `Finset.mul_sum` first moves the constant inside the sum.\n- **Inferred functions.** `f` and `g` are implicit, so they should be inferred by unifying with the goal.\n- **Shorter proof of G.** It uses a single `simp` line.\n\nI have not compiled this version, and I have not counted its tokens.\n\n- The main risk is whether Lean infers `f` and `g` from the goal as intended.\n- In the Fibonacci step, `simp [Nat.fib_add_two]` is meant to turn `n + 1 + 1` into `n + 2` and then expand `fib (n + 2)`. If that does not happen, `ring` will not close the goal.\n\n<analysis>\nAll four targets are instances of one telescoping identity. If `f 0 = g 0` and `g n + f (n+1) = g (n+1)` for every `n`, then `∑_{i ≤ n} f i = g n`. For the targets with a constant factor (4 for cubes, 3 for even squares), rewriting with `Finset.mul_sum` puts the constant inside the summand first. The functions `f` and `g` are implicit and come from unifying with the goal. The step conditions are closed by `ring`, after unfolding `Nat.fib_add_two` in the Fibonacci case.\n</analysis>\n<new_declarations>\ntheorem tele_sum {f g : ℕ → ℕ} (h0 : f 0 = g 0)\n    (hs : ∀ n, g n + f (n+1) = g (n+1)) (n : ℕ) :\n    ∑ i ∈ Finset.range (n + 1), f i = g n := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n</new_declarations>\n<proof name=\"FiniteSums.sum_cubes_closed_form\">\n:= by\n  rw [Finset.mul_sum]\n  exact tele_sum (by simp) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_fib_squares\">\n:= tele_sum (by simp) (fun n => by simp [Nat.fib_add_two] <;> ring) n\n</proof>\n<proof name=\"FiniteSums.sum_even_squares\">\n:= by\n  rw [Finset.mul_sum]\n  exact tele_sum (by simp) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_even_cubes\">\n:= tele_sum (by simp) (fun n => by ring) n\n</proof>",
+  "prompt_tokens": 2535,
+  "completion_tokens": 4140,
+  "cost_usd": 0.102234,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 38.60033297538757
+ }
+}

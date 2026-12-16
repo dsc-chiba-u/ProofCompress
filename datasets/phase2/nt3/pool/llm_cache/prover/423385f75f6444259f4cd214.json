@@ -1,0 +1,36 @@
+{
+ "key": "423385f75f6444259f4cd214",
+ "timestamp": "2026-12-16T00:16:22+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem odd_sq_add_odd_sq_ne_sq (a b c : ℤ) (ha : Odd a) (hb : Odd b) : a ^ 2 + b ^ 2 ≠ c ^ 2\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Since a and b are odd, a² + b² ≡ 2 (mod 4), while every square is ≡ 0 or 1 (mod 4). So the equation cannot hold.\n\nWrite a = 2k+1 and b = 2m+1. Then a² + b² = 4k²+4k+4m²+4m+2. Suppose it equals c². Split on the parity of c. If c = 2n, then c² = 4n², so 4(k²+k+m²+m) + 2 = 4n², which is impossible by omega once the squares are treated as atoms. If c = 2n+1, then c² = 4n²+4n+1, which is odd, while the left side is even.\n\nTo give omega linear facts, the proof expands the squares explicitly with ring_nf-style identities. After `intro h`, I substitute and use `have` to state the expansions, then call omega, which handles the products as atoms only after normalization. To avoid that fragility, I set the nonlinear terms as new variables:\n\n- `have h1 : a^2 + b^2 = 4*(k^2+k+m^2+m) + 2` by `subst; ring`.\n- `have h2 : c^2 = 4*(n^2) ` (or `4*(n^2+n)+1`) by `ring`.\n\nThen omega sees the atoms k^2, m^2, n^2 and so on; it should abstract nonlinear subterms as atoms. To be safe, I generalize these terms before calling omega.\n\n<proof>\n:= by\n  intro h\n  obtain ⟨k, hk⟩ := ha\n  obtain ⟨m, hm⟩ := hb\n  have h1 : a^2 + b^2 = 4*(k^2+k+m^2+m) + 2 := by\n    subst hk; subst hm; ring\n  rcases Int.even_or_odd' c with ⟨n, hn | hn⟩\n  · have h2 : c^2 = 4*(n^2) := by\n      subst hn; ring\n    rw [h1, h2] at h\n    generalize k^2+k+m^2+m = x at h\n    generalize n^2 = y at h\n    omega\n  · have h2 : c^2 = 4*(n^2+n) + 1 := by\n      subst hn; ring\n    rw [h1, h2] at h\n    generalize k^2+k+m^2+m = x at h\n    generalize n^2+n = y at h\n    omega\n</proof>",
+  "prompt_tokens": 365,
+  "completion_tokens": 785,
+  "cost_usd": 0.009438,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.429922342300415
+ }
+}

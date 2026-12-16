@@ -1,0 +1,44 @@
+{
+ "key": "06ba3d2856f10ef6508cb246",
+ "timestamp": "2026-12-16T16:20:37+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.gauss_sum_range`\n```lean\ntheorem gauss_sum_range (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := by rw [mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n```\n\nFull name: `FiniteSums.sum_Icc_one_to_n`\n```lean\ntheorem sum_Icc_one_to_n (n : ℕ) : 2 * ∑ i ∈ Finset.Icc 1 n, i = n * (n + 1) := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, mul_add, *] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are Gauss's formula 2·∑ i = n(n+1), summed over an interval that starts at 0 or at 1. The general theorem G abstracts the starting point `a` into a parameter. It allows any `a ≤ 1`, since including the term 0 does not change the sum. G is proved by induction on n. Target 2 is the instance a = 1. Target 1 is the instance a = 0, after rewriting `range (n+1)` as `Icc 0 n`.\n</analysis>\n<new_declarations>\ntheorem gauss_Icc_general (a n : ℕ) (ha : a ≤ 1) : 2 * ∑ i ∈ Finset.Icc a n, i = n * (n + 1) := by\n  induction n with\n  | zero => interval_cases a <;> simp\n  | succ n ih => rw [Finset.sum_Icc_succ_top (by omega), mul_add, ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.gauss_sum_range\">\n:= by\n  have h : Finset.range (n + 1) = Finset.Icc 0 n := by\n    ext; simp only [Finset.mem_range, Finset.mem_Icc]; omega\n  rw [h]; exact gauss_Icc_general 0 n (by norm_num)\n</proof>\n<proof name=\"FiniteSums.sum_Icc_one_to_n\">\n:= gauss_Icc_general 1 n le_rfl\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=89 after=177\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first attempt was correct but longer than the original library, so G is now more compact.\n\n- **What is generalized:** G abstracts the starting point of the sum into a parameter `a ≤ 1` and sums over the half-open interval `Ico a (n+1)`. Including or omitting the term 0 does not change the sum.\n- **Target 1 (`gauss_sum_range`):** this is G with `a = 0`, after rewriting `range` as `Ico 0` with `Finset.range_eq_Ico`.\n- **Target 2 (`sum_Icc_one_to_n`):** this is G with `a = 1`. It relies on `Icc 1 n` and `Ico 1 (n+1)` being definitionally equal on ℕ, so `exact` is expected to accept it.\n- **Proof of G:** it does a case split on `a`, then induction on `n`, using the same simp-and-ring step as the original proof.\n\nI have not re-checked this version in Lean or re-counted its tokens. Two points are unconfirmed: whether `exact` accepts the definitional equality in target 2, and whether `simp` closes the side conditions of `Finset.sum_Ico_succ_top`.\n\n<analysis>\nBoth targets are Gauss's formula 2·∑ i = n(n+1) over an interval starting at a ≤ 1, written as Ico a (n+1). Target 1 is a = 0, after rewriting range as Ico 0. Target 2 is a = 1, since Icc 1 n and Ico 1 (n+1) are definitionally equal on ℕ.\n</analysis>\n<new_declarations>\ntheorem gauss_Ico_general (a n : ℕ) (ha : a ≤ 1) : 2 * ∑ i ∈ Finset.Ico a (n + 1), i = n * (n + 1) := by\n  interval_cases a <;> induction n <;> simp [Finset.sum_Ico_succ_top, mul_add, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.gauss_sum_range\">\n:= by rw [Finset.range_eq_Ico]; exact gauss_Ico_general 0 n zero_le_one\n</proof>\n<proof name=\"FiniteSums.sum_Icc_one_to_n\">\n:= gauss_Ico_general 1 n le_rfl\n</proof>",
+  "prompt_tokens": 1800,
+  "completion_tokens": 2546,
+  "cost_usd": 0.063932,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 23.607129335403442
+ }
+}

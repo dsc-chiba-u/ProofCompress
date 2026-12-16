@@ -1,0 +1,36 @@
+{
+ "key": "eed2f4376cab5268c9e13a07",
+ "timestamp": "2026-12-16T19:06:28+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.abs_sub_le_four_point`\n```lean\ntheorem abs_sub_le_four_point (a b c d : ℝ) : |a - b| ≤ |a - c| + |c - d| + |d - b| := by linarith [abs_sub_le a c b, abs_sub_le c d b]\n```\n\nFull name: `Inequalities.abs_sq_sub_sq_le_mul_abs_sub`\n```lean\ntheorem abs_sq_sub_sq_le_mul_abs_sub (a b : ℝ) : |a ^ 2 - b ^ 2| ≤ (|a| + |b|) * |a - b| := by\n  rw [show a ^ 2 - b ^ 2 = (a + b) * (a - b) by ring, abs_mul]\n  exact mul_le_mul_of_nonneg_right (abs_add_le a b) (abs_nonneg _)\n```\n\nFull name: `Inequalities.abs_mul_sub_mul_le_abs_mul_add`\n```lean\ntheorem abs_mul_sub_mul_le_abs_mul_add (a b c d : ℝ) : |a * b - c * d| ≤ |a| * |b - d| + |d| * |a - c| := by\n  rw [show a*b - c*d = a*(b-d) + d*(a-c) by ring, ← abs_mul, ← abs_mul]\n  exact abs_add_le _ _\n```\n\nFull name: `Inequalities.max_le_abs_add_abs`\n```lean\ntheorem max_le_abs_add_abs (a b : ℝ) : max a b ≤ |a| + |b| := by apply max_le <;> linarith [le_abs_self a, le_abs_self b, abs_nonneg a, abs_nonneg b]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is the triangle inequality, combined with multiplication by a nonnegative factor. G says: if x ≤ |(u + v) * w|, then x ≤ (|u| + |v|) * |w|. Each target is a specialization:\n- **Difference of squares:** take w = a − b and u = a, v = b.\n- **Product difference:** take w = 1 and write a*b − c*d = a(b−d) + d(a−c).\n- **Four-point inequality:** take w = 1, then apply the triangle inequality once more to the second summand.\n- **Max bound:** take u = |a|, v = |b|, w = 1.\n</analysis>\n<new_declarations>\ntheorem abs_add_mul_le_general (x u v w : ℝ) (h : x ≤ |(u + v) * w|) : x ≤ (|u| + |v|) * |w| := by\n  rw [abs_mul] at h\n  exact h.trans (mul_le_mul_of_nonneg_right (abs_add_le u v) (abs_nonneg w))\n</new_declarations>\n<proof name=\"Inequalities.abs_sub_le_four_point\">\n:= by\n  have := abs_add_mul_le_general |a - b| (a - c) ((c - d) + (d - b)) 1 (le_of_eq (congrArg abs (by ring)))\n  simp only [abs_one, mul_one] at this\n  linarith [this, abs_add_le (c - d) (d - b)]\n</proof>\n<proof name=\"Inequalities.abs_sq_sub_sq_le_mul_abs_sub\">\n:= abs_add_mul_le_general _ a b (a - b) (le_of_eq (congrArg abs (by ring)))\n</proof>\n<proof name=\"Inequalities.abs_mul_sub_mul_le_abs_mul_add\">\n:= by\n  have := abs_add_mul_le_general |a * b - c * d| (a * (b - d)) (d * (a - c)) 1 (le_of_eq (congrArg abs (by ring)))\n  simpa [abs_mul] using this\n</proof>\n<proof name=\"Inequalities.max_le_abs_add_abs\">\n:= by\n  have := abs_add_mul_le_general (max a b) |a| |b| 1 (by\n    rw [mul_one, abs_of_nonneg (by positivity)]\n    exact max_le (by linarith [le_abs_self a, abs_nonneg b]) (by linarith [le_abs_self b, abs_nonneg a]))\n  simpa using this\n</proof>",
+  "prompt_tokens": 1569,
+  "completion_tokens": 3141,
+  "cost_usd": 0.0760056,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 27.936872482299805
+ }
+}

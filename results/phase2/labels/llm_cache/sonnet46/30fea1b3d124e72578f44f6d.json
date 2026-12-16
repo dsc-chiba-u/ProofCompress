@@ -1,0 +1,36 @@
+{
+ "key": "30fea1b3d124e72578f44f6d",
+ "timestamp": "2026-12-16T10:46:10+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.strictAnti_of_arith_recurrence, FiniteSums.recurrence_fib_general_solution, FiniteSums.arith_sum_explicit, FiniteSums.arith_recurrence_shift\n\n```diff\n--- before\n+++ after\n@@ -3,10 +3,19 @@\n namespace FiniteSums\n \n-theorem strictAnti_of_arith_recurrence (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := strictAnti_nat_of_succ_lt fun n => by linarith [h n]\n+theorem telescope_of_succ {M : Type*} [AddCommMonoid M] (f g : ℕ → M) (h : ∀ n, f (n + 1) = f n + g n) (n : ℕ) : f n = f 0 + ∑ i ∈ Finset.range n, g i := by\n+  induction n with\n+  | zero => simp\n+  | succ n ih => rw [h, ih, Finset.sum_range_succ, add_assoc]\n+\n+theorem strictAnti_of_arith_recurrence (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := strictAnti_nat_of_succ_lt fun n => by\n+  have h1 := telescope_of_succ a (fun _ => d) h n\n+  have h2 := telescope_of_succ a (fun _ => d) h (n + 1)\n+  simp at h1 h2\n+  linarith\n \n theorem recurrence_fib_general_solution (a : ℕ → ℤ) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a (n + 1) = a 0 * (Nat.fib n : ℤ) + a 1 * (Nat.fib (n + 1) : ℤ) := by\n   refine Nat.twoStepInduction ?_ ?_ fun n h1 h2 => ?_\n   · simp\n-  · simp [h 0, add_comm]\n+  · simpa [add_comm] using telescope_of_succ (fun n => a (n + 1)) a (fun n => h n) 1\n   · rw [show n + 2 + 1 = n + 1 + 2 from rfl, h, h2, h1, Nat.fib_add_two (n := n + 1),\n       Nat.fib_add_two (n := n)]\n@@ -15,14 +24,9 @@\n \n theorem arith_sum_explicit (a d : ℝ) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + (i : ℝ) * d) = (n : ℝ) * (2 * a + ((n : ℝ) - 1) * d) := by\n-  induction n <;> simp [Finset.sum_range_succ, mul_add, *]\n-  ring\n+  have := telescope_of_succ (fun n : ℕ => (n : ℝ) * (2 * a + ((n : ℝ) - 1) * d))\n+    (fun i => 2 * (a + (i : ℝ) * d)) (fun n => by push_cast; ring) n\n+  simpa [Finset.mul_sum] using this.symm\n \n-theorem arith_recurrence_shift (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n k : ℕ) : a (n + k) = a n + (k : ℝ) * d := by\n-  induction k with\n-  | zero => simp\n-  | succ k ih =>\n-    rw [← add_assoc, h, ih]\n-    push_cast\n-    ring\n+theorem arith_recurrence_shift (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n k : ℕ) : a (n + k) = a n + (k : ℝ) * d := by simpa using telescope_of_succ (fun k => a (n + k)) (fun _ => d) (fun k => h (n + k)) k\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Finset.sum_range_succ</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `telescope_of_succ` captures the telescoping/unrolling pattern: a sequence satisfying a recurrence f(n+1) = f(n) + g(n) can be expressed as f(0) plus a finite sum. It serves as a shared proof fragment used by all four targets, but each target still requires additional reasoning beyond just applying it.</interpretation>",
+  "prompt_tokens": 1973,
+  "completion_tokens": 156,
+  "cost_usd": 0.0090849,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.8549346923828125
+ }
+}

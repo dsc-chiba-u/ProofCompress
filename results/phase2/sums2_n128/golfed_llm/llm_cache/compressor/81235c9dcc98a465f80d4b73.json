@@ -1,0 +1,44 @@
+{
+ "key": "81235c9dcc98a465f80d4b73",
+ "timestamp": "2026-12-16T20:00:58+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_odd_increments_square`\n```lean\ntheorem recurrence_odd_increments_square (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 2 * n + 1) : ∀ n, a n = n ^ 2 := by\n  intro n\n  induction n with\n  | zero => simpa\n  | succ k ih => rw [h, ih]; ring\n```\n\nFull name: `FiniteSums.recurrence_add_two_pow`\n```lean\ntheorem recurrence_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 2 ^ n) : ∀ n, a n + 1 = 2 ^ n := fun n => by induction n <;> simp_all [pow_succ] <;> omega\n```\n\nFull name: `FiniteSums.recurrence_triangular_nat`\n```lean\ntheorem recurrence_triangular_nat (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1)) : ∀ n, 2 * a n = n * (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h]; nlinarith\n```\n\nFull name: `FiniteSums.recurrence_add_succ_sq`\n```lean\ntheorem recurrence_add_succ_sq (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) ^ 2) : ∀ n, 6 * a n = n * (n + 1) * (2 * n + 1) := by\n  intro n\n  induction n <;> simp [*, mul_add]\n  ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one telescoping uniqueness principle. Suppose a sequence satisfies `a (n+1) = a n + f n`. Suppose also a candidate closed form `g` satisfies `g (n+1) = g n + c * f n`, and the base case `c * a 0 + k = g 0` holds. Then `c * a n + k = g n` for all `n`.\n\nEach target fixes `c`, `k`, `f` and `g`:\n- Odd increments: `c = 1`, `k = 0`, `g n = n^2`.\n- Powers of two: `c = 1`, `k = 1`, `g n = 2^n`.\n- Triangular numbers: `c = 2`, `k = 0`, `g n = n*(n+1)`.\n- Sum of squares: `c = 6`, `k = 0`, `g n = n*(n+1)*(2n+1)`.\n\nIn each case the step condition for `g` is a ring identity. `simpa` then removes the `1 *` and `+ 0` from the resulting equation.\n</analysis>\n<new_declarations>\ntheorem recurrence_telescope_general (a f g : ℕ → ℕ) (c k : ℕ) (h0 : c * a 0 + k = g 0)\n    (h : ∀ n, a (n + 1) = a n + f n) (hg : ∀ n, g (n + 1) = g n + c * f n) :\n    ∀ n, c * a n + k = g n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hg, ← ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_odd_increments_square\">\n:= fun n => by\n  simpa using recurrence_telescope_general a (fun n => 2 * n + 1) (fun n => n ^ 2) 1 0\n    (by simp [h0]) h (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_two_pow\">\n:= fun n => by\n  simpa using recurrence_telescope_general a (fun n => 2 ^ n) (fun n => 2 ^ n) 1 1\n    (by simp [h0]) h (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_triangular_nat\">\n:= fun n => by\n  simpa using recurrence_telescope_general a (fun n => n + 1) (fun n => n * (n + 1)) 2 0\n    (by simp [h0]) h (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_sq\">\n:= fun n => by\n  simpa using recurrence_telescope_general a (fun n => (n + 1) ^ 2)\n    (fun n => n * (n + 1) * (2 * n + 1)) 6 0 (by simp [h0]) h (fun n => by ring) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=308 after=558\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are instances of one telescoping uniqueness principle stated without a separate increment function. If `c * a (n+1) + g n = c * a n + g (n+1)` holds for every `n`, and the base case `c * a 0 + k = g 0` holds, then `c * a n + k = g n` for all `n`. Induction closes this by `linarith`, since `c * a n` is treated as an atom.\n\nEach target fixes `c`, `k` and the closed form `g`:\n- Odd increments: `c = 1`, `k = 0`, `g n = n^2`.\n- Powers of two: `c = 1`, `k = 1`, `g n = 2^n`.\n- Triangular numbers: `c = 2`, `k = 0`, `g n = n*(n+1)`.\n- Sum of squares: `c = 6`, `k = 0`, `g n = n*(n+1)*(2n+1)`.\n\nThe step condition follows from the target's recurrence `h` plus `ring`. `simpa` then removes the `1 *` and `+ 0`. Dropping the increment function `f` from G shortens both G and each specialization.\n</analysis>\n<new_declarations>\ntheorem recurrence_telescope_general (a g : ℕ → ℕ) (c k : ℕ) (h0 : c * a 0 + k = g 0)\n    (h : ∀ n, c * a (n + 1) + g n = c * a n + g (n + 1)) : ∀ n, c * a n + k = g n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => linarith [h n]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_odd_increments_square\">\n:= fun n => by\n  simpa using recurrence_telescope_general a (fun n => n ^ 2) 1 0 (by simp [h0])\n    (fun n => by simp only [h]; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_two_pow\">\n:= fun n => by\n  simpa using recurrence_telescope_general a (fun n => 2 ^ n) 1 1 (by simp [h0])\n    (fun n => by simp only [h]; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_triangular_nat\">\n:= fun n => by\n  simpa using recurrence_telescope_general a (fun n => n * (n + 1)) 2 0 (by simp [h0])\n    (fun n => by simp only [h]; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_sq\">\n:= fun n => by\n  simpa using recurrence_telescope_general a (fun n => n * (n + 1) * (2 * n + 1)) 6 0\n    (by simp [h0]) (fun n => by simp only [h]; ring) n\n</proof>",
+  "prompt_tokens": 2669,
+  "completion_tokens": 2509,
+  "cost_usd": 0.0669416,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.834046840667725
+ }
+}

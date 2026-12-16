@@ -1,0 +1,44 @@
+{
+ "key": "7662edaed96037ed60a40776",
+ "timestamp": "2026-12-16T02:25:03+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given one theorem of a Lean 4 library\nwith its current proof. Rewrite the proof so that it is as short as possible, measured in\nLean source tokens (identifiers count as one token each; comments and whitespace are free).\n\nRules (violations are rejected automatically):\n- Supply only the new proof. The statement is kept verbatim by the system.\n- Do not add any declaration. Do not use the other theorems of the library unless the\n  current proof already uses them.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= ...\n</proof>\n\nIf you cannot make the proof shorter, answer with nothing but `<decline></decline>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\ntheorem nat_cube_lt_two_pow (n : ℕ) (h : 10 ≤ n) : n ^ 3 < 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    have a1 : 10 * (n*n) ≤ n * (n*n) := Nat.mul_le_mul_right (n*n) hn\n    have a2 : 10 * n ≤ n * n := Nat.mul_le_mul_right n hn\n    have h1 : (n+1)^3 ≤ 2 * n^3 := by\n      nlinarith [a1, a2]\n    have h2 : (2:ℕ)^(n+1) = 2^n * 2 := pow_succ 2 n\n    rw [h2]\n    omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The original `have` steps can be passed straight to `nlinarith` as hints, and `rw [pow_succ]` replaces the separate `h2` rewrite. Once `2^(n+1)` is rewritten as `2^n * 2`, the goal is linear in the monomials `n^3`, `n^2`, `n` and `2^n`, combined with `ih` and the two hints:\n\n- `(n+1)^3 = n^3 + 3n^2 + 3n + 1`\n- `n^3 ≥ 10n^2` and `n^2 ≥ 10n` give `n^3 ≥ 3n^2 + 70n ≥ 3n^2 + 3n + 1`\n\nSo `(n+1)^3 ≤ 2n^3 < 2·2^n`. I have not compiled this version.\n\n<proof>\n:= by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ]\n    nlinarith [Nat.mul_le_mul_right (n*n) hn, Nat.mul_le_mul_right n hn]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile:\n\nInequalities.lean:10:4: error: linarith failed to find a contradiction\ncase succ\nn✝ n : ℕ\nhn : 10 ≤ n\nih : n ^ 3 < 2 ^ n\na✝ : 2 ^ (n + 1) ≤ (n + 1) ^ 2 * (n + 1)\n⊢ False\nfailed\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous attempt failed because `rw [pow_succ]` rewrote `(n+1)^3` instead of `2^(n+1)`. That left `nlinarith` with a goal it could not close.\n\nThis version passes the arguments explicitly as `pow_succ 2 n`, so only `2^(n+1)` is rewritten. It also keeps the original `h1` step, with its hints inlined, followed by `omega`. That matches the structure of the proof that already compiled. I have not compiled this version either.\n\n<proof>\n:= by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    have h1 : (n+1)^3 ≤ 2 * n^3 := by\n      nlinarith [Nat.mul_le_mul_right (n*n) hn, Nat.mul_le_mul_right n hn]\n    rw [pow_succ 2 n]\n    omega\n</proof>",
+  "prompt_tokens": 1116,
+  "completion_tokens": 743,
+  "cost_usd": 0.0212564,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 7.547202110290527
+ }
+}

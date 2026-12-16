@@ -1,0 +1,36 @@
+{
+ "key": "dec8c98ada73491a71e4db33",
+ "timestamp": "2026-12-16T08:12:28+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.exp_neg_le_inv_one_add`\n```lean\ntheorem exp_neg_le_inv_one_add (x : ℝ) (hx : 0 ≤ x) : Real.exp (-x) ≤ 1 / (1 + x) := by\n  rw [Real.exp_neg, ← one_div]\n  exact one_div_le_one_div_of_le (by linarith) (by linarith [Real.add_one_le_exp x])\n```\n\nFull name: `Inequalities.prod_one_add_le_exp_sum`\n```lean\ntheorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, Finset.sum_range_succ, Real.exp_add]\n    apply mul_le_mul ih\n    · have := Real.add_one_le_exp (f n)\n      linarith\n    · have := hf n\n      linarith\n    · exact (Real.exp_pos _).le\n```\n\nFull name: `Inequalities.self_le_exp_sub_one`\n```lean\ntheorem self_le_exp_sub_one (x : ℝ) : x ≤ Real.exp (x - 1) := by simpa using Real.add_one_le_exp (x - 1)\n```\n\nFull name: `Inequalities.mul_exp_neg_le_exp_neg_one`\n```lean\ntheorem mul_exp_neg_le_exp_neg_one (x : ℝ) : x * Real.exp (-x) ≤ Real.exp (-1) := by\n  rw [show (-1:ℝ) = (x-1) + -x by ring, Real.exp_add]\n  gcongr\n  linarith [Real.add_one_le_exp (x-1)]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are consequences of the convexity (tangent-line) bound for the exponential at an arbitrary point y: `(x - y + 1) * exp y ≤ exp x`. This generalizes `Real.add_one_le_exp`, which is the case y = 0.\n\nEach target is an instance with suitable x and y:\n- `self_le_exp_sub_one` uses (x-1, 0).\n- `mul_exp_neg_le_exp_neg_one` uses (-1, -x).\n- `exp_neg_le_inv_one_add` uses (0, -x), after clearing the denominator.\n- `prod_one_add_le_exp_sum` uses (f n, 0) in the induction step.\n</analysis>\n<new_declarations>\ntheorem tangent_exp_le (x y : ℝ) : (x - y + 1) * Real.exp y ≤ Real.exp x := by\n  rw [show Real.exp x = Real.exp (x - y) * Real.exp y by rw [← Real.exp_add, sub_add_cancel]]\n  exact mul_le_mul_of_nonneg_right (by linarith [Real.add_one_le_exp (x - y)]) (Real.exp_pos y).le\n</new_declarations>\n<proof name=\"Inequalities.exp_neg_le_inv_one_add\">\n:= by\n  rw [le_div_iff₀ (by linarith)]\n  nlinarith [tangent_exp_le 0 (-x), Real.exp_zero]\n</proof>\n<proof name=\"Inequalities.prod_one_add_le_exp_sum\">\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, Finset.sum_range_succ, Real.exp_add]\n    apply mul_le_mul ih\n    · have := tangent_exp_le (f n) 0\n      simp at this\n      linarith\n    · have := hf n\n      linarith\n    · exact (Real.exp_pos _).le\n</proof>\n<proof name=\"Inequalities.self_le_exp_sub_one\">\n:= by simpa using tangent_exp_le (x - 1) 0\n</proof>\n<proof name=\"Inequalities.mul_exp_neg_le_exp_neg_one\">\n:= by\n  convert tangent_exp_le (-1) (-x) using 2\n  ring\n</proof>",
+  "prompt_tokens": 1658,
+  "completion_tokens": 2955,
+  "cost_usd": 0.0723052,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 25.76127862930298
+ }
+}

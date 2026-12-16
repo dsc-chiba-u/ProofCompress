@@ -1,0 +1,36 @@
+{
+ "key": "cd4fa463ed1dd93bc3b0c90e",
+ "timestamp": "2026-12-16T01:01:27+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem totient_thirty : Nat.totient 30 = 8\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Since 30 = 2 · 3 · 5, I could use multiplicativity of φ, but a direct computation is simpler. `decide` may be too slow here, so I use `rfl` as the main route and keep the multiplicativity argument as a fallback.\n\n`Nat.totient n` is defined as `((range n).filter n.Coprime).card`. Evaluating this by `decide` or `rfl` for n = 30 should be fine, since `Nat.Coprime` unfolds to a gcd equality that is decidable. `Nat.gcd` is implemented by well-founded recursion, so kernel reduction can get stuck. In recent versions `Nat.gcd` has kernel GMP acceleration, so `decide` should work, and `by decide` is the first thing to try. `simp [Nat.totient]` is another option, but it is less certain.\n\nThe fallback uses `Nat.totient_mul` for coprime factors:\n- φ(30) = φ(2 · 15) = φ(2) · φ(15), with `Nat.Coprime 2 15` by `by norm_num`.\n- φ(15) = φ(3) · φ(5).\n- φ(2), φ(3), φ(5) come from `Nat.totient_prime` with the primality facts from `by norm_num`.\n\nI can't combine these into one fallback via `first` without risking an error, but `first | decide | rfl | (...)` handles it fine, because a failing alternative just moves to the next.\n\n<proof>\n:= by\n  first\n  | decide\n  | rfl\n  | (have h : (30:ℕ) = 2 * 3 * 5 := by norm_num\n     rw [h, Nat.totient_mul (by norm_num), Nat.totient_mul (by norm_num),\n       Nat.totient_prime (by norm_num), Nat.totient_prime (by norm_num),\n       Nat.totient_prime (by norm_num)])\n</proof>",
+  "prompt_tokens": 311,
+  "completion_tokens": 629,
+  "cost_usd": 0.0076032,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 4.887056589126587
+ }
+}

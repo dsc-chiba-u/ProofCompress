@@ -1,0 +1,323 @@
+{
+ "targets": [
+  "Inequalities.two_pow_le_factorial_succ",
+  "Inequalities.sum_two_pow_lt_two_pow",
+  "Inequalities.fib_lt_two_pow",
+  "Inequalities.two_mul_factorial_le_factorial_succ"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "Inequalities.lean:29:8: error: omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  c ≥ 0\n  b ≥ 0\n  b - c ≥ 2\n  a ≥ 0\n  a - b ≥ 0\nwhere\n a := ↑(Nat.fib n.succ)\n b := ↑(Nat.fib n)\n c := ↑(Nat.fib (n + 1))",
+   "response": "The four targets share a \"compare a sequence step by step\" structure, but only targets 1–3 are actual instances of the general theorem below. Target 4 is not derived from G and keeps its original one-line proof. None of this has been compiled.\n\n<analysis>\nG is a monotone step-comparison principle. Suppose a and b are ℕ-valued sequences with a 0 ≤ b 0, and a step map `f n` is monotone. If a(n+1) ≤ f n (a n) and f n (b n) ≤ b(n+1), then a n ≤ b n for every n.\n\nHow the targets use G:\n- **Target 1** (2^n ≤ (n+1)!): take a n = 2^n, b n = (n+1)! and f x = 2x.\n- **Target 2** (∑_{i<n} 2^i < 2^n): take a n = ∑_{i<n} 2^i + 1, b n = 2^n and f n x = x + 2^n.\n- **Target 3** (fib n < 2^n): take a n = fib n + 1, b n = 2^n and f x = 2x. The step a(n+1) ≤ 2·a n uses fib(n+1) ≤ 2·fib n + 1.\n- **Target 4** is not an instance of G. It is the single-step fact (n+2 ≥ 2) that target 1 uses inside its `hb` step.\n</analysis>\n<new_declarations>\ntheorem step_compare (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ) (hf : ∀ n, Monotone (f n))\n    (h0 : a 0 ≤ b 0) (ha : ∀ n, a (n+1) ≤ f n (a n)) (hb : ∀ n, f n (b n) ≤ b (n+1))\n    (n : ℕ) : a n ≤ b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (ha n).trans ((hf n ih).trans (hb n))\n</new_declarations>\n<proof name=\"Inequalities.two_pow_le_factorial_succ\">\n:= step_compare (2 ^ ·) (fun n => (n+1).factorial) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp) (fun n => (pow_succ' 2 n).le)\n    (fun n => Nat.mul_le_mul_right _ (by omega)) n\n</proof>\n<proof name=\"Inequalities.sum_two_pow_lt_two_pow\">\n:= Nat.lt_of_succ_le (step_compare (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·)\n    (fun n x => x + 2 ^ n) (fun _ _ _ h => Nat.add_le_add_right h _) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ]; omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n</proof>\n<proof name=\"Inequalities.fib_lt_two_pow\">\n:= Nat.lt_of_succ_le (step_compare (fun n => Nat.fib n + 1) (2 ^ ·) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp)\n    (fun n => by\n      cases n with\n      | zero => simp\n      | succ n =>\n        have := Nat.fib_mono n.le_succ\n        simp only [Nat.fib_add_two]\n        omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n</proof>\n<proof name=\"Inequalities.two_mul_factorial_le_factorial_succ\">\n:= Nat.mul_le_mul_right _ (by omega)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem step_compare (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ) (hf : ∀ n, Monotone (f n))\n    (h0 : a 0 ≤ b 0) (ha : ∀ n, a (n+1) ≤ f n (a n)) (hb : ∀ n, f n (b n) ≤ b (n+1))\n    (n : ℕ) : a n ≤ b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (ha n).trans ((hf n ih).trans (hb n))\n\ntheorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := step_compare (2 ^ ·) (fun n => (n+1).factorial) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp) (fun n => (pow_succ' 2 n).le)\n    (fun n => Nat.mul_le_mul_right _ (by omega)) n\n\ntheorem sum_two_pow_lt_two_pow (n : ℕ) : ∑ i ∈ Finset.range n, 2 ^ i < 2 ^ n := Nat.lt_of_succ_le (step_compare (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·)\n    (fun n x => x + 2 ^ n) (fun _ _ _ h => Nat.add_le_add_right h _) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ]; omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n\ntheorem fib_lt_two_pow (n : ℕ) : Nat.fib n < 2 ^ n := Nat.lt_of_succ_le (step_compare (fun n => Nat.fib n + 1) (2 ^ ·) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp)\n    (fun n => by\n      cases n with\n      | zero => simp\n      | succ n =>\n        have := Nat.fib_mono n.le_succ\n        simp only [Nat.fib_add_two]\n        omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n\ntheorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := Nat.mul_le_mul_right _ (by omega)\n\nend Inequalities\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "Inequalities.lean:29:8: error: omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  c ≥ 0\n  b ≥ 0\n  b - c ≥ 2\n  a ≥ 0\n  a - b ≥ 0\nwhere\n a := ↑(Nat.fib n.succ)\n b := ↑(Nat.fib n)\n c := ↑(Nat.fib (n + 1))"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1532,
+   "completion_tokens": 6402,
+   "cost_usd": 0.1475848,
+   "lean_seconds": 6.017794132232666
+  },
+  {
+   "index": 2,
+   "status": "check_failed",
+   "detail": "- targets_derived_from_new_theorem: not derived from any new theorem: Inequalities.two_mul_factorial_le_factorial_succ",
+   "response": "The only compile error was in `fib_lt_two_pow`. The helper fact came out stated about `Nat.fib n.succ`, while the goal mentions `Nat.fib (n + 1)`. `omega` treats these as two unrelated terms. I now state the fact with an explicit type, `Nat.fib n ≤ Nat.fib (n+1)`, so it matches the goal. All other blocks are unchanged. I have not re-run the compiler on this version.\n\n<analysis>\nG is a monotone step-comparison principle. Suppose a and b are ℕ-valued sequences with a 0 ≤ b 0, and a step map `f n` is monotone. If a(n+1) ≤ f n (a n) and f n (b n) ≤ b(n+1), then a n ≤ b n for every n.\n\nHow the targets use G:\n- **Target 1** (2^n ≤ (n+1)!): take a n = 2^n, b n = (n+1)! and f x = 2x.\n- **Target 2** (∑_{i<n} 2^i < 2^n): take a n = ∑_{i<n} 2^i + 1, b n = 2^n and f n x = x + 2^n.\n- **Target 3** (fib n < 2^n): take a n = fib n + 1, b n = 2^n and f x = 2x.\n- **Target 4** is not an instance of G and keeps its original one-line proof. It is the single-step fact used inside target 1's `hb` step.\n</analysis>\n<new_declarations>\ntheorem step_compare (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ) (hf : ∀ n, Monotone (f n))\n    (h0 : a 0 ≤ b 0) (ha : ∀ n, a (n+1) ≤ f n (a n)) (hb : ∀ n, f n (b n) ≤ b (n+1))\n    (n : ℕ) : a n ≤ b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (ha n).trans ((hf n ih).trans (hb n))\n</new_declarations>\n<proof name=\"Inequalities.two_pow_le_factorial_succ\">\n:= step_compare (2 ^ ·) (fun n => (n+1).factorial) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp) (fun n => (pow_succ' 2 n).le)\n    (fun n => Nat.mul_le_mul_right _ (by omega)) n\n</proof>\n<proof name=\"Inequalities.sum_two_pow_lt_two_pow\">\n:= Nat.lt_of_succ_le (step_compare (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·)\n    (fun n x => x + 2 ^ n) (fun _ _ _ h => Nat.add_le_add_right h _) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ]; omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n</proof>\n<proof name=\"Inequalities.fib_lt_two_pow\">\n:= Nat.lt_of_succ_le (step_compare (fun n => Nat.fib n + 1) (2 ^ ·) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp)\n    (fun n => by\n      cases n with\n      | zero => simp\n      | succ n =>\n        have : Nat.fib n ≤ Nat.fib (n+1) := Nat.fib_mono (Nat.le_succ n)\n        simp only [Nat.fib_add_two]\n        omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n</proof>\n<proof name=\"Inequalities.two_mul_factorial_le_factorial_succ\">\n:= Nat.mul_le_mul_right _ (by omega)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem step_compare (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ) (hf : ∀ n, Monotone (f n))\n    (h0 : a 0 ≤ b 0) (ha : ∀ n, a (n+1) ≤ f n (a n)) (hb : ∀ n, f n (b n) ≤ b (n+1))\n    (n : ℕ) : a n ≤ b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (ha n).trans ((hf n ih).trans (hb n))\n\ntheorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := step_compare (2 ^ ·) (fun n => (n+1).factorial) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp) (fun n => (pow_succ' 2 n).le)\n    (fun n => Nat.mul_le_mul_right _ (by omega)) n\n\ntheorem sum_two_pow_lt_two_pow (n : ℕ) : ∑ i ∈ Finset.range n, 2 ^ i < 2 ^ n := Nat.lt_of_succ_le (step_compare (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·)\n    (fun n x => x + 2 ^ n) (fun _ _ _ h => Nat.add_le_add_right h _) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ]; omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n\ntheorem fib_lt_two_pow (n : ℕ) : Nat.fib n < 2 ^ n := Nat.lt_of_succ_le (step_compare (fun n => Nat.fib n + 1) (2 ^ ·) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp)\n    (fun n => by\n      cases n with\n      | zero => simp\n      | succ n =>\n        have : Nat.fib n ≤ Nat.fib (n+1) := Nat.fib_mono (Nat.le_succ n)\n        simp only [Nat.fib_add_two]\n        omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n\ntheorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := Nat.mul_le_mul_right _ (by omega)\n\nend Inequalities\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [
+     "Inequalities.step_compare"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": false,
+      "detail": "not derived from any new theorem: Inequalities.two_mul_factorial_le_factorial_succ"
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 183,
+     "after": 504,
+     "net": -321,
+     "ratio": -1.7540983606557377
+    },
+    "chars": {
+     "before": 597,
+     "after": 1133,
+     "net": -536,
+     "ratio": -0.897822445561139
+    },
+    "nodes": {
+     "before": 365,
+     "after": 948,
+     "net": -583,
+     "ratio": -1.5972602739726027
+    },
+    "term_size": {
+     "before": 3570,
+     "after": 4578,
+     "net": -1008,
+     "ratio": -0.2823529411764706
+    }
+   },
+   "new_decls": [
+    {
+     "name": "Inequalities.step_compare",
+     "kind": "theorem",
+     "type": "∀ (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ),\n  (∀ (n : ℕ), Monotone (f n)) →\n    a 0 ≤ b 0 →\n      (∀ (n : ℕ), a (n + 1) ≤ f n (a n)) → (∀ (n : ℕ), f n (b n) ≤ b (n + 1)) → ∀ (n : ℕ), a n ≤ b n",
+     "tokens": 135
+    }
+   ],
+   "target_tokens": {
+    "Inequalities.two_pow_le_factorial_succ": 98,
+    "Inequalities.sum_two_pow_lt_two_pow": 109,
+    "Inequalities.fib_lt_two_pow": 123,
+    "Inequalities.two_mul_factorial_le_factorial_succ": 35
+   },
+   "prompt_tokens": 3042,
+   "completion_tokens": 1820,
+   "cost_usd": 0.0534248,
+   "lean_seconds": 27.548076391220093
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=183 after=697",
+   "response": "Target 4 is now derived from `step_compare` as well. The comparison is shifted: take a k = 2·(k+1)!, b k = (k+2)! and f k x = (k+2)·x, then read off the case k = n−1, which exists because 1 ≤ n. The new target-4 proof has not been compiled. `step_compare` and the other three proofs are unchanged from the version that compiled.\n\n<analysis>\nG is a monotone step-comparison principle. Suppose a and b are ℕ-valued sequences with a 0 ≤ b 0, and a step map `f n` is monotone. If a(n+1) ≤ f n (a n) and f n (b n) ≤ b(n+1), then a n ≤ b n for every n.\n\nHow each target is an instance:\n- **Target 1** (2^n ≤ (n+1)!): take a n = 2^n, b n = (n+1)! and f x = 2x.\n- **Target 2** (∑_{i<n} 2^i < 2^n): take a n = ∑_{i<n} 2^i + 1, b n = 2^n and f n x = x + 2^n.\n- **Target 3** (fib n < 2^n): take a n = fib n + 1, b n = 2^n and f x = 2x.\n- **Target 4** (2·n! ≤ (n+1)! for n ≥ 1): take a k = 2·(k+1)!, b k = (k+2)! and f k x = (k+2)·x.\n  - The base case is 2·1! ≤ 2!.\n  - The a-step is an equality: 2·(k+2)! = (k+2)·2·(k+1)!.\n  - The b-step is (k+2)·(k+2)! ≤ (k+3)·(k+2)! = (k+3)!.\n  - Instantiating at k = n−1 gives the statement.\n</analysis>\n<new_declarations>\ntheorem step_compare (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ) (hf : ∀ n, Monotone (f n))\n    (h0 : a 0 ≤ b 0) (ha : ∀ n, a (n+1) ≤ f n (a n)) (hb : ∀ n, f n (b n) ≤ b (n+1))\n    (n : ℕ) : a n ≤ b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (ha n).trans ((hf n ih).trans (hb n))\n</new_declarations>\n<proof name=\"Inequalities.two_pow_le_factorial_succ\">\n:= step_compare (2 ^ ·) (fun n => (n+1).factorial) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp) (fun n => (pow_succ' 2 n).le)\n    (fun n => Nat.mul_le_mul_right _ (by omega)) n\n</proof>\n<proof name=\"Inequalities.sum_two_pow_lt_two_pow\">\n:= Nat.lt_of_succ_le (step_compare (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·)\n    (fun n x => x + 2 ^ n) (fun _ _ _ h => Nat.add_le_add_right h _) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ]; omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n</proof>\n<proof name=\"Inequalities.fib_lt_two_pow\">\n:= Nat.lt_of_succ_le (step_compare (fun n => Nat.fib n + 1) (2 ^ ·) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp)\n    (fun n => by\n      cases n with\n      | zero => simp\n      | succ n =>\n        have : Nat.fib n ≤ Nat.fib (n+1) := Nat.fib_mono (Nat.le_succ n)\n        simp only [Nat.fib_add_two]\n        omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n</proof>\n<proof name=\"Inequalities.two_mul_factorial_le_factorial_succ\">\n:= by\n  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n  exact step_compare (fun k => 2 * (k+1).factorial) (fun k => (k+2).factorial)\n    (fun k x => (k+2) * x) (fun _ _ _ h => Nat.mul_le_mul_left _ h) (by decide)\n    (fun k => by\n      show 2 * (k+1+1).factorial ≤ (k+2) * (2 * (k+1).factorial)\n      rw [Nat.factorial_succ (k+1)]\n      exact le_of_eq (by ring))\n    (fun k => by\n      show (k+2) * (k+2).factorial ≤ (k+2+1).factorial\n      rw [Nat.factorial_succ (k+2)]\n      exact Nat.mul_le_mul_right _ (by omega)) m\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem step_compare (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ) (hf : ∀ n, Monotone (f n))\n    (h0 : a 0 ≤ b 0) (ha : ∀ n, a (n+1) ≤ f n (a n)) (hb : ∀ n, f n (b n) ≤ b (n+1))\n    (n : ℕ) : a n ≤ b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (ha n).trans ((hf n ih).trans (hb n))\n\ntheorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := step_compare (2 ^ ·) (fun n => (n+1).factorial) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp) (fun n => (pow_succ' 2 n).le)\n    (fun n => Nat.mul_le_mul_right _ (by omega)) n\n\ntheorem sum_two_pow_lt_two_pow (n : ℕ) : ∑ i ∈ Finset.range n, 2 ^ i < 2 ^ n := Nat.lt_of_succ_le (step_compare (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·)\n    (fun n x => x + 2 ^ n) (fun _ _ _ h => Nat.add_le_add_right h _) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ]; omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n\ntheorem fib_lt_two_pow (n : ℕ) : Nat.fib n < 2 ^ n := Nat.lt_of_succ_le (step_compare (fun n => Nat.fib n + 1) (2 ^ ·) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp)\n    (fun n => by\n      cases n with\n      | zero => simp\n      | succ n =>\n        have : Nat.fib n ≤ Nat.fib (n+1) := Nat.fib_mono (Nat.le_succ n)\n        simp only [Nat.fib_add_two]\n        omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n\ntheorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := by\n  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n  exact step_compare (fun k => 2 * (k+1).factorial) (fun k => (k+2).factorial)\n    (fun k x => (k+2) * x) (fun _ _ _ h => Nat.mul_le_mul_left _ h) (by decide)\n    (fun k => by\n      show 2 * (k+1+1).factorial ≤ (k+2) * (2 * (k+1).factorial)\n      rw [Nat.factorial_succ (k+1)]\n      exact le_of_eq (by ring))\n    (fun k => by\n      show (k+2) * (k+2).factorial ≤ (k+2+1).factorial\n      rw [Nat.factorial_succ (k+2)]\n      exact Nat.mul_le_mul_right _ (by omega)) m\n\nend Inequalities\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "Inequalities.step_compare"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 183,
+     "after": 697,
+     "net": -514,
+     "ratio": -2.808743169398907
+    },
+    "chars": {
+     "before": 597,
+     "after": 1488,
+     "net": -891,
+     "ratio": -1.4924623115577889
+    },
+    "nodes": {
+     "before": 365,
+     "after": 1320,
+     "net": -955,
+     "ratio": -2.6164383561643834
+    },
+    "term_size": {
+     "before": 3570,
+     "after": 6117,
+     "net": -2547,
+     "ratio": -0.7134453781512605
+    }
+   },
+   "new_decls": [
+    {
+     "name": "Inequalities.step_compare",
+     "kind": "theorem",
+     "type": "∀ (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ),\n  (∀ (n : ℕ), Monotone (f n)) →\n    a 0 ≤ b 0 →\n      (∀ (n : ℕ), a (n + 1) ≤ f n (a n)) → (∀ (n : ℕ), f n (b n) ≤ b (n + 1)) → ∀ (n : ℕ), a n ≤ b n",
+     "tokens": 135
+    }
+   ],
+   "target_tokens": {
+    "Inequalities.two_pow_le_factorial_succ": 98,
+    "Inequalities.sum_two_pow_lt_two_pow": 109,
+    "Inequalities.fib_lt_two_pow": 123,
+    "Inequalities.two_mul_factorial_le_factorial_succ": 228
+   },
+   "prompt_tokens": 4510,
+   "completion_tokens": 3375,
+   "cost_usd": 0.094094,
+   "lean_seconds": 27.44606304168701
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "Inequalities.step_compare",
+    "kind": "theorem",
+    "type": "∀ (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ),\n  (∀ (n : ℕ), Monotone (f n)) →\n    a 0 ≤ b 0 →\n      (∀ (n : ℕ), a (n + 1) ≤ f n (a n)) → (∀ (n : ℕ), f n (b n) ≤ b (n + 1)) → ∀ (n : ℕ), a n ≤ b n",
+    "tokens": 135
+   }
+  ],
+  "new_declarations": "theorem step_compare (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ) (hf : ∀ n, Monotone (f n))\n    (h0 : a 0 ≤ b 0) (ha : ∀ n, a (n+1) ≤ f n (a n)) (hb : ∀ n, f n (b n) ≤ b (n+1))\n    (n : ℕ) : a n ≤ b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (ha n).trans ((hf n ih).trans (hb n))",
+  "analysis": "G is a monotone step-comparison principle. Suppose a and b are ℕ-valued sequences with a 0 ≤ b 0, and a step map `f n` is monotone. If a(n+1) ≤ f n (a n) and f n (b n) ≤ b(n+1), then a n ≤ b n for every n.\n\nHow each target is an instance:\n- **Target 1** (2^n ≤ (n+1)!): take a n = 2^n, b n = (n+1)! and f x = 2x.\n- **Target 2** (∑_{i<n} 2^i < 2^n): take a n = ∑_{i<n} 2^i + 1, b n = 2^n and f n x = x + 2^n.\n- **Target 3** (fib n < 2^n): take a n = fib n + 1, b n = 2^n and f x = 2x.\n- **Target 4** (2·n! ≤ (n+1)! for n ≥ 1): take a k = 2·(k+1)!, b k = (k+2)! and f k x = (k+2)·x.\n  - The base case is 2·1! ≤ 2!.\n  - The a-step is an equality: 2·(k+2)! = (k+2)·2·(k+1)!.\n  - The b-step is (k+2)·(k+2)! ≤ (k+3)·(k+2)! = (k+3)!.\n  - Instantiating at k = n−1 gives the statement.",
+  "intro_cost": 135,
+  "savings": {
+   "Inequalities.two_pow_le_factorial_succ": -44,
+   "Inequalities.sum_two_pow_lt_two_pow": -73,
+   "Inequalities.fib_lt_two_pow": -69,
+   "Inequalities.two_mul_factorial_le_factorial_succ": -193
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "Inequalities.two_pow_le_factorial_succ",
+    "Inequalities.sum_two_pow_lt_two_pow",
+    "Inequalities.fib_lt_two_pow",
+    "Inequalities.two_mul_factorial_le_factorial_succ"
+   ],
+   "net": -514,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem step_compare (a b : ℕ → ℕ) (f : ℕ → ℕ → ℕ) (hf : ∀ n, Monotone (f n))\n    (h0 : a 0 ≤ b 0) (ha : ∀ n, a (n+1) ≤ f n (a n)) (hb : ∀ n, f n (b n) ≤ b (n+1))\n    (n : ℕ) : a n ≤ b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (ha n).trans ((hf n ih).trans (hb n))\n\ntheorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := step_compare (2 ^ ·) (fun n => (n+1).factorial) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp) (fun n => (pow_succ' 2 n).le)\n    (fun n => Nat.mul_le_mul_right _ (by omega)) n\n\ntheorem sum_two_pow_lt_two_pow (n : ℕ) : ∑ i ∈ Finset.range n, 2 ^ i < 2 ^ n := Nat.lt_of_succ_le (step_compare (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·)\n    (fun n x => x + 2 ^ n) (fun _ _ _ h => Nat.add_le_add_right h _) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ]; omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n\ntheorem fib_lt_two_pow (n : ℕ) : Nat.fib n < 2 ^ n := Nat.lt_of_succ_le (step_compare (fun n => Nat.fib n + 1) (2 ^ ·) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp)\n    (fun n => by\n      cases n with\n      | zero => simp\n      | succ n =>\n        have : Nat.fib n ≤ Nat.fib (n+1) := Nat.fib_mono (Nat.le_succ n)\n        simp only [Nat.fib_add_two]\n        omega)\n    (fun n => by simp only [pow_succ]; omega) n)\n\ntheorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := by\n  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n  exact step_compare (fun k => 2 * (k+1).factorial) (fun k => (k+2).factorial)\n    (fun k x => (k+2) * x) (fun _ _ _ h => Nat.mul_le_mul_left _ h) (by decide)\n    (fun k => by\n      show 2 * (k+1+1).factorial ≤ (k+2) * (2 * (k+1).factorial)\n      rw [Nat.factorial_succ (k+1)]\n      exact le_of_eq (by ring))\n    (fun k => by\n      show (k+2) * (k+2).factorial ≤ (k+2+1).factorial\n      rw [Nat.factorial_succ (k+2)]\n      exact Nat.mul_le_mul_right _ (by omega)) m\n\nend Inequalities\n",
+   "proofs": {
+    "Inequalities.two_pow_le_factorial_succ": ":= step_compare (2 ^ ·) (fun n => (n+1).factorial) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp) (fun n => (pow_succ' 2 n).le)\n    (fun n => Nat.mul_le_mul_right _ (by omega)) n",
+    "Inequalities.sum_two_pow_lt_two_pow": ":= Nat.lt_of_succ_le (step_compare (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·)\n    (fun n x => x + 2 ^ n) (fun _ _ _ h => Nat.add_le_add_right h _) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ]; omega)\n    (fun n => by simp only [pow_succ]; omega) n)",
+    "Inequalities.fib_lt_two_pow": ":= Nat.lt_of_succ_le (step_compare (fun n => Nat.fib n + 1) (2 ^ ·) (fun _ x => 2 * x)\n    (fun _ _ _ h => Nat.mul_le_mul_left 2 h) (by simp)\n    (fun n => by\n      cases n with\n      | zero => simp\n      | succ n =>\n        have : Nat.fib n ≤ Nat.fib (n+1) := Nat.fib_mono (Nat.le_succ n)\n        simp only [Nat.fib_add_two]\n        omega)\n    (fun n => by simp only [pow_succ]; omega) n)",
+    "Inequalities.two_mul_factorial_le_factorial_succ": ":= by\n  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n  exact step_compare (fun k => 2 * (k+1).factorial) (fun k => (k+2).factorial)\n    (fun k x => (k+2) * x) (fun _ _ _ h => Nat.mul_le_mul_left _ h) (by decide)\n    (fun k => by\n      show 2 * (k+1+1).factorial ≤ (k+2) * (2 * (k+1).factorial)\n      rw [Nat.factorial_succ (k+1)]\n      exact le_of_eq (by ring))\n    (fun k => by\n      show (k+2) * (k+2).factorial ≤ (k+2+1).factorial\n      rw [Nat.factorial_succ (k+2)]\n      exact Nat.mul_le_mul_right _ (by omega)) m"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -135,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -135,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Nat.factorial_succ (n+1), pow_succ']\n    exact Nat.mul_le_mul (by omega) ih\n\ntheorem sum_two_pow_lt_two_pow (n : ℕ) : ∑ i ∈ Finset.range n, 2 ^ i < 2 ^ n := by\n  induction n <;> simp [Finset.sum_range_succ, pow_succ] at * <;> omega\n\ntheorem fib_lt_two_pow (n : ℕ) : Nat.fib n < 2 ^ n := by\n  refine Nat.twoStepInduction (by simp) (by simp) (fun n h1 h2 => ?_) n\n  rw [Nat.fib_add_two, pow_succ, pow_succ]\n  rw [pow_succ] at h2\n  omega\n\ntheorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := Nat.mul_le_mul_right _ (by omega)\n\nend Inequalities\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9084,
+  "completion_tokens": 11597,
+  "cost_usd": 0.295104,
+  "llm_seconds": 97.5
+ },
+ "extension": {
+  "retrieved": [
+   "Inequalities.sum_range_succ_le_sq_nat",
+   "Inequalities.two_mul_sum_range_le_sq_nat",
+   "Inequalities.sum_range_sq_le_cube_nat",
+   "Inequalities.sum_range_pow_le_pow_succ_nat",
+   "Inequalities.two_pow_le_central_binom",
+   "Inequalities.central_binom_le_four_pow"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 15202,
+  "completion_tokens": 12928,
+  "cost_usd": 0.351305,
+  "llm_seconds": 109.6,
+  "seconds": 197.7
+ }
+}

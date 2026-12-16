@@ -1,0 +1,36 @@
+{
+ "key": "fa2f7bedb6451a19770a8baf",
+ "timestamp": "2026-12-16T18:10:13+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_Icc_squares_rat`\n```lean\ntheorem sum_Icc_squares_rat (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℚ) ^ 2 = (n : ℚ) * ((n : ℚ) + 1) * (2 * (n : ℚ) + 1) / 6 := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n```\n\nFull name: `FiniteSums.mean_first_naturals_rat`\n```lean\ntheorem mean_first_naturals_rat (n : ℕ) (hn : n ≠ 0) : (∑ i ∈ Finset.range n, (i : ℚ)) / (n : ℚ) = ((n : ℚ) - 1) / 2 := by\n  have h : ∀ m : ℕ, ∑ i ∈ Finset.range m, (i : ℚ) = m * (m - 1) / 2 := by\n    intro m\n    induction m with\n    | zero => simp\n    | succ k ih => rw [Finset.sum_range_succ, ih]; push_cast; ring\n  rw [h, mul_div_assoc, mul_div_cancel_left₀ _ (by exact_mod_cast hn)]\n```\n\nFull name: `FiniteSums.geometric_sum_third_rat`\n```lean\ntheorem geometric_sum_third_rat (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (1 / 3 : ℚ) ^ i = 3 - 3 * (1 / 3 : ℚ) ^ n := by\n  induction n with\n  | zero => norm_num\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.recurrence_averaging_invariant`\n```lean\ntheorem recurrence_averaging_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := by\n  intro n\n  induction n with\n  | zero => rfl\n  | succ n ih => linarith [(h n : a (n+1+1) = _)]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are instances of one principle. If two sequences `S, F : ℕ → α` in an additive commutative group agree at `0` and have the same successive differences, then they agree everywhere. Each target fixes `S` and `F`:\n- **Squares:** `S` is the sum of squares over `Icc 1 n`, `F` the closed form.\n- **Mean:** `S` is the sum over `range m`, `F` is `m(m-1)/2`.\n- **Geometric:** `S` is twice the geometric sum, `F` is `3 - 3(1/3)^n`.\n- **Recurrence:** `S` is `2a(n+1)+a n`, `F` is constant.\n\nIn each case the difference condition is a one-step computation.\n</analysis>\n<new_declarations>\ntheorem eq_of_same_increments {α : Type*} [AddCommGroup α] (S F : ℕ → α) (h0 : S 0 = F 0)\n    (h : ∀ n, S (n + 1) - S n = F (n + 1) - F n) : ∀ n, S n = F n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih =>\n    have := h n\n    rw [ih, sub_left_inj] at this\n    exact this\n</new_declarations>\n<proof name=\"FiniteSums.sum_Icc_squares_rat\">\n:= by\n  exact eq_of_same_increments (fun n => ∑ i ∈ Finset.Icc 1 n, (i : ℚ) ^ 2)\n    (fun n => (n : ℚ) * ((n : ℚ) + 1) * (2 * (n : ℚ) + 1) / 6) (by simp)\n    (fun n => by simp [Finset.sum_Icc_succ_top] <;> ring) n\n</proof>\n<proof name=\"FiniteSums.mean_first_naturals_rat\">\n:= by\n  have h : ∀ m : ℕ, ∑ i ∈ Finset.range m, (i : ℚ) = m * (m - 1) / 2 :=\n    eq_of_same_increments (fun m => ∑ i ∈ Finset.range m, (i : ℚ)) (fun m => (m : ℚ) * (m - 1) / 2)\n      (by simp) (fun n => by simp [Finset.sum_range_succ] <;> ring)\n  rw [h, mul_div_assoc, mul_div_cancel_left₀ _ (by exact_mod_cast hn)]\n</proof>\n<proof name=\"FiniteSums.geometric_sum_third_rat\">\n:= by\n  exact eq_of_same_increments (fun n => 2 * ∑ i ∈ Finset.range n, (1 / 3 : ℚ) ^ i)\n    (fun n => 3 - 3 * (1 / 3 : ℚ) ^ n) (by norm_num)\n    (fun n => by simp [Finset.sum_range_succ, mul_add] <;> ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_averaging_invariant\">\n:= by\n  exact eq_of_same_increments (fun n => 2 * a (n + 1) + a n) (fun _ => 2 * a 1 + a 0) rfl\n    (fun n => by simp only; linarith [(h n : a (n+1+1) = _)])\n</proof>",
+  "prompt_tokens": 1773,
+  "completion_tokens": 4042,
+  "cost_usd": 0.0967252,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 34.38902425765991
+ }
+}

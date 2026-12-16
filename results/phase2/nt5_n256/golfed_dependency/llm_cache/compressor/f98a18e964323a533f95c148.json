@@ -1,0 +1,52 @@
+{
+ "key": "f98a18e964323a533f95c148",
+ "timestamp": "2026-12-16T15:02:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.pow_modEq_pow_mod_totient`\n```lean\ntheorem pow_modEq_pow_mod_totient (a n k : ℕ) (h : Nat.Coprime a n) : a ^ k ≡ a ^ (k % Nat.totient n) [MOD n] := by\n  conv_lhs => rw [← Nat.div_add_mod k (Nat.totient n), pow_add, pow_mul]\n  simpa using ((Nat.ModEq.pow_totient h).pow (k / Nat.totient n)).mul_right (a ^ (k % Nat.totient n))\n```\n\nFull name: `NumberTheory.ten_pow_add_six_modEq_mod_seven`\n```lean\ntheorem ten_pow_add_six_modEq_mod_seven (n : ℕ) : 10 ^ (n + 6) ≡ 10 ^ n [MOD 7] := by\n  rw [pow_add]\n  simpa using Nat.ModEq.mul_left (10 ^ n) (show 10 ^ 6 ≡ 1 [MOD 7] by decide)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one fact: if a^m ≡ 1 [MOD n], then a^k ≡ a^(k % m) [MOD n] for every k.\n\n- **First target.** Take m = φ(n). The hypothesis a^φ(n) ≡ 1 [MOD n] is Euler's theorem, `Nat.ModEq.pow_totient`.\n- **Second target.** Take a = 10, n = 7, m = 6, using 10^6 ≡ 1 [MOD 7]. Apply the fact at exponent n+6 and at exponent n. Since (n+6) % 6 = n % 6, both reduce to the same power, and chaining the two congruences gives 10^(n+6) ≡ 10^n [MOD 7].\n</analysis>\n<new_declarations>\ntheorem pow_modEq_pow_mod_of_pow_modEq_one {a n m : ℕ} (h : a ^ m ≡ 1 [MOD n]) (k : ℕ) : a ^ k ≡ a ^ (k % m) [MOD n] := by\n  conv_lhs => rw [← Nat.div_add_mod k m, pow_add, pow_mul]\n  simpa using (h.pow (k / m)).mul_right (a ^ (k % m))\n</new_declarations>\n<proof name=\"NumberTheory.pow_modEq_pow_mod_totient\">\n:= pow_modEq_pow_mod_of_pow_modEq_one (Nat.ModEq.pow_totient h) k\n</proof>\n<proof name=\"NumberTheory.ten_pow_add_six_modEq_mod_seven\">\n:= by\n  have h : 10 ^ 6 ≡ 1 [MOD 7] := by decide\n  have := pow_modEq_pow_mod_of_pow_modEq_one h (n + 6)\n  rw [Nat.add_mod_right] at this\n  exact this.trans (pow_modEq_pow_mod_of_pow_modEq_one h n).symm\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=141 after=193\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous version spent too many tokens on the second target, so I changed the shape of the general theorem. The new form, with exponent r + m*q, matches both targets directly without the transitivity step. I have not re-run the token count. Re-check one point: the second proof assumes Lean accepts `n + 6 * 1` and `n + 6` as the same exponent by definitional unfolding.\n\n<analysis>\nThe general fact is: if a^m ≡ 1 [MOD n], then a^(r + m*q) ≡ a^r [MOD n] for all r and q.\n- **Euler target.** Take m = φ(n) and use Euler's theorem (`Nat.ModEq.pow_totient`) as the hypothesis. Rewriting k as k % φ(n) + φ(n) * (k / φ(n)) with `Nat.mod_add_div` puts it in this form.\n- **Base-10 target.** Take a = 10, n = 7, m = 6, r = n and q = 1, using 10^6 ≡ 1 [MOD 7].\n</analysis>\n<new_declarations>\ntheorem pow_add_mul_modEq_of_pow_modEq_one {a n m : ℕ} (h : a ^ m ≡ 1 [MOD n]) (r q : ℕ) : a ^ (r + m * q) ≡ a ^ r [MOD n] := by\n  rw [pow_add, pow_mul]\n  simpa using (h.pow q).mul_left (a ^ r)\n</new_declarations>\n<proof name=\"NumberTheory.pow_modEq_pow_mod_totient\">\n:= by\n  conv_lhs => rw [← Nat.mod_add_div k (Nat.totient n)]\n  exact pow_add_mul_modEq_of_pow_modEq_one (Nat.ModEq.pow_totient h) _ _\n</proof>\n<proof name=\"NumberTheory.ten_pow_add_six_modEq_mod_seven\">\n:= pow_add_mul_modEq_of_pow_modEq_one (show 10 ^ 6 ≡ 1 [MOD 7] by decide) n 1\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=141 after=170\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The two targets share one fact: if a^m ≡ 1 [MOD n], then any exponent of the form r + m·q gives the same power as r. This version moves the exponent bookkeeping into G as an equation hypothesis, so both target proofs become one-liners. I have not counted the tokens or compiled it. My rough estimate is about 137, which is only just under 141.\n\nTwo places might fail to elaborate:\n- In the second proof, whether `by decide` can be elaborated late enough to see the instantiated statement.\n- Also in the second proof, whether the type ascription on the `omega` term fixes m = 6 correctly.\n\n<analysis>\nThe general theorem is: if a^m ≡ 1 [MOD n] and r + m·q = k, then a^k ≡ a^r [MOD n].\n- **Euler target.** Take m = φ(n), with Euler's theorem (`Nat.ModEq.pow_totient`) as the hypothesis. The exponent equation is `Nat.mod_add_div k φ(n)`, i.e. k % φ(n) + φ(n)·(k / φ(n)) = k.\n- **Base-10 target.** Take a = 10, n = 7, m = 6, r = n and q = 1, using 10^6 ≡ 1 [MOD 7]. The exponent equation n + 6·1 = n + 6 is closed by `omega`.\n</analysis>\n<new_declarations>\ntheorem pow_modEq_of_pow_modEq_one {a n m k r q : ℕ} (h : a ^ m ≡ 1 [MOD n]) (e : r + m * q = k) : a ^ k ≡ a ^ r [MOD n] := by\n  subst e\n  rw [pow_add, pow_mul]\n  simpa using (h.pow q).mul_left (a ^ r)\n</new_declarations>\n<proof name=\"NumberTheory.pow_modEq_pow_mod_totient\">\n:= pow_modEq_of_pow_modEq_one (Nat.ModEq.pow_totient h) (Nat.mod_add_div k _)\n</proof>\n<proof name=\"NumberTheory.ten_pow_add_six_modEq_mod_seven\">\n:= pow_modEq_of_pow_modEq_one (by decide) (by omega : n + 6 * 1 = n + 6)\n</proof>",
+  "prompt_tokens": 2886,
+  "completion_tokens": 3563,
+  "cost_usd": 0.0910844,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 35.012898683547974
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "09b04e76d3efad91c881703a",
+ "timestamp": "2026-12-16T10:32:23+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.gp_term_aux, FiniteSums.recurrence_double_minus_one, FiniteSums.recurrence_alternating_sign\n\n```diff\n--- before\n+++ after\n@@ -3,14 +3,13 @@\n namespace FiniteSums\n \n-lemma gp_term_aux (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n = a 0 * r ^ n := by\n-  induction n <;> simp [h, pow_succ, *] <;> ring\n+theorem rec_unique {α : Type*} (f : α → α) (a b : ℕ → α) (ha : ∀ n, a (n+1) = f (a n)) (hb : ∀ n, b (n+1) = f (b n)) (h0 : a 0 = b 0) : ∀ n, a n = b n := by\n+  intro n\n+  induction n <;> simp [*]\n \n-theorem recurrence_double_minus_one (a : ℕ → ℤ) (h0 : a 0 = 3) (h : ∀ n, a (n + 1) = 2 * a n - 1) : ∀ n, a n = 2 ^ (n + 1) + 1 := by\n-  intro n\n-  induction n <;> simp [*] <;> ring\n+lemma gp_term_aux (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n = a 0 * r ^ n := rec_unique (r * ·) a (fun n => a 0 * r ^ n) h (fun n => by simp only [pow_succ]; ring) (by simp) n\n \n-theorem recurrence_alternating_sign (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = -a n) : ∀ n, a n = (-1) ^ n * a 0 := by\n-  intro n\n-  induction n <;> simp [*, pow_succ] <;> ring\n+theorem recurrence_double_minus_one (a : ℕ → ℤ) (h0 : a 0 = 3) (h : ∀ n, a (n + 1) = 2 * a n - 1) : ∀ n, a n = 2 ^ (n + 1) + 1 := rec_unique (2 * · - 1) a (fun n => 2 ^ (n + 1) + 1) h (fun n => by simp only [pow_succ]; ring) (by norm_num [h0])\n+\n+theorem recurrence_alternating_sign (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = -a n) : ∀ n, a n = (-1) ^ n * a 0 := rec_unique (- ·) a (fun n => (-1) ^ n * a 0) h (fun n => by simp only [pow_succ]; ring) (by simp)\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `rec_unique` is a general uniqueness principle: two sequences that satisfy the same one-step recurrence `x (n+1) = f (x n)` and agree at 0 agree everywhere. Each target is an instance of it with a specific `f` and a closed-form candidate for one sequence, but each still needs its own `ring` or `norm_num` check that the closed form satisfies the recurrence, so the lemma is a shared helper rather than a direct specialization.</interpretation>",
+  "prompt_tokens": 1962,
+  "completion_tokens": 829,
+  "cost_usd": 0.00067177,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.6568050384521484
+ }
+}

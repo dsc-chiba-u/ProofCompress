@@ -1,0 +1,44 @@
+{
+ "key": "d1581ac14541b4a656dacd9f",
+ "timestamp": "2026-12-16T15:00:10+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.gcd_self_add_mul_self_nat`\n```lean\ntheorem gcd_self_add_mul_self_nat (a b k : ℕ) : Nat.gcd a (b + k * a) = Nat.gcd a b := by simp\n```\n\nFull name: `NumberTheory.coprime_add_mul_self_of_coprime`\n```lean\ntheorem coprime_add_mul_self_of_coprime (a b k : ℕ) (h : Nat.Coprime a b) : Nat.Coprime a (b + k * a) := by simpa using h\n```\n\nFull name: `NumberTheory.int_gcd_add_mul_self`\n```lean\ntheorem int_gcd_add_mul_self (a b k : ℤ) : Int.gcd a (b + k * a) = Int.gcd a b := Int.gcd_add_mul_right_right a b k\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared fact is that the gcd is invariant under adding a multiple of the first argument to the second. I take the integer statement as G, since ℕ embeds into ℤ. The integer target is exactly G. The natural-number version follows by casting: rewrite with `Nat.cast_mul` and `Nat.cast_add`, then use `Int.gcd_natCast_natCast`. The coprimality version is the natural-number version composed with the hypothesis `gcd a b = 1`. I am not certain the whole library ends up shorter in tokens, because the original proofs are already very short.\n</analysis>\n<new_declarations>\ntheorem int_gcd_add_mul_general (a b k : ℤ) : Int.gcd a (b + k * a) = Int.gcd a b :=\n  Int.gcd_add_mul_right_right a b k\n</new_declarations>\n<proof name=\"NumberTheory.gcd_self_add_mul_self_nat\">\n:= by\n  have := int_gcd_add_mul_general a b k\n  rw [← Nat.cast_mul, ← Nat.cast_add, Int.gcd_natCast_natCast, Int.gcd_natCast_natCast] at this\n  exact this\n</proof>\n<proof name=\"NumberTheory.coprime_add_mul_self_of_coprime\">\n:= (gcd_self_add_mul_self_nat a b k).trans h\n</proof>\n<proof name=\"NumberTheory.int_gcd_add_mul_self\">\n:= int_gcd_add_mul_general a b k\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: NumberTheory.int_gcd_add_mul_general contains the statement of NumberTheory.int_gcd_add_mul_self\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous G was identical to the integer target, so I replaced it with a strictly weaker-hypothesis statement. The new G says: for integers, `Int.gcd a c = Int.gcd a b` whenever `a ∣ c - b`.\n\n- **Integer target:** taking `c = b + k * a` gives the integer target; the divisibility side condition is witnessed by `k`.\n- **Natural-number target:** apply G to the integer casts and rewrite both sides with `Int.gcd_natCast_natCast`.\n- **Coprimality target:** follows from the natural-number target together with `h`.\n\nThis version has not been compiled.\n\n<analysis>\nG states gcd invariance under replacing the second argument by any integer congruent to it modulo the first argument. Formally: `a ∣ c - b → Int.gcd a c = Int.gcd a b`. This is a genuine generalization: it has a divisibility hypothesis instead of the specific form `c = b + k * a`. The integer target is G with `c = b + k * a` and witness `k`. The natural-number target is G applied to the casts, with `Int.gcd_natCast_natCast` converting back to `Nat.gcd`. The coprimality target follows from the natural-number target composed with `h`.\n</analysis>\n<new_declarations>\ntheorem int_gcd_eq_of_dvd_sub (a b c : ℤ) (h : a ∣ c - b) : Int.gcd a c = Int.gcd a b := by\n  obtain ⟨k, hk⟩ := h\n  rw [show c = b + k * a by linear_combination hk]\n  exact Int.gcd_add_mul_right_right a b k\n</new_declarations>\n<proof name=\"NumberTheory.gcd_self_add_mul_self_nat\">\n:= by\n  have := int_gcd_eq_of_dvd_sub a b ((b + k * a : ℕ) : ℤ) ⟨k, by push_cast; ring⟩\n  rw [Int.gcd_natCast_natCast, Int.gcd_natCast_natCast] at this\n  exact this\n</proof>\n<proof name=\"NumberTheory.coprime_add_mul_self_of_coprime\">\n:= (gcd_self_add_mul_self_nat a b k).trans h\n</proof>\n<proof name=\"NumberTheory.int_gcd_add_mul_self\">\n:= int_gcd_eq_of_dvd_sub a b _ ⟨k, by ring⟩\n</proof>",
+  "prompt_tokens": 1901,
+  "completion_tokens": 1843,
+  "cost_usd": 0.0489104,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.330986499786377
+ }
+}

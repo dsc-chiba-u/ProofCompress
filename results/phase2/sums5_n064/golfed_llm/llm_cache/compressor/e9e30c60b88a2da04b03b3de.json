@@ -1,0 +1,36 @@
+{
+ "key": "e9e30c60b88a2da04b03b3de",
+ "timestamp": "2026-12-16T18:41:27+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.tendsto_geometric_recurrence_zero`\n```lean\ntheorem tendsto_geometric_recurrence_zero (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : Filter.Tendsto a Filter.atTop (nhds 0) := by\n  have h1 : ∀ n, a n = a 0 * r ^ n := fun n => by\n    induction n with\n    | zero => simp\n    | succ n ih => rw [h, ih]; ring\n  rw [funext h1]\n  simpa using (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0)\n```\n\nFull name: `FiniteSums.tsum_geometric_sequence`\n```lean\ntheorem tsum_geometric_sequence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : ∑' n : ℕ, a n = a 0 / (1 - r) := by\n  have ha : ∀ n, a n = a 0 * r ^ n := fun n => by\n    induction n with\n    | zero => simp\n    | succ n ih => rw [h n, ih, pow_succ]; ring\n  rw [tsum_congr ha, tsum_mul_left, tsum_geometric_of_abs_lt_one hr, div_eq_mul_inv]\n```\n\nFull name: `FiniteSums.summable_geometric_recurrence`\n```lean\ntheorem summable_geometric_recurrence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : Summable a := by\n  rw [funext fun n => show a n = a 0 * r ^ n by induction n with | zero => simp | succ n ih => rw [h, ih]; ring]\n  exact (summable_geometric_of_abs_lt_one hr).mul_left (a 0)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Each target first proves the closed form `a n = a 0 * r ^ n` from the recurrence `a (n+1) = r * a n`. The shared lemma `geom_rec_eq` states this closed form as a function equality. It is generalized from `ℝ` to any commutative semiring and does not assume `|r| < 1`. Each target then rewrites `a` with this lemma and applies the matching Mathlib fact about geometric sequences:\n- `tendsto_pow_atTop_nhds_zero_of_abs_lt_one` for the limit;\n- `tsum_geometric_of_abs_lt_one` for the sum;\n- `summable_geometric_of_abs_lt_one` for summability.\n\nFor the `tsum` target the rewrite is restricted to the left-hand side with `conv_lhs`, so the `a 0` on the right is left untouched. I have not compiled these proofs.\n\n<analysis>\nAll three targets share one step: solving the first-order linear recurrence a (n+1) = r * a n to get a = fun n => a 0 * r ^ n. G states this closed form for any commutative semiring and any r, with no bound on r. Each target rewrites `a` with G and then applies the corresponding Mathlib geometric-series lemma.\n</analysis>\n<new_declarations>\ntheorem geom_rec_eq {R : Type*} [CommSemiring R] (a : ℕ → R) (r : R) (h : ∀ n, a (n + 1) = r * a n) : a = fun n => a 0 * r ^ n := by\n  funext n\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih, pow_succ]; ring\n</new_declarations>\n<proof name=\"FiniteSums.tendsto_geometric_recurrence_zero\">\n:= by\n  rw [geom_rec_eq a r h]\n  simpa using (tendsto_pow_atTop_nhds_zero_of_abs_lt_one hr).const_mul (a 0)\n</proof>\n<proof name=\"FiniteSums.tsum_geometric_sequence\">\n:= by\n  conv_lhs => rw [geom_rec_eq a r h]\n  rw [tsum_mul_left, tsum_geometric_of_abs_lt_one hr, div_eq_mul_inv]\n</proof>\n<proof name=\"FiniteSums.summable_geometric_recurrence\">\n:= by\n  rw [geom_rec_eq a r h]\n  exact (summable_geometric_of_abs_lt_one hr).mul_left (a 0)\n</proof>",
+  "prompt_tokens": 1680,
+  "completion_tokens": 1961,
+  "cost_usd": 0.050534,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.343714714050293
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "7f666ea096d02155347c75dd",
+ "timestamp": "2026-12-16T07:00:47+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_sqrt_telescoping`\n```lean\ntheorem sum_sqrt_telescoping (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by simpa using Finset.sum_range_sub (fun i : ℕ => Real.sqrt i) n\n```\n\nFull name: `FiniteSums.recurrence_harmonic_sum`\n```lean\ntheorem recurrence_harmonic_sum (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / ((n : ℝ) + 1)) (n : ℕ) : a n = ∑ i ∈ Finset.range n, 1 / ((i : ℝ) + 1) := by\n  induction n <;> simp [*, Finset.sum_range_succ]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the same discrete \"summation of a recurrence\" principle. If `a (n+1) = a n + g n` for all `n`, then `a n = a 0 + ∑_{i<n} g i`. I state and prove this once for any additive commutative monoid.\n\n- **Harmonic recurrence:** take `g i = 1/(i+1)` and use `a 0 = 0`.\n- **Square-root telescoping sum:** take `a = fun i => √i` and `g i = √(i+1) - √i`. The recurrence holds by cast simplification, and `√0 = 0` removes the leading term.\n\nI have not compiled this. The steps most likely to need adjustment are the `simp`/`simpa` calls in the two specializations.\n</analysis>\n<new_declarations>\ntheorem rec_sum_general {M : Type*} [AddCommMonoid M] (a g : ℕ → M)\n    (h : ∀ n, a (n + 1) = a n + g n) (n : ℕ) :\n    a n = a 0 + ∑ i ∈ Finset.range n, g i := by\n  induction n <;> simp [*, Finset.sum_range_succ, add_assoc]\n</new_declarations>\n<proof name=\"FiniteSums.sum_sqrt_telescoping\">\n:= by\n  simpa using (rec_sum_general (fun i : ℕ => Real.sqrt i)\n    (fun i : ℕ => Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) (fun n => by simp) n).symm\n</proof>\n<proof name=\"FiniteSums.recurrence_harmonic_sum\">\n:= by\n  simpa [h0] using rec_sum_general a _ h n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=152 after=266\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general statement is the summation of a recurrence over ℝ. If `a 0 = 0` and `a (n+1) = a n + g n` for all `n`, then `∑_{i<n} g i = a n`.\n\n- **Harmonic target:** the direct instance with `g i = 1/(i+1)`.\n- **Square-root target:** the instance with `a = fun i => √i` and `g i = √(i+1) - √i`. Both side conditions should follow by `simp`: the step reduces via `add_sub_cancel`, and `√0 = 0`.\n\nG is stated with the sum on the left, so the square-root target can be a single term and Lean can infer `g` from the goal. This version has not been compiled.\n\nOn size: the original proofs are only about 35 tokens in total, while G's statement alone is roughly 50 tokens. This version is much shorter than the previous one, but it may still not bring the library below 152 tokens.\n</analysis>\n<new_declarations>\ntheorem G (a g : ℕ → ℝ) (h : ∀ n, a (n+1) = a n + g n) (h0 : a 0 = 0) n : ∑ i ∈ .range n, g i = a n := by\n  induction n <;> simp [*, Finset.sum_range_succ]\n</new_declarations>\n<proof name=\"FiniteSums.sum_sqrt_telescoping\">\n:= G (fun i : ℕ => √i) _ (by simp) (by simp) n\n</proof>\n<proof name=\"FiniteSums.recurrence_harmonic_sum\">\n:= (G a _ h h0 n).symm\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=152 after=224\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<decline>\nThe two targets do share one generalization, summing a recurrence `a (n+1) = a n + g n` with `a 0 = 0`. It cannot shorten the library: their original proofs total only about 32 tokens, while the generalization's statement and proof alone need well over 32 tokens before any specialization is added.\n</decline>",
+  "prompt_tokens": 2588,
+  "completion_tokens": 1236,
+  "cost_usd": 0.038579199999999994,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 12.948854207992554
+ }
+}

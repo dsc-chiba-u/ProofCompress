@@ -1,0 +1,44 @@
+{
+ "key": "c45bc08cbd65055c7e1a5279",
+ "timestamp": "2026-12-16T00:11:11+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem cube_le_two_pow_of_ten_le (n : ℕ) (h : 10 ≤ n) : n ^ 3 ≤ 2 ^ n\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "Proof by induction starting at 10, using `Nat.le_induction`.\n\nBase case: 1000 ≤ 1024, which `norm_num` closes.\n\nStep: assume n ≥ 10 and n^3 ≤ 2^n. We need (n+1)^3 ≤ 2^(n+1) = 2·2^n. It suffices to show (n+1)^3 ≤ 2 n^3. Since n ≥ 10, we have n^3 ≥ 3n^2 + 3n + 1, because n^3 ≥ 10 n^2 ≥ 3n^2 + 7n^2 and 7n^2 ≥ 70n ≥ 3n + 1. Then (n+1)^3 = n^3 + 3n^2 + 3n + 1 ≤ 2n^3.\n\nIn Lean, `nlinarith` needs the hint terms: with n ≥ 10, n*n ≥ 10*n, and n*n*n ≥ 10*n*n. I'll supply these as explicit facts.\n\n<proof>\n:= by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    have h1 : 10 * n ≤ n * n := Nat.mul_le_mul_right n hn\n    have h2 : 10 * (n * n) ≤ n * n * n := Nat.mul_le_mul_right (n*n) hn\n    have h3 : (n+1)^3 ≤ 2 * n^3 := by\n      have : n^3 = n*n*n := by ring\n      rw [this]\n      nlinarith [h1, h2]\n    calc (n+1)^3 ≤ 2 * n^3 := h3\n      _ ≤ 2 * 2^n := by omega\n      _ = 2^(n+1) := by ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile your proof:\n\nInequalities.lean:10:42: error: Type mismatch\n  Nat.mul_le_mul_right (n * n) hn\nhas type\n  10 * (n * n) ≤ n * (n * n)\nbut is expected to have type\n  10 * (n * n) ≤ n * n * n\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The only failure is the type mismatch in `h2`: `Nat.mul_le_mul_right (n*n) hn` gives `10 * (n*n) ≤ n * (n*n)`, but I stated `n * n * n`. I'll fix this by proving `h2` with `nlinarith`, or by stating it in the form the lemma produces.\n\nI'll state `h2` as `10 * (n * n) ≤ n * (n * n)`. Then `nlinarith` has to relate `n^3` to `n * (n * n)`, and I rewrite with `ring` to normalize.\n\nFor `h3`, the goal is `(n+1)^3 ≤ 2 * n^3`. Expanding gives n^3 + 3n^2 + 3n + 1 ≤ 2n^3, i.e. 3n^2 + 3n + 1 ≤ n^3. From h2, n^3 ≥ 10n^2, and from h1, n^2 ≥ 10n ≥ 100. So 10n^2 ≥ 3n^2 + 3n + 1 holds, which is linear after treating n^2 and n^3 as atoms. After `ring_nf`, the monomials n^2 and n^3 match those in h1 and h2 only if those are normalized too. So I use `nlinarith` with the hypotheses directly, since it normalizes through `ring`.\n\nThe step `2 * n^3 ≤ 2 * 2^n` follows from `ih` by `omega`, which treats the powers as atoms. To be safe I use `Nat.mul_le_mul_left`.\n\n<proof>\n:= by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    have h1 : 10 * n ≤ n * n := Nat.mul_le_mul_right n hn\n    have h2 : 10 * (n * n) ≤ n * (n * n) := Nat.mul_le_mul_right (n*n) hn\n    have h3 : (n+1)^3 ≤ 2 * n^3 := by\n      nlinarith [h1, h2]\n    calc (n+1)^3 ≤ 2 * n^3 := h3\n      _ ≤ 2 * 2^n := Nat.mul_le_mul_left 2 ih\n      _ = 2^(n+1) := by ring\n</proof>",
+  "prompt_tokens": 1072,
+  "completion_tokens": 776,
+  "cost_usd": 0.0108944,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 4.983584880828857
+ }
+}

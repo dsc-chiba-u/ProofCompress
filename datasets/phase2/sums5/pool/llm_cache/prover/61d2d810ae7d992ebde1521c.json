@@ -1,0 +1,36 @@
+{
+ "key": "61d2d810ae7d992ebde1521c",
+ "timestamp": "2026-12-16T01:12:00+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem tsum_geometric_sequence (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : ∑' n : ℕ, a n = a 0 / (1 - r)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We first show `a n = a 0 * r ^ n` by induction, then rewrite the sum and apply the geometric series formula.\n\n1. Induction: `a 0 = a 0 * r ^ 0` holds trivially. For the step, `a (n+1) = r * a n = r * (a 0 * r ^ n) = a 0 * r ^ (n+1)`, using `pow_succ` and `ring`.\n2. Rewrite with `funext`, so `∑' n, a n = ∑' n, a 0 * r ^ n`.\n3. Pull the constant out with `tsum_mul_left`, which gives `a 0 * ∑' n, r ^ n`. In recent Mathlib this holds without a summability hypothesis in a division ring, and it also holds in `ℝ`.\n4. Apply `tsum_geometric_of_abs_lt_one hr : ∑' n, r ^ n = (1 - r)⁻¹`, and finish with `div_eq_mul_inv`.\n\nThe `have` for `ha` is stated as a function equality, so `rw` can turn `a` into the closed form inside the `tsum`. The `rw [ha]` step could run into trouble, because `a` also appears on the right-hand side as `a 0`. The rewrite would then change `a` into `fun n => a 0 * r ^ n` everywhere, and the goal would contain `a 0` inside the rewritten expression. To avoid this, I use `calc` with `tsum_congr` instead:\n\n`∑' n, a n = ∑' n, a 0 * r ^ n := tsum_congr ha'`, where `ha' : ∀ n, a n = a 0 * r ^ n`.\n\n<proof>\n:= by\n  have ha : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ n ih =>\n      rw [h n, ih, pow_succ]\n      ring\n  calc ∑' n : ℕ, a n = ∑' n : ℕ, a 0 * r ^ n := tsum_congr ha\n    _ = a 0 * ∑' n : ℕ, r ^ n := tsum_mul_left\n    _ = a 0 / (1 - r) := by\n      rw [tsum_geometric_of_abs_lt_one hr, div_eq_mul_inv]\n</proof>",
+  "prompt_tokens": 383,
+  "completion_tokens": 784,
+  "cost_usd": 0.0094666,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.0370025634765625
+ }
+}

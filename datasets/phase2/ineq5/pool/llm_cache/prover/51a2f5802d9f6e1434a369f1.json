@@ -1,0 +1,44 @@
+{
+ "key": "51a2f5802d9f6e1434a369f1",
+ "timestamp": "2026-12-15T23:50:16+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem two_pow_pred_le_factorial (n : ℕ) : 2 ^ (n - 1) ≤ Nat.factorial n\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "Proof by induction on n.\n\nFor n = 0, 2^(0-1) = 2^0 = 1 ≤ 0! = 1.\n\nInductive step: assume 2^(n-1) ≤ n!. We need 2^n ≤ (n+1)!, and (n+1)! = (n+1) * n!.\n\nCase n = 0: 2^0 = 1 ≤ 1!, which is true by `decide` or `simp`.\n\nCase n ≥ 1: write n = m+1. The hypothesis is 2^m ≤ (m+1)!. The goal is 2^(m+1) ≤ (m+2)!, and (m+2)! = (m+2) * (m+1)! ≥ 2 * 2^m. So `Nat.factorial_succ` rewrites the goal to 2^(m+1) ≤ (m+1+1) * (m+1)!, and `pow_succ` gives 2^m * 2.\n\nI use `induction n with` and `cases n` in the step. In the successor case the hypothesis `ih : 2^(n-1) ≤ n!` is stated for n. After `rcases n with _ | m`, the n = 0 case gives the goal 2^(0+1-1) ≤ (0+1)!, which `simp` closes. For n = m+1, `ih : 2^(m+1-1) ≤ (m+1)!`, and `simp at ih` turns it into 2^m ≤ (m+1)!. The goal is 2^(m+1+1-1) ≤ (m+1+1)!. I then use `show 2^(m+1) ≤ (m+2) * (m+1)!` (defeq via `Nat.factorial_succ`; `m+1+1-1` reduces to `m+1` by `Nat.add_sub_cancel`, which should be decidable by defeq but I prefer to be safe). I rewrite explicitly with `have h : m+1+1-1 = m+1 := by omega`, rewrite with it, then `rw [Nat.factorial_succ (m+1), pow_succ]`, and finish with `nlinarith`.\n\nAfter rewriting the goal is 2^m * 2 ≤ (m+1+1) * (m+1)!. With ih : 2^m ≤ (m+1)!, nlinarith needs 2*(m+1)! ≤ (m+2)*(m+1)!, which follows from the product of (m ≥ 0) and (m+1)! ≥ 0. I give it `Nat.zero_le (m * (m+1)!)` as a hint.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rcases n with _ | m\n    · simp\n    · have h : m + 1 + 1 - 1 = m + 1 := by omega\n      have h2 : m + 1 - 1 = m := by omega\n      rw [h2] at ih\n      rw [h, Nat.factorial_succ (m+1), pow_succ]\n      nlinarith [Nat.zero_le (m * (m+1)!)]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile your proof:\n\nInequalities.lean:15:39: error: unexpected token '!'; expected ')', ',' or ':'\nInequalities.lean:15:6: error: Unexpected syntax\n  failed to pretty print term (use 'set_option pp.rawOnError true' for raw representation)\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous attempt failed because the `!` notation needs `open Nat`, so this version writes `Nat.factorial` explicitly. I have not compiled this version myself.\n\nThe proof is by induction on `n`. The case `n = 0` is closed by `simp`. For the successor step I split `n` into `0` and `m + 1`.\n\n- **`n = 0`:** the goal `2^(0+1-1) ≤ (0+1)!` is closed by `simp`.\n- **`n = m + 1`:** the hypothesis becomes `2^m ≤ (m+1)!` after rewriting `m + 1 - 1 = m`. The goal `2^(m+1+1-1) ≤ (m+1+1)!` is rewritten to `2^m * 2 ≤ (m+1+1) * (m+1)!`. Writing `F = (m+1)!`, the hypothesis gives `2 * 2^m ≤ 2 * F`. Since `(m+1+1) * F = m * F + 2 * F` and `m * F ≥ 0`, `nlinarith` closes the goal.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rcases n with _ | m\n    · simp\n    · have h : m + 1 + 1 - 1 = m + 1 := by omega\n      have h2 : m + 1 - 1 = m := by omega\n      have ih' : 2 ^ m ≤ Nat.factorial (m + 1) := by\n        rw [h2] at ih\n        exact ih\n      rw [h, Nat.factorial_succ (m+1), pow_succ]\n      nlinarith [Nat.zero_le (m * Nat.factorial (m+1))]\n</proof>",
+  "prompt_tokens": 1460,
+  "completion_tokens": 1398,
+  "cost_usd": 0.01859,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 9.493285179138184
+ }
+}

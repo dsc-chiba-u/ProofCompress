@@ -1,0 +1,52 @@
+{
+ "key": "8bfc803b8d35c43c98a764ce",
+ "timestamp": "2026-12-16T19:43:19+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_geom_recurrence_mul`\n```lean\ntheorem sum_geom_recurrence_mul (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have ha : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, ha k]\n    ring\n```\n\nFull name: `FiniteSums.recurrence_add_two_pow`\n```lean\ntheorem recurrence_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 2 ^ n) : ∀ n, a n + 1 = 2 ^ n := fun n => by induction n <;> simp_all [pow_succ] <;> omega\n```\n\nFull name: `FiniteSums.sum_four_pow_nat`\n```lean\ntheorem sum_four_pow_nat (n : ℕ) : 3 * ∑ i ∈ Finset.range n, 4 ^ i + 1 = 4 ^ n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, pow_succ]; omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of one closed form for geometric partial sums in a commutative semiring. If `s 0 = 0` and `s (n+1) = s n + c * (d+1)^n`, then `d * s n + c = c * (d+1)^n`. The ratio is written as `d + 1` so the statement needs no subtraction, which also makes it valid in ℕ.\n- **Real target:** take `d = r - 1`, `c = a 0`, and `s n` the partial sums of `a`. Rewrite `a i = a 0 * r^i` first.\n- **`recurrence_add_two_pow`:** take `d = 1`, `c = 1`, `s = a`.\n- **`sum_four_pow_nat`:** take `d = 3`, `c = 1`, and `s n` the partial sums of `4^i`.\n</analysis>\n<new_declarations>\ntheorem geom_semiring_closed {R : Type*} [CommSemiring R] (d : R) (s : ℕ → R) (c : R)\n    (h0 : s 0 = 0) (h : ∀ n, s (n + 1) = s n + c * (d + 1) ^ n) (n : ℕ) :\n    d * s n + c = c * (d + 1) ^ n := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih =>\n    rw [h, mul_add, add_right_comm, ih, pow_succ]; ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_geom_recurrence_mul\">\n:= by\n  have ha : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  have := geom_semiring_closed (r - 1) (fun n => ∑ i ∈ Finset.range n, a i) (a 0) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ, ha n, sub_add_cancel]) n\n  simp only [sub_add_cancel] at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_add_two_pow\">\n:= fun n => by\n  have := geom_semiring_closed (1 : ℕ) a 1 h0 (fun n => by rw [h]; norm_num) n\n  norm_num at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_four_pow_nat\">\n:= by\n  have := geom_semiring_closed (3 : ℕ) (fun n => ∑ i ∈ Finset.range n, 4 ^ i) 1 (by simp)\n    (fun n => by norm_num [Finset.sum_range_succ]) n\n  norm_num at this\n  exact this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=246 after=451\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": ""
+   },
+   {
+    "role": "user",
+    "content": "Your answer did not follow the required output format.\n\nmissing <new_declarations> block\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is the closed form of a geometric partial sum in any commutative semiring, with the ratio written as `d + 1` so the statement is valid in ℕ. If `a (n+1) = (d+1) * a n`, then `d * ∑_{i<n} a i + a 0 = a 0 * (d+1)^n`.\n- **`sum_geom_recurrence_mul`:** take `d = r - 1`; the subtraction is then handled by `linear_combination`.\n- **`sum_four_pow_nat`:** take `d = 3` and `a = 4^·`.\n- **`recurrence_add_two_pow`:** take `d = 1` and `a = 2^·`, after identifying `a n` with `∑_{i<n} 2^i` via `Finset.sum_range_induction`.\n\nThis version has not been compiled. Counting tokens by hand, I expect it to still be longer than the original library, by roughly 25–40 tokens. The two proofs with a long original (the real-valued sum and `sum_four_pow_nat`) get much shorter. However, the original proof of `recurrence_add_two_pow` is already about 16 tokens, and routing it through G makes it longer. I could not find a shorter G that covers all three.\n</analysis>\n<new_declarations>\ntheorem geom_closed {R : Type*} [CommSemiring R] (d : R) (a : ℕ → R) (h : ∀ n, a (n + 1) = (d + 1) * a n) (n : ℕ) :\n    d * ∑ i ∈ Finset.range n, a i + a 0 = a 0 * (d + 1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [pow_succ, ← mul_assoc, ← ih]\n    simp_rw [Finset.sum_range_succ', h, ← Finset.mul_sum]\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_geom_recurrence_mul\">\n:= by\n  linear_combination geom_closed (r - 1) a (by simpa using h) n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_two_pow\">\n:= fun n => by\n  rw [← Finset.sum_range_induction (2 ^ ·) a h0 h n]\n  simpa using geom_closed 1 (2 ^ ·) (fun n => by norm_num [pow_succ']) n\n</proof>\n<proof name=\"FiniteSums.sum_four_pow_nat\">\n:= by\n  simpa using geom_closed 3 (4 ^ ·) (fun n => by norm_num [pow_succ']) n\n</proof>",
+  "prompt_tokens": 2602,
+  "completion_tokens": 13862,
+  "cost_usd": 0.3164128,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 128.04957008361816
+ }
+}

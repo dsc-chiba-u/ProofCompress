@@ -1,0 +1,52 @@
+{
+ "key": "9ca8fed2e9803470b4ff39de",
+ "timestamp": "2026-12-16T19:56:16+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_lt_exp_one_lt_three`\n```lean\ntheorem two_lt_exp_one_lt_three : 2 < Real.exp 1 ∧ Real.exp 1 < 3 := by constructor <;> linarith [Real.exp_one_gt_d9, Real.exp_one_lt_d9]\n```\n\nFull name: `Inequalities.one_lt_log_three`\n```lean\ntheorem one_lt_log_three : 1 < Real.log 3 := (Real.lt_log_iff_exp_lt (by norm_num)).2 (Real.exp_one_lt_d9.trans (by norm_num))\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are numeric bounds on `Real.exp 1`. The general theorem abstracts the constants into parameters `a` and `b`: any `a ≤ 2.7182818283` lies strictly below `exp 1`, and any `b ≥ 2.7182818286` lies strictly above it. Both directions follow from the Mathlib bounds `Real.exp_one_gt_d9` and `Real.exp_one_lt_d9`. The first target is the instance `a = 2, b = 3`. The second uses the upper half with `b = 3` and then converts `exp 1 < 3` into `1 < log 3`.\n</analysis>\n<new_declarations>\ntheorem exp_one_between (a b : ℝ) (ha : a ≤ 2.7182818283) (hb : 2.7182818286 ≤ b) :\n    a < Real.exp 1 ∧ Real.exp 1 < b := by\n  constructor <;> linarith [Real.exp_one_gt_d9, Real.exp_one_lt_d9]\n</new_declarations>\n<proof name=\"Inequalities.two_lt_exp_one_lt_three\">\n:= exp_one_between 2 3 (by norm_num) (by norm_num)\n</proof>\n<proof name=\"Inequalities.one_lt_log_three\">\n:= (Real.lt_log_iff_exp_lt (by norm_num)).2 (exp_one_between 0 3 (by norm_num) (by norm_num)).2\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=54 after=109\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets come from the Mathlib bounds on `Real.exp 1`. The general theorem abstracts the upper constant `3` into any `b ≥ 3`. With `le_rfl` (taking `b = 3`), the first target is a direct instance. The second target uses the upper half `Real.exp 1 < 3` and turns it into `1 < Real.log 3` via `Real.lt_log_iff_exp_lt`.\n\nI have not counted tokens for this version and expect it is still not shorter. By my rough count, G costs about 37 tokens and the two new proofs save only about 9. Both original proofs are already one-line applications of Mathlib lemmas, so any separately stated G is likely to cost more than it saves. This is the most compact form I found.\n</analysis>\n<new_declarations>\ntheorem exp_one_lt_of_three_le {b : ℝ} (h : 3 ≤ b) : 2 < Real.exp 1 ∧ Real.exp 1 < b := by\n  constructor <;> linarith [Real.exp_one_gt_d9, Real.exp_one_lt_d9]\n</new_declarations>\n<proof name=\"Inequalities.two_lt_exp_one_lt_three\">\n:= exp_one_lt_of_three_le le_rfl\n</proof>\n<proof name=\"Inequalities.one_lt_log_three\">\n:= (Real.lt_log_iff_exp_lt (by norm_num)).2 (exp_one_lt_of_three_le le_rfl).2\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=54 after=79\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG abstracts the constant `3` in the upper bound `Real.exp 1 < 3` into any `b ≥ 3`; it follows directly from `Real.exp_one_lt_d9`. The first target pairs the lower bound (from `Real.exp_one_gt_d9`) with `G 3 le_rfl`. The second target is `G 3 le_rfl` passed through `Real.lt_log_iff_exp_lt`.\n\nThis is not verified and will very likely still fail the length check. I estimate the library goes from 54 to about 72 tokens: G costs roughly 25 tokens and the shorter proofs save only about 7. The original library is a single 54-token definition plus two one-line Mathlib applications, so any separately stated G costs more than it can save. I don't think a version that actually shortens the library exists. This is the shortest one I found.\n</analysis>\n<new_declarations>\ntheorem exp_one_lt_of_le (b : ℝ) (h : 3 ≤ b) : Real.exp 1 < b := by linarith [Real.exp_one_lt_d9]\n</new_declarations>\n<proof name=\"Inequalities.two_lt_exp_one_lt_three\">\n:= ⟨by linarith [Real.exp_one_gt_d9], exp_one_lt_of_le 3 le_rfl⟩\n</proof>\n<proof name=\"Inequalities.one_lt_log_three\">\n:= (Real.lt_log_iff_exp_lt (by norm_num)).2 (exp_one_lt_of_le 3 le_rfl)\n</proof>",
+  "prompt_tokens": 2345,
+  "completion_tokens": 1967,
+  "cost_usd": 0.053592,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.08377981185913
+ }
+}

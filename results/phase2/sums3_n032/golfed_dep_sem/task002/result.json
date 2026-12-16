@@ -1,0 +1,222 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_affine_closed_form",
+  "FiniteSums.recurrence_telescoping_inverse",
+  "FiniteSums.recurrence_ratio_linear",
+  "FiniteSums.recurrence_continued_fraction_two"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "no_gain",
+   "detail": "tokens: before=487 after=668",
+   "response": "Every target is an instance of one fact: two sequences that satisfy the same first-order recurrence `x (n+1) = f n (x n)` and agree at `0` agree everywhere.\n\n<analysis>\nThe general theorem `rec_unique` takes an arbitrary, possibly index-dependent step function `f n`. If `a` and `g` both satisfy `x (n+1) = f n (x n)` and `a 0 = g 0`, then `a = g` pointwise, by induction.\n\nEach target follows by choosing `f` and taking the stated closed form as `g`:\n- affine: `fun _ x => r * x + c`\n- telescoping: `fun n x => x + 1/((n+1)(n+2))`\n- ratio: `fun n x => x * (n+2)/(n+1)`\n- continued fraction: `fun _ x => 1/(2 - x)`\n\nThe remaining obligations are the base case and the check that the closed form satisfies the recurrence. These are discharged with the same algebra (`field_simp`, `push_cast`, `ring`) as the original proofs.\n\nI have not compiled this. One point is a little uncertain: I assume that after `refine` the goals come out beta-reduced. For the continued-fraction case I used `simp only` rather than `rw` so that proof does not depend on this.\n</analysis>\n<new_declarations>\ntheorem rec_unique (a g : ℕ → ℝ) (f : ℕ → ℝ → ℝ) (h0 : a 0 = g 0)\n    (h : ∀ n, a (n + 1) = f n (a n)) (hg : ∀ n, g (n + 1) = f n (g n)) : ∀ n, a n = g n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, ih, hg]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_affine_closed_form\">\n:= by\n  refine rec_unique a _ (fun _ x => r * x + c) (by simp) h ?_\n  intro n\n  field_simp [sub_ne_zero.2 hr.symm]\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_telescoping_inverse\">\n:= by\n  refine rec_unique a _ (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (by simp [h0]) h ?_\n  intro n\n  push_cast\n  field_simp\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_ratio_linear\">\n:= by\n  refine rec_unique a _ (fun n x => x * ((n : ℝ) + 2) / ((n : ℝ) + 1)) (by simp [h0]) h ?_\n  intro n\n  push_cast\n  field_simp <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_continued_fraction_two\">\n:= by\n  refine rec_unique a _ (fun _ x => 1 / (2 - x)) (by simp [h0]) h ?_\n  intro n\n  have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n  simp only [show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n  push_cast\n  ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_unique (a g : ℕ → ℝ) (f : ℕ → ℝ → ℝ) (h0 : a 0 = g 0)\n    (h : ∀ n, a (n + 1) = f n (a n)) (hg : ∀ n, g (n + 1) = f n (g n)) : ∀ n, a n = g n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, ih, hg]\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) : ∀ n, a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := by\n  refine rec_unique a _ (fun _ x => r * x + c) (by simp) h ?_\n  intro n\n  field_simp [sub_ne_zero.2 hr.symm]\n  ring\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := by\n  refine rec_unique a _ (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (by simp [h0]) h ?_\n  intro n\n  push_cast\n  field_simp\n  ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := by\n  refine rec_unique a _ (fun n x => x * ((n : ℝ) + 2) / ((n : ℝ) + 1)) (by simp [h0]) h ?_\n  intro n\n  push_cast\n  field_simp <;> ring\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := by\n  refine rec_unique a _ (fun _ x => 1 / (2 - x)) (by simp [h0]) h ?_\n  intro n\n  have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n  simp only [show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n  push_cast\n  ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.rec_unique"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 487,
+     "after": 668,
+     "net": -181,
+     "ratio": -0.37166324435318276
+    },
+    "chars": {
+     "before": 872,
+     "after": 1072,
+     "net": -200,
+     "ratio": -0.22935779816513763
+    },
+    "nodes": {
+     "before": 897,
+     "after": 1204,
+     "net": -307,
+     "ratio": -0.34225195094760313
+    },
+    "term_size": {
+     "before": 10119,
+     "after": 10141,
+     "net": -22,
+     "ratio": -0.0021741278782488388
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.rec_unique",
+     "kind": "theorem",
+     "type": "∀ (a g : ℕ → ℝ) (f : ℕ → ℝ → ℝ),\n  a 0 = g 0 →\n    (∀ (n : ℕ), a (n + 1) = f n (a n)) → (∀ (n : ℕ), g (n + 1) = f n (g n)) → ∀ (n : ℕ), a n = g n",
+     "tokens": 106
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_affine_closed_form": 113,
+    "FiniteSums.recurrence_telescoping_inverse": 144,
+    "FiniteSums.recurrence_ratio_linear": 128,
+    "FiniteSums.recurrence_continued_fraction_two": 173
+   },
+   "prompt_tokens": 1903,
+   "completion_tokens": 4355,
+   "cost_usd": 0.1041832,
+   "lean_seconds": 30.889676809310913
+  },
+  {
+   "index": 2,
+   "status": "format_error",
+   "detail": "missing <new_declarations> block",
+   "response": "",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 3123,
+   "completion_tokens": 6101,
+   "cost_usd": 0.14796320000000002,
+   "lean_seconds": 0.0
+  },
+  {
+   "index": 3,
+   "status": "format_error",
+   "detail": "missing <new_declarations> block",
+   "response": "",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 3194,
+   "completion_tokens": 14340,
+   "cost_usd": 0.3295336,
+   "lean_seconds": 0.0
+  }
+ ],
+ "best": {
+  "index": 1,
+  "new_decls": [
+   {
+    "name": "FiniteSums.rec_unique",
+    "kind": "theorem",
+    "type": "∀ (a g : ℕ → ℝ) (f : ℕ → ℝ → ℝ),\n  a 0 = g 0 →\n    (∀ (n : ℕ), a (n + 1) = f n (a n)) → (∀ (n : ℕ), g (n + 1) = f n (g n)) → ∀ (n : ℕ), a n = g n",
+    "tokens": 106
+   }
+  ],
+  "new_declarations": "theorem rec_unique (a g : ℕ → ℝ) (f : ℕ → ℝ → ℝ) (h0 : a 0 = g 0)\n    (h : ∀ n, a (n + 1) = f n (a n)) (hg : ∀ n, g (n + 1) = f n (g n)) : ∀ n, a n = g n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, ih, hg]",
+  "analysis": "The general theorem `rec_unique` takes an arbitrary, possibly index-dependent step function `f n`. If `a` and `g` both satisfy `x (n+1) = f n (x n)` and `a 0 = g 0`, then `a = g` pointwise, by induction.\n\nEach target follows by choosing `f` and taking the stated closed form as `g`:\n- affine: `fun _ x => r * x + c`\n- telescoping: `fun n x => x + 1/((n+1)(n+2))`\n- ratio: `fun n x => x * (n+2)/(n+1)`\n- continued fraction: `fun _ x => 1/(2 - x)`\n\nThe remaining obligations are the base case and the check that the closed form satisfies the recurrence. These are discharged with the same algebra (`field_simp`, `push_cast`, `ring`) as the original proofs.\n\nI have not compiled this. One point is a little uncertain: I assume that after `refine` the goals come out beta-reduced. For the continued-fraction case I used `simp only` rather than `rw` so that proof does not depend on this.",
+  "intro_cost": 106,
+  "savings": {
+   "FiniteSums.recurrence_affine_closed_form": -6,
+   "FiniteSums.recurrence_telescoping_inverse": -31,
+   "FiniteSums.recurrence_ratio_linear": -26,
+   "FiniteSums.recurrence_continued_fraction_two": -12
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_affine_closed_form",
+    "FiniteSums.recurrence_telescoping_inverse",
+    "FiniteSums.recurrence_ratio_linear",
+    "FiniteSums.recurrence_continued_fraction_two"
+   ],
+   "net": -181,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_unique (a g : ℕ → ℝ) (f : ℕ → ℝ → ℝ) (h0 : a 0 = g 0)\n    (h : ∀ n, a (n + 1) = f n (a n)) (hg : ∀ n, g (n + 1) = f n (g n)) : ∀ n, a n = g n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, ih, hg]\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) : ∀ n, a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := by\n  refine rec_unique a _ (fun _ x => r * x + c) (by simp) h ?_\n  intro n\n  field_simp [sub_ne_zero.2 hr.symm]\n  ring\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := by\n  refine rec_unique a _ (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (by simp [h0]) h ?_\n  intro n\n  push_cast\n  field_simp\n  ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := by\n  refine rec_unique a _ (fun n x => x * ((n : ℝ) + 2) / ((n : ℝ) + 1)) (by simp [h0]) h ?_\n  intro n\n  push_cast\n  field_simp <;> ring\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := by\n  refine rec_unique a _ (fun _ x => 1 / (2 - x)) (by simp [h0]) h ?_\n  intro n\n  have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n  simp only [show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n  push_cast\n  ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_affine_closed_form": ":= by\n  refine rec_unique a _ (fun _ x => r * x + c) (by simp) h ?_\n  intro n\n  field_simp [sub_ne_zero.2 hr.symm]\n  ring",
+    "FiniteSums.recurrence_telescoping_inverse": ":= by\n  refine rec_unique a _ (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (by simp [h0]) h ?_\n  intro n\n  push_cast\n  field_simp\n  ring",
+    "FiniteSums.recurrence_ratio_linear": ":= by\n  refine rec_unique a _ (fun n x => x * ((n : ℝ) + 2) / ((n : ℝ) + 1)) (by simp [h0]) h ?_\n  intro n\n  push_cast\n  field_simp <;> ring",
+    "FiniteSums.recurrence_continued_fraction_two": ":= by\n  refine rec_unique a _ (fun _ x => 1 / (2 - x)) (by simp [h0]) h ?_\n  intro n\n  have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n  simp only [show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n  push_cast\n  ring"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -106,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -106,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) : ∀ n, a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [h, ih]\n    field_simp [sub_ne_zero.2 hr.symm]\n    ring\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n    rw [h, ih, show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 8220,
+  "completion_tokens": 24796,
+  "cost_usd": 0.58168,
+  "llm_seconds": 241.6
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.geometric_sequence_add_index",
+   "FiniteSums.arithmetic_sequence_reflect",
+   "FiniteSums.geometric_sequence_partial_sum",
+   "FiniteSums.geometric_sequence_strictMono"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 13074,
+  "completion_tokens": 26494,
+  "cost_usd": 0.640394,
+  "llm_seconds": 258.7,
+  "seconds": 311.3
+ }
+}

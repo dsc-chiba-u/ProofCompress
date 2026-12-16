@@ -1,0 +1,211 @@
+{
+ "targets": [
+  "Inequalities.four_mul_sum_cubes_le_pow_four",
+  "Inequalities.nat_sq_le_two_pow",
+  "Inequalities.two_pow_le_choose_two_mul"
+ ],
+ "stop_reason": "declined",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "no_gain",
+   "detail": "tokens: before=188 after=384",
+   "response": "The shared structure is induction from a base point: each target says `f n ≤ g n` for all `n ≥ a`. Each is proved by checking the base case and showing that `f n ≤ g n` implies `f (n+1) ≤ g (n+1)`.\n\nThe general lemma `le_of_step` states this for arbitrary `f g : ℕ → ℕ` and arbitrary base `a`. Each target then supplies its own functions, base point and inductive step:\n- **Sum of cubes:** `f n = 4 * ∑ i ∈ range n, i^3`, `g n = n^4`, base `a = 0`.\n- **`n^2 ≤ 2^n`:** `f n = n^2`, `g n = 2^n`, base `a = 4`.\n- **Central binomial:** after rewriting `choose (2n) n` to `centralBinom n`, `f n = 2^n`, `g = centralBinom`, base `a = 0`.\n\nThe step proofs reuse the original `nlinarith` calls. I have not compiled this, and it may not make the library shorter, since each target still has to supply its own step.\n\nOne fragile point: the goals may contain unreduced terms like `(fun n => 2^n) (n+1)`, which would block `rw`. I added `try dsimp only at ih ⊢` to beta-reduce them; the `try` covers the case where they are already reduced and `dsimp` would fail for lack of progress.\n\n<analysis>\nAll three targets are instances of one schema: `f n ≤ g n` for all `n ≥ a`, obtained from a base case `f a ≤ g a` and a step `f n ≤ g n → f (n+1) ≤ g (n+1)` valid for `n ≥ a`. G abstracts the two functions and the starting point.\n</analysis>\n<new_declarations>\ntheorem le_of_step (f g : ℕ → ℕ) (a : ℕ) (h0 : f a ≤ g a)\n    (hs : ∀ n, a ≤ n → f n ≤ g n → f (n+1) ≤ g (n+1)) : ∀ n, a ≤ n → f n ≤ g n := by\n  intro n hn\n  induction n, hn using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih => exact hs n hn ih\n</new_declarations>\n<proof name=\"Inequalities.four_mul_sum_cubes_le_pow_four\">\n:= by\n  refine le_of_step (fun n => 4 * ∑ i ∈ Finset.range n, i ^ 3) (fun n => n ^ 4) 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  rw [Finset.sum_range_succ]\n  nlinarith [sq_nonneg k, Nat.zero_le k]\n</proof>\n<proof name=\"Inequalities.nat_sq_le_two_pow\">\n:= by\n  refine le_of_step (fun n => n ^ 2) (fun n => 2 ^ n) 4 (by norm_num)\n    (fun n hn ih => ?_) n h\n  try dsimp only at ih ⊢\n  rw [pow_succ 2 n]\n  nlinarith [ih, Nat.mul_le_mul_right n hn]\n</proof>\n<proof name=\"Inequalities.two_pow_le_choose_two_mul\">\n:= by\n  simp only [← Nat.centralBinom_eq_two_mul_choose]\n  refine le_of_step (fun n => 2 ^ n) Nat.centralBinom 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  have := Nat.succ_mul_centralBinom_succ k\n  nlinarith [pow_succ 2 k, Nat.mul_le_mul_left (2*(2*k+1)) ih, Nat.zero_le (k*2^k), Nat.succ_pos k]\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem le_of_step (f g : ℕ → ℕ) (a : ℕ) (h0 : f a ≤ g a)\n    (hs : ∀ n, a ≤ n → f n ≤ g n → f (n+1) ≤ g (n+1)) : ∀ n, a ≤ n → f n ≤ g n := by\n  intro n hn\n  induction n, hn using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih => exact hs n hn ih\n\ntheorem four_mul_sum_cubes_le_pow_four (n : ℕ) : 4 * ∑ i ∈ Finset.range n, i ^ 3 ≤ n ^ 4 := by\n  refine le_of_step (fun n => 4 * ∑ i ∈ Finset.range n, i ^ 3) (fun n => n ^ 4) 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  rw [Finset.sum_range_succ]\n  nlinarith [sq_nonneg k, Nat.zero_le k]\n\ntheorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n  refine le_of_step (fun n => n ^ 2) (fun n => 2 ^ n) 4 (by norm_num)\n    (fun n hn ih => ?_) n h\n  try dsimp only at ih ⊢\n  rw [pow_succ 2 n]\n  nlinarith [ih, Nat.mul_le_mul_right n hn]\n\ntheorem two_pow_le_choose_two_mul (n : ℕ) : 2 ^ n ≤ Nat.choose (2 * n) n := by\n  simp only [← Nat.centralBinom_eq_two_mul_choose]\n  refine le_of_step (fun n => 2 ^ n) Nat.centralBinom 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  have := Nat.succ_mul_centralBinom_succ k\n  nlinarith [pow_succ 2 k, Nat.mul_le_mul_left (2*(2*k+1)) ih, Nat.zero_le (k*2^k), Nat.succ_pos k]\n\nend Inequalities\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "Inequalities.le_of_step"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 188,
+     "after": 384,
+     "net": -196,
+     "ratio": -1.0425531914893618
+    },
+    "chars": {
+     "before": 632,
+     "after": 962,
+     "net": -330,
+     "ratio": -0.5221518987341772
+    },
+    "nodes": {
+     "before": 359,
+     "after": 708,
+     "net": -349,
+     "ratio": -0.9721448467966574
+    },
+    "term_size": {
+     "before": 9227,
+     "after": 9396,
+     "net": -169,
+     "ratio": -0.018315812290018423
+    }
+   },
+   "new_decls": [
+    {
+     "name": "Inequalities.le_of_step",
+     "kind": "theorem",
+     "type": "∀ (f g : ℕ → ℕ) (a : ℕ),\n  f a ≤ g a → (∀ (n : ℕ), a ≤ n → f n ≤ g n → f (n + 1) ≤ g (n + 1)) → ∀ (n : ℕ), a ≤ n → f n ≤ g n",
+     "tokens": 97
+    }
+   ],
+   "target_tokens": {
+    "Inequalities.four_mul_sum_cubes_le_pow_four": 93,
+    "Inequalities.nat_sq_le_two_pow": 82,
+    "Inequalities.two_pow_le_choose_two_mul": 108
+   },
+   "prompt_tokens": 1548,
+   "completion_tokens": 3412,
+   "cost_usd": 0.0818752,
+   "lean_seconds": 95.52394652366638
+  },
+  {
+   "index": 2,
+   "status": "declined",
+   "detail": "Every shared generalization I tried costs more tokens than it saves, and none survives at shorter length. The only structure all three share is induction from a base point, and plain `induction` syntax is already cheaper than calling any lemma that abstracts it. A ratio-style lemma would remove the need for the induction hypothesis in the step for `nat_sq_le_two_pow` and `two_pow_le_choose_two_mul`, but it does not fit the sum-of-cubes theorem, which needs an additive version instead.",
+   "response": "<decline>\nEvery shared generalization I tried costs more tokens than it saves, and none survives at shorter length. The only structure all three share is induction from a base point, and plain `induction` syntax is already cheaper than calling any lemma that abstracts it. A ratio-style lemma would remove the need for the induction hypothesis in the step for `nat_sq_le_two_pow` and `two_pow_le_choose_two_mul`, but it does not fit the sum-of-cubes theorem, which needs an additive version instead.\n</decline>",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 2969,
+   "completion_tokens": 8493,
+   "cost_usd": 0.1999096,
+   "lean_seconds": 0.0
+  }
+ ],
+ "best": {
+  "index": 1,
+  "new_decls": [
+   {
+    "name": "Inequalities.le_of_step",
+    "kind": "theorem",
+    "type": "∀ (f g : ℕ → ℕ) (a : ℕ),\n  f a ≤ g a → (∀ (n : ℕ), a ≤ n → f n ≤ g n → f (n + 1) ≤ g (n + 1)) → ∀ (n : ℕ), a ≤ n → f n ≤ g n",
+    "tokens": 97
+   }
+  ],
+  "new_declarations": "theorem le_of_step (f g : ℕ → ℕ) (a : ℕ) (h0 : f a ≤ g a)\n    (hs : ∀ n, a ≤ n → f n ≤ g n → f (n+1) ≤ g (n+1)) : ∀ n, a ≤ n → f n ≤ g n := by\n  intro n hn\n  induction n, hn using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih => exact hs n hn ih",
+  "analysis": "All three targets are instances of one schema: `f n ≤ g n` for all `n ≥ a`, obtained from a base case `f a ≤ g a` and a step `f n ≤ g n → f (n+1) ≤ g (n+1)` valid for `n ≥ a`. G abstracts the two functions and the starting point.",
+  "intro_cost": 97,
+  "savings": {
+   "Inequalities.four_mul_sum_cubes_le_pow_four": -44,
+   "Inequalities.nat_sq_le_two_pow": -27,
+   "Inequalities.two_pow_le_choose_two_mul": -28
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "Inequalities.four_mul_sum_cubes_le_pow_four",
+    "Inequalities.nat_sq_le_two_pow",
+    "Inequalities.two_pow_le_choose_two_mul"
+   ],
+   "net": -196,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem le_of_step (f g : ℕ → ℕ) (a : ℕ) (h0 : f a ≤ g a)\n    (hs : ∀ n, a ≤ n → f n ≤ g n → f (n+1) ≤ g (n+1)) : ∀ n, a ≤ n → f n ≤ g n := by\n  intro n hn\n  induction n, hn using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih => exact hs n hn ih\n\ntheorem four_mul_sum_cubes_le_pow_four (n : ℕ) : 4 * ∑ i ∈ Finset.range n, i ^ 3 ≤ n ^ 4 := by\n  refine le_of_step (fun n => 4 * ∑ i ∈ Finset.range n, i ^ 3) (fun n => n ^ 4) 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  rw [Finset.sum_range_succ]\n  nlinarith [sq_nonneg k, Nat.zero_le k]\n\ntheorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n  refine le_of_step (fun n => n ^ 2) (fun n => 2 ^ n) 4 (by norm_num)\n    (fun n hn ih => ?_) n h\n  try dsimp only at ih ⊢\n  rw [pow_succ 2 n]\n  nlinarith [ih, Nat.mul_le_mul_right n hn]\n\ntheorem two_pow_le_choose_two_mul (n : ℕ) : 2 ^ n ≤ Nat.choose (2 * n) n := by\n  simp only [← Nat.centralBinom_eq_two_mul_choose]\n  refine le_of_step (fun n => 2 ^ n) Nat.centralBinom 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  have := Nat.succ_mul_centralBinom_succ k\n  nlinarith [pow_succ 2 k, Nat.mul_le_mul_left (2*(2*k+1)) ih, Nat.zero_le (k*2^k), Nat.succ_pos k]\n\nend Inequalities\n",
+   "proofs": {
+    "Inequalities.four_mul_sum_cubes_le_pow_four": ":= by\n  refine le_of_step (fun n => 4 * ∑ i ∈ Finset.range n, i ^ 3) (fun n => n ^ 4) 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  rw [Finset.sum_range_succ]\n  nlinarith [sq_nonneg k, Nat.zero_le k]",
+    "Inequalities.nat_sq_le_two_pow": ":= by\n  refine le_of_step (fun n => n ^ 2) (fun n => 2 ^ n) 4 (by norm_num)\n    (fun n hn ih => ?_) n h\n  try dsimp only at ih ⊢\n  rw [pow_succ 2 n]\n  nlinarith [ih, Nat.mul_le_mul_right n hn]",
+    "Inequalities.two_pow_le_choose_two_mul": ":= by\n  simp only [← Nat.centralBinom_eq_two_mul_choose]\n  refine le_of_step (fun n => 2 ^ n) Nat.centralBinom 0 (by simp)\n    (fun k _ ih => ?_) n (Nat.zero_le n)\n  try dsimp only at ih ⊢\n  have := Nat.succ_mul_centralBinom_succ k\n  nlinarith [pow_succ 2 k, Nat.mul_le_mul_left (2*(2*k+1)) ih, Nat.zero_le (k*2^k), Nat.succ_pos k]"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -97,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [
+    "Inequalities.fib_succ_le_two_pow"
+   ],
+   "net": -73,
+   "verified": false,
+   "savings": {
+    "Inequalities.fib_succ_le_two_pow": 24
+   }
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem four_mul_sum_cubes_le_pow_four (n : ℕ) : 4 * ∑ i ∈ Finset.range n, i ^ 3 ≤ n ^ 4 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith [sq_nonneg k, Nat.zero_le k]\n\ntheorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2 n]\n    nlinarith [ih, Nat.mul_le_mul_right n hn]\n\ntheorem two_pow_le_choose_two_mul (n : ℕ) : 2 ^ n ≤ Nat.choose (2 * n) n := by\n  simp only [← Nat.centralBinom_eq_two_mul_choose]\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    have := Nat.succ_mul_centralBinom_succ k\n    nlinarith [pow_succ 2 k, Nat.mul_le_mul_left (2*(2*k+1)) ih, Nat.zero_le (k*2^k), Nat.succ_pos k]\n\nend Inequalities\n",
+ "usage_group": {
+  "calls": 2,
+  "prompt_tokens": 4517,
+  "completion_tokens": 11905,
+  "cost_usd": 0.281785,
+  "llm_seconds": 112.2
+ },
+ "extension": {
+  "retrieved": [
+   "Inequalities.choose_mul_factorial_le_pow",
+   "Inequalities.fib_succ_le_two_pow"
+  ],
+  "results": {
+   "Inequalities.fib_succ_le_two_pow": {
+    "status": "verified",
+    "saving": 24,
+    "body": ":= le_of_step (fun n => Nat.fib (n + 1)) (fun n => 2 ^ n) 0 (by simp) (fun n _ h => by\n  have h1 : Nat.fib (n + 1 + 1) = Nat.fib n + Nat.fib (n + 1) := Nat.fib_add_two\n  have h2 := @Nat.fib_le_fib_succ n\n  simp only [pow_succ] at *; omega) n (Nat.zero_le n)",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 4,
+  "prompt_tokens": 8574,
+  "completion_tokens": 13751,
+  "cost_usd": 0.340248,
+  "llm_seconds": 130.0,
+  "seconds": 417.1
+ }
+}

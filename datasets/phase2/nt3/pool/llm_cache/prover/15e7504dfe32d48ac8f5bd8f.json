@@ -1,0 +1,36 @@
+{
+ "key": "15e7504dfe32d48ac8f5bd8f",
+ "timestamp": "2026-12-16T00:08:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem twelve_dvd_pow_four_sub_sq (n : ℤ) : 12 ∣ n ^ 4 - n ^ 2\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We have n^4 - n^2 = n^2 (n-1)(n+1). It suffices to show divisibility by 3 and by 4, which are coprime.\n\nA simpler route is to reduce modulo 12: `n % 12` takes 12 values, and for each we check the expression is 0 mod 12. With `Int.emod_emod_of_dvd`, the standard approach is:\n\nhave h : n % 12 = 0 ∨ ... ∨ n % 12 = 11 := by omega\nThen for each case, `Int.emod_emod_of_dvd` rewrites with `Int.ModEq`. A cleaner route goes through `Int.emod_emod_of_dvd` and `Int.sub_emod`, `pow_succ`, `Int.mul_emod`.\n\nAlternatively, use `ZMod 12`: `(ZMod.intCast_zmod_eq_zero_iff_dvd _ 12).mp`, which states `((a : ℤ) : ZMod b) = 0 ↔ (b:ℤ) ∣ a`. Then push_cast and prove `∀ x : ZMod 12, x^4 - x^2 = 0` by `decide`.\n\nThe name is `ZMod.intCast_zmod_eq_zero_iff_dvd (a : ℤ) (b : ℕ) [NeZero b] : ((a : ZMod b) = 0) ↔ (b : ℤ) ∣ a`. The cast `((12:ℕ):ℤ)` should match `12` by `norm_num`, so I use `have := (ZMod.intCast_zmod_eq_zero_iff_dvd (n^4 - n^2) 12).mp`, which gives `((12:ℕ):ℤ) ∣ ...`; then `exact_mod_cast`.\n\nBecause the name may be unstable, a fallback is `ZMod.intCast_eq_zero_iff_dvd`? I'm not sure that exists, so I choose the mod approach instead, which is robust:\n\n- `have h : n % 12 = 0 ∨ ... := by omega`\n- `rcases h with h | h | ...`, then `simp [h, pow_succ, Int.sub_emod, Int.mul_emod]`, which gets to `(n^4 - n^2) % 12 = 0`.\n\nThis is done via `Int.dvd_of_emod_eq_zero`. Then the goal is `(n^4 - n^2) % 12 = 0`, and `simp [pow_succ, Int.sub_emod, Int.mul_emod, h]` should work.\n\n<proof>\n:= by\n  apply Int.dvd_of_emod_eq_zero\n  have h : n % 12 = 0 ∨ n % 12 = 1 ∨ n % 12 = 2 ∨ n % 12 = 3 ∨ n % 12 = 4 ∨ n % 12 = 5 ∨ n % 12 = 6 ∨ n % 12 = 7 ∨ n % 12 = 8 ∨ n % 12 = 9 ∨ n % 12 = 10 ∨ n % 12 = 11 := by omega\n  rcases h with h | h | h | h | h | h | h | h | h | h | h | h <;>\n    simp [h, pow_succ, Int.sub_emod, Int.mul_emod]\n</proof>",
+  "prompt_tokens": 340,
+  "completion_tokens": 1106,
+  "cost_usd": 0.012914,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.25295877456665
+ }
+}

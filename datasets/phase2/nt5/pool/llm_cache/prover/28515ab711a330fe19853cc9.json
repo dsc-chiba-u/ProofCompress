@@ -1,0 +1,36 @@
+{
+ "key": "28515ab711a330fe19853cc9",
+ "timestamp": "2026-12-16T02:35:26+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem int_pow_prime_sub_one_modEq_one (p : ℕ) (hp : Nat.Prime p) (a : ℤ) (h : ¬ (p : ℤ) ∣ a) : a ^ (p - 1) ≡ 1 [ZMOD (p : ℤ)]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Fermat's little theorem is in Mathlib as `Int.ModEq.pow_card_sub_one_eq_one`:\n\n`theorem Int.ModEq.pow_card_sub_one_eq_one {p : ℕ} (hp : p.Prime) {n : ℤ} (hpn : IsCoprime n p) : n ^ (p - 1) ≡ 1 [ZMOD p]`\n\nSo the task reduces to showing `IsCoprime a p` from `¬ (p : ℤ) ∣ a`.\n\nThere is `Int.isCoprime_iff_gcd_eq_one`, and also `Nat.Prime.coprime_iff_not_dvd` for naturals. The cleanest route is through `Prime`:\n\n1. `hp' : Prime (p : ℤ) := Nat.prime_iff_prime_int.mp hp`.\n2. `Irreducible.coprime_iff_not_dvd` states `IsCoprime p n ↔ ¬ p ∣ n` for `p` irreducible, in a suitable ring (a PID or Bezout domain). I believe it is `Irreducible.coprime_iff_not_dvd`, and `hp'.irreducible` supplies the irreducibility. Its exact form is uncertain, so I add a fallback.\n\nThe fallback uses `Int.isCoprime_iff_gcd_eq_one`:\n- `Int.gcd a p` divides `p`, so it equals 1 or `p`.\n- If it were `p`, then `p ∣ a`, a contradiction.\n\nTo keep this robust, I use `first` to try the direct lemma and then the fallback. For the fallback, `Int.isCoprime_iff_gcd_eq_one : IsCoprime m n ↔ Int.gcd m n = 1`. Let `g = Int.gcd a p`, with `g ∣ p` as naturals. `Int.gcd_dvd_right` gives `(g : ℤ) ∣ p`, so `Int.natCast_dvd_natCast.mp` gives `g ∣ p`. Then `(Nat.dvd_prime hp).mp` gives `g = 1 ∨ g = p`. In the case `g = p`, `Int.gcd_dvd_left` gives `(g : ℤ) ∣ a`, and rewriting `g = p` gives `p ∣ a`, contradicting `h`.\n\nThe `Int.gcd_dvd_left` signature may take implicit or explicit arguments depending on the version, so I use `Int.gcd_dvd_left ..`, which works for both.\n\n<proof>\n:= by\n  apply Int.ModEq.pow_card_sub_one_eq_one hp\n  have hp' : Prime (p : ℤ) := Nat.prime_iff_prime_int.mp hp\n  first\n    | exact ((Irreducible.coprime_iff_not_dvd hp'.irreducible).mpr h).symm\n    | (rw [Int.isCoprime_iff_gcd_eq_one]\n       have h1 : ((Int.gcd a p : ℕ) : ℤ) ∣ (p : ℤ) := Int.gcd_dvd_right ..\n       have h2 : Int.gcd a p ∣ p := Int.natCast_dvd_natCast.mp h1\n       rcases (Nat.dvd_prime hp).mp h2 with h3 | h3\n       · exact h3\n       · exfalso\n         apply h\n         have h4 : ((Int.gcd a p : ℕ) : ℤ) ∣ a := Int.gcd_dvd_left ..\n         rw [h3] at h4\n         exact h4)\n</proof>",
+  "prompt_tokens": 393,
+  "completion_tokens": 1221,
+  "cost_usd": 0.0142956,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.759008884429932
+ }
+}

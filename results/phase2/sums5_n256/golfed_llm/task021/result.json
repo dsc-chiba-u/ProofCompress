@@ -1,0 +1,355 @@
+{
+ "targets": [
+  "FiniteSums.telescoping_sum_reciprocal_product",
+  "FiniteSums.sum_reciprocal_product_lt_one",
+  "FiniteSums.telescoping_sum_inv_sub_inv",
+  "FiniteSums.sum_Icc_inv_mul_succ"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:23:13: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:23:13: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:34:13: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:34:13: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:37:8: error(lean.unknownIdentifier): Unknown constant `Nat.Ico_succ_right`\nFiniteSums.lean:36:126: error: unsolved goals\nn : ℕ\n⊢ ∑ i ∈ Finset.Icc 1 n, 1 / (↑i * (↑i + 1)) = ↑n / (↑n + 1)",
+   "response": "The idea is to generalize the shift 1 to an arbitrary positive real `a`, and to state the closed form of the telescoping sum ∑_{i<n} 1/((i+a)(i+a+1)) = 1/a − 1/(n+a). None of this has been compiled, so the proofs below are untested.\n\n<analysis>\n**Why `b` is a separate parameter.** The second factor is written as `i + b` with a hypothesis `b = a + 1`. This lets the specialization `a = 1, b = 2` match the targets' `(i+1)*(i+2)` syntactically.\n\n**How each target follows from G (`a = 1`, `b = 2`):**\n- **Target 1:** it is G followed by simplifying `1/1 − 1/(n+1) = n/(n+1)`.\n- **Target 2:** it is G followed by positivity of `1/(n+1)`.\n- **Target 3:** rewrite each term `1/(i+1) − 1/(i+2)` as `1/((i+1)(i+2))`, then apply G.\n- **Target 4:** turn the `Icc 1 n` sum into a `range n` sum via `Ico`, normalize the summand to `(k+1)*(k+2)`, then apply G and simplify as in target 1.\n</analysis>\n<new_declarations>\ntheorem sum_recip_shift_mul (a b : ℝ) (ha : 0 < a) (hb : b = a + 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, 1 / (((i:ℝ) + a) * ((i:ℝ) + b)) = 1 / a - 1 / ((n:ℝ) + a) := by\n  subst hb\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h0 : (0:ℝ) ≤ n := n.cast_nonneg\n    have h1 : (n:ℝ) + a ≠ 0 := (by linarith : (0:ℝ) < n + a).ne'\n    have h2 : (n:ℝ) + (a + 1) ≠ 0 := (by linarith : (0:ℝ) < n + (a + 1)).ne'\n    have h3 : (n:ℝ) + 1 + a ≠ 0 := (by linarith : (0:ℝ) < n + 1 + a).ne'\n    have h4 : a ≠ 0 := ha.ne'\n    push_cast\n    field_simp\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.telescoping_sum_reciprocal_product\">\n:= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_reciprocal_product_lt_one\">\n:= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n</proof>\n<proof name=\"FiniteSums.telescoping_sum_inv_sub_inv\">\n:= by\n  have h := sum_recip_shift_mul 1 2 one_pos (by norm_num) n\n  rw [div_one] at h\n  rw [← h]\n  refine Finset.sum_congr rfl fun i _ => ?_\n  field_simp <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_Icc_inv_mul_succ\">\n:= by\n  rw [← Nat.Ico_succ_right, Finset.sum_Ico_eq_sum_range]\n  simp only [Nat.succ_sub_one, Nat.add_sub_cancel]\n  push_cast\n  rw [show ∑ k ∈ Finset.range n, (1:ℝ) / ((1 + (k:ℝ)) * (1 + (k:ℝ) + 1))\n      = ∑ k ∈ Finset.range n, 1 / (((k:ℝ) + 1) * ((k:ℝ) + 2)) from\n      Finset.sum_congr rfl fun k _ => by congr 1; ring,\n    sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp <;> ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_recip_shift_mul (a b : ℝ) (ha : 0 < a) (hb : b = a + 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, 1 / (((i:ℝ) + a) * ((i:ℝ) + b)) = 1 / a - 1 / ((n:ℝ) + a) := by\n  subst hb\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h0 : (0:ℝ) ≤ n := n.cast_nonneg\n    have h1 : (n:ℝ) + a ≠ 0 := (by linarith : (0:ℝ) < n + a).ne'\n    have h2 : (n:ℝ) + (a + 1) ≠ 0 := (by linarith : (0:ℝ) < n + (a + 1)).ne'\n    have h3 : (n:ℝ) + 1 + a ≠ 0 := (by linarith : (0:ℝ) < n + 1 + a).ne'\n    have h4 : a ≠ 0 := ha.ne'\n    push_cast\n    field_simp\n    ring\n\ntheorem telescoping_sum_reciprocal_product (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp <;> ring\n\ntheorem sum_reciprocal_product_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n\ntheorem telescoping_sum_inv_sub_inv (n : ℕ) : ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n  have h := sum_recip_shift_mul 1 2 one_pos (by norm_num) n\n  rw [div_one] at h\n  rw [← h]\n  refine Finset.sum_congr rfl fun i _ => ?_\n  field_simp <;> ring\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  rw [← Nat.Ico_succ_right, Finset.sum_Ico_eq_sum_range]\n  simp only [Nat.succ_sub_one, Nat.add_sub_cancel]\n  push_cast\n  rw [show ∑ k ∈ Finset.range n, (1:ℝ) / ((1 + (k:ℝ)) * (1 + (k:ℝ) + 1))\n      = ∑ k ∈ Finset.range n, 1 / (((k:ℝ) + 1) * ((k:ℝ) + 2)) from\n      Finset.sum_congr rfl fun k _ => by congr 1; ring,\n    sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp <;> ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:23:13: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:23:13: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:34:13: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:34:13: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:37:8: error(lean.unknownIdentifier): Unknown constant `Nat.Ico_succ_right`\nFiniteSums.lean:36:126: error: unsolved goals\nn : ℕ\n⊢ ∑ i ∈ Finset.Icc 1 n, 1 / (↑i * (↑i + 1)) = ↑n / (↑n + 1)"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1900,
+   "completion_tokens": 7057,
+   "cost_usd": 0.163614,
+   "lean_seconds": 16.120136260986328
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=433 after=702",
+   "response": "The previous build failed because `Nat.Ico_succ_right` does not exist in current Mathlib. Target 4 now first proves, by induction, that the `Icc 1 m` sum equals the `range m` sum with summand `1/((i+1)(i+2))`, using `Finset.sum_Icc_succ_top`. It then applies G. I also replaced the two flagged `<;>` with `;`. I have not re-compiled this version; the one uncertain step is whether `ring` closes the inductive step of the `Icc`-to-`range` helper in target 4.\n\n<analysis>\n**What G states.** For any `a > 0` and any `b` with `b = a + 1`, the sum ∑_{i<n} 1/((i+a)(i+b)) equals 1/a − 1/(n+a). Writing the second factor as `i + b` lets the case `a = 1, b = 2` match the targets' `(i+1)*(i+2)` exactly.\n\n**How each target follows from G (`a = 1`, `b = 2`):**\n- **Target 1:** apply G, then simplify `1/1 − 1/(n+1)` to `n/(n+1)`.\n- **Target 2:** apply G, then use that `1/(n+1)` is positive.\n- **Target 3:** rewrite each term `1/(i+1) − 1/(i+2)` as `1/((i+1)(i+2))`, then apply G.\n- **Target 4:** reindex the `Icc 1 n` sum to a `range n` sum by a small induction, then apply G and simplify as in target 1.\n</analysis>\n<new_declarations>\ntheorem sum_recip_shift_mul (a b : ℝ) (ha : 0 < a) (hb : b = a + 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, 1 / (((i:ℝ) + a) * ((i:ℝ) + b)) = 1 / a - 1 / ((n:ℝ) + a) := by\n  subst hb\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h0 : (0:ℝ) ≤ n := n.cast_nonneg\n    have h1 : (n:ℝ) + a ≠ 0 := (by linarith : (0:ℝ) < n + a).ne'\n    have h2 : (n:ℝ) + (a + 1) ≠ 0 := (by linarith : (0:ℝ) < n + (a + 1)).ne'\n    have h3 : (n:ℝ) + 1 + a ≠ 0 := (by linarith : (0:ℝ) < n + 1 + a).ne'\n    have h4 : a ≠ 0 := ha.ne'\n    push_cast\n    field_simp\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.telescoping_sum_reciprocal_product\">\n:= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring\n</proof>\n<proof name=\"FiniteSums.sum_reciprocal_product_lt_one\">\n:= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n</proof>\n<proof name=\"FiniteSums.telescoping_sum_inv_sub_inv\">\n:= by\n  have h := sum_recip_shift_mul 1 2 one_pos (by norm_num) n\n  rw [div_one] at h\n  rw [← h]\n  refine Finset.sum_congr rfl fun i _ => ?_\n  field_simp; ring\n</proof>\n<proof name=\"FiniteSums.sum_Icc_inv_mul_succ\">\n:= by\n  have e : ∀ m : ℕ, ∑ i ∈ Finset.Icc 1 m, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1))\n      = ∑ i ∈ Finset.range m, 1 / (((i:ℝ) + 1) * ((i:ℝ) + 2)) := by\n    intro m\n    induction m with\n    | zero => simp\n    | succ m ih =>\n      rw [Finset.sum_Icc_succ_top (by omega), ih, Finset.sum_range_succ]\n      push_cast\n      ring\n  rw [e, sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_recip_shift_mul (a b : ℝ) (ha : 0 < a) (hb : b = a + 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, 1 / (((i:ℝ) + a) * ((i:ℝ) + b)) = 1 / a - 1 / ((n:ℝ) + a) := by\n  subst hb\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h0 : (0:ℝ) ≤ n := n.cast_nonneg\n    have h1 : (n:ℝ) + a ≠ 0 := (by linarith : (0:ℝ) < n + a).ne'\n    have h2 : (n:ℝ) + (a + 1) ≠ 0 := (by linarith : (0:ℝ) < n + (a + 1)).ne'\n    have h3 : (n:ℝ) + 1 + a ≠ 0 := (by linarith : (0:ℝ) < n + 1 + a).ne'\n    have h4 : a ≠ 0 := ha.ne'\n    push_cast\n    field_simp\n    ring\n\ntheorem telescoping_sum_reciprocal_product (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring\n\ntheorem sum_reciprocal_product_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n\ntheorem telescoping_sum_inv_sub_inv (n : ℕ) : ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n  have h := sum_recip_shift_mul 1 2 one_pos (by norm_num) n\n  rw [div_one] at h\n  rw [← h]\n  refine Finset.sum_congr rfl fun i _ => ?_\n  field_simp; ring\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  have e : ∀ m : ℕ, ∑ i ∈ Finset.Icc 1 m, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1))\n      = ∑ i ∈ Finset.range m, 1 / (((i:ℝ) + 1) * ((i:ℝ) + 2)) := by\n    intro m\n    induction m with\n    | zero => simp\n    | succ m ih =>\n      rw [Finset.sum_Icc_succ_top (by omega), ih, Finset.sum_range_succ]\n      push_cast\n      ring\n  rw [e, sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.sum_recip_shift_mul"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 433,
+     "after": 702,
+     "net": -269,
+     "ratio": -0.6212471131639723
+    },
+    "chars": {
+     "before": 896,
+     "after": 1361,
+     "net": -465,
+     "ratio": -0.5189732142857143
+    },
+    "nodes": {
+     "before": 851,
+     "after": 1354,
+     "net": -503,
+     "ratio": -0.5910693301997649
+    },
+    "term_size": {
+     "before": 10713,
+     "after": 11887,
+     "net": -1174,
+     "ratio": -0.1095864837113787
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.sum_recip_shift_mul",
+     "kind": "theorem",
+     "type": "∀ (a b : ℝ),\n  0 < a →\n    b = a + 1 → ∀ (n : ℕ), ∑ i ∈ Finset.range n, 1 / ((↑i + a) * (↑i + b)) = 1 / a - 1 / (↑n + a)",
+     "tokens": 238
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.telescoping_sum_reciprocal_product": 83,
+    "FiniteSums.sum_reciprocal_product_lt_one": 89,
+    "FiniteSums.telescoping_sum_inv_sub_inv": 98,
+    "FiniteSums.sum_Icc_inv_mul_succ": 190
+   },
+   "prompt_tokens": 3861,
+   "completion_tokens": 2559,
+   "cost_usd": 0.07328639999999999,
+   "lean_seconds": 30.06680941581726
+  },
+  {
+   "index": 3,
+   "status": "check_failed",
+   "detail": "- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.sum_Icc_inv_mul_succ",
+   "response": "The generalization abstracts the numerator `1` into an arbitrary real `c`. Nothing below has been compiled, and this version has two risks:\n- **Shortness:** by my rough count the library should come out about 25 tokens shorter than the original 433, which is a thin margin.\n- **Use of G in target 4:** target 4's proof is the original induction and does not use G. I found no cheap way to reindex `Icc 1 n` onto `range n`. If every target must use G, this answer will be rejected.\n\n<analysis>\nG is the closed form ∑_{i<n} c/((i+1)(i+2)) = c − c/(n+1) for any real `c`. With `c = 1` it matches the targets syntactically, so G can be applied by direct rewriting.\n- **Target 1:** rewrite with G, then simplify `1 − 1/(n+1)` to `n/(n+1)`.\n- **Target 2:** rewrite with G, then use that `1/(n+1)` is positive.\n- **Target 3:** rewrite the right-hand side backwards into the G-sum, then compare the sums term by term.\n- **Target 4:** keeps its original direct induction.\n</analysis>\n<new_declarations>\ntheorem sum_const_div_succ_mul_succ (c : ℝ) (n : ℕ) : ∑ i ∈ Finset.range n, c / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = c - c / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.telescoping_sum_reciprocal_product\">\n:= by\n  rw [sum_const_div_succ_mul_succ]\n  field_simp <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_reciprocal_product_lt_one\">\n:= by\n  rw [sum_const_div_succ_mul_succ]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n</proof>\n<proof name=\"FiniteSums.telescoping_sum_inv_sub_inv\">\n:= by\n  rw [← sum_const_div_succ_mul_succ]\n  exact Finset.sum_congr rfl fun i _ => by field_simp; ring\n</proof>\n<proof name=\"FiniteSums.sum_Icc_inv_mul_succ\">\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_Icc_succ_top (by omega), ih]\n    push_cast\n    field_simp\n    ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_const_div_succ_mul_succ (c : ℝ) (n : ℕ) : ∑ i ∈ Finset.range n, c / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = c - c / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem telescoping_sum_reciprocal_product (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  rw [sum_const_div_succ_mul_succ]\n  field_simp <;> ring\n\ntheorem sum_reciprocal_product_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n  rw [sum_const_div_succ_mul_succ]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n\ntheorem telescoping_sum_inv_sub_inv (n : ℕ) : ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n  rw [← sum_const_div_succ_mul_succ]\n  exact Finset.sum_congr rfl fun i _ => by field_simp; ring\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_Icc_succ_top (by omega), ih]\n    push_cast\n    field_simp\n    ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [
+     "FiniteSums.sum_const_div_succ_mul_succ"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": false,
+      "detail": "not derived from any new theorem: FiniteSums.sum_Icc_inv_mul_succ"
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 433,
+     "after": 414,
+     "net": 19,
+     "ratio": 0.04387990762124711
+    },
+    "chars": {
+     "before": 896,
+     "after": 915,
+     "net": -19,
+     "ratio": -0.021205357142857144
+    },
+    "nodes": {
+     "before": 851,
+     "after": 802,
+     "net": 49,
+     "ratio": 0.057579318448883664
+    },
+    "term_size": {
+     "before": 10713,
+     "after": 11308,
+     "net": -595,
+     "ratio": -0.05553999813310931
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.sum_const_div_succ_mul_succ",
+     "kind": "theorem",
+     "type": "∀ (c : ℝ) (n : ℕ), ∑ i ∈ Finset.range n, c / ((↑i + 1) * (↑i + 2)) = c - c / (↑n + 1)",
+     "tokens": 86
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.telescoping_sum_reciprocal_product": 75,
+    "FiniteSums.sum_reciprocal_product_lt_one": 81,
+    "FiniteSums.telescoping_sum_inv_sub_inv": 78,
+    "FiniteSums.sum_Icc_inv_mul_succ": 90
+   },
+   "prompt_tokens": 5471,
+   "completion_tokens": 15946,
+   "cost_usd": 0.3748844,
+   "lean_seconds": 50.05244326591492
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.sum_recip_shift_mul",
+    "kind": "theorem",
+    "type": "∀ (a b : ℝ),\n  0 < a →\n    b = a + 1 → ∀ (n : ℕ), ∑ i ∈ Finset.range n, 1 / ((↑i + a) * (↑i + b)) = 1 / a - 1 / (↑n + a)",
+    "tokens": 238
+   }
+  ],
+  "new_declarations": "theorem sum_recip_shift_mul (a b : ℝ) (ha : 0 < a) (hb : b = a + 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, 1 / (((i:ℝ) + a) * ((i:ℝ) + b)) = 1 / a - 1 / ((n:ℝ) + a) := by\n  subst hb\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h0 : (0:ℝ) ≤ n := n.cast_nonneg\n    have h1 : (n:ℝ) + a ≠ 0 := (by linarith : (0:ℝ) < n + a).ne'\n    have h2 : (n:ℝ) + (a + 1) ≠ 0 := (by linarith : (0:ℝ) < n + (a + 1)).ne'\n    have h3 : (n:ℝ) + 1 + a ≠ 0 := (by linarith : (0:ℝ) < n + 1 + a).ne'\n    have h4 : a ≠ 0 := ha.ne'\n    push_cast\n    field_simp\n    ring",
+  "analysis": "**What G states.** For any `a > 0` and any `b` with `b = a + 1`, the sum ∑_{i<n} 1/((i+a)(i+b)) equals 1/a − 1/(n+a). Writing the second factor as `i + b` lets the case `a = 1, b = 2` match the targets' `(i+1)*(i+2)` exactly.\n\n**How each target follows from G (`a = 1`, `b = 2`):**\n- **Target 1:** apply G, then simplify `1/1 − 1/(n+1)` to `n/(n+1)`.\n- **Target 2:** apply G, then use that `1/(n+1)` is positive.\n- **Target 3:** rewrite each term `1/(i+1) − 1/(i+2)` as `1/((i+1)(i+2))`, then apply G.\n- **Target 4:** reindex the `Icc 1 n` sum to a `range n` sum by a small induction, then apply G and simplify as in target 1.",
+  "intro_cost": 238,
+  "savings": {
+   "FiniteSums.telescoping_sum_reciprocal_product": 7,
+   "FiniteSums.sum_reciprocal_product_lt_one": 78,
+   "FiniteSums.telescoping_sum_inv_sub_inv": -16,
+   "FiniteSums.sum_Icc_inv_mul_succ": -100
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.telescoping_sum_reciprocal_product",
+    "FiniteSums.sum_reciprocal_product_lt_one",
+    "FiniteSums.telescoping_sum_inv_sub_inv",
+    "FiniteSums.sum_Icc_inv_mul_succ"
+   ],
+   "net": -269,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_recip_shift_mul (a b : ℝ) (ha : 0 < a) (hb : b = a + 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, 1 / (((i:ℝ) + a) * ((i:ℝ) + b)) = 1 / a - 1 / ((n:ℝ) + a) := by\n  subst hb\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h0 : (0:ℝ) ≤ n := n.cast_nonneg\n    have h1 : (n:ℝ) + a ≠ 0 := (by linarith : (0:ℝ) < n + a).ne'\n    have h2 : (n:ℝ) + (a + 1) ≠ 0 := (by linarith : (0:ℝ) < n + (a + 1)).ne'\n    have h3 : (n:ℝ) + 1 + a ≠ 0 := (by linarith : (0:ℝ) < n + 1 + a).ne'\n    have h4 : a ≠ 0 := ha.ne'\n    push_cast\n    field_simp\n    ring\n\ntheorem telescoping_sum_reciprocal_product (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring\n\ntheorem sum_reciprocal_product_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n\ntheorem telescoping_sum_inv_sub_inv (n : ℕ) : ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n  have h := sum_recip_shift_mul 1 2 one_pos (by norm_num) n\n  rw [div_one] at h\n  rw [← h]\n  refine Finset.sum_congr rfl fun i _ => ?_\n  field_simp; ring\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  have e : ∀ m : ℕ, ∑ i ∈ Finset.Icc 1 m, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1))\n      = ∑ i ∈ Finset.range m, 1 / (((i:ℝ) + 1) * ((i:ℝ) + 2)) := by\n    intro m\n    induction m with\n    | zero => simp\n    | succ m ih =>\n      rw [Finset.sum_Icc_succ_top (by omega), ih, Finset.sum_range_succ]\n      push_cast\n      ring\n  rw [e, sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.telescoping_sum_reciprocal_product": ":= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring",
+    "FiniteSums.sum_reciprocal_product_lt_one": ":= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]",
+    "FiniteSums.telescoping_sum_inv_sub_inv": ":= by\n  have h := sum_recip_shift_mul 1 2 one_pos (by norm_num) n\n  rw [div_one] at h\n  rw [← h]\n  refine Finset.sum_congr rfl fun i _ => ?_\n  field_simp; ring",
+    "FiniteSums.sum_Icc_inv_mul_succ": ":= by\n  have e : ∀ m : ℕ, ∑ i ∈ Finset.Icc 1 m, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1))\n      = ∑ i ∈ Finset.range m, 1 / (((i:ℝ) + 1) * ((i:ℝ) + 2)) := by\n    intro m\n    induction m with\n    | zero => simp\n    | succ m ih =>\n      rw [Finset.sum_Icc_succ_top (by omega), ih, Finset.sum_range_succ]\n      push_cast\n      ring\n  rw [e, sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring"
+   }
+  },
+  "b": {
+   "targets": [
+    "FiniteSums.telescoping_sum_reciprocal_product",
+    "FiniteSums.sum_reciprocal_product_lt_one"
+   ],
+   "net": -153,
+   "verified": true,
+   "savings": {
+    "FiniteSums.telescoping_sum_reciprocal_product": 7,
+    "FiniteSums.sum_reciprocal_product_lt_one": 78
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescoping_sum_reciprocal_product (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem sum_reciprocal_product_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n  have h (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  rw [h]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_recip_shift_mul (a b : ℝ) (ha : 0 < a) (hb : b = a + 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, 1 / (((i:ℝ) + a) * ((i:ℝ) + b)) = 1 / a - 1 / ((n:ℝ) + a) := by\n  subst hb\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h0 : (0:ℝ) ≤ n := n.cast_nonneg\n    have h1 : (n:ℝ) + a ≠ 0 := (by linarith : (0:ℝ) < n + a).ne'\n    have h2 : (n:ℝ) + (a + 1) ≠ 0 := (by linarith : (0:ℝ) < n + (a + 1)).ne'\n    have h3 : (n:ℝ) + 1 + a ≠ 0 := (by linarith : (0:ℝ) < n + 1 + a).ne'\n    have h4 : a ≠ 0 := ha.ne'\n    push_cast\n    field_simp\n    ring\n\ntheorem telescoping_sum_reciprocal_product (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring\n\ntheorem sum_reciprocal_product_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.telescoping_sum_reciprocal_product": ":= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring",
+    "FiniteSums.sum_reciprocal_product_lt_one": ":= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]"
+   },
+   "detail": ""
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.telescoping_sum_reciprocal_product",
+    "FiniteSums.sum_reciprocal_product_lt_one",
+    "FiniteSums.tendsto_sum_reciprocal_product"
+   ],
+   "net": -145,
+   "verified": true,
+   "savings": {
+    "FiniteSums.telescoping_sum_reciprocal_product": 7,
+    "FiniteSums.sum_reciprocal_product_lt_one": 78,
+    "FiniteSums.tendsto_sum_reciprocal_product": 8
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescoping_sum_reciprocal_product (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem sum_reciprocal_product_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n  have h (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  rw [h]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n\ntheorem tendsto_sum_reciprocal_product : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2))) Filter.atTop (nhds 1) := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = 1 - 1 / ((n:ℝ)+1) := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp <;> ring\n  simp_rw [h]\n  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub tendsto_one_div_add_atTop_nhds_zero_nat\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_recip_shift_mul (a b : ℝ) (ha : 0 < a) (hb : b = a + 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, 1 / (((i:ℝ) + a) * ((i:ℝ) + b)) = 1 / a - 1 / ((n:ℝ) + a) := by\n  subst hb\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h0 : (0:ℝ) ≤ n := n.cast_nonneg\n    have h1 : (n:ℝ) + a ≠ 0 := (by linarith : (0:ℝ) < n + a).ne'\n    have h2 : (n:ℝ) + (a + 1) ≠ 0 := (by linarith : (0:ℝ) < n + (a + 1)).ne'\n    have h3 : (n:ℝ) + 1 + a ≠ 0 := (by linarith : (0:ℝ) < n + 1 + a).ne'\n    have h4 : a ≠ 0 := ha.ne'\n    push_cast\n    field_simp\n    ring\n\ntheorem telescoping_sum_reciprocal_product (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring\n\ntheorem sum_reciprocal_product_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n\ntheorem tendsto_sum_reciprocal_product : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2))) Filter.atTop (nhds 1) := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = 1 - 1 / ((n:ℝ)+1) := by\n    intro n\n    rw [sum_recip_shift_mul 1 2 one_pos (by norm_num), div_one]\n  simp_rw [h]\n  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub tendsto_one_div_add_atTop_nhds_zero_nat\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.telescoping_sum_reciprocal_product": ":= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  field_simp; ring",
+    "FiniteSums.sum_reciprocal_product_lt_one": ":= by\n  rw [sum_recip_shift_mul 1 2 one_pos (by norm_num)]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]",
+    "FiniteSums.tendsto_sum_reciprocal_product": ":= by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = 1 - 1 / ((n:ℝ)+1) := by\n    intro n\n    rw [sum_recip_shift_mul 1 2 one_pos (by norm_num), div_one]\n  simp_rw [h]\n  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub tendsto_one_div_add_atTop_nhds_zero_nat"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescoping_sum_reciprocal_product (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem sum_reciprocal_product_lt_one (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) < 1 := by\n  have h (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  rw [h]\n  linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity]\n\ntheorem telescoping_sum_inv_sub_inv (n : ℕ) : ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    ring\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_Icc_succ_top (by omega), ih]\n    push_cast\n    field_simp\n    ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 11232,
+  "completion_tokens": 25562,
+  "cost_usd": 0.611785,
+  "llm_seconds": 235.7
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.tendsto_sum_reciprocal_product",
+   "FiniteSums.telescoping_sum_reciprocal_odd_product"
+  ],
+  "results": {
+   "FiniteSums.tendsto_sum_reciprocal_product": {
+    "status": "verified",
+    "saving": 8,
+    "body": ":= by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 2)) = 1 - 1 / ((n:ℝ)+1) := by\n    intro n\n    rw [sum_recip_shift_mul 1 2 one_pos (by norm_num), div_one]\n  simp_rw [h]\n  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub tendsto_one_div_add_atTop_nhds_zero_nat",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 36039,
+  "completion_tokens": 26733,
+  "cost_usd": 0.746698,
+  "llm_seconds": 247.2,
+  "seconds": 519.9
+ }
+}

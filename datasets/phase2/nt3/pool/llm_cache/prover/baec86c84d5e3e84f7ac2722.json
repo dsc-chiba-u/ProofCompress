@@ -1,0 +1,36 @@
+{
+ "key": "baec86c84d5e3e84f7ac2722",
+ "timestamp": "2026-12-15T23:50:52+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem pythagorean_three_dvd_mul (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : 3 ∣ a * b\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We show that 3 divides a or b by working modulo 3.\n\nSquares mod 3 are 0 or 1. If 3 divides neither a nor b, then a² ≡ 1 and b² ≡ 1, so c² ≡ 2 (mod 3), which is impossible.\n\nIn Lean, case-split on a % 3, b % 3, c % 3. Each of them lies in {0, 1, 2}, giving 27 cases, and we derive a contradiction or the divisibility in each.\n\nApproach: prove `a % 3 = 0 ∨ b % 3 = 0`, then conclude with `Dvd.dvd.mul_right` or `Dvd.dvd.mul_left`.\n\nFor the key step, by contradiction assume a % 3 ≠ 0 and b % 3 ≠ 0. Then we have `h3 : (a^2 + b^2) % 3 = c^2 % 3` from h. Rewrite using `Int.add_emod`, `pow_two`, and `Int.mul_emod`. After `rcases` on the possible residues, `simp [pow_two, Int.add_emod, Int.mul_emod, ha, hb, hc] at h3` should close each case.\n\nThe residue facts are `ha : a % 3 = 0 ∨ a % 3 = 1 ∨ a % 3 = 2`, obtained by `omega`.\n\nThen, in the case where a % 3 = 0, we have `3 ∣ a` from `Int.dvd_of_emod_eq_zero`, and the same for b.\n\nThe simp in h3 has to evaluate `(a%3 * (a%3) % 3 + b%3 * (b%3) % 3) % 3` after rewriting. With `Int.add_emod` in the simp set there is a risk of looping, so I use `rw` and `simp` carefully: first `have h3 := congrArg (· % 3) h`, then `simp only [pow_two, Int.add_emod, Int.mul_emod] at h3`, which may be unstable. Instead, I take the safer route of writing a = 3k + r explicitly with `omega`-friendly facts. Concretely, set k = a / 3 and r = a % 3, so a = 3k + r, and do the same for b and c. Then substitute and use `nlinarith`/`omega`. The nonlinear terms make this awkward, so I use `Int.emod_emod_of_dvd` and `decide` instead.\n\nThe cleanest alternative is to use ZMod 3. Cast h to `ZMod 3`, then `revert` the three casts and run `decide`. Specifically, `have h' : ((a:ZMod 3))^2 + (b:ZMod 3)^2 = (c:ZMod 3)^2 := by exact_mod_cast congrArg (Int.cast : ℤ → ZMod 3) h`. Then `have key : ∀ x y z : ZMod 3, x^2 + y^2 = z^2 → x = 0 ∨ y = 0 := by decide`. This gives `(a : ZMod 3) = 0 ∨ (b : ZMod 3) = 0`, and `(ZMod.intCast_zmod_eq_zero_iff_dvd a 3).mp` turns each into divisibility. The `Fact` instance is not needed for this lemma.\n\n<proof>\n:= by\n  have h' : ((a : ZMod 3))^2 + (b : ZMod 3)^2 = (c : ZMod 3)^2 := by\n    have := congrArg (Int.cast : ℤ → ZMod 3) h\n    push_cast at this\n    exact this\n  have key : ∀ x y z : ZMod 3, x^2 + y^2 = z^2 → x = 0 ∨ y = 0 := by decide\n  rcases key _ _ _ h' with h1 | h1\n  · exact Dvd.dvd.mul_right ((ZMod.intCast_zmod_eq_zero_iff_dvd a 3).mp h1) b\n  · exact Dvd.dvd.mul_left ((ZMod.intCast_zmod_eq_zero_iff_dvd b 3).mp h1) a\n</proof>",
+  "prompt_tokens": 353,
+  "completion_tokens": 1377,
+  "cost_usd": 0.0159236,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 9.2939612865448
+ }
+}

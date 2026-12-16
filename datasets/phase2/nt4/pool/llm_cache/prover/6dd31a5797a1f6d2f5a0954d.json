@@ -1,0 +1,36 @@
+{
+ "key": "6dd31a5797a1f6d2f5a0954d",
+ "timestamp": "2026-12-16T01:15:53+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem not_four_dvd_sq_add_two (n : ℤ) : ¬ ((4 : ℤ) ∣ n ^ 2 + 2)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We need that n² + 2 is never divisible by 4. Squares mod 4 are 0 or 1, so n² + 2 is 2 or 3 mod 4.\n\nProof: assume 4 ∣ n² + 2. Case on n % 4. Use `Int.emod_emod_of_dvd` and similar. A simpler route is to write n = 4k + r with r ∈ {0,1,2,3}, with `omega` unable to handle n² directly. So set m = n² and work with the parity of n.\n\nCase n even: n = 2k, then n² + 2 = 4k² + 2, and 4 ∣ 4k² + 2 gives 4 ∣ 2, a contradiction. Case n odd: n = 2k+1, then n² + 2 = 4k² + 4k + 3, so 4 ∣ 3, also a contradiction.\n\nIn Lean: obtain ⟨k, hk⟩ from `Int.even_or_odd'` (n = 2k or n = 2k+1), subst, and obtain ⟨c, hc⟩ from the divisibility hypothesis. Then the equation is nonlinear in k, but `omega` can treat k^2 as an atom only after the terms are normalized. So I introduce `have : (2*k)^2 + 2 = 4*(k^2) + 2 := by ring` and then call omega with k^2 as an atom. Omega fails on nonlinear terms such as `k^2` and may reject them, so I generalize k^2 = t first.\n\nFor the even case: hc : (2*k)^2 + 2 = 4*c. Have h : (2*k)^2 = 4*(k*k) := by ring. Then rewrite and generalize k*k = t, and omega finishes. Instead of generalizing, I can use `nlinarith`, but omega after generalization is safer. To avoid rewrite issues, I state `have h2 : 4*(k*k) + 2 = 4*c := by rw [← hc]; ring` and then `omega`. Omega should atomize k*k, though to be safe I generalize it with `generalize k*k = t at h2`.\n\n<proof>\n:= by\n  intro h\n  obtain ⟨c, hc⟩ := h\n  rcases Int.even_or_odd' n with ⟨k, hk | hk⟩\n  · subst hk\n    have h2 : 4*(k*k) + 2 = 4*c := by rw [← hc]; ring\n    generalize k*k = t at h2\n    omega\n  · subst hk\n    have h2 : 4*(k*k + k) + 3 = 4*c := by rw [← hc]; ring\n    generalize k*k + k = t at h2\n    omega\n</proof>",
+  "prompt_tokens": 344,
+  "completion_tokens": 885,
+  "cost_usd": 0.010491799999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.101942777633667
+ }
+}

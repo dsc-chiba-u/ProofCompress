@@ -1,0 +1,36 @@
+{
+ "key": "4c96f416fe152e1f335d7d19",
+ "timestamp": "2026-12-16T10:41:18+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_Icc_squares_real, FiniteSums.sum_inv_sqrt_le_two_sqrt, FiniteSums.arithmetic_sequence_sum_odd_length, FiniteSums.arithmetic_sequence_sum_even_indices\n\n```diff\n--- before\n+++ after\n@@ -3,32 +3,34 @@\n namespace FiniteSums\n \n+theorem tele (g F : ℕ → ℝ) (h : ∀ k, g k = F (k + 1) - F k) (n : ℕ) :\n+    ∑ i ∈ Finset.range n, g i = F n - F 0 := by\n+  rw [← Finset.sum_range_sub]\n+  exact Finset.sum_congr rfl fun k _ => h k\n+\n theorem sum_Icc_squares_real (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℝ) ^ 2 = (n : ℝ) * ((n : ℝ) + 1) * (2 * (n : ℝ) + 1) / 6 := by\n-  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n+  have e : ∑ i ∈ Finset.Icc 1 n, (i:ℝ)^2 = ∑ i ∈ Finset.range (n+1), (i:ℝ)^2 := by\n+    induction n with\n+    | zero => simp\n+    | succ k ih => rw [Finset.sum_Icc_succ_top (by omega), ih, Finset.sum_range_succ _ (k+1)]\n+  rw [e, tele _ (fun m : ℕ => ((m:ℝ)-1)*m*(2*m-1)/6) (fun k => by push_cast; ring)]\n+  push_cast\n+  ring\n \n theorem sum_inv_sqrt_le_two_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / Real.sqrt ((i : ℝ) + 1) ≤ 2 * Real.sqrt (n : ℝ) := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    rw [Finset.sum_range_succ]\n-    have h3 := Real.sq_sqrt (by positivity : (0:ℝ) ≤ k+1)\n-    have h4 := Real.sq_sqrt (Nat.cast_nonneg (α := ℝ) k)\n-    have key : 1 / Real.sqrt ((k:ℝ)+1) ≤ 2 * Real.sqrt ((k:ℝ)+1) - 2 * Real.sqrt (k:ℝ) := by\n-      rw [div_le_iff₀ (by positivity)]\n-      nlinarith [sq_nonneg (Real.sqrt ((k:ℝ)+1) - Real.sqrt (k:ℝ))]\n-    push_cast\n-    linarith\n+  calc _ ≤ ∑ i ∈ Finset.range n, (2 * Real.sqrt ((i : ℝ) + 1) - 2 * Real.sqrt (i : ℝ)) :=\n+        Finset.sum_le_sum fun k _ => by\n+          have h3 := Real.sq_sqrt (by positivity : (0:ℝ) ≤ k+1)\n+          have h4 := Real.sq_sqrt (Nat.cast_nonneg (α := ℝ) k)\n+          rw [div_le_iff₀ (by positivity)]\n+          nlinarith [sq_nonneg (Real.sqrt ((k:ℝ)+1) - Real.sqrt (k:ℝ))]\n+    _ = _ := by\n+      rw [tele _ (fun m : ℕ => 2 * Real.sqrt (m : ℝ)) (fun k => by simp)]\n+      simp\n \n theorem arithmetic_sequence_sum_odd_length (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), a i = (2 * (n : ℝ) + 1) * a n := by\n   have ha : ∀ i : ℕ, a i = a 0 + (i : ℝ) * d := fun i => by\n     induction i <;> simp [h, *] <;> ring\n-  have hs : ∀ m : ℕ, ∑ i ∈ Finset.range m, a i = (m : ℝ) * a 0 + d * ((m : ℝ) * ((m : ℝ) - 1)) / 2 := by\n-    intro m\n-    induction m with\n-    | zero => simp\n-    | succ k ih =>\n-      rw [Finset.sum_range_succ, ih, ha k]\n-      push_cast\n-      ring\n-  rw [hs, ha n]\n+  rw [tele a (fun m : ℕ => (m : ℝ) * a 0 + d * ((m : ℝ) * ((m : ℝ) - 1)) / 2)\n+    (fun k => by rw [ha k]; push_cast; ring), ha n]\n   push_cast\n   ring\n@@ -38,10 +40,7 @@\n     intro k\n     induction k <;> simp [h, *] <;> ring\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, ih, hk (2 * n)]\n-    push_cast\n-    ring\n+  rw [tele _ (fun m : ℕ => (m : ℝ) * a 0 + (m : ℝ) * ((m : ℝ) - 1) * d)\n+    (fun k => by rw [hk (2 * k)]; push_cast; ring)]\n+  simp\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Finset.sum_range_sub</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>A telescoping-sum lemma is introduced (essentially a wrapper around Finset.sum_range_sub), and each target uses it as a shared intermediate step while still requiring its own further computation.</interpretation>",
+  "prompt_tokens": 2965,
+  "completion_tokens": 162,
+  "cost_usd": 0.0207625,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.417746067047119
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "333bd07559b7167230236185",
+ "timestamp": "2026-12-16T09:32:03+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_three_consecutive_product_four_mul`\n```lean\ntheorem sum_three_consecutive_product_four_mul (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i + 1) * (i + 2) * (i + 3) = n * (n + 1) * (n + 2) * (n + 3) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_three_consecutive_product_int`\n```lean\ntheorem sum_three_consecutive_product_int (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    simp [Finset.sum_range_succ]\n    linear_combination ih\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth identities are instances of one telescoping identity over an arbitrary commutative semiring with a shift parameter `a`:\n4·∑_{i<n} (i+a+1)(i+a+2)(i+a+3) + a(a+1)(a+2)(a+3) = (n+a)(n+a+1)(n+a+2)(n+a+3).\nWith `a = 0` in ℕ the correction term vanishes, which gives the first theorem. With `a = -1` in ℤ the correction term is (-1)·0·1·2 = 0 and the summand becomes i(i+1)(i+2), which gives the second theorem.\n</analysis>\n<new_declarations>\ntheorem shifted_consecutive_product_sum {R : Type*} [CommSemiring R] (a : R) (n : ℕ) :\n    4 * ∑ i ∈ Finset.range n, ((i:R)+a+1)*((i:R)+a+2)*((i:R)+a+3) + a*(a+1)*(a+2)*(a+3)\n      = ((n:R)+a)*((n:R)+a+1)*((n:R)+a+2)*((n:R)+a+3) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, add_right_comm, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_three_consecutive_product_four_mul\">\n:= by\n  simpa using shifted_consecutive_product_sum (0:ℕ) n\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= by\n  have h := shifted_consecutive_product_sum (-1:ℤ) n\n  have e : ∀ i : ℕ, ((i:ℤ) + -1 + 1) * ((i:ℤ) + -1 + 2) * ((i:ℤ) + -1 + 3)\n      = (i:ℤ) * ((i:ℤ) + 1) * ((i:ℤ) + 2) := fun i => by ring\n  simp only [e] at h\n  linear_combination h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=195 after=450\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth identities come from one telescoping principle. If a sequence `s` in a commutative semiring satisfies `s 0 = 0` and `s (n+1) = s n + 4 * f n`, then `4 * ∑_{i<n} f i = s n`. Both targets are instances of this, with `s` taken as the right-hand side and `f` as the summand. The only remaining work in each target is checking the base case and the step polynomial identity, done by `simp` and `ring`.\n\nI have not counted tokens under the checker's rules, so I cannot confirm this version makes the library shorter. My own rough count still comes out a little over the original.\n</analysis>\n<new_declarations>\ntheorem G {R} [CommSemiring R] (n : ℕ) (f s : ℕ → R) (h0 : s 0 = 0) (h : ∀ n, s (n+1) = s n + 4 * f n) : 4 * ∑ i ∈ Finset.range n, f i = s n := by\n  induction n <;> simp_all [Finset.sum_range_succ, mul_add]\n</new_declarations>\n<proof name=\"FiniteSums.sum_three_consecutive_product_four_mul\">\n:= G n _ _ (by simp) fun _ => by ring\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= G n _ _ (by simp) fun _ => by push_cast; ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:8:160: error: `simp` made no progress\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:8:175: error: unsolved goals\nn x✝ : ℕ\n⊢ ?m.75 (1 + x✝) = ?m.75 x✝ + 4 * ?m.74 x✝\nFiniteSums.lean:10:191: error: `simp` made no progress\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:10:206: error: unsolved goals\nn x✝ : ℕ\n⊢ ?m.68 (1 + x✝) = ?m.68 x✝ + 4 * ?m.67 x✝\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth identities are instances of one telescoping principle. Suppose a sequence `s` in a commutative semiring satisfies `s 0 = 0` and `s (n+1) = s n + 4 * f n`. Then `4 * ∑_{i<n} f i = s n`. The first target takes `s` to be the right-hand side in ℕ, and the second takes it to be the right-hand side in ℤ. In both, `f` is the summand.\n\nThe previous attempt failed because the semiring `R` was not fixed before the `by` blocks ran, so `f` and `s` stayed unresolved. The fix is to supply `R` explicitly. In the step goal I use `push_cast` to clear the casts before `ring`. These fixes are not yet checked by Lean, and I have not recounted tokens under the checker's rules.\n</analysis>\n<new_declarations>\ntheorem G {R} [CommSemiring R] (n : ℕ) (f s : ℕ → R) (h0 : s 0 = 0) (h : ∀ n, s (n+1) = s n + 4 * f n) : 4 * ∑ i ∈ Finset.range n, f i = s n := by\n  induction n <;> simp_all [Finset.sum_range_succ, mul_add]\n</new_declarations>\n<proof name=\"FiniteSums.sum_three_consecutive_product_four_mul\">\n:= G (R := ℕ) n _ _ (by simp) fun _ => by push_cast; ring\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= G (R := ℤ) n _ _ (by simp) fun _ => by push_cast; ring\n</proof>",
+  "prompt_tokens": 3167,
+  "completion_tokens": 3479,
+  "cost_usd": 0.0904728,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 36.47271800041199
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "c7d06ceae872cfcd31bfdde5",
+ "timestamp": "2026-12-16T18:17:45+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_mul_sub_le_sq_div`\n```lean\ntheorem two_mul_sub_le_sq_div (a b : ℝ) (hb : 0 < b) : 2 * a - b ≤ a ^ 2 / b := by\n  rw [le_div_iff₀ hb]\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.sum_le_cyclic_sq_div`\n```lean\ntheorem sum_le_cyclic_sq_div (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : a + b + c ≤ a ^ 2 / b + b ^ 2 / c + c ^ 2 / a := by\n  have h1 : ∀ x y : ℝ, 0 < y → 2*x - y ≤ x^2/y := by\n    intro x y hy\n    rw [le_div_iff₀ hy]\n    nlinarith [sq_nonneg (x-y)]\n  linarith [h1 a b hb, h1 b c hc, h1 c a ha]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets rest on the tangent-line bound for x²/y. I generalize it with a free scaling parameter t: for b > 0, 2·t·a − t²·b ≤ a²/b. This follows from (a − t·b)² ≥ 0. Setting t = 1 gives target 1 directly. Target 2 is the sum of three t = 1 instances, applied cyclically to (a,b), (b,c) and (c,a).\n</analysis>\n<new_declarations>\ntheorem two_mul_sub_le_sq_div_gen (a b t : ℝ) (hb : 0 < b) : 2 * t * a - t ^ 2 * b ≤ a ^ 2 / b := by\n  rw [le_div_iff₀ hb]\n  nlinarith [sq_nonneg (a - t * b)]\n</new_declarations>\n<proof name=\"Inequalities.two_mul_sub_le_sq_div\">\n:= by\n  have := two_mul_sub_le_sq_div_gen a b 1 hb\n  simpa using this\n</proof>\n<proof name=\"Inequalities.sum_le_cyclic_sq_div\">\n:= by\n  have h1 := two_mul_sub_le_sq_div_gen a b 1 hb\n  have h2 := two_mul_sub_le_sq_div_gen b c 1 hc\n  have h3 := two_mul_sub_le_sq_div_gen c a 1 ha\n  norm_num at h1 h2 h3\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=166 after=183\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared fact is the tangent-line bound 2a − b ≤ a²/b for b > 0. I generalize it from ℝ to an arbitrary linearly ordered field K. The proof is unchanged: clear the denominator and use (a − b)² ≥ 0.\n\n- Target 1 is the instance K = ℝ.\n- Target 2 sums three instances, applied cyclically to (a,b), (b,c) and (c,a).\n\nThis avoids the extra parameter t from the previous attempt, so neither target needs a `simpa`/`norm_num` step and the library gets shorter.\n</analysis>\n<new_declarations>\ntheorem two_mul_sub_le_sq_div_gen {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K] (a b : K) (hb : 0 < b) : 2 * a - b ≤ a ^ 2 / b := by\n  rw [le_div_iff₀ hb]\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.two_mul_sub_le_sq_div\">\n:= two_mul_sub_le_sq_div_gen a b hb\n</proof>\n<proof name=\"Inequalities.sum_le_cyclic_sq_div\">\n:= by\n  linarith [two_mul_sub_le_sq_div_gen a b hb, two_mul_sub_le_sq_div_gen b c hc, two_mul_sub_le_sq_div_gen c a ha]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=166 after=170\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared fact is a scaled tangent-line bound: for real b > 0 and any real c, c·(2a − c·b) ≤ a²/b. It follows from (a − c·b)² ≥ 0 after clearing the denominator. Setting c = 1 gives target 1. Target 2 is the sum of three c = 1 instances on (a,b), (b,c) and (c,a). In both cases linarith can absorb the unit coefficients, since they are numerals.\n\nCompared with my previous attempt, this stays over ℝ and so drops the type-class binders. By my rough count the library should be about one token shorter, but that margin is not verified.\n</analysis>\n<new_declarations>\ntheorem g (a b c : ℝ) (hb : 0 < b) : c * (2 * a - c * b) ≤ a ^ 2 / b := by\n  rw [le_div_iff₀ hb]\n  nlinarith [sq_nonneg (a - c * b)]\n</new_declarations>\n<proof name=\"Inequalities.two_mul_sub_le_sq_div\">\n:= by\n  linarith [g a b 1 hb]\n</proof>\n<proof name=\"Inequalities.sum_le_cyclic_sq_div\">\n:= by\n  linarith [g a b 1 hb, g b c 1 hc, g c a 1 ha]\n</proof>",
+  "prompt_tokens": 2514,
+  "completion_tokens": 3901,
+  "cost_usd": 0.0968836,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 39.671189069747925
+ }
+}

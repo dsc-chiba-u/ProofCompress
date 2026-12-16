@@ -1,0 +1,44 @@
+{
+ "key": "5c2a3d3d12e20614c9754ba7",
+ "timestamp": "2026-12-16T16:54:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_sq_mul_two_pow_closed_form`\n```lean\ntheorem sum_sq_mul_two_pow_closed_form (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) ^ 2 * 2 ^ i = ((n : ℤ) ^ 2 - 4 * (n : ℤ) + 6) * 2 ^ n - 6 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_sq_mul_three_pow_closed_form`\n```lean\ntheorem sum_sq_mul_three_pow_closed_form (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (i : ℤ) ^ 2 * 3 ^ i = ((n : ℤ) ^ 2 - 3 * (n : ℤ) + 3) * 3 ^ n - 3 := by\n  induction n <;> simp_all [Finset.sum_range_succ, mul_add] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The two targets are the cases x = 2 and x = 3 of one closed form for Σ i²·xⁱ over an arbitrary integer x. I have not compiled this, so I'm least confident in the `linarith` step for the base-3 target.\n\n<analysis>\nBoth targets are special cases of a closed form for Σ_{i<n} i²·xⁱ over an arbitrary integer base x, multiplied by (x−1)³ so it stays in ℤ:\n\n(x−1)³·Σ i² xⁱ = ((x−1)²n² − 2x(x−1)n + x(x+1))·xⁿ − x(x+1).\n\nThe coefficients come from matching powers of n in the recurrence step.\n\n- **x = 2:** (x−1)³ = 1 and the right side is exactly (n² − 4n + 6)·2ⁿ − 6. So `linear_combination` closes the first target directly.\n- **x = 3:** the identity reads 8·S = 4·((n² − 3n + 3)·3ⁿ − 3). This is 4 times the second target. Dividing by 4 is not available to `linear_combination` over ℤ, so I use `linarith`. It should treat the nonlinear products such as n²·3ⁿ as atoms and close the goal.\n</analysis>\n<new_declarations>\ntheorem sum_sq_mul_pow_closed_form_general (x : ℤ) (n : ℕ) :\n    (x - 1) ^ 3 * ∑ i ∈ Finset.range n, (i : ℤ) ^ 2 * x ^ i\n      = ((x - 1) ^ 2 * (n : ℤ) ^ 2 - 2 * x * (x - 1) * (n : ℤ) + x * (x + 1)) * x ^ n - x * (x + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_sq_mul_two_pow_closed_form\">\n:= by\n  linear_combination sum_sq_mul_pow_closed_form_general 2 n\n</proof>\n<proof name=\"FiniteSums.sum_sq_mul_three_pow_closed_form\">\n:= by\n  have h := sum_sq_mul_pow_closed_form_general 3 n\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=142 after=256\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nLast time the library grew from 142 to 256 tokens. This version uses a shorter equivalent form of the same closed form, but by my own estimate it still comes out around 200 tokens. That is longer than the original 142, so it will probably fail the length check again.\n\nThe reason is structural. The original proof of each target is only about 19 tokens. Any statement of the general closed form costs at least about 50 tokens, plus its proof. So the most the two shortened target proofs can save is about 22 tokens, which cannot cover the cost of G.\n\nThe generalization itself is genuine. For any integer base x,\n\n(x−1)³·Σ_{i<n} i²xⁱ = (((x−1)n − x)² + x)·xⁿ − x² − x.\n\nThis is the earlier formula with its polynomial part rewritten: (x−1)²n² − 2x(x−1)n + x(x+1) equals ((x−1)n − x)² + x. That rewrite is what shortens the statement.\n\n- **x = 2:** the factor (x−1)³ is 1, and the right side expands to (n² − 4n + 6)·2ⁿ − 6, which is the first target.\n- **x = 3:** the identity reads 8·S = 4·((n² − 3n + 3)·3ⁿ − 3), which is 4 times the second target, so `linarith` closes it.\n\nThis exact version has not been compiled, and two steps have not been checked:\n- The `induction … <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring` proof of G has not been run. The earlier verified proof used `rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring` in the successor case.\n- The second target now relies on `linarith` against the new parametrization.\n</analysis>\n<new_declarations>\ntheorem g (x : ℤ) (n : ℕ) : (x - 1) ^ 3 * ∑ i ∈ Finset.range n, (i : ℤ) ^ 2 * x ^ i = (((x - 1) * n - x) ^ 2 + x) * x ^ n - x ^ 2 - x := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_sq_mul_two_pow_closed_form\">\n:= by linear_combination g 2 n\n</proof>\n<proof name=\"FiniteSums.sum_sq_mul_three_pow_closed_form\">\n:= by linarith [g 3 n]\n</proof>",
+  "prompt_tokens": 2229,
+  "completion_tokens": 5053,
+  "cost_usd": 0.1209736,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 48.626845359802246
+ }
+}

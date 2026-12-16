@@ -1,0 +1,52 @@
+{
+ "key": "4270b96f87da5aed6dda7cbe",
+ "timestamp": "2026-12-16T19:03:07+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.nat_choose_le_pow_self`\n```lean\ntheorem nat_choose_le_pow_self (n k : ℕ) : n.choose k ≤ n ^ k := (Nat.choose_le_descFactorial n k).trans (Nat.descFactorial_le_pow n k)\n```\n\nFull name: `Inequalities.nat_factorial_mul_choose_le_pow`\n```lean\ntheorem nat_factorial_mul_choose_le_pow (n k : ℕ) : k.factorial * n.choose k ≤ n ^ k := Nat.descFactorial_eq_factorial_mul_choose n k ▸ Nat.descFactorial_le_pow n k\n```\n\nFull name: `Inequalities.real_choose_le_pow_div_factorial`\n```lean\ntheorem real_choose_le_pow_div_factorial (n k : ℕ) : ((n.choose k : ℕ) : ℝ) ≤ (n : ℝ) ^ k / (k.factorial : ℝ) := Nat.choose_le_pow_div k n\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe three targets are all instances of one bound: n.choose k times any multiplier m ≤ k! is at most n^k. The general theorem G states this for an arbitrary natural m ≤ k!. Its proof combines Nat.descFactorial = k! · choose with descFactorial ≤ n^k.\n- Target 1 is G with m = 1.\n- Target 2 is G with m = k!.\n- Target 3 is G with m = k!, cast to ℝ and rearranged with `le_div_iff₀`.\n</analysis>\n<new_declarations>\ntheorem mul_choose_le_pow_of_le_factorial (n k m : ℕ) (h : m ≤ k.factorial) : m * n.choose k ≤ n ^ k :=\n  (Nat.mul_le_mul_right _ h).trans (Nat.descFactorial_eq_factorial_mul_choose n k ▸ Nat.descFactorial_le_pow n k)\n</new_declarations>\n<proof name=\"Inequalities.nat_choose_le_pow_self\">\n:= by\n  simpa using mul_choose_le_pow_of_le_factorial n k 1 (Nat.factorial_pos k)\n</proof>\n<proof name=\"Inequalities.nat_factorial_mul_choose_le_pow\">\n:= mul_choose_le_pow_of_le_factorial n k _ le_rfl\n</proof>\n<proof name=\"Inequalities.real_choose_le_pow_div_factorial\">\n:= by\n  have := mul_choose_le_pow_of_le_factorial n k _ le_rfl\n  rw [le_div_iff₀ (by positivity), mul_comm]\n  exact_mod_cast this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=100 after=159\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe first two targets factor through one inequality: anything bounded by `n.descFactorial k` is at most `n ^ k`. G states this with `a` as a free parameter.\n- Target 1 instantiates `a` with `n.choose k`, using `Nat.choose_le_descFactorial`.\n- Target 2 instantiates `a` with `k! * n.choose k`, using the identity `descFactorial = k! * choose`.\n- Target 3 is already a one-line Mathlib lemma (`Nat.choose_le_pow_div`), so its proof is unchanged and does not use G.\n\nBy my own rough count this version is probably still slightly longer than the original (about +17 tokens) if names count as single tokens. It is shorter than the rejected 159-token attempt, and it may break even if long identifiers are split into several tokens, since it removes one repeated long lemma name. I have not verified that it compiles.\n</analysis>\n<new_declarations>\ntheorem G {a n k : ℕ} (h : a ≤ n.descFactorial k) : a ≤ n ^ k := h.trans (n.descFactorial_le_pow k)\n</new_declarations>\n<proof name=\"Inequalities.nat_choose_le_pow_self\">\n:= G (n.choose_le_descFactorial k)\n</proof>\n<proof name=\"Inequalities.nat_factorial_mul_choose_le_pow\">\n:= G (n.descFactorial_eq_factorial_mul_choose k).ge\n</proof>\n<proof name=\"Inequalities.real_choose_le_pow_div_factorial\">\n:= Nat.choose_le_pow_div k n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: Inequalities.real_choose_le_pow_div_factorial\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG says that anything bounded by `n.descFactorial k` is at most `n ^ k`. All three targets follow from it:\n- **Target 1** applies G to `Nat.choose_le_descFactorial`.\n- **Target 2** applies G to the identity `descFactorial = k! * choose`.\n- **Target 3** uses the same G instance as target 2, cast to ℝ, then rearranged with `le_div_iff₀` and `mul_comm`.\n\nI have not compiled this version, and it may now be slightly longer than the original library. Deriving target 3 from G instead of quoting `Nat.choose_le_pow_div` costs a few extra tokens.\n</analysis>\n<new_declarations>\ntheorem G {a n k : ℕ} (h : a ≤ n.descFactorial k) : a ≤ n ^ k := h.trans (n.descFactorial_le_pow k)\n</new_declarations>\n<proof name=\"Inequalities.nat_choose_le_pow_self\">\n:= G (n.choose_le_descFactorial k)\n</proof>\n<proof name=\"Inequalities.nat_factorial_mul_choose_le_pow\">\n:= G (n.descFactorial_eq_factorial_mul_choose k).ge\n</proof>\n<proof name=\"Inequalities.real_choose_le_pow_div_factorial\">\n:= by\n  rw [le_div_iff₀ (by positivity), mul_comm]\n  exact_mod_cast G (n.descFactorial_eq_factorial_mul_choose k).ge\n</proof>",
+  "prompt_tokens": 2640,
+  "completion_tokens": 1842,
+  "cost_usd": 0.05214,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.39064311981201
+ }
+}

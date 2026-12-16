@@ -1,0 +1,52 @@
+{
+ "key": "b68796290a634e3264ad014b",
+ "timestamp": "2026-12-16T19:42:01+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sq_avg_le_avg_sq`\n```lean\ntheorem sq_avg_le_avg_sq (a b : ℝ) : ((a + b) / 2) ^ 2 ≤ (a ^ 2 + b ^ 2) / 2 := by\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.cube_avg_le_avg_cube`\n```lean\ntheorem cube_avg_le_avg_cube (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : ((a + b) / 2) ^ 3 ≤ (a ^ 3 + b ^ 3) / 2 := by\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.add_cube_le_four_mul_sum_cubes`\n```lean\ntheorem add_cube_le_four_mul_sum_cubes (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : (a + b) ^ 3 ≤ 4 * (a ^ 3 + b ^ 3) := by\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.avg_pow_le_avg_pow`\n```lean\ntheorem avg_pow_le_avg_pow (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (n : ℕ) : ((a + b) / 2) ^ n ≤ (a ^ n + b ^ n) / 2 := by\n  convert (convexOn_pow n).2 (Set.mem_Ici.2 ha) (Set.mem_Ici.2 hb)\n      (by norm_num : (0:ℝ) ≤ 1/2) (by norm_num : (0:ℝ) ≤ 1/2) (by norm_num) using 2 <;>\n    simp only [smul_eq_mul] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one statement: the midpoint (Jensen) inequality for `x ↦ x ^ n`, that is, ((a+b)/2)^n ≤ (a^n+b^n)/2. It holds when a and b are nonnegative, since `x ^ n` is convex on [0,∞). It also holds for arbitrary reals when n is even, since `x ^ n` is then convex on all of ℝ. G takes this disjunction as its hypothesis so that the square case, which has no sign assumption, is also covered.\n\n- The square case is G with n = 2 and the evenness branch.\n- The cube and general-n cases are G with the nonnegativity branch.\n- The `4 *` cube bound is 8 times the n = 3 instance, which `nlinarith` can derive from that instance.\n</analysis>\n<new_declarations>\ntheorem avg_pow_le_gen (a b : ℝ) (n : ℕ) (h : (0 ≤ a ∧ 0 ≤ b) ∨ Even n) :\n    ((a + b) / 2) ^ n ≤ (a ^ n + b ^ n) / 2 := by\n  rcases h with ⟨ha, hb⟩ | hn\n  · convert (convexOn_pow n).2 (Set.mem_Ici.2 ha) (Set.mem_Ici.2 hb)\n        (by norm_num : (0:ℝ) ≤ 1/2) (by norm_num : (0:ℝ) ≤ 1/2) (by norm_num) using 2 <;>\n      simp only [smul_eq_mul] <;> ring\n  · convert hn.convexOn_pow.2 (Set.mem_univ a) (Set.mem_univ b)\n        (by norm_num : (0:ℝ) ≤ 1/2) (by norm_num : (0:ℝ) ≤ 1/2) (by norm_num) using 2 <;>\n      simp only [smul_eq_mul] <;> ring\n</new_declarations>\n<proof name=\"Inequalities.sq_avg_le_avg_sq\">\n:= avg_pow_le_gen a b 2 (Or.inr even_two)\n</proof>\n<proof name=\"Inequalities.cube_avg_le_avg_cube\">\n:= avg_pow_le_gen a b 3 (Or.inl ⟨ha, hb⟩)\n</proof>\n<proof name=\"Inequalities.add_cube_le_four_mul_sum_cubes\">\n:= by\n  nlinarith [avg_pow_le_gen a b 3 (Or.inl ⟨ha, hb⟩)]\n</proof>\n<proof name=\"Inequalities.avg_pow_le_avg_pow\">\n:= avg_pow_le_gen a b n (Or.inl ⟨ha, hb⟩)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=293 after=443\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe previous attempt duplicated the long convexity proof, so this version generalizes from powers to an arbitrary convex function. G is the midpoint (Jensen) inequality: if `f` is convex on a set `s` and `a`, `b` lie in `s`, then f((a+b)/2) ≤ (f a + f b)/2. Its proof is a single `convert` from the definition of convexity with weights 1/2, 1/2. It uses `one_half_pos.le` and `add_halves 1` instead of the longer `norm_num` side goals.\n\n- `avg_pow_le_avg_pow` is G applied to `convexOn_pow n`. The hypotheses `0 ≤ a` and `0 ≤ b` serve directly as membership in `Set.Ici 0`, which is definitionally the same.\n- `cube_avg_le_avg_cube` is the same with n = 3.\n- `sq_avg_le_avg_sq` and `add_cube_le_four_mul_sum_cubes` keep their one-line `nlinarith` proofs. Routing them through G would not shorten them.\n\nI estimated the token count by hand; I did not compile or count it here. Moving the large proof out of `avg_pow_le_avg_pow` and replacing it with a much shorter general proof should make the library shorter.\n</analysis>\n<new_declarations>\ntheorem midpoint_le_of_convexOn {f : ℝ → ℝ} {s} (hf : ConvexOn ℝ s f) {a b} (ha : a ∈ s) (hb : b ∈ s) :\n    f ((a + b) / 2) ≤ (f a + f b) / 2 := by\n  convert hf.2 ha hb one_half_pos.le one_half_pos.le (add_halves 1) using 2 <;>\n    simp only [smul_eq_mul] <;> ring\n</new_declarations>\n<proof name=\"Inequalities.sq_avg_le_avg_sq\">\n:= by\n  nlinarith [sq_nonneg (a - b)]\n</proof>\n<proof name=\"Inequalities.cube_avg_le_avg_cube\">\n:= midpoint_le_of_convexOn (convexOn_pow 3) ha hb\n</proof>\n<proof name=\"Inequalities.add_cube_le_four_mul_sum_cubes\">\n:= by\n  nlinarith [sq_nonneg (a - b)]\n</proof>\n<proof name=\"Inequalities.avg_pow_le_avg_pow\">\n:= midpoint_le_of_convexOn (convexOn_pow n) ha hb\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: Inequalities.sq_avg_le_avg_sq, Inequalities.add_cube_le_four_mul_sum_cubes\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is the midpoint (Jensen) inequality for any function convex on a set: if `f` is convex on `s` and `a, b ∈ s`, then f((a+b)/2) ≤ (f a + f b)/2. Each target now uses G. I have not compiled this version.\n\n- `sq_avg_le_avg_sq` applies G to `x ↦ x ^ 2`. Since 2 is even, this function is convex on all of ℝ, which is why the square case needs no sign assumptions.\n- `cube_avg_le_avg_cube` and `avg_pow_le_avg_pow` apply G to `x ↦ x ^ n`, which is convex on [0,∞).\n- `add_cube_le_four_mul_sum_cubes` is 8 times the cube instance. The instance is passed to `nlinarith` with an explicit type ascription, so the hypothesis appears without an unreduced lambda.\n</analysis>\n<new_declarations>\ntheorem midpoint_le_of_convexOn {f : ℝ → ℝ} {s} (hf : ConvexOn ℝ s f) {a b} (ha : a ∈ s) (hb : b ∈ s) :\n    f ((a + b) / 2) ≤ (f a + f b) / 2 := by\n  convert hf.2 ha hb one_half_pos.le one_half_pos.le (add_halves 1) using 2 <;>\n    simp only [smul_eq_mul] <;> ring\n</new_declarations>\n<proof name=\"Inequalities.sq_avg_le_avg_sq\">\n:= midpoint_le_of_convexOn even_two.convexOn_pow (Set.mem_univ a) (Set.mem_univ b)\n</proof>\n<proof name=\"Inequalities.cube_avg_le_avg_cube\">\n:= midpoint_le_of_convexOn (convexOn_pow 3) ha hb\n</proof>\n<proof name=\"Inequalities.add_cube_le_four_mul_sum_cubes\">\n:= by\n  nlinarith [(midpoint_le_of_convexOn (convexOn_pow 3) ha hb : ((a + b) / 2) ^ 3 ≤ (a ^ 3 + b ^ 3) / 2)]\n</proof>\n<proof name=\"Inequalities.avg_pow_le_avg_pow\">\n:= midpoint_le_of_convexOn (convexOn_pow n) ha hb\n</proof>",
+  "prompt_tokens": 3670,
+  "completion_tokens": 1772,
+  "cost_usd": 0.055132,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 14.835408926010132
+ }
+}

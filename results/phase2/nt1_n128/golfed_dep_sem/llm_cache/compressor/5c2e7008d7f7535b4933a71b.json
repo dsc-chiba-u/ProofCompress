@@ -1,0 +1,36 @@
+{
+ "key": "5c2e7008d7f7535b4933a71b",
+ "timestamp": "2026-12-16T16:22:50+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.nat_modeq_nine_digit_sum`\n```lean\ntheorem nat_modeq_nine_digit_sum (n : ℕ) : n ≡ (Nat.digits 10 n).sum [MOD 9] := Nat.modEq_nine_digits_sum n\n```\n\nFull name: `NumberTheory.nat_modeq_three_digit_sum`\n```lean\ntheorem nat_modeq_three_digit_sum (n : ℕ) : n ≡ (Nat.digits 10 n).sum [MOD 3] := Nat.modEq_three_digits_sum n\n```\n\nFull name: `NumberTheory.repunit_sum_modeq_nine`\n```lean\ntheorem repunit_sum_modeq_nine (n : ℕ) : ∑ i ∈ Finset.range n, 10 ^ i ≡ n [MOD 9] := by\n  induction n with\n  | zero => simp [Nat.ModEq]\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    exact ih.add (by simpa using Nat.ModEq.pow k (show 10 ≡ 1 [MOD 9] by decide))\n```\n\nFull name: `NumberTheory.nine_dvd_iff_nine_dvd_digit_sum`\n```lean\ntheorem nine_dvd_iff_nine_dvd_digit_sum (n : ℕ) : 9 ∣ n ↔ 9 ∣ (Nat.digits 10 n).sum := Nat.nine_dvd_iff n\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets rest on one fact: if b ≡ 1 [MOD m], then a number written in base b is congruent mod m to the sum of its digits. Stated for an arbitrary digit list L, this is `Nat.ofDigits b L ≡ L.sum [MOD m]`.\n\nThe targets are instances of this:\n- **Digit-sum congruences mod 9 and mod 3:** take L = `Nat.digits 10 n` and rewrite with `Nat.ofDigits_digits`.\n- **Divisibility by 9:** follows from the mod-9 congruence via `Nat.ModEq.dvd_iff`.\n- **Repunit sum:** use L = `List.replicate n 1`. The sum ∑ i<n, 10^i equals `ofDigits 10 (replicate n 1)` (proved by induction), and the digit sum of that list is n.\n\nI have not checked that these proofs compile. In particular, the `simp`/`simpa` calls in the repunit induction and in the proof of G may need adjusting. Because the original digit-sum proofs were one-line Mathlib calls, the library may not end up shorter.\n</analysis>\n<new_declarations>\ntheorem ofDigits_modEq_sum_of_modEq_one {b m : ℕ} (hb : b ≡ 1 [MOD m]) (L : List ℕ) :\n    Nat.ofDigits b L ≡ L.sum [MOD m] := by\n  induction L with\n  | nil => simp [Nat.ofDigits]\n  | cons h t ih => simpa [Nat.ofDigits, List.sum_cons] using (hb.mul ih).add_left h\n</new_declarations>\n<proof name=\"NumberTheory.nat_modeq_nine_digit_sum\">\n:= by\n  simpa [Nat.ofDigits_digits] using\n    ofDigits_modEq_sum_of_modEq_one (show 10 ≡ 1 [MOD 9] by decide) (Nat.digits 10 n)\n</proof>\n<proof name=\"NumberTheory.nat_modeq_three_digit_sum\">\n:= by\n  simpa [Nat.ofDigits_digits] using\n    ofDigits_modEq_sum_of_modEq_one (show 10 ≡ 1 [MOD 3] by decide) (Nat.digits 10 n)\n</proof>\n<proof name=\"NumberTheory.repunit_sum_modeq_nine\">\n:= by\n  have h : ∀ k, ∑ i ∈ Finset.range k, 10 ^ i = Nat.ofDigits 10 (List.replicate k 1) := by\n    intro k\n    induction k with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ', List.replicate_succ, Nat.ofDigits_cons, ← ih, Finset.mul_sum]\n      simp [pow_succ, mul_comm, add_comm]\n  rw [h]\n  simpa using\n    ofDigits_modEq_sum_of_modEq_one (show 10 ≡ 1 [MOD 9] by decide) (List.replicate n 1)\n</proof>\n<proof name=\"NumberTheory.nine_dvd_iff_nine_dvd_digit_sum\">\n:= by\n  have := ofDigits_modEq_sum_of_modEq_one (show 10 ≡ 1 [MOD 9] by decide) (Nat.digits 10 n)\n  rw [Nat.ofDigits_digits] at this\n  exact this.dvd_iff dvd_rfl\n</proof>",
+  "prompt_tokens": 1503,
+  "completion_tokens": 3537,
+  "cost_usd": 0.0844272,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 30.028706550598145
+ }
+}

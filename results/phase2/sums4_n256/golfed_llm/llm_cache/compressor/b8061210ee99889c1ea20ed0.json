@@ -1,0 +1,44 @@
+{
+ "key": "b8061210ee99889c1ea20ed0",
+ "timestamp": "2026-12-16T16:31:47+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_arithmetic_closed_form`\n```lean\ntheorem recurrence_arithmetic_closed_form (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n = a 0 + n * d := by\n  induction n <;> simp [*] <;> ring\n```\n\nFull name: `FiniteSums.arithmetic_sequence_add_index`\n```lean\ntheorem arithmetic_sequence_add_index (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (m k : ℕ) : a (m + k) = a m + (k : ℝ) * d := by\n  induction k with\n  | zero => simp\n  | succ k ih =>\n    rw [← add_assoc, h, ih]\n    push_cast\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "Both targets say the same thing about an arithmetic sequence: stepping forward `k` indices adds `k * d`. The general theorem `arith_shift` states this for any starting index `m`: `a (m + k) = a m + k * d`. It is proved by induction on `k`, reusing the original proof of the second target. The closed form is the instance `m = 0`, where `simpa` reduces `0 + n` to `n`. The index-shift theorem is `arith_shift` applied directly. These proofs have not been compiled here.\n\n<analysis>\nThe shared structure is the index-shift identity a (m + k) = a m + k * d for a sequence with constant difference d. The closed form is its specialization m = 0, and the add-index theorem is the identity itself.\n</analysis>\n<new_declarations>\ntheorem arith_shift (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (m k : ℕ) : a (m + k) = a m + (k : ℝ) * d := by\n  induction k with\n  | zero => simp\n  | succ k ih =>\n    rw [← add_assoc, h, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_arithmetic_closed_form\">\n:= by\n  simpa using arith_shift a d h 0 n\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_add_index\">\n:= arith_shift a d h m k\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: FiniteSums.arith_shift contains the statement of FiniteSums.arithmetic_sequence_add_index\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe earlier version was rejected because `arith_shift` restated the second target verbatim. The new general theorem moves the index-shift identity from ℝ to an arbitrary additive monoid `M`, with `k • d` (natural-number scalar multiplication) in place of `k * d`. That is: if a (k+1) = a k + d for all k, then a (m + k) = a m + k • d. Both targets are the case M = ℝ, where `nsmul_eq_mul` turns `k • d` into `(k : ℝ) * d`. The closed form additionally takes m = 0.\n</analysis>\n<new_declarations>\ntheorem arith_shift_monoid {M : Type*} [AddMonoid M] (a : ℕ → M) (d : M) (h : ∀ k, a (k + 1) = a k + d) (m k : ℕ) : a (m + k) = a m + k • d := by\n  induction k with\n  | zero => simp\n  | succ k ih =>\n    rw [← add_assoc, h, ih, succ_nsmul, add_assoc]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_arithmetic_closed_form\">\n:= by\n  simpa [nsmul_eq_mul] using arith_shift_monoid a d h 0 n\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_add_index\">\n:= by\n  rw [arith_shift_monoid a d h, nsmul_eq_mul]\n</proof>",
+  "prompt_tokens": 1891,
+  "completion_tokens": 1195,
+  "cost_usd": 0.0346104,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 11.42500352859497
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "24fb2fcaf6c98df945cddeea",
+ "timestamp": "2026-12-16T15:25:04+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.totient_mul_distinct_primes`\n```lean\ntheorem totient_mul_distinct_primes (p q : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime q) (h : p ≠ q) : Nat.totient (p * q) = (p - 1) * (q - 1) := by\n  simp [Nat.totient_mul ((Nat.coprime_primes hp hq).2 h), Nat.totient_prime, *]\n```\n\nFull name: `NumberTheory.totient_two_mul_of_odd`\n```lean\ntheorem totient_two_mul_of_odd (n : ℕ) (h : Odd n) : Nat.totient (2 * n) = Nat.totient n := by rw [Nat.totient_mul (Nat.coprime_two_left.2 h), Nat.totient_two, one_mul]\n```\n\nFull name: `NumberTheory.totient_two_mul_odd_prime`\n```lean\ntheorem totient_two_mul_odd_prime (p : ℕ) (hp : Nat.Prime p) (h : p ≠ 2) : Nat.totient (2 * p) = p - 1 := by\n  rw [Nat.totient_mul ((Nat.coprime_primes Nat.prime_two hp).2 h.symm), Nat.totient_two, Nat.totient_prime hp, one_mul]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is the multiplicativity of the totient when one factor is a prime p coprime to the other factor n: φ(p·n) = (p−1)·φ(n). Each target is an instance of this. The first target takes p prime and n = q prime, then rewrites φ(q). The second takes p = 2 and n odd. The third takes p = 2 and n an odd prime.\n</analysis>\n<new_declarations>\ntheorem totient_prime_mul_coprime (p n : ℕ) (hp : Nat.Prime p) (h : Nat.Coprime p n) : Nat.totient (p * n) = (p - 1) * Nat.totient n := by\n  rw [Nat.totient_mul h, Nat.totient_prime hp]\n</new_declarations>\n<proof name=\"NumberTheory.totient_mul_distinct_primes\">\n:= by\n  rw [totient_prime_mul_coprime p q hp ((Nat.coprime_primes hp hq).2 h), Nat.totient_prime hq]\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_of_odd\">\n:= by\n  rw [totient_prime_mul_coprime 2 n Nat.prime_two (Nat.coprime_two_left.2 h)]; simp\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_odd_prime\">\n:= by\n  rw [totient_prime_mul_coprime 2 p Nat.prime_two ((Nat.coprime_primes Nat.prime_two hp).2 h.symm), Nat.totient_prime hp]; simp\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=173 after=226\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The answer is still longer than the original, about 85 proof-side tokens against 57. I estimate that no version of this generalization can come out shorter here. G's statement and proof alone cost about 45 tokens. The three original proofs total only about 57, so the new proofs would need to fit in roughly 12 tokens combined.\n\nThis revision cuts the overhead roughly in half by deriving the third target from the second. I have not checked this version in Lean.\n\n<analysis>\nAll three targets are instances of one fact: for a prime p coprime to n, φ(p·n) = (p−1)·φ(n).\n- **First target:** take n = q prime, then rewrite φ(q) = q − 1.\n- **Second target:** take p = 2, where coprimality with 2 is the same as n being odd.\n- **Third target:** apply the second target, since an odd prime p ≠ 2 is odd, and then use φ(p) = p − 1.\n</analysis>\n<new_declarations>\ntheorem totient_prime_mul_coprime {p n : ℕ} (hp : p.Prime) (h : p.Coprime n) : (p * n).totient = (p - 1) * n.totient := by\n  rw [Nat.totient_mul h, Nat.totient_prime hp]\n</new_declarations>\n<proof name=\"NumberTheory.totient_mul_distinct_primes\">\n:= by\n  rw [totient_prime_mul_coprime hp ((Nat.coprime_primes hp hq).2 h), Nat.totient_prime hq]\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_of_odd\">\n:= by simpa using totient_prime_mul_coprime Nat.prime_two (Nat.coprime_two_left.2 h)\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_odd_prime\">\n:= (totient_two_mul_of_odd p (hp.odd_of_ne_two h)).trans (Nat.totient_prime hp)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=173 after=209\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets follow from the multiplicativity of φ on coprime factors, packaged so that the values of φ on each factor are passed in as hypotheses. The general statement is: if p and n are coprime, φ(p) = a and φ(n) = m, then φ(p·n) = a·m.\n- **First target:** a direct term application, using φ(p) = p − 1 and φ(q) = q − 1 for the primes p and q.\n- **Second target:** apply G with φ(2) = 1 and m = φ(n), then `simpa` removes the factor 1.\n- **Third target:** apply the second target, since an odd prime p ≠ 2 is odd, and then φ(p) = p − 1.\n\nThis version cuts the remaining overhead: the first and third proofs are now term-mode and G has a term proof. I have not checked it in Lean. The main risk is G's `▸` proof; if it fails, `by rw [Nat.totient_mul h, ha, hm]` is the fallback.\n</analysis>\n<new_declarations>\ntheorem totient_mul_of_eq {p n a m : ℕ} (h : p.Coprime n) (ha : p.totient = a) (hm : n.totient = m) : (p * n).totient = a * m := ha ▸ hm ▸ Nat.totient_mul h\n</new_declarations>\n<proof name=\"NumberTheory.totient_mul_distinct_primes\">\n:= totient_mul_of_eq ((Nat.coprime_primes hp hq).2 h) (Nat.totient_prime hp) (Nat.totient_prime hq)\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_of_odd\">\n:= by simpa using totient_mul_of_eq (Nat.coprime_two_left.2 h) Nat.totient_two rfl\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_odd_prime\">\n:= totient_two_mul_of_odd p (hp.odd_of_ne_two h) ▸ Nat.totient_prime hp\n</proof>",
+  "prompt_tokens": 2784,
+  "completion_tokens": 6035,
+  "cost_usd": 0.1450196,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 56.88681411743164
+ }
+}

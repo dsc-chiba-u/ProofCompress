@@ -1,0 +1,44 @@
+{
+ "key": "d903ff626395d21e9a3acade",
+ "timestamp": "2026-12-16T08:28:04+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_fourth_pow_mod_three`\n```lean\ntheorem int_fourth_pow_mod_three (n : ℤ) : n ^ 4 % 3 = 0 ∨ n ^ 4 % 3 = 1 := by\n  have : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2 := by omega\n  rcases this with h | h | h <;> simp [pow_succ, Int.mul_emod, h]\n```\n\nFull name: `NumberTheory.sq_mod_three_aux2`\n```lean\nlemma sq_mod_three_aux2 (x : ℤ) : (x % 3 = 0 ∧ x^2 % 3 = 0) ∨ x^2 % 3 = 1 := by\n  have h : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n  rw [sq, Int.mul_emod]\n  rcases h with h | h | h <;> simp [h]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The two targets are the even-exponent cases of one fact about squares mod 3, so G covers every exponent `2*m` with `m > 0`. This proof was not compiled, so the exact tactic calls are unverified.\n\n<analysis>\nBoth targets concern an even power of an integer modulo 3. The general statement G says: for every `m > 0`, either `x % 3 = 0` and `x^(2*m) % 3 = 0`, or `x^(2*m) % 3 = 1`. This holds because `x^2 ≡ 0` or `1 (mod 3)`, and that residue is preserved under taking powers. The two targets are instances:\n- `sq_mod_three_aux2` is the case `m = 1`.\n- `int_fourth_pow_mod_three` is the case `m = 2`, after weakening the first disjunct.\n</analysis>\n<new_declarations>\ntheorem even_pow_mod_three_general (x : ℤ) (m : ℕ) (hm : 0 < m) :\n    (x % 3 = 0 ∧ x ^ (2 * m) % 3 = 0) ∨ x ^ (2 * m) % 3 = 1 := by\n  have h : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n  rw [pow_mul]\n  rcases h with h | h | h\n  · exact Or.inl ⟨h, Int.emod_eq_zero_of_dvd\n      (dvd_pow (dvd_pow (Int.dvd_of_emod_eq_zero h) two_ne_zero) hm.ne')⟩\n  all_goals\n    right\n    have h2 : x ^ 2 ≡ 1 [ZMOD 3] := by simp [Int.ModEq, sq, Int.mul_emod, h]\n    have := h2.pow m\n    rw [one_pow] at this\n    unfold Int.ModEq at this\n    omega\n</new_declarations>\n<proof name=\"NumberTheory.int_fourth_pow_mod_three\">\n:= by\n  have := even_pow_mod_three_general n 2 (by norm_num)\n  simp only [show 2 * 2 = 4 from rfl] at this\n  omega\n</proof>\n<proof name=\"NumberTheory.sq_mod_three_aux2\">\n:= by\n  have := even_pow_mod_three_general x 1 one_pos\n  simp only [mul_one] at this\n  exact this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=145 after=260\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The earlier G was long because it needed an exponent `m` and a congruence argument. This version abstracts one factor of the square instead.\n\n<analysis>\nBoth targets follow from one statement G about a product `x * y` where `y ≡ x (mod 3)`. G says: either `x % 3 = 0` and `x * y % 3 = 0`, or `x * y % 3 = 1`. Taking `y = x` makes `x * y` the square `x ^ 2`. That gives `sq_mod_three_aux2` directly. Applying G to `x = y = n ^ 2` makes `x * y` equal to `n ^ 4`. Weakening the first disjunct then gives `int_fourth_pow_mod_three`. This answer has not been compiled. The riskiest step is `ring_nf` rewriting `n^2 * n^2` into `n^4` so that `omega` can finish. By my rough count the total is about 100 tokens, against 145 before.\n</analysis>\n<new_declarations>\ntheorem mul_mod_three_of_emod_eq (x y : ℤ) (h : x % 3 = y % 3) :\n    (x % 3 = 0 ∧ x * y % 3 = 0) ∨ x * y % 3 = 1 := by\n  rw [Int.mul_emod, ← h]\n  have : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n  rcases this with h' | h' | h' <;> simp [h']\n</new_declarations>\n<proof name=\"NumberTheory.int_fourth_pow_mod_three\">\n:= by\n  have := mul_mod_three_of_emod_eq (n ^ 2) (n ^ 2) rfl\n  ring_nf at this\n  omega\n</proof>\n<proof name=\"NumberTheory.sq_mod_three_aux2\">\n:= by\n  simpa [sq] using mul_mod_three_of_emod_eq x x rfl\n</proof>",
+  "prompt_tokens": 2214,
+  "completion_tokens": 2995,
+  "cost_usd": 0.07563160000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 28.55121874809265
+ }
+}

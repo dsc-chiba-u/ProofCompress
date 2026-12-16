@@ -1,0 +1,44 @@
+{
+ "key": "2b898eae977b34992fd6116f",
+ "timestamp": "2026-12-16T09:03:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geom_seq_closed_form_aux`\n```lean\nlemma geom_seq_closed_form_aux (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n = a 0 * r ^ n := by\n  induction n <;> simp [*] <;> ring\n```\n\nFull name: `FiniteSums.geometric_sequence_partial_sum`\n```lean\ntheorem geometric_sequence_partial_sum (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, geom_seq_closed_form_aux a r h k]\n    ring\n```\n\nFull name: `FiniteSums.recurrence_second_order_five_six`\n```lean\ntheorem recurrence_second_order_five_six (a : ℕ → ℝ) (h0 : a 0 = 2) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = 5 * a (n + 1) - 6 * a n) : ∀ n, a n = 2 ^ n + 3 ^ n := by\n  intro n\n  induction n using Nat.twoStepInduction <;> simp_all [pow_succ] <;> ring\n```\n\nFull name: `FiniteSums.geometric_sequence_add_index`\n```lean\ntheorem geometric_sequence_add_index (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (m n : ℕ) : a 0 * a (m + n) = a m * a n := by\n  have := geom_seq_closed_form_aux a r h\n  rw [this (m + n), this m, this n]\n  ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is a linear recurrence. G says that two real sequences satisfying the same second-order linear recurrence a(n+2) = p·a(n+1) + q·a(n), and agreeing at indices 0 and 1, agree everywhere. Each target is an instance:\n- **Geometric closed form:** a(n+1) = r·a(n) implies a(n+2) = r·a(n+1) + 0·a(n). The sequence a 0 · rⁿ satisfies the same recurrence and matches a at 0 and 1, so the two agree.\n- **Five-six recurrence:** take p = 5, q = -6, and compare a with 2ⁿ + 3ⁿ.\n- **Partial-sum and add-index theorems:** these already follow directly from the closed-form lemma, so their proofs are kept as they are.\n</analysis>\n<new_declarations>\ntheorem lin_rec_unique (a b : ℕ → ℝ) (p q : ℝ) (ha : ∀ n, a (n + 2) = p * a (n + 1) + q * a n)\n    (hb : ∀ n, b (n + 2) = p * b (n + 1) + q * b n) (h0 : a 0 = b 0) (h1 : a 1 = b 1) :\n    ∀ n, a n = b n := by\n  intro n\n  induction n using Nat.strong_induction_on with\n  | _ n ih =>\n    match n with\n    | 0 => exact h0\n    | 1 => exact h1\n    | n + 2 => rw [ha, hb, ih n (by omega), ih (n + 1) (by omega)]\n</new_declarations>\n<proof name=\"FiniteSums.geom_seq_closed_form_aux\">\n:= lin_rec_unique a (fun n => a 0 * r ^ n) r 0\n    (fun n => by rw [show n + 2 = n + 1 + 1 from rfl, h]; ring) (fun n => by ring)\n    (by simp) (by simpa [mul_comm] using h 0) n\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_partial_sum\">\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, geom_seq_closed_form_aux a r h k]\n    ring\n</proof>\n<proof name=\"FiniteSums.recurrence_second_order_five_six\">\n:= lin_rec_unique a (fun n => 2 ^ n + 3 ^ n) 5 (-6) (fun n => by rw [h]; ring)\n    (fun n => by ring) (by norm_num [h0]) (by norm_num [h1])\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= by\n  have := geom_seq_closed_form_aux a r h\n  rw [this (m + n), this m, this n]\n  ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=323 after=584\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous `G` was too long, so this answer uses a much shorter one. Neither version has been checked by Lean, and this one will probably still not make the library shorter. I could not find a generalization that pays for its own length. All targets except the five-six recurrence rely on the closed-form lemma. No `G` can cover the five-six recurrence for fewer tokens than its current 22-token-or-so proof.\n\n<analysis>\nThe new `G` is the shifted geometric closed form: if a(n+1) = r·a(n), then a(m+n) = a(m)·rⁿ for every starting index m.\n- **Closed-form lemma:** this is `G` with m = 0.\n- **Add-index theorem:** it becomes a one-step rewrite with `G` followed by the closed form.\n- **Partial-sum theorem:** it keeps its induction, which goes through the closed form (itself now derived from `G`).\n- **Five-six recurrence:** `G` does not cover it, so its original one-line proof is kept unchanged.\n</analysis>\n<new_declarations>\ntheorem geom_shift (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (m n : ℕ) : a (m + n) = a m * r ^ n := by\n  induction n <;> simp [← add_assoc, pow_succ, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.geom_seq_closed_form_aux\">\n:= by simpa using geom_shift a r h 0 n\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_partial_sum\">\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, geom_seq_closed_form_aux a r h k]\n    ring\n</proof>\n<proof name=\"FiniteSums.recurrence_second_order_five_six\">\n:= by\n  intro n\n  induction n using Nat.twoStepInduction <;> simp_all [pow_succ] <;> ring\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= by\n  rw [geom_shift a r h, geom_seq_closed_form_aux a r h n]\n  ring\n</proof>",
+  "prompt_tokens": 2725,
+  "completion_tokens": 7760,
+  "cost_usd": 0.18271,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 78.16959857940674
+ }
+}

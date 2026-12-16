@@ -1,0 +1,332 @@
+{
+ "targets": [
+  "NumberTheory.fermat_pseudoprime_341",
+  "NumberTheory.carmichael_561"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "NumberTheory.lean:8:86: warning: exponent 340 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold\nNumberTheory.lean:10:78: warning: exponent 560 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold\nNumberTheory.lean:10:0: error: maximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information",
+   "response": "The shared structure: if `a ^ k % n = 1`, then `a ^ (k * m) % n = 1` for every `m`. This is proved once as lemma `pow_mul_mod_one`.\n\nThe first target is the instance `a = 2`, `n = 341`, `k = 10`, `m = 34`. Here `2^10 = 1024 = 3·341 + 1`.\n\nThe second target is the instance `a = 5`, `n = 561`, `k = 80`, `m = 7`. Here `561 = 3·11·17`. The order of 5 is 2 mod 3, 5 mod 11 and 16 mod 17. So the order mod 561 is `lcm(2, 5, 16) = 80`, giving `5^80 ≡ 1 (mod 561)`.\n\nThe original second proof split 560 as `35 * 16`. That split does not fit the lemma, because `5^35 ≢ 1 (mod 561)` (it is 2 mod 3).\n\nIn each case only the small base fact is left for `norm_num`. The exponent `k * m` must match the literal (`10 * 34 = 340`, `80 * 7 = 560`) by definitional unfolding. I have not compiled this.\n\n<analysis>\nBoth targets are instances of one lemma: if a^k % n = 1, then a^(k*m) % n = 1. The targets use (a, n, k, m) = (2, 341, 10, 34) and (5, 561, 80, 7). The order of 5 mod 561 is lcm(2, 5, 16) = 80, so 5^80 % 561 = 1, and 560 = 80·7. Each target then needs only `norm_num` for non-primality and for the small base power.\n</analysis>\n<new_declarations>\ntheorem pow_mul_mod_one {a k n : ℕ} (m : ℕ) (h : a ^ k % n = 1) : a ^ (k * m) % n = 1 := by\n  rw [pow_mul, Nat.pow_mod, h, one_pow, ← h, Nat.mod_mod]\n</new_declarations>\n<proof name=\"NumberTheory.fermat_pseudoprime_341\">\n:= ⟨by norm_num, pow_mul_mod_one (k := 10) 34 (by norm_num)⟩\n</proof>\n<proof name=\"NumberTheory.carmichael_561\">\n:= ⟨by norm_num, pow_mul_mod_one (k := 80) 7 (by norm_num)⟩\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_mul_mod_one {a k n : ℕ} (m : ℕ) (h : a ^ k % n = 1) : a ^ (k * m) % n = 1 := by\n  rw [pow_mul, Nat.pow_mod, h, one_pow, ← h, Nat.mod_mod]\n\ntheorem fermat_pseudoprime_341 : ¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1 := ⟨by norm_num, pow_mul_mod_one (k := 10) 34 (by norm_num)⟩\n\ntheorem carmichael_561 : ¬ Nat.Prime 561 ∧ 5 ^ 560 % 561 = 1 := ⟨by norm_num, pow_mul_mod_one (k := 80) 7 (by norm_num)⟩\n\nend NumberTheory\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "NumberTheory.lean:8:86: warning: exponent 340 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold\nNumberTheory.lean:10:78: warning: exponent 560 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold\nNumberTheory.lean:10:0: error: maximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1246,
+   "completion_tokens": 2367,
+   "cost_usd": 0.0575564,
+   "lean_seconds": 5.5696306228637695
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=85 after=140",
+   "response": "The compile error came from Lean trying to match `5 ^ (80 * 7)` against `5 ^ 560`, which made it evaluate the large power and hit the recursion limit. I changed the lemma so the target exponent `e` is a free parameter, with a separate hypothesis `k * m = e`. Lean can now assign `e := 560` directly, and `k * m = e` is proved by `norm_num`. I have not re-compiled this version. The two exponent-threshold warnings come from the unchanged target statements.\n\n<analysis>\nBoth targets are instances of one lemma: if a^k % n = 1 and k * m = e, then a^e % n = 1. The targets use (a, n, k, m) = (2, 341, 10, 34) and (5, 561, 80, 7). The order of 5 mod 561 is lcm(2, 5, 16) = 80, and 560 = 80·7. Because the exponent e is a separate parameter, Lean never has to evaluate 2^340 or 5^560. `norm_num` only checks k * m = e, the small base power, and non-primality.\n</analysis>\n<new_declarations>\ntheorem pow_mul_mod_one {a k n e : ℕ} (m : ℕ) (he : k * m = e) (h : a ^ k % n = 1) : a ^ e % n = 1 := by\n  subst he\n  rw [pow_mul, Nat.pow_mod, h, one_pow, ← h, Nat.mod_mod]\n</new_declarations>\n<proof name=\"NumberTheory.fermat_pseudoprime_341\">\n:= ⟨by norm_num, pow_mul_mod_one (k := 10) 34 (by norm_num) (by norm_num)⟩\n</proof>\n<proof name=\"NumberTheory.carmichael_561\">\n:= ⟨by norm_num, pow_mul_mod_one (k := 80) 7 (by norm_num) (by norm_num)⟩\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_mul_mod_one {a k n e : ℕ} (m : ℕ) (he : k * m = e) (h : a ^ k % n = 1) : a ^ e % n = 1 := by\n  subst he\n  rw [pow_mul, Nat.pow_mod, h, one_pow, ← h, Nat.mod_mod]\n\ntheorem fermat_pseudoprime_341 : ¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1 := ⟨by norm_num, pow_mul_mod_one (k := 10) 34 (by norm_num) (by norm_num)⟩\n\ntheorem carmichael_561 : ¬ Nat.Prime 561 ∧ 5 ^ 560 % 561 = 1 := ⟨by norm_num, pow_mul_mod_one (k := 80) 7 (by norm_num) (by norm_num)⟩\n\nend NumberTheory\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "NumberTheory.pow_mul_mod_one"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 85,
+     "after": 140,
+     "net": -55,
+     "ratio": -0.6470588235294118
+    },
+    "chars": {
+     "before": 280,
+     "after": 386,
+     "net": -106,
+     "ratio": -0.37857142857142856
+    },
+    "nodes": {
+     "before": 180,
+     "after": 269,
+     "net": -89,
+     "ratio": -0.49444444444444446
+    },
+    "term_size": {
+     "before": 856,
+     "after": 1004,
+     "net": -148,
+     "ratio": -0.17289719626168223
+    }
+   },
+   "new_decls": [
+    {
+     "name": "NumberTheory.pow_mul_mod_one",
+     "kind": "theorem",
+     "type": "∀ {a k n e : ℕ} (m : ℕ), k * m = e → a ^ k % n = 1 → a ^ e % n = 1",
+     "tokens": 62
+    }
+   ],
+   "target_tokens": {
+    "NumberTheory.fermat_pseudoprime_341": 37,
+    "NumberTheory.carmichael_561": 37
+   },
+   "prompt_tokens": 2350,
+   "completion_tokens": 1600,
+   "cost_usd": 0.04554,
+   "lean_seconds": 24.72920036315918
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=85 after=123",
+   "response": "The previous version was 140 tokens against 85, because every target still needed several `norm_num` calls. `norm_num` now gets one conjunction per target, and the lemma is cut to `pow_mul` and `Nat.pow_mod`. By my rough count the total is about 82 tokens, just under 85. I have not compiled this version.\n\n<analysis>\nBoth targets are instances of one lemma: if k * m = e and (a^k % n)^m % n = 1, then a^e % n = 1. The lemma holds because a^(k·m) % n = ((a^k) % n)^m % n. Since e is a separate parameter, Lean never has to evaluate the large powers 2^340 or 5^560. `norm_num` checks the small reduced power directly.\n\nThe targets use (a, n, k, m) = (2, 341, 10, 34) and (5, 561, 35, 16). These are the same exponent splits as the original proofs. Non-primality is still proved by `norm_num` in each target.\n</analysis>\n<new_declarations>\ntheorem pow_mul_mod_one {a n e : ℕ} (k m : ℕ) (h : k * m = e ∧ (a ^ k % n) ^ m % n = 1) : a ^ e % n = 1 := by\n  obtain ⟨rfl, h⟩ := h\n  rwa [pow_mul, Nat.pow_mod]\n</new_declarations>\n<proof name=\"NumberTheory.fermat_pseudoprime_341\">\n:= ⟨by norm_num, pow_mul_mod_one 10 34 (by norm_num)⟩\n</proof>\n<proof name=\"NumberTheory.carmichael_561\">\n:= ⟨by norm_num, pow_mul_mod_one 35 16 (by norm_num)⟩\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_mul_mod_one {a n e : ℕ} (k m : ℕ) (h : k * m = e ∧ (a ^ k % n) ^ m % n = 1) : a ^ e % n = 1 := by\n  obtain ⟨rfl, h⟩ := h\n  rwa [pow_mul, Nat.pow_mod]\n\ntheorem fermat_pseudoprime_341 : ¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1 := ⟨by norm_num, pow_mul_mod_one 10 34 (by norm_num)⟩\n\ntheorem carmichael_561 : ¬ Nat.Prime 561 ∧ 5 ^ 560 % 561 = 1 := ⟨by norm_num, pow_mul_mod_one 35 16 (by norm_num)⟩\n\nend NumberTheory\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "NumberTheory.pow_mul_mod_one"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 85,
+     "after": 123,
+     "net": -38,
+     "ratio": -0.4470588235294118
+    },
+    "chars": {
+     "before": 280,
+     "after": 340,
+     "net": -60,
+     "ratio": -0.21428571428571427
+    },
+    "nodes": {
+     "before": 180,
+     "after": 242,
+     "net": -62,
+     "ratio": -0.34444444444444444
+    },
+    "term_size": {
+     "before": 856,
+     "after": 1133,
+     "net": -277,
+     "ratio": -0.3235981308411215
+    }
+   },
+   "new_decls": [
+    {
+     "name": "NumberTheory.pow_mul_mod_one",
+     "kind": "theorem",
+     "type": "∀ {a n e : ℕ} (k m : ℕ), k * m = e ∧ (a ^ k % n) ^ m % n = 1 → a ^ e % n = 1",
+     "tokens": 63
+    }
+   ],
+   "target_tokens": {
+    "NumberTheory.fermat_pseudoprime_341": 28,
+    "NumberTheory.carmichael_561": 28
+   },
+   "prompt_tokens": 3067,
+   "completion_tokens": 6672,
+   "cost_usd": 0.1602788,
+   "lean_seconds": 23.150765419006348
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "NumberTheory.pow_mul_mod_one",
+    "kind": "theorem",
+    "type": "∀ {a n e : ℕ} (k m : ℕ), k * m = e ∧ (a ^ k % n) ^ m % n = 1 → a ^ e % n = 1",
+    "tokens": 63
+   }
+  ],
+  "new_declarations": "theorem pow_mul_mod_one {a n e : ℕ} (k m : ℕ) (h : k * m = e ∧ (a ^ k % n) ^ m % n = 1) : a ^ e % n = 1 := by\n  obtain ⟨rfl, h⟩ := h\n  rwa [pow_mul, Nat.pow_mod]",
+  "analysis": "Both targets are instances of one lemma: if k * m = e and (a^k % n)^m % n = 1, then a^e % n = 1. The lemma holds because a^(k·m) % n = ((a^k) % n)^m % n. Since e is a separate parameter, Lean never has to evaluate the large powers 2^340 or 5^560. `norm_num` checks the small reduced power directly.\n\nThe targets use (a, n, k, m) = (2, 341, 10, 34) and (5, 561, 35, 16). These are the same exponent splits as the original proofs. Non-primality is still proved by `norm_num` in each target.",
+  "intro_cost": 63,
+  "savings": {
+   "NumberTheory.fermat_pseudoprime_341": 15,
+   "NumberTheory.carmichael_561": 10
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "NumberTheory.fermat_pseudoprime_341",
+    "NumberTheory.carmichael_561"
+   ],
+   "net": -38,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_mul_mod_one {a n e : ℕ} (k m : ℕ) (h : k * m = e ∧ (a ^ k % n) ^ m % n = 1) : a ^ e % n = 1 := by\n  obtain ⟨rfl, h⟩ := h\n  rwa [pow_mul, Nat.pow_mod]\n\ntheorem fermat_pseudoprime_341 : ¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1 := ⟨by norm_num, pow_mul_mod_one 10 34 (by norm_num)⟩\n\ntheorem carmichael_561 : ¬ Nat.Prime 561 ∧ 5 ^ 560 % 561 = 1 := ⟨by norm_num, pow_mul_mod_one 35 16 (by norm_num)⟩\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.fermat_pseudoprime_341": ":= ⟨by norm_num, pow_mul_mod_one 10 34 (by norm_num)⟩",
+    "NumberTheory.carmichael_561": ":= ⟨by norm_num, pow_mul_mod_one 35 16 (by norm_num)⟩"
+   }
+  },
+  "b": {
+   "targets": [
+    "NumberTheory.fermat_pseudoprime_341",
+    "NumberTheory.carmichael_561"
+   ],
+   "net": -38,
+   "verified": true,
+   "savings": {
+    "NumberTheory.fermat_pseudoprime_341": 15,
+    "NumberTheory.carmichael_561": 10
+   },
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_mul_mod_one {a n e : ℕ} (k m : ℕ) (h : k * m = e ∧ (a ^ k % n) ^ m % n = 1) : a ^ e % n = 1 := by\n  obtain ⟨rfl, h⟩ := h\n  rwa [pow_mul, Nat.pow_mod]\n\ntheorem fermat_pseudoprime_341 : ¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1 := ⟨by norm_num, pow_mul_mod_one 10 34 (by norm_num)⟩\n\ntheorem carmichael_561 : ¬ Nat.Prime 561 ∧ 5 ^ 560 % 561 = 1 := ⟨by norm_num, pow_mul_mod_one 35 16 (by norm_num)⟩\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.fermat_pseudoprime_341": ":= ⟨by norm_num, pow_mul_mod_one 10 34 (by norm_num)⟩",
+    "NumberTheory.carmichael_561": ":= ⟨by norm_num, pow_mul_mod_one 35 16 (by norm_num)⟩"
+   }
+  },
+  "c": {
+   "targets": [
+    "NumberTheory.fermat_pseudoprime_341",
+    "NumberTheory.carmichael_561"
+   ],
+   "net": -38,
+   "verified": true,
+   "savings": {
+    "NumberTheory.fermat_pseudoprime_341": 15,
+    "NumberTheory.carmichael_561": 10
+   },
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem pow_mul_mod_one {a n e : ℕ} (k m : ℕ) (h : k * m = e ∧ (a ^ k % n) ^ m % n = 1) : a ^ e % n = 1 := by\n  obtain ⟨rfl, h⟩ := h\n  rwa [pow_mul, Nat.pow_mod]\n\ntheorem fermat_pseudoprime_341 : ¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1 := ⟨by norm_num, pow_mul_mod_one 10 34 (by norm_num)⟩\n\ntheorem carmichael_561 : ¬ Nat.Prime 561 ∧ 5 ^ 560 % 561 = 1 := ⟨by norm_num, pow_mul_mod_one 35 16 (by norm_num)⟩\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.fermat_pseudoprime_341": ":= ⟨by norm_num, pow_mul_mod_one 10 34 (by norm_num)⟩",
+    "NumberTheory.carmichael_561": ":= ⟨by norm_num, pow_mul_mod_one 35 16 (by norm_num)⟩"
+   }
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem fermat_pseudoprime_341 : ¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1 := ⟨by norm_num, by rw [show (340:ℕ) = 10 * 34 from rfl, pow_mul, Nat.pow_mod]; norm_num⟩\n\ntheorem carmichael_561 : ¬ Nat.Prime 561 ∧ 5 ^ 560 % 561 = 1 := ⟨by norm_num, by rw [show 560 = 35 * 16 by rfl, pow_mul, Nat.pow_mod]; norm_num⟩\n\nend NumberTheory\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 6663,
+  "completion_tokens": 10639,
+  "cost_usd": 0.263375,
+  "llm_seconds": 100.5
+ },
+ "extension": {
+  "retrieved": [
+   "NumberTheory.four_pow_mod_three",
+   "NumberTheory.thirteen_dvd_three_pow_three_mul_sub_one",
+   "NumberTheory.eleven_dvd_three_pow_five_mul_sub_one",
+   "NumberTheory.seven_dvd_eight_pow_sub_one",
+   "NumberTheory.two_pow_mod_nine_cases"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 12516,
+  "completion_tokens": 11524,
+  "cost_usd": 0.308598,
+  "llm_seconds": 109.6,
+  "seconds": 182.1
+ }
+}

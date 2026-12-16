@@ -1,0 +1,52 @@
+{
+ "key": "32798bd6e2d42575fb8c705e",
+ "timestamp": "2026-12-16T17:37:22+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.four_div_add_le_inv_add_inv`\n```lean\ntheorem four_div_add_le_inv_add_inv (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 4 / (a + b) ≤ 1 / a + 1 / b := by\n  rw [div_add_div _ _ ha.ne' hb.ne', div_le_div_iff₀ (by positivity) (by positivity)]\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.nine_div_sum_le_sum_inv`\n```lean\ntheorem nine_div_sum_le_sum_inv (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 9 / (a + b + c) ≤ 1 / a + 1 / b + 1 / c := by\n  rw [div_add_div _ _ ha.ne' hb.ne', div_add_div _ _ (by positivity) hc.ne', div_le_div_iff₀ (by positivity) (by positivity)]\n  nlinarith [mul_nonneg ha.le (sq_nonneg (b - c)), mul_nonneg hb.le (sq_nonneg (a - c)), mul_nonneg hc.le (sq_nonneg (a - b))]\n```\n\nFull name: `Inequalities.titu_three_terms`\n```lean\ntheorem titu_three_terms (a b c x y z : ℝ) (hx : 0 < x) (hy : 0 < y) (hz : 0 < z) : (a + b + c) ^ 2 / (x + y + z) ≤ a ^ 2 / x + b ^ 2 / y + c ^ 2 / z := by\n  simpa [Fin.sum_univ_three] using Finset.univ.sq_sum_div_le_sum_sq_div ![a, b, c] (g := ![x, y, z]) (by simp [Fin.forall_fin_succ, hx, hy, hz])\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of Titu's lemma (Engel form of Cauchy–Schwarz) for finitely many terms, (∑ fᵢ)²/(∑ gᵢ) ≤ ∑ fᵢ²/gᵢ when every gᵢ > 0. G states this for functions on `Fin n`. The first two targets are the cases n = 2 and n = 3 with all numerators equal to 1, where (1+1)² = 4 and (1+1+1)² = 9. The third target is the case n = 3 with general numerators. G follows directly from Mathlib's `Finset.sq_sum_div_le_sum_sq_div`. Each target is then obtained by specializing G, expanding the `Fin` sums and normalizing numerals. I have not compiled this, so the `norm_num`/`simpa` normalization steps in particular are unchecked.\n</analysis>\n<new_declarations>\ntheorem titu_fin {n : ℕ} (f g : Fin n → ℝ) (hg : ∀ i, 0 < g i) :\n    (∑ i, f i) ^ 2 / (∑ i, g i) ≤ ∑ i, f i ^ 2 / g i :=\n  Finset.univ.sq_sum_div_le_sum_sq_div f (fun i _ => hg i)\n</new_declarations>\n<proof name=\"Inequalities.four_div_add_le_inv_add_inv\">\n:= by\n  have h := titu_fin ![1, 1] ![a, b] (by simp [Fin.forall_fin_succ, ha, hb])\n  norm_num [Fin.sum_univ_two] at h ⊢ <;> linarith\n</proof>\n<proof name=\"Inequalities.nine_div_sum_le_sum_inv\">\n:= by\n  have h := titu_fin ![1, 1, 1] ![a, b, c] (by simp [Fin.forall_fin_succ, ha, hb, hc])\n  norm_num [Fin.sum_univ_three] at h ⊢ <;> linarith\n</proof>\n<proof name=\"Inequalities.titu_three_terms\">\n:= by\n  simpa [Fin.sum_univ_three] using titu_fin ![a, b, c] ![x, y, z] (by simp [Fin.forall_fin_succ, hx, hy, hz])\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=312 after=353\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "G is now proved directly from Mathlib, and the targets are proved from G with `convert`/`simpa`; this should make the library shorter, but I have not compiled this version.\n\n<analysis>\nAll three targets are instances of Titu's lemma (Engel form of Cauchy–Schwarz) over `Fin n`: (∑ fᵢ)²/(∑ gᵢ) ≤ ∑ fᵢ²/gᵢ when every gᵢ > 0. The first two targets take all numerators equal to 1 with n = 2 and n = 3, so the left numerators become (1+1)² = 4 and (1+1+1)² = 9. The third target is n = 3 with general numerators. G is obtained directly from Mathlib's `Finset.sq_sum_div_le_sum_sq_div`.\n\nTo cut tokens, I shortened G's name to `T` and wrote it as a term proof. The first two targets now use a single `convert … <;> norm_num [Fin.sum_univ_succ, Fin.forall_fin_succ, *]` line each. That line should close both the numeral and sum equalities and the positivity side goal.\n</analysis>\n<new_declarations>\ntheorem T {n : ℕ} (f g : Fin n → ℝ) (h : ∀ i, 0 < g i) :\n    (∑ i, f i) ^ 2 / ∑ i, g i ≤ ∑ i, f i ^ 2 / g i :=\n  Finset.univ.sq_sum_div_le_sum_sq_div f fun i _ => h i\n</new_declarations>\n<proof name=\"Inequalities.four_div_add_le_inv_add_inv\">\n:= by\n  convert T ![1, 1] ![a, b] ?_ using 2 <;> norm_num [Fin.sum_univ_succ, Fin.forall_fin_succ, *]\n</proof>\n<proof name=\"Inequalities.nine_div_sum_le_sum_inv\">\n:= by\n  convert T ![1, 1, 1] ![a, b, c] ?_ using 2 <;> norm_num [Fin.sum_univ_succ, Fin.forall_fin_succ, *] <;> ring\n</proof>\n<proof name=\"Inequalities.titu_three_terms\">\n:= by\n  simpa [Fin.sum_univ_three] using T ![a, b, c] ![x, y, z] (by simp [Fin.forall_fin_succ, *])\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=312 after=323\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets are instances of Titu's lemma (Engel form of Cauchy–Schwarz) over `Fin n`: (∑ fᵢ)²/(∑ gᵢ) ≤ ∑ fᵢ²/gᵢ when every gᵢ > 0. The first two targets are the cases n = 2 and n = 3 with all numerators equal to 1, so (1+1)² = 4 and (1+1+1)² = 9. The third target is n = 3 with general numerators.\n\nG is stated with the positivity hypothesis in exactly Mathlib's form (`∀ i ∈ Finset.univ, …`). Its proof is then a single application of `Finset.sq_sum_div_le_sum_sq_div`.\n\nEvery target now uses `convert` without a depth limit, which should leave only equalities of sums plus the positivity side goal. These are closed by `simp` or `norm_num` with `Fin.sum_univ_two` or `Fin.sum_univ_three` and `Fin.forall_fin_succ`. Using `Fin.sum_univ_three` should avoid the extra `ring` step. I have not compiled this version, so whether `convert` splits the goals as described is unchecked.\n</analysis>\n<new_declarations>\ntheorem T {n} (f g : Fin n → ℝ) (h : ∀ i ∈ Finset.univ, 0 < g i) :\n    (∑ i, f i) ^ 2 / ∑ i, g i ≤ ∑ i, f i ^ 2 / g i :=\n  Finset.univ.sq_sum_div_le_sum_sq_div f h\n</new_declarations>\n<proof name=\"Inequalities.four_div_add_le_inv_add_inv\">\n:= by\n  convert T ![1, 1] ![a, b] ?_ <;> norm_num [Fin.sum_univ_two, Fin.forall_fin_succ, *]\n</proof>\n<proof name=\"Inequalities.nine_div_sum_le_sum_inv\">\n:= by\n  convert T ![1, 1, 1] ![a, b, c] ?_ <;> norm_num [Fin.sum_univ_three, Fin.forall_fin_succ, *]\n</proof>\n<proof name=\"Inequalities.titu_three_terms\">\n:= by\n  convert T ![a, b, c] ![x, y, z] ?_ <;> simp [Fin.sum_univ_three, Fin.forall_fin_succ, *]\n</proof>",
+  "prompt_tokens": 3405,
+  "completion_tokens": 5173,
+  "cost_usd": 0.128788,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 47.495678663253784
+ }
+}

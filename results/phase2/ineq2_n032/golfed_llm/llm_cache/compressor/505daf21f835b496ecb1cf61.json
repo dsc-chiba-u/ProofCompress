@@ -1,0 +1,44 @@
+{
+ "key": "505daf21f835b496ecb1cf61",
+ "timestamp": "2026-12-16T11:52:43+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.nat_two_pow_add_two_pow_le`\n```lean\ntheorem nat_two_pow_add_two_pow_le (a b : ℕ) : 2 ^ a + 2 ^ b ≤ 2 ^ (a + b) + 1 := by\n  have hx := @Nat.one_le_two_pow a\n  have hy := @Nat.one_le_two_pow b\n  rw [pow_add]\n  generalize 2 ^ a = x at *\n  generalize 2 ^ b = y at *\n  nlinarith\n```\n\nFull name: `Inequalities.nat_add_le_mul_add_one`\n```lean\ntheorem nat_add_le_mul_add_one (a b : ℕ) (ha : 1 ≤ a) (hb : 1 ≤ b) : a + b ≤ a * b + 1 := by nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are the case c = 1 of a more general inequality. If c ≤ a and c ≤ b, then (a − c)(b − c) ≥ 0, which gives a·c + b·c ≤ a·b + c·c. The second target is this inequality with c = 1. The first target is the same instance with a and b replaced by 2^a and 2^b, after rewriting 2^(a+b) = 2^a · 2^b.\n</analysis>\n<new_declarations>\ntheorem nat_mul_add_mul_le_of_le (a b c : ℕ) (ha : c ≤ a) (hb : c ≤ b) :\n    a * c + b * c ≤ a * b + c * c := by\n  nlinarith [Nat.mul_le_mul ha hb]\n</new_declarations>\n<proof name=\"Inequalities.nat_two_pow_add_two_pow_le\">\n:= by\n  rw [pow_add]\n  simpa using nat_mul_add_mul_le_of_le _ _ 1 Nat.one_le_two_pow Nat.one_le_two_pow\n</proof>\n<proof name=\"Inequalities.nat_add_le_mul_add_one\">\n:= by\n  simpa using nat_mul_add_mul_le_of_le a b 1 ha hb\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=101 after=134\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The library still does not get shorter with this answer. I have not compiled this version; I only estimated token counts by hand, and by that count no valid generalization can come in under the original length.\n\nThe original proof bodies total about 36 tokens, and target 2's proof is only 3 (`by nlinarith`). Any G that has target 2 as an instance must restate roughly its statement, which alone costs about 30 tokens. Adding G's proof and the two new proof bodies, the shortest option I found totals about 45 tokens, versus 36 originally. That option is only target 2 with `0 < a` in place of `1 ≤ a`, so it would likely be rejected as not a generalization.\n\nI chose the version below to cut overhead as far as possible while keeping a genuine generalization. Compared with the previous answer, it uses anonymous hypotheses, implicit arguments, and lets `c` be inferred from the hypotheses. My estimate is about 61 tokens for G plus proofs, against 69 last time. That is still above the 36-token original, so it should be expected to fail the length check again.\n\n<analysis>\nBoth targets are the case c = 1 of one inequality: if c ≤ a and c ≤ b, then (a − c)(b − c) ≥ 0, so a·c + b·c ≤ a·b + c·c. G proves this, and `nlinarith` finds the product of the two hypotheses on its own. Target 2 is G with c = 1, cleaned up by `simp` (mul_one / one_mul). Target 1 is the same instance at 2^a and 2^b, after rewriting 2^(a+b) = 2^a·2^b. In both uses, c = 1 is inferred from the hypotheses.\n</analysis>\n<new_declarations>\ntheorem nat_mul_add_mul_le_of_le {a b c : ℕ} : c ≤ a → c ≤ b → a * c + b * c ≤ a * b + c * c := by\n  intros; nlinarith\n</new_declarations>\n<proof name=\"Inequalities.nat_two_pow_add_two_pow_le\">\n:= by\n  rw [pow_add]; simpa using nat_mul_add_mul_le_of_le Nat.one_le_two_pow Nat.one_le_two_pow\n</proof>\n<proof name=\"Inequalities.nat_add_le_mul_add_one\">\n:= by simpa using nat_mul_add_mul_le_of_le ha hb\n</proof>",
+  "prompt_tokens": 1771,
+  "completion_tokens": 12991,
+  "cost_usd": 0.29359440000000003,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 125.0558762550354
+ }
+}

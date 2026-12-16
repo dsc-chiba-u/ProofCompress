@@ -1,0 +1,44 @@
+{
+ "key": "7f19e3f96a59b1d9b87fd790",
+ "timestamp": "2026-12-16T17:48:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_add_index`\n```lean\ntheorem recurrence_add_index (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + n) (n : ℕ) : 2 * a n + n = n ^ 2 := by\n  induction n <;> simp [*] <;> nlinarith\n```\n\nFull name: `FiniteSums.recurrence_add_mul_succ_cube`\n```lean\ntheorem recurrence_add_mul_succ_cube (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + n * (n + 1)) (n : ℕ) : 3 * a n + n = n ^ 3 := by\n  induction n <;> simp [h, h0] <;> nlinarith\n```\n\nFull name: `FiniteSums.sum_five_mul_add_two`\n```lean\ntheorem sum_five_mul_add_two (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (5 * i + 2) + n = 5 * n ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ]; nlinarith\n```\n\nFull name: `FiniteSums.recurrence_add_succ_cube`\n```lean\ntheorem recurrence_add_succ_cube (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) ^ 3) (n : ℕ) : 4 * a n = n ^ 2 * (n + 1) ^ 2 := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [h]; nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are telescoping identities. Each has the form k·a n + p n = q n, where a 0 is fixed and a(n+1) = a n + f n. In the third target, a is the partial sum ∑_{i<n}(5i+2), whose step is given by `Finset.sum_range_succ`. The general theorem G abstracts k, f, p and q. It takes as hypotheses the base case and a one-step identity k·f n + p(n+1) + q n = q(n+1) + p n. This identity is stated additively, so no natural-number subtraction is needed. G is then proved by induction on n. Each target is an instance of G: the one-step identity is closed by `ring` and the base case by `simp`.\n</analysis>\n<new_declarations>\ntheorem tele_general (a f p q : ℕ → ℕ) (k : ℕ) (h0 : k * a 0 + p 0 = q 0)\n    (h : ∀ n, a (n + 1) = a n + f n)\n    (hf : ∀ n, k * f n + p (n + 1) + q n = q (n + 1) + p n) (n : ℕ) :\n    k * a n + p n = q n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, mul_add]; linarith [hf n]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_index\">\n:= tele_general a (fun n => n) (fun n => n) (fun n => n ^ 2) 2 (by simp [h0]) h (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_mul_succ_cube\">\n:= tele_general a (fun n => n * (n + 1)) (fun n => n) (fun n => n ^ 3) 3 (by simp [h0]) h (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_five_mul_add_two\">\n:= tele_general (fun n => ∑ i ∈ Finset.range n, (5 * i + 2)) (fun i => 5 * i + 2) (fun n => n) (fun n => 5 * n ^ 2) 2 (by simp) (fun n => Finset.sum_range_succ _ n) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_cube\">\n:= by\n  simpa using tele_general a (fun n => (n + 1) ^ 3) (fun _ => 0) (fun n => n ^ 2 * (n + 1) ^ 2) 4 (by simp [h0]) h (fun n => by ring) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=280 after=576\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are telescoping identities of the form k·a n + p n = q n. Here a 0 is fixed and a(n+1) = a n + f n. In the third target, a is the partial sum ∑_{i<n}(5i+2), and its step equation comes from `Finset.sum_range_succ`. The general theorem G abstracts k, f, p and q. It takes the base case and a subtraction-free one-step identity, and is proved by induction. To keep the proofs short, all function parameters of G are implicit; I expect Lean to infer them by unification with the goal and with `h` rather than writing lambdas.\n\nThe specializations work as follows:\n- In the fourth target, rewriting the goal with `← add_zero` creates the `p n` slot, so p becomes the zero function.\n- In every target, the base case is closed by `simp` and the one-step identity by `ring`.\n\nThis version has not been compiled. Even if it works, I estimate it is still somewhat longer than the original library: G costs about 100 tokens against roughly 75 tokens of original proof bodies.\n</analysis>\n<new_declarations>\ntheorem tele_general {a f p q : ℕ → ℕ} {k : ℕ} (h0 : k * a 0 + p 0 = q 0)\n    (h : ∀ n, a (n + 1) = a n + f n)\n    (hf : ∀ n, k * f n + p (n + 1) + q n = q (n + 1) + p n) (n : ℕ) :\n    k * a n + p n = q n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, mul_add]; linarith [hf n]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_index\">\n:= tele_general (by simp [h0]) h (fun _ => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_mul_succ_cube\">\n:= tele_general (by simp [h0]) h (fun _ => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_five_mul_add_two\">\n:= tele_general (by simp) (fun _ => by rw [Finset.sum_range_succ]) (fun _ => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_cube\">\n:= by\n  rw [← add_zero (4 * a n)]\n  exact tele_general (by simp [h0]) h (fun _ => by ring) n\n</proof>",
+  "prompt_tokens": 2549,
+  "completion_tokens": 9001,
+  "cost_usd": 0.2092376,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 88.23265671730042
+ }
+}

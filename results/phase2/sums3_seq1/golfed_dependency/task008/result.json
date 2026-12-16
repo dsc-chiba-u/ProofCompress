@@ -1,0 +1,314 @@
+{
+ "targets": [
+  "FiniteSums.sum_inv_sqrt_le_two_sqrt",
+  "FiniteSums.sum_sq_le_cube",
+  "FiniteSums.sum_Icc_geometric_mul_sub_one",
+  "FiniteSums.geometric_sequence_partial_sum"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "no_gain",
+   "detail": "tokens: before=406 after=668",
+   "response": "The general theorem `sum_rel_of_step` is an induction principle for partial sums. It works for any additive commutative monoid and any relation `R`, and was not compiled here. Two steps are least certain:\n- the Icc-to-range rewrite in the third proof, which hedges between two lemma names because the current Mathlib name is uncertain;\n- whether Lean beta-reduces the `fun s t => …` relation and the `fun n => …` bound, which the third and fourth proofs rely on.\n\n<analysis>\nThe four targets share one pattern: compare a partial sum with a closed-form bound `g n` by induction. The generalization works in an arbitrary additive commutative monoid `M` with an arbitrary relation `R`. Suppose `R 0 (g 0)` holds, and every step preserves the relation: `R s (g i) → R (s + f i) (g (i+1))`. Then `R (∑_{i<n} f i) (g n)`.\n\nThe targets are instances:\n- **Square-root sum:** `R` is `≤` on ℝ.\n- **Sum of squares:** `R` is `≤` on ℕ.\n- **Geometric Icc sum:** `R` is `Eq` on ℝ, after rewriting the `Icc 1 n` sum as a sum over `range n`.\n- **Geometric sequence:** `R s t := (r-1)*s = t`.\n</analysis>\n<new_declarations>\ntheorem sum_rel_of_step {M : Type*} [AddCommMonoid M] (R : M → M → Prop) {f : ℕ → M} (g : ℕ → M)\n    (h0 : R 0 (g 0)) (h : ∀ s i, R s (g i) → R (s + f i) (g (i + 1))) (n : ℕ) :\n    R (∑ i ∈ Finset.range n, f i) (g n) := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih => rw [Finset.sum_range_succ]; exact h _ n ih\n</new_declarations>\n<proof name=\"FiniteSums.sum_inv_sqrt_le_two_sqrt\">\n:= by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => 2 * Real.sqrt (n : ℝ)) (by simp) (fun s n hs => ?_) n\n  push_cast\n  have key : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n    rw [div_le_iff₀ (by positivity)]\n    nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n  linarith\n</proof>\n<proof name=\"FiniteSums.sum_sq_le_cube\">\n:= by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => n ^ 3) (by simp) (fun s i hs => ?_) n\n  nlinarith [hs, Nat.zero_le i, Nat.zero_le (i ^ 2)]\n</proof>\n<proof name=\"FiniteSums.sum_Icc_geometric_mul_sub_one\">\n:= by\n  first\n    | rw [← Nat.Ico_succ_right]\n    | rw [← Finset.Ico_add_one_right_eq_Icc]\n  rw [Finset.sum_Ico_eq_sum_range]\n  simp only [Nat.succ_sub_one, Nat.add_sub_cancel]\n  exact sum_rel_of_step Eq (fun n => x ^ (n + 1) - x) (by simp) (by rintro s i rfl; ring) n\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_partial_sum\">\n:= by\n  have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [h, *, pow_succ] <;> ring\n  exact sum_rel_of_step (fun s t => (r - 1) * s = t) (fun n => a 0 * (r ^ n - 1)) (by simp)\n    (fun s i hs => by linear_combination hs + (r - 1) * key i) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_rel_of_step {M : Type*} [AddCommMonoid M] (R : M → M → Prop) {f : ℕ → M} (g : ℕ → M)\n    (h0 : R 0 (g 0)) (h : ∀ s i, R s (g i) → R (s + f i) (g (i + 1))) (n : ℕ) :\n    R (∑ i ∈ Finset.range n, f i) (g n) := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih => rw [Finset.sum_range_succ]; exact h _ n ih\n\ntheorem sum_inv_sqrt_le_two_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / Real.sqrt ((i : ℝ) + 1) ≤ 2 * Real.sqrt (n : ℝ) := by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => 2 * Real.sqrt (n : ℝ)) (by simp) (fun s n hs => ?_) n\n  push_cast\n  have key : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n    rw [div_le_iff₀ (by positivity)]\n    nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n  linarith\n\ntheorem sum_sq_le_cube (n : ℕ) : ∑ i ∈ Finset.range n, i ^ 2 ≤ n ^ 3 := by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => n ^ 3) (by simp) (fun s i hs => ?_) n\n  nlinarith [hs, Nat.zero_le i, Nat.zero_le (i ^ 2)]\n\ntheorem sum_Icc_geometric_mul_sub_one (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, x ^ i * (x - 1) = x ^ (n + 1) - x := by\n  first\n    | rw [← Nat.Ico_succ_right]\n    | rw [← Finset.Ico_add_one_right_eq_Icc]\n  rw [Finset.sum_Ico_eq_sum_range]\n  simp only [Nat.succ_sub_one, Nat.add_sub_cancel]\n  exact sum_rel_of_step Eq (fun n => x ^ (n + 1) - x) (by simp) (by rintro s i rfl; ring) n\n\ntheorem geometric_sequence_partial_sum (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [h, *, pow_succ] <;> ring\n  exact sum_rel_of_step (fun s t => (r - 1) * s = t) (fun n => a 0 * (r ^ n - 1)) (by simp)\n    (fun s i hs => by linear_combination hs + (r - 1) * key i) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.sum_rel_of_step"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 406,
+     "after": 668,
+     "net": -262,
+     "ratio": -0.645320197044335
+    },
+    "chars": {
+     "before": 947,
+     "after": 1378,
+     "net": -431,
+     "ratio": -0.4551214361140444
+    },
+    "nodes": {
+     "before": 773,
+     "after": 1242,
+     "net": -469,
+     "ratio": -0.6067270375161707
+    },
+    "term_size": {
+     "before": 9895,
+     "after": 10680,
+     "net": -785,
+     "ratio": -0.07933299646286003
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.sum_rel_of_step",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (R : M → M → Prop) {f : ℕ → M} (g : ℕ → M),\n  R 0 (g 0) →\n    (∀ (s : M) (i : ℕ), R s (g i) → R (s + f i) (g (i + 1))) →\n      ∀ (n : ℕ), R (∑ i ∈ Finset.range n, f i) (g n)",
+     "tokens": 128
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.sum_inv_sqrt_le_two_sqrt": 195,
+    "FiniteSums.sum_sq_le_cube": 75,
+    "FiniteSums.sum_Icc_geometric_mul_sub_one": 102,
+    "FiniteSums.geometric_sequence_partial_sum": 164
+   },
+   "prompt_tokens": 1916,
+   "completion_tokens": 8217,
+   "cost_usd": 0.1892044,
+   "lean_seconds": 18.458133935928345
+  },
+  {
+   "index": 2,
+   "status": "format_error",
+   "detail": "missing <new_declarations> block",
+   "response": "",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 3465,
+   "completion_tokens": 16000,
+   "cost_usd": 0.367246,
+   "lean_seconds": 0.0
+  },
+  {
+   "index": 3,
+   "status": "check_failed",
+   "detail": "- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.sum_Icc_geometric_mul_sub_one",
+   "response": "<analysis>\nThe shared structure is induction over `Finset.range` partial sums. `G` generalizes this to any additive commutative monoid and any predicate `R : ℕ → M → Prop` indexed by the length. If `R 0 0` holds, and `R n s` implies `R (n+1) (s + f n)`, then `R n (∑ i < n, f i)`. Three targets are direct instances:\n- `R n s := s ≤ 2√n` on ℝ;\n- `R n s := s ≤ n³` on ℕ;\n- `R n s := (r-1)*s = a 0 * (r^n - 1)`.\n\nThe Icc geometric sum keeps its original three-tactic proof and does not use `G`, because routing it through `G` costs more tokens than it saves.\n\nThis version has not been compiled and the token count has not been checked. It removes the `g` argument and uses a `simp` proof for `G`, but may still not come out shorter than the original library. Two steps are uncertain:\n- `nlinarith` without hints in `sum_sq_le_cube`;\n- whether the instantiated relation is beta-reduced in the `refine` goal.\n</analysis>\n<new_declarations>\ntheorem sum_rel_of_step {M : Type*} [AddCommMonoid M] (R : ℕ → M → Prop) {f : ℕ → M}\n    (h0 : R 0 0) (h : ∀ n s, R n s → R (n + 1) (s + f n)) (n : ℕ) :\n    R n (∑ i ∈ Finset.range n, f i) := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n</new_declarations>\n<proof name=\"FiniteSums.sum_inv_sqrt_le_two_sqrt\">\n:= by\n  refine sum_rel_of_step (fun n s => s ≤ 2 * √(n:ℝ)) (by simp) (fun n s hs => ?_) n\n  have : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n    rw [div_le_iff₀ (by positivity)]\n    nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n  push_cast\n  linarith\n</proof>\n<proof name=\"FiniteSums.sum_sq_le_cube\">\n:= sum_rel_of_step (fun n s => s ≤ n ^ 3) (by simp) (fun n s h => by nlinarith) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_geometric_mul_sub_one\">\n:= by\n  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_partial_sum\">\n:= by\n  have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [h, *, pow_succ] <;> ring\n  exact sum_rel_of_step (fun n s => (r - 1) * s = a 0 * (r ^ n - 1)) (by simp)\n    (fun n s hs => by rw [mul_add, hs, key n]; ring) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_rel_of_step {M : Type*} [AddCommMonoid M] (R : ℕ → M → Prop) {f : ℕ → M}\n    (h0 : R 0 0) (h : ∀ n s, R n s → R (n + 1) (s + f n)) (n : ℕ) :\n    R n (∑ i ∈ Finset.range n, f i) := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n\ntheorem sum_inv_sqrt_le_two_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / Real.sqrt ((i : ℝ) + 1) ≤ 2 * Real.sqrt (n : ℝ) := by\n  refine sum_rel_of_step (fun n s => s ≤ 2 * √(n:ℝ)) (by simp) (fun n s hs => ?_) n\n  have : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n    rw [div_le_iff₀ (by positivity)]\n    nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n  push_cast\n  linarith\n\ntheorem sum_sq_le_cube (n : ℕ) : ∑ i ∈ Finset.range n, i ^ 2 ≤ n ^ 3 := sum_rel_of_step (fun n s => s ≤ n ^ 3) (by simp) (fun n s h => by nlinarith) n\n\ntheorem sum_Icc_geometric_mul_sub_one (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, x ^ i * (x - 1) = x ^ (n + 1) - x := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n\ntheorem geometric_sequence_partial_sum (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [h, *, pow_succ] <;> ring\n  exact sum_rel_of_step (fun n s => (r - 1) * s = a 0 * (r ^ n - 1)) (by simp)\n    (fun n s hs => by rw [mul_add, hs, key n]; ring) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [
+     "FiniteSums.sum_rel_of_step"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": false,
+      "detail": "not derived from any new theorem: FiniteSums.sum_Icc_geometric_mul_sub_one"
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 406,
+     "after": 543,
+     "net": -137,
+     "ratio": -0.3374384236453202
+    },
+    "chars": {
+     "before": 947,
+     "after": 1085,
+     "net": -138,
+     "ratio": -0.1457233368532207
+    },
+    "nodes": {
+     "before": 773,
+     "after": 1001,
+     "net": -228,
+     "ratio": -0.2949547218628719
+    },
+    "term_size": {
+     "before": 9895,
+     "after": 15449,
+     "net": -5554,
+     "ratio": -0.5612935826174836
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.sum_rel_of_step",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (R : ℕ → M → Prop) {f : ℕ → M},\n  R 0 0 →\n    (∀ (n : ℕ) (s : M), R n s → R (n + 1) (s + f n)) → ∀ (n : ℕ), R n (∑ i ∈ Finset.range n, f i)",
+     "tokens": 90
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.sum_inv_sqrt_le_two_sqrt": 188,
+    "FiniteSums.sum_sq_le_cube": 51,
+    "FiniteSums.sum_Icc_geometric_mul_sub_one": 54,
+    "FiniteSums.geometric_sequence_partial_sum": 156
+   },
+   "prompt_tokens": 3536,
+   "completion_tokens": 10510,
+   "cost_usd": 0.24677839999999998,
+   "lean_seconds": 20.980830669403076
+  }
+ ],
+ "best": {
+  "index": 1,
+  "new_decls": [
+   {
+    "name": "FiniteSums.sum_rel_of_step",
+    "kind": "theorem",
+    "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (R : M → M → Prop) {f : ℕ → M} (g : ℕ → M),\n  R 0 (g 0) →\n    (∀ (s : M) (i : ℕ), R s (g i) → R (s + f i) (g (i + 1))) →\n      ∀ (n : ℕ), R (∑ i ∈ Finset.range n, f i) (g n)",
+    "tokens": 128
+   }
+  ],
+  "new_declarations": "theorem sum_rel_of_step {M : Type*} [AddCommMonoid M] (R : M → M → Prop) {f : ℕ → M} (g : ℕ → M)\n    (h0 : R 0 (g 0)) (h : ∀ s i, R s (g i) → R (s + f i) (g (i + 1))) (n : ℕ) :\n    R (∑ i ∈ Finset.range n, f i) (g n) := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih => rw [Finset.sum_range_succ]; exact h _ n ih",
+  "analysis": "The four targets share one pattern: compare a partial sum with a closed-form bound `g n` by induction. The generalization works in an arbitrary additive commutative monoid `M` with an arbitrary relation `R`. Suppose `R 0 (g 0)` holds, and every step preserves the relation: `R s (g i) → R (s + f i) (g (i+1))`. Then `R (∑_{i<n} f i) (g n)`.\n\nThe targets are instances:\n- **Square-root sum:** `R` is `≤` on ℝ.\n- **Sum of squares:** `R` is `≤` on ℕ.\n- **Geometric Icc sum:** `R` is `Eq` on ℝ, after rewriting the `Icc 1 n` sum as a sum over `range n`.\n- **Geometric sequence:** `R s t := (r-1)*s = t`.",
+  "intro_cost": 128,
+  "savings": {
+   "FiniteSums.sum_inv_sqrt_le_two_sqrt": -27,
+   "FiniteSums.sum_sq_le_cube": -21,
+   "FiniteSums.sum_Icc_geometric_mul_sub_one": -48,
+   "FiniteSums.geometric_sequence_partial_sum": -38
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.sum_inv_sqrt_le_two_sqrt",
+    "FiniteSums.sum_sq_le_cube",
+    "FiniteSums.sum_Icc_geometric_mul_sub_one",
+    "FiniteSums.geometric_sequence_partial_sum"
+   ],
+   "net": -262,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_rel_of_step {M : Type*} [AddCommMonoid M] (R : M → M → Prop) {f : ℕ → M} (g : ℕ → M)\n    (h0 : R 0 (g 0)) (h : ∀ s i, R s (g i) → R (s + f i) (g (i + 1))) (n : ℕ) :\n    R (∑ i ∈ Finset.range n, f i) (g n) := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih => rw [Finset.sum_range_succ]; exact h _ n ih\n\ntheorem sum_inv_sqrt_le_two_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / Real.sqrt ((i : ℝ) + 1) ≤ 2 * Real.sqrt (n : ℝ) := by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => 2 * Real.sqrt (n : ℝ)) (by simp) (fun s n hs => ?_) n\n  push_cast\n  have key : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n    rw [div_le_iff₀ (by positivity)]\n    nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n  linarith\n\ntheorem sum_sq_le_cube (n : ℕ) : ∑ i ∈ Finset.range n, i ^ 2 ≤ n ^ 3 := by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => n ^ 3) (by simp) (fun s i hs => ?_) n\n  nlinarith [hs, Nat.zero_le i, Nat.zero_le (i ^ 2)]\n\ntheorem sum_Icc_geometric_mul_sub_one (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, x ^ i * (x - 1) = x ^ (n + 1) - x := by\n  first\n    | rw [← Nat.Ico_succ_right]\n    | rw [← Finset.Ico_add_one_right_eq_Icc]\n  rw [Finset.sum_Ico_eq_sum_range]\n  simp only [Nat.succ_sub_one, Nat.add_sub_cancel]\n  exact sum_rel_of_step Eq (fun n => x ^ (n + 1) - x) (by simp) (by rintro s i rfl; ring) n\n\ntheorem geometric_sequence_partial_sum (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [h, *, pow_succ] <;> ring\n  exact sum_rel_of_step (fun s t => (r - 1) * s = t) (fun n => a 0 * (r ^ n - 1)) (by simp)\n    (fun s i hs => by linear_combination hs + (r - 1) * key i) n\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.sum_inv_sqrt_le_two_sqrt": ":= by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => 2 * Real.sqrt (n : ℝ)) (by simp) (fun s n hs => ?_) n\n  push_cast\n  have key : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n    rw [div_le_iff₀ (by positivity)]\n    nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n  linarith",
+    "FiniteSums.sum_sq_le_cube": ":= by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => n ^ 3) (by simp) (fun s i hs => ?_) n\n  nlinarith [hs, Nat.zero_le i, Nat.zero_le (i ^ 2)]",
+    "FiniteSums.sum_Icc_geometric_mul_sub_one": ":= by\n  first\n    | rw [← Nat.Ico_succ_right]\n    | rw [← Finset.Ico_add_one_right_eq_Icc]\n  rw [Finset.sum_Ico_eq_sum_range]\n  simp only [Nat.succ_sub_one, Nat.add_sub_cancel]\n  exact sum_rel_of_step Eq (fun n => x ^ (n + 1) - x) (by simp) (by rintro s i rfl; ring) n",
+    "FiniteSums.geometric_sequence_partial_sum": ":= by\n  have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [h, *, pow_succ] <;> ring\n  exact sum_rel_of_step (fun s t => (r - 1) * s = t) (fun n => a 0 * (r ^ n - 1)) (by simp)\n    (fun s i hs => by linear_combination hs + (r - 1) * key i) n"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -128,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -128,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_inv_sqrt_le_two_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / Real.sqrt ((i : ℝ) + 1) ≤ 2 * Real.sqrt (n : ℝ) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    have key : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n      rw [div_le_iff₀ (by positivity)]\n      nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n    push_cast\n    linarith\n\ntheorem sum_sq_le_cube (n : ℕ) : ∑ i ∈ Finset.range n, i ^ 2 ≤ n ^ 3 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith [ih, Nat.zero_le n, Nat.zero_le (n^2)]\n\ntheorem sum_Icc_geometric_mul_sub_one (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, x ^ i * (x - 1) = x ^ (n + 1) - x := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n\ntheorem geometric_sequence_partial_sum (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [h, *, pow_succ] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, key n]; ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 8917,
+  "completion_tokens": 34727,
+  "cost_usd": 0.803229,
+  "llm_seconds": 334.4
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.sum_fib_even_indices",
+   "FiniteSums.geom_sum_alternating_mul",
+   "FiniteSums.sum_succ_squares_closed_form",
+   "FiniteSums.sum_odd_squares",
+   "FiniteSums.arithmetic_sequence_sum_even_indices",
+   "FiniteSums.gauss_sum_range",
+   "FiniteSums.sum_quartic_consecutive_products"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 14266,
+  "completion_tokens": 36607,
+  "cost_usd": 0.868124,
+  "llm_seconds": 353.1,
+  "seconds": 408.6
+ }
+}

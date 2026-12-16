@@ -1,0 +1,36 @@
+{
+ "key": "56c94c868e93ee60191ccdf1",
+ "timestamp": "2026-12-16T10:36:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.recurrence_second_order_three_pow_sub_one, FiniteSums.recurrence_double_root_general, FiniteSums.recurrence_two_pow_sub_one\n\n```diff\n--- before\n+++ after\n@@ -3,28 +3,25 @@\n namespace FiniteSums\n \n+theorem linrec2_unique (a f : ℕ → ℝ) (c d : ℝ) (h : ∀ n, a (n + 2) = c * a (n + 1) - d * a n)\n+    (hf : ∀ n, f (n + 2) = c * f (n + 1) - d * f n) (h0 : a 0 = f 0) (h1 : a 1 = f 1) (n : ℕ) :\n+    a n = f n := by\n+  induction n using Nat.twoStepInduction\n+  · exact h0\n+  · exact h1\n+  next n h₁ h₂ => rw [h, hf, h₁, h₂]\n+\n theorem recurrence_second_order_three_pow_sub_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 2) (h : ∀ n, a (n + 2) = 4 * a (n + 1) - 3 * a n) (n : ℕ) : a n = 3 ^ n - 1 := by\n-  have key : ∀ n : ℕ, a n = 3 ^ n - 1 ∧ a (n + 1) = 3 ^ (n + 1) - 1 := fun n => by\n-    induction n with\n-    | zero => norm_num [h0, h1]\n-    | succ n ih => exact ⟨ih.2, by rw [show n + 1 + 1 = n + 2 from rfl, h, ih.1, ih.2]; ring⟩\n-  exact (key n).1\n+  apply linrec2_unique a _ 4 3 h\n+  · intro n; beta_reduce; ring\n+  all_goals norm_num [h0, h1]\n \n theorem recurrence_double_root_general (a : ℕ → ℝ) (p : ℝ) (h : ∀ n, a (n + 2) = 2 * p * a (n + 1) - p ^ 2 * a n) (n : ℕ) : p * a n = p ^ n * (p * a 0 + (n : ℝ) * (a 1 - p * a 0)) := by\n-  have key : ∀ n : ℕ, p * a n = p ^ n * (p * a 0 + (n : ℝ) * (a 1 - p * a 0)) ∧\n-      p * a (n + 1) = p ^ (n + 1) * (p * a 0 + ((n + 1 : ℕ) : ℝ) * (a 1 - p * a 0)) := by\n-    intro n\n-    induction n with\n-    | zero => constructor <;> norm_num <;> try ring\n-    | succ n ih =>\n-      refine ⟨ih.2, ?_⟩\n-      push_cast at ih ⊢\n-      linear_combination (2 * p) * ih.2 - p ^ 2 * ih.1 + p * (h n : a (n + 1 + 1) = _)\n-  exact (key n).1\n+  apply linrec2_unique (fun n => p * a n) _ (2 * p) (p ^ 2) (fun n => by simp only [h]; ring)\n+  all_goals intros; beta_reduce; push_cast; ring\n \n theorem recurrence_two_pow_sub_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = 3 * a (n + 1) - 2 * a n) (n : ℕ) : a n = 2 ^ n - 1 := by\n-  induction n using Nat.twoStepInduction\n-  · simp [h0]\n-  · norm_num [h1]\n-  next n h₁ h₂ => rw [h, h₁, h₂]; ring\n+  apply linrec2_unique a _ 3 2 h\n+  · intro n; beta_reduce; ring\n+  all_goals norm_num [h0, h1]\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma `linrec2_unique` states that any sequence satisfying a second-order linear recurrence with constant coefficients c and d, matching a comparison sequence f at indices 0 and 1, equals f everywhere. The three targets are specializations: the coefficients (4, 3), (3, 2), and the double-root case with 2p and p², and the comparison sequence f is chosen to be 3^n − 1, 2^n − 1, or p·a n respectively. The constants of the targets are thus abstracted into parameters of one general uniqueness statement.</interpretation>",
+  "prompt_tokens": 2371,
+  "completion_tokens": 894,
+  "cost_usd": 0.00075251,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 4.092722177505493
+ }
+}

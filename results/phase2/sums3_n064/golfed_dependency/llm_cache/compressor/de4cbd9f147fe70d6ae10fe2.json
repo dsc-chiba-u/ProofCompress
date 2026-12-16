@@ -1,0 +1,44 @@
+{
+ "key": "de4cbd9f147fe70d6ae10fe2",
+ "timestamp": "2026-12-16T16:19:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geometric_sequence_add_index`\n```lean\ntheorem geometric_sequence_add_index (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (m n : ℕ) : a 0 * a (m + n) = a m * a n := by\n  have key : ∀ n, a n = r ^ n * a 0 := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  rw [key (m + n), key m, key n]\n  ring\n```\n\nFull name: `FiniteSums.geometric_sequence_partial_sum`\n```lean\ntheorem geometric_sequence_partial_sum (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have h1 : ∀ n, a n = a 0 * r ^ n := fun n => by\n    induction n <;> simp [h, pow_succ, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ k ih => rw [Finset.sum_range_succ, mul_add, ih, h1 k]; ring\n```\n\nFull name: `FiniteSums.geometric_sequence_shift`\n```lean\ntheorem geometric_sequence_shift (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (m k : ℕ) : a (m + k) = a m * r ^ k := by\n  induction k with\n  | zero => simp\n  | succ k ih => rw [← add_assoc, h, ih]; ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The shift identity `a (m + k) = a m * r ^ k` holds for any recurrence `a (n+1) = r * a n` over any commutative semiring, so I take that as the general theorem G.\n\n- **Shift theorem:** it is G specialised to `ℝ`.\n- **Closed form:** setting `m = 0` in G gives `a n = a 0 * r ^ n`.\n- **Index-addition theorem:** rewrite `a (m + n)`, `a m` and `a n` with the closed form, then finish with `ring`.\n- **Partial-sum theorem:** induct on `n`, using the closed form for the new summand.\n\n<analysis>\nThe general theorem G is the shift identity a (m + k) = a m * r ^ k for any sequence with a (n+1) = r * a n, over an arbitrary commutative semiring. The shift theorem is G specialised to ℝ. Taking m = 0 in G gives the closed form a n = a 0 * r ^ n. The index-addition and partial-sum theorems follow from that closed form by `ring` and by induction on n, respectively.\n</analysis>\n<new_declarations>\ntheorem geom_shift_general {R : Type*} [CommSemiring R] (a : ℕ → R) (r : R) (h : ∀ n, a (n + 1) = r * a n) (m k : ℕ) : a (m + k) = a m * r ^ k := by\n  induction k with\n  | zero => simp\n  | succ k ih => rw [← add_assoc, h, ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= by\n  have k : ∀ n, a n = a 0 * r ^ n := fun n => by simpa using geom_shift_general a r h 0 n\n  rw [k (m + n), k m, k n]\n  ring\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_partial_sum\">\n:= by\n  have h1 : ∀ n, a n = a 0 * r ^ n := fun n => by simpa using geom_shift_general a r h 0 n\n  induction n with\n  | zero => simp\n  | succ k ih => rw [Finset.sum_range_succ, mul_add, ih, h1 k]; ring\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_shift\">\n:= geom_shift_general a r h m k\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=315 after=377\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The common generalization G is the shift identity `a (m + k) = a m * r ^ k`, stated over any commutative semiring instead of `ℝ`. It applies to any sequence with `a (n + 1) = r * a n`.\n\n- **`geometric_sequence_shift`** is G directly.\n- **`geometric_sequence_add_index`** uses G once to rewrite `a (m + n)` as `a m * r ^ n`. It then rewrites `n` as `0 + n` and applies G again with `m = 0`.\n- **`geometric_sequence_partial_sum`** uses the same `0 + k` rewrite inside the inductive step. This removes the separate closed-form lemma, which is where the previous version wasted tokens.\n\nI have not compiled this version, so the token count and the two `rw [← zero_add _]` steps are unchecked.\n\n<analysis>\nG is the shift identity a (m + k) = a m * r ^ k for any sequence with a (n+1) = r * a n, over an arbitrary commutative semiring. The shift theorem is G itself. The other two targets rewrite `n` as `0 + n` so that G with m = 0 gives a 0 * r ^ n directly. This avoids a separate closed-form lemma.\n</analysis>\n<new_declarations>\ntheorem geom_shift_general {R} [CommSemiring R] (a : ℕ → R) (r : R) (h : ∀ n, a (n + 1) = r * a n) (m k : ℕ) : a (m + k) = a m * r ^ k := by\n  induction k with\n  | zero => simp\n  | succ k ih => rw [← add_assoc, h, ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= by\n  rw [geom_shift_general a r h, ← zero_add n, geom_shift_general a r h 0]\n  ring\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_partial_sum\">\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih => rw [Finset.sum_range_succ, mul_add, ih, ← zero_add k, geom_shift_general a r h 0]; ring\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_shift\">\n:= geom_shift_general a r h m k\n</proof>",
+  "prompt_tokens": 2442,
+  "completion_tokens": 1850,
+  "cost_usd": 0.051444800000000006,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.304565906524658
+ }
+}

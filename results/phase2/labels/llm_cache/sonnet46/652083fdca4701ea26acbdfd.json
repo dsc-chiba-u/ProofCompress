@@ -1,0 +1,36 @@
+{
+ "key": "652083fdca4701ea26acbdfd",
+ "timestamp": "2026-12-16T10:47:15+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.tendsto_partial_sums_half_pow_succ, FiniteSums.geometric_sequence_tendsto_partial_sums, FiniteSums.tsum_half_pow_succ_eq_one\n\n```diff\n--- before\n+++ after\n@@ -10,24 +10,17 @@\n     ring\n \n+theorem geom_rec_hasSum_general (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ k, a (k + 1) = r * a k) : HasSum a (a 0 / (1 - r)) := by\n+  have t := (hasSum_geometric_of_abs_lt_one hr).mul_left (a 0)\n+  rw [← div_eq_mul_inv] at t\n+  convert t using 1\n+  funext i\n+  exact recurrence_geometric_closed_form a r h i\n+\n theorem tendsto_partial_sums_half_pow_succ : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1)) Filter.atTop (nhds 1) := by\n-  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1) = 1 - ((1 : ℝ) / 2) ^ n := by\n-    intro n\n-    induction n with\n-    | zero => simp\n-    | succ n ih =>\n-      rw [Finset.sum_range_succ, ih]\n-      ring\n-  have e : (fun n : ℕ => ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1)) = fun n : ℕ => 1 - ((1 : ℝ) / 2) ^ n := funext h\n-  rw [e]\n-  have t : Filter.Tendsto (fun n : ℕ => 1 - ((1 : ℝ) / 2) ^ n) Filter.atTop (nhds (1 - 0)) :=\n-    tendsto_const_nhds.sub (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num))\n-  rwa [sub_zero] at t\n+  have t := (geom_rec_hasSum_general (fun i => ((1:ℝ)/2)^(i+1)) (1/2) (by rw [abs_of_pos] <;> norm_num) (fun k => by ring)).tendsto_sum_nat\n+  convert t using 2\n+  norm_num\n \n-theorem tsum_half_pow_succ_eq_one : ∑' n : ℕ, ((1 : ℝ) / 2) ^ (n + 1) = 1 := by\n-  have e : (fun n : ℕ => ((1 : ℝ) / 2) ^ (n + 1)) = fun n : ℕ => ((1 : ℝ) / 2) ^ n * (1/2) := by\n-    funext n\n-    rw [pow_succ]\n-  rw [e, tsum_mul_right, tsum_geometric_of_lt_one (by norm_num) (by norm_num)]\n-  norm_num\n+theorem tsum_half_pow_succ_eq_one : ∑' n : ℕ, ((1 : ℝ) / 2) ^ (n + 1) = 1 := by rw [(geom_rec_hasSum_general (fun n => ((1:ℝ)/2)^(n+1)) (1/2) (by norm_num [abs_lt]) fun k => pow_succ' _ _).tsum_eq]; norm_num\n \n theorem tendsto_partial_sums_geometric (r : ℝ) (hr : |r| < 1) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, r ^ i) Filter.atTop (nhds (1 / (1 - r))) := by\n@@ -35,14 +28,5 @@\n   rwa [← one_div] at h\n \n-theorem geometric_sequence_tendsto_partial_sums (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ k, a (k + 1) = r * a k) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, a i) Filter.atTop (nhds (a 0 / (1 - r))) := by\n-  have hfun : ∀ n : ℕ, ∑ i ∈ Finset.range n, a i = a 0 * ∑ i ∈ Finset.range n, r ^ i := by\n-    intro n\n-    rw [Finset.mul_sum]\n-    apply Finset.sum_congr rfl\n-    intro i _\n-    exact recurrence_geometric_closed_form a r h i\n-  have t := (tendsto_partial_sums_geometric r hr).const_mul (a 0)\n-  rw [mul_one_div] at t\n-  exact t.congr (fun n => (hfun n).symm)\n+theorem geometric_sequence_tendsto_partial_sums (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ k, a (k + 1) = r * a k) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, a i) Filter.atTop (nhds (a 0 / (1 - r))) := (geom_rec_hasSum_general a r hr h).tendsto_sum_nat\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma `geom_rec_hasSum_general` establishes that a sequence satisfying a geometric recurrence has a `HasSum`, which is then used as a shared proof fragment by the three targets (each still needs additional steps like `.tendsto_sum_nat`, `.tsum_eq`, or a `norm_num`).</interpretation>",
+  "prompt_tokens": 2310,
+  "completion_tokens": 138,
+  "cost_usd": 0.0099,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.8087313175201416
+ }
+}

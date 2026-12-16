@@ -1,0 +1,36 @@
+{
+ "key": "275388916712f76a6d53cc0d",
+ "timestamp": "2026-12-16T10:39:02+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.sq_mod_eight_aux_xyz, NumberTheory.six_dvd_cube_add_eleven_mul, NumberTheory.sq_mod_four_aux_zz, NumberTheory.sq_mod_three_zero_or_one, NumberTheory.sq_mod_five_aux_qq, NumberTheory.not_three_dvd_sq_add_self_add_two, NumberTheory.cube_mod_nine_aux_qq\n\n```diff\n--- before\n+++ after\n@@ -3,7 +3,9 @@\n namespace NumberTheory\n \n+theorem int_emod_bounds (a m : ℤ) (h : 0 < m := by omega) : 0 ≤ a % m ∧ a % m < m :=\n+  ⟨Int.emod_nonneg _ h.ne', Int.emod_lt_of_pos _ h⟩\n+\n lemma sq_mod_eight_aux_xyz (a : ℤ) : a^2 % 8 = 0 ∨ a^2 % 8 = 1 ∨ a^2 % 8 = 4 := by\n-  have : 0 ≤ a % 8 := by omega\n-  have : a % 8 < 8 := by omega\n+  obtain ⟨_, _⟩ := int_emod_bounds a 8\n   rw [pow_two, Int.mul_emod]\n   interval_cases a % 8 <;> simp\n@@ -11,24 +13,27 @@\n theorem six_dvd_cube_add_eleven_mul (n : ℤ) : 6 ∣ n ^ 3 + 11 * n := by\n   rw [Int.dvd_iff_emod_eq_zero]\n-  have : 0 ≤ n % 6 := by omega\n-  have : n % 6 < 6 := by omega\n+  obtain ⟨_, _⟩ := int_emod_bounds n 6\n   interval_cases h : n % 6 <;> simp [pow_succ, Int.add_emod, Int.mul_emod, h]\n \n theorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n-  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h|h|h <;> simp [pow_two, Int.mul_emod, h]\n+  obtain ⟨h1, h2⟩ := int_emod_bounds n 3\n+  interval_cases h : n % 3 using h1, h2 <;> simp [pow_two, Int.mul_emod, h]\n \n lemma sq_mod_five_aux_qq (n : ℤ) : n ^ 2 % 5 = 0 ∨ n ^ 2 % 5 = 1 ∨ n ^ 2 % 5 = 4 := by\n-  rcases (by omega : n % 5 = 0 ∨ n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4) with h|h|h|h|h <;> simp [pow_two, Int.mul_emod, h]\n+  obtain ⟨h1, h2⟩ := int_emod_bounds n 5\n+  interval_cases h : n % 5 using h1, h2 <;> simp [pow_two, Int.mul_emod, h]\n \n theorem not_three_dvd_sq_add_self_add_two (n : ℤ) : ¬ (3 : ℤ) ∣ n ^ 2 + n + 2 := by\n-  obtain h|h|h : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2 := by omega\n-  all_goals intro hd; rw [Int.dvd_iff_emod_eq_zero] at hd; simp [pow_two, Int.add_emod, Int.mul_emod, h] at hd\n+  rw [Int.dvd_iff_emod_eq_zero]\n+  obtain ⟨h1, h2⟩ := int_emod_bounds n 3\n+  interval_cases h : n % 3 using h1, h2 <;> simp [pow_two, Int.add_emod, Int.mul_emod, h]\n \n lemma sq_mod_four_aux_zz (x : ℤ) : (x % 2 = 0 ∧ x^2 % 4 = 0) ∨ (x % 2 = 1 ∧ x^2 % 4 = 1) := by\n-  rcases (by omega : x % 4 = 0 ∨ x % 4 = 1 ∨ x % 4 = 2 ∨ x % 4 = 3) with h|h|h|h <;>\n-    simp [pow_two, Int.mul_emod, h] <;> omega\n+  obtain ⟨_, _⟩ := int_emod_bounds x 4\n+  interval_cases h : x % 4 <;> simp [pow_two, Int.mul_emod, h] <;> omega\n \n lemma cube_mod_nine_aux_qq (a : ℤ) : a^3 % 9 = 0 ∨ a^3 % 9 = 1 ∨ a^3 % 9 = 8 := by\n-  rcases (by omega : a % 9 = 0 ∨ a % 9 = 1 ∨ a % 9 = 2 ∨ a % 9 = 3 ∨ a % 9 = 4 ∨ a % 9 = 5 ∨ a % 9 = 6 ∨ a % 9 = 7 ∨ a % 9 = 8) with h|h|h|h|h|h|h|h|h <;> simp [pow_succ, Int.mul_emod, h]\n+  obtain ⟨h1, h2⟩ := int_emod_bounds a 9\n+  interval_cases h : a % 9 using h1, h2 <;> simp [pow_succ, Int.mul_emod, h]\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `int_emod_bounds` provides bounds on `a % m`, used as an intermediate fact. Each target still needs its own `interval_cases` and simp reasoning.\n\n<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>Int.emod_nonneg, Int.emod_lt_of_pos</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The helper lemma bundles the two standard bounds (0 ≤ a % m and a % m < m) for positive m, which each target uses as a starting point before doing its own case analysis.</interpretation>",
+  "prompt_tokens": 3003,
+  "completion_tokens": 231,
+  "cost_usd": 0.022869,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.9966084957122803
+ }
+}

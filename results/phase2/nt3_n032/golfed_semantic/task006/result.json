@@ -1,0 +1,287 @@
+{
+ "targets": [
+  "NumberTheory.sq_mod_three_zero_or_one",
+  "NumberTheory.not_three_dvd_sq_add_self_add_two",
+  "NumberTheory.linear_congruence_seven_mul_mod_ten",
+  "NumberTheory.six_dvd_cube_add_eleven_mul"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "NumberTheory.lean:8:34: error: omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  b ≥ 1\n  a ≥ 1\n  a - b ≤ 0\nwhere\n a := if m ≤ 0 then 0 else m\n b := n % m\nNumberTheory.lean:16:6: warning: Unused tactic linter: `beta_reduce  at *` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nNumberTheory.lean:24:6: warning: Unused tactic linter: `beta_reduce  at *` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nNumberTheory.lean:30:6: warning: Unused tactic linter: `beta_reduce  at *` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nNumberTheory.lean:39:6: warning: Unused tactic linter: `beta_reduce  at *` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`",
+   "response": "The common pattern is that each statement about an integer `n` depends only on `n % m`. So it reduces to a finite check over the residues `0, …, m-1`. I have not compiled this; the risk points are listed after the proofs.\n\n<analysis>\nThe general theorem G is a residue-reduction principle. Take a predicate `P` on ℤ and a modulus `m > 0`. Suppose `P` is invariant under `n ↦ n % m`, meaning `P (n % m) → P n`. If `P` holds on every residue `r ∈ Fin m.toNat`, then `P` holds for all integers.\n\nEach target is an instance of this:\n- **Invariance (`hP`).** Proved from `Int.mod_modEq` composed with `ModEq.pow`, `ModEq.add` and `ModEq.mul_left`, then finished with `omega`. For the linear congruence, `omega` alone suffices.\n- **Finite residue check.** Discharged by `decide`.\n</analysis>\n<new_declarations>\ntheorem int_forall_of_residues (m : ℤ) (P : ℤ → Prop) (hm : 0 < m)\n    (hP : ∀ n, P (n % m) → P n) (h : ∀ r : Fin m.toNat, P r) (n : ℤ) : P n := by\n  apply hP\n  have h1 := h ⟨(n % m).toNat, by omega⟩\n  simpa [Int.toNat_of_nonneg (Int.emod_nonneg n (by omega : m ≠ 0))] using h1\n</new_declarations>\n<proof name=\"NumberTheory.sq_mod_three_zero_or_one\">\n:= by\n  exact int_forall_of_residues 3 (fun n => n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1) (by norm_num)\n    (fun n h => by\n      have := (Int.mod_modEq n 3).pow 2\n      unfold Int.ModEq at this\n      beta_reduce at *\n      omega) (by decide) n\n</proof>\n<proof name=\"NumberTheory.not_three_dvd_sq_add_self_add_two\">\n:= by\n  exact int_forall_of_residues 3 (fun n => ¬ (3 : ℤ) ∣ n ^ 2 + n + 2) (by norm_num)\n    (fun n h => by\n      have := (((Int.mod_modEq n 3).pow 2).add (Int.mod_modEq n 3)).add_right 2\n      unfold Int.ModEq at this\n      beta_reduce at *\n      omega) (by decide) n\n</proof>\n<proof name=\"NumberTheory.linear_congruence_seven_mul_mod_ten\">\n:= by\n  exact int_forall_of_residues 10 (fun x => 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10]) (by norm_num)\n    (fun n h => by\n      beta_reduce at *\n      unfold Int.ModEq at *\n      omega) (by decide) x\n</proof>\n<proof name=\"NumberTheory.six_dvd_cube_add_eleven_mul\">\n:= by\n  exact int_forall_of_residues 6 (fun n => (6 : ℤ) ∣ n ^ 3 + 11 * n) (by norm_num)\n    (fun n h => by\n      have := ((Int.mod_modEq n 6).pow 3).add ((Int.mod_modEq n 6).mul_left 11)\n      unfold Int.ModEq at this\n      beta_reduce at *\n      omega) (by decide) n\n</proof>\n\nPoints most likely to need adjustment if compilation fails:\n- **`decide`.** It must evaluate integer `%`, `^` and divisibility over `Fin (Int.toNat m)`. If the kernel will not reduce these, use `fin_cases` followed by `norm_num` instead.\n- **`omega`.** It must treat `n ^ 2` and `(n % 3) ^ 2` as opaque atoms. If it rejects the nonlinear terms, the invariance steps need rewriting with explicit `Int.emod_emod_of_dvd`-style lemmas.\n- **`beta_reduce at *`.** It is there so `omega` sees the predicate applied, not a lambda. If it errors when there is nothing to reduce, replace it with a `show` of the reduced goal.",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_forall_of_residues (m : ℤ) (P : ℤ → Prop) (hm : 0 < m)\n    (hP : ∀ n, P (n % m) → P n) (h : ∀ r : Fin m.toNat, P r) (n : ℤ) : P n := by\n  apply hP\n  have h1 := h ⟨(n % m).toNat, by omega⟩\n  simpa [Int.toNat_of_nonneg (Int.emod_nonneg n (by omega : m ≠ 0))] using h1\n\ntheorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n  exact int_forall_of_residues 3 (fun n => n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1) (by norm_num)\n    (fun n h => by\n      have := (Int.mod_modEq n 3).pow 2\n      unfold Int.ModEq at this\n      beta_reduce at *\n      omega) (by decide) n\n\ntheorem not_three_dvd_sq_add_self_add_two (n : ℤ) : ¬ (3 : ℤ) ∣ n ^ 2 + n + 2 := by\n  exact int_forall_of_residues 3 (fun n => ¬ (3 : ℤ) ∣ n ^ 2 + n + 2) (by norm_num)\n    (fun n h => by\n      have := (((Int.mod_modEq n 3).pow 2).add (Int.mod_modEq n 3)).add_right 2\n      unfold Int.ModEq at this\n      beta_reduce at *\n      omega) (by decide) n\n\ntheorem linear_congruence_seven_mul_mod_ten (x : ℤ) : 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10] := by\n  exact int_forall_of_residues 10 (fun x => 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10]) (by norm_num)\n    (fun n h => by\n      beta_reduce at *\n      unfold Int.ModEq at *\n      omega) (by decide) x\n\ntheorem six_dvd_cube_add_eleven_mul (n : ℤ) : 6 ∣ n ^ 3 + 11 * n := by\n  exact int_forall_of_residues 6 (fun n => (6 : ℤ) ∣ n ^ 3 + 11 * n) (by norm_num)\n    (fun n h => by\n      have := ((Int.mod_modEq n 6).pow 3).add ((Int.mod_modEq n 6).mul_left 11)\n      unfold Int.ModEq at this\n      beta_reduce at *\n      omega) (by decide) n\n\nend NumberTheory\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "NumberTheory.lean:8:34: error: omega could not prove the goal:\na possible counterexample may satisfy the constraints\n  b ≥ 1\n  a ≥ 1\n  a - b ≤ 0\nwhere\n a := if m ≤ 0 then 0 else m\n b := n % m\nNumberTheory.lean:16:6: warning: Unused tactic linter: `beta_reduce  at *` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nNumberTheory.lean:24:6: warning: Unused tactic linter: `beta_reduce  at *` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nNumberTheory.lean:30:6: warning: Unused tactic linter: `beta_reduce  at *` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nNumberTheory.lean:39:6: warning: Unused tactic linter: `beta_reduce  at *` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1760,
+   "completion_tokens": 5697,
+   "cost_usd": 0.133078,
+   "lean_seconds": 5.365020036697388
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=274 after=457",
+   "response": "The compile error came from `omega` in the helper theorem. It cannot see bounds on `n % m` when `m` is a variable, so I now pass it `0 ≤ n % m` and `n % m < m` explicitly. I also removed the `beta_reduce at *` lines, since the linter showed they did nothing. Only the helper produced an error, so the four target proofs are unchanged apart from that removal. I have not re-run the compiler on this version.\n\n<analysis>\nThe general theorem G is a residue-reduction principle. Take a predicate `P` on ℤ and a modulus `m > 0`. Suppose `P` is invariant under `n ↦ n % m`, meaning `P (n % m) → P n`. If `P` holds on every residue `r ∈ Fin m.toNat`, then `P` holds for all integers.\n\nEach target is an instance of this:\n- **Invariance (`hP`).** Proved from `Int.mod_modEq` composed with `ModEq.pow`, `ModEq.add` and `ModEq.mul_left`, then finished with `omega`. For the linear congruence, `omega` alone suffices.\n- **Finite residue check.** Discharged by `decide`.\n</analysis>\n<new_declarations>\ntheorem int_forall_of_residues (m : ℤ) (P : ℤ → Prop) (hm : 0 < m)\n    (hP : ∀ n, P (n % m) → P n) (h : ∀ r : Fin m.toNat, P r) (n : ℤ) : P n := by\n  apply hP\n  have h0 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h1 := h ⟨(n % m).toNat, by omega⟩\n  simpa [Int.toNat_of_nonneg h0] using h1\n</new_declarations>\n<proof name=\"NumberTheory.sq_mod_three_zero_or_one\">\n:= by\n  exact int_forall_of_residues 3 (fun n => n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1) (by norm_num)\n    (fun n h => by\n      have := (Int.mod_modEq n 3).pow 2\n      unfold Int.ModEq at this\n      omega) (by decide) n\n</proof>\n<proof name=\"NumberTheory.not_three_dvd_sq_add_self_add_two\">\n:= by\n  exact int_forall_of_residues 3 (fun n => ¬ (3 : ℤ) ∣ n ^ 2 + n + 2) (by norm_num)\n    (fun n h => by\n      have := (((Int.mod_modEq n 3).pow 2).add (Int.mod_modEq n 3)).add_right 2\n      unfold Int.ModEq at this\n      omega) (by decide) n\n</proof>\n<proof name=\"NumberTheory.linear_congruence_seven_mul_mod_ten\">\n:= by\n  exact int_forall_of_residues 10 (fun x => 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10]) (by norm_num)\n    (fun n h => by\n      unfold Int.ModEq at *\n      omega) (by decide) x\n</proof>\n<proof name=\"NumberTheory.six_dvd_cube_add_eleven_mul\">\n:= by\n  exact int_forall_of_residues 6 (fun n => (6 : ℤ) ∣ n ^ 3 + 11 * n) (by norm_num)\n    (fun n h => by\n      have := ((Int.mod_modEq n 6).pow 3).add ((Int.mod_modEq n 6).mul_left 11)\n      unfold Int.ModEq at this\n      omega) (by decide) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_forall_of_residues (m : ℤ) (P : ℤ → Prop) (hm : 0 < m)\n    (hP : ∀ n, P (n % m) → P n) (h : ∀ r : Fin m.toNat, P r) (n : ℤ) : P n := by\n  apply hP\n  have h0 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h1 := h ⟨(n % m).toNat, by omega⟩\n  simpa [Int.toNat_of_nonneg h0] using h1\n\ntheorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n  exact int_forall_of_residues 3 (fun n => n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1) (by norm_num)\n    (fun n h => by\n      have := (Int.mod_modEq n 3).pow 2\n      unfold Int.ModEq at this\n      omega) (by decide) n\n\ntheorem not_three_dvd_sq_add_self_add_two (n : ℤ) : ¬ (3 : ℤ) ∣ n ^ 2 + n + 2 := by\n  exact int_forall_of_residues 3 (fun n => ¬ (3 : ℤ) ∣ n ^ 2 + n + 2) (by norm_num)\n    (fun n h => by\n      have := (((Int.mod_modEq n 3).pow 2).add (Int.mod_modEq n 3)).add_right 2\n      unfold Int.ModEq at this\n      omega) (by decide) n\n\ntheorem linear_congruence_seven_mul_mod_ten (x : ℤ) : 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10] := by\n  exact int_forall_of_residues 10 (fun x => 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10]) (by norm_num)\n    (fun n h => by\n      unfold Int.ModEq at *\n      omega) (by decide) x\n\ntheorem six_dvd_cube_add_eleven_mul (n : ℤ) : 6 ∣ n ^ 3 + 11 * n := by\n  exact int_forall_of_residues 6 (fun n => (6 : ℤ) ∣ n ^ 3 + 11 * n) (by norm_num)\n    (fun n h => by\n      have := ((Int.mod_modEq n 6).pow 3).add ((Int.mod_modEq n 6).mul_left 11)\n      unfold Int.ModEq at this\n      omega) (by decide) n\n\nend NumberTheory\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "NumberTheory.int_forall_of_residues"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 274,
+     "after": 457,
+     "net": -183,
+     "ratio": -0.6678832116788321
+    },
+    "chars": {
+     "before": 674,
+     "after": 1125,
+     "net": -451,
+     "ratio": -0.6691394658753709
+    },
+    "nodes": {
+     "before": 524,
+     "after": 892,
+     "net": -368,
+     "ratio": -0.7022900763358778
+    },
+    "term_size": {
+     "before": 11166,
+     "after": 8356,
+     "net": 2810,
+     "ratio": 0.25165681533225864
+    }
+   },
+   "new_decls": [
+    {
+     "name": "NumberTheory.int_forall_of_residues",
+     "kind": "theorem",
+     "type": "∀ (m : ℤ) (P : ℤ → Prop),\n  0 < m → (∀ (n : ℤ), P (n % m) → P n) → (∀ (r : Fin m.toNat), P ↑↑r) → ∀ (n : ℤ), P n",
+     "tokens": 98
+    }
+   ],
+   "target_tokens": {
+    "NumberTheory.sq_mod_three_zero_or_one": 85,
+    "NumberTheory.not_three_dvd_sq_add_self_add_two": 102,
+    "NumberTheory.linear_congruence_seven_mul_mod_ten": 73,
+    "NumberTheory.six_dvd_cube_add_eleven_mul": 95
+   },
+   "prompt_tokens": 3693,
+   "completion_tokens": 1531,
+   "cost_usd": 0.049931199999999995,
+   "lean_seconds": 20.93424367904663
+  },
+  {
+   "index": 3,
+   "status": "compile_error",
+   "detail": "NumberTheory.lean:13:2: error: Type mismatch\n  res 3 n\n    (fun k h =>\n      have this := Int.ModEq.pow 2 (Int.mod_modEq k 3);\n      this)\n    (of_decide_eq_true (id (Eq.refl true)))\n    (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 0))\n      (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 3)) (Eq.refl false))\nhas type\n  (n % 3) ^ 2 % 3 = n ^ 2 % 3\nbut is expected to have type\n  n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1\nNumberTheory.lean:19:2: error: Type mismatch\n  res 3 n\n    (fun k h =>\n      have this := Int.ModEq.add_right 2 (Int.ModEq.add (Int.ModEq.pow 2 (Int.mod_modEq k 3)) (Int.mod_modEq k 3));\n      this)\n    (of_decide_eq_true (id (Eq.refl true)))\n    (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 0))\n      (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 3)) (Eq.refl false))\nhas type\n  ((n % 3) ^ 2 + n % 3 + 2) % 3 = (n ^ 2 + n + 2) % 3\nbut is expected to have type\n  ¬3 ∣ n ^ 2 + n + 2\nNumberTheory.lean:26:11: error: Tactic `unfold` failed: did not unfold 'Int.ModEq'\n\nx k : ℤ\nh : ?m.16 (k % 10)\n⊢ ?m.16 k\nNumberTheory.lean:25:8: error: could not synthesize default value for parameter 'h' using tactics\nNumberTheory.lean:25:8: error: Expected type must not contain metavariables\n  ∀ (r : Fin (Int.toNat 10)), ?m.16 ↑↑r\nNumberTheory.lean:30:2: error: Type mismatch\n  res 6 n\n    (fun k h =>\n      have this := Int.ModEq.add (Int.ModEq.pow 3 (Int.mod_modEq k 6)) (Int.ModEq.mul_left 11 (Int.mod_modEq k 6));\n      this)\n    (of_decide_eq_true (id (Eq.refl true)))\n    (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 0))\n      (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 6)) (Eq.refl false))\nhas type\n  ((n % 6) ^ 3 + 11 * (n % 6)) % 6 = (n ^ 3 + 11 * n) % 6\nbut is expected to have type\n  6 ∣ n ^ 3 + 11 * n",
+   "response": "The previous version was correct but longer than the original (457 tokens against 274). This version cuts it by:\n- **Inferred predicate.** `P` is now implicit and is recovered by unifying `P n` with the goal, so the targets no longer restate it.\n- **Default arguments.** The residue check (`by decide`) and the positivity proof (`by norm_num`) are now default arguments. Each target therefore only supplies the invariance step.\n\nBy my rough count the total should come to about 215 tokens, but I have not compiled or measured this version. One assumption to check: Lean must fix `P` from the goal before it runs the `by decide` default.\n\n<analysis>\nThe general theorem G is a residue-reduction principle. Take a predicate `P` on ℤ and a modulus `m > 0`. Suppose `P` is invariant under `n ↦ n % m`, meaning `P (n % m) → P n`. If `P` holds on every residue `r ∈ Fin m.toNat`, then `P n` holds for every integer `n`.\n\nEach target is an instance of this:\n- **Invariance.** Proved from `Int.mod_modEq` combined with `pow`/`add`/`mul_left` congruences and `omega`. For the linear congruence, `omega` alone suffices.\n- **Residue check.** Handled by the default `decide` argument.\n- **Positivity of `m`.** Handled by the default `norm_num` argument.\n</analysis>\n<new_declarations>\ntheorem res {P : ℤ → Prop} (m n : ℤ) (hP : ∀ n, P (n % m) → P n)\n    (h : ∀ r : Fin m.toNat, P r := by decide) (hm : 0 < m := by norm_num) : P n := by\n  apply hP\n  have h0 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  simpa [Int.toNat_of_nonneg h0] using h ⟨(n % m).toNat, by omega⟩\n</new_declarations>\n<proof name=\"NumberTheory.sq_mod_three_zero_or_one\">\n:= by\n  exact res 3 n fun k h => by\n    have := (Int.mod_modEq k 3).pow 2\n    unfold Int.ModEq at this\n    omega\n</proof>\n<proof name=\"NumberTheory.not_three_dvd_sq_add_self_add_two\">\n:= by\n  exact res 3 n fun k h => by\n    have := (((Int.mod_modEq k 3).pow 2).add (Int.mod_modEq k 3)).add_right 2\n    unfold Int.ModEq at this\n    omega\n</proof>\n<proof name=\"NumberTheory.linear_congruence_seven_mul_mod_ten\">\n:= by\n  exact res 10 x fun k h => by\n    unfold Int.ModEq at *\n    omega\n</proof>\n<proof name=\"NumberTheory.six_dvd_cube_add_eleven_mul\">\n:= by\n  exact res 6 n fun k h => by\n    have := ((Int.mod_modEq k 6).pow 3).add ((Int.mod_modEq k 6).mul_left 11)\n    unfold Int.ModEq at this\n    omega\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem res {P : ℤ → Prop} (m n : ℤ) (hP : ∀ n, P (n % m) → P n)\n    (h : ∀ r : Fin m.toNat, P r := by decide) (hm : 0 < m := by norm_num) : P n := by\n  apply hP\n  have h0 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  simpa [Int.toNat_of_nonneg h0] using h ⟨(n % m).toNat, by omega⟩\n\ntheorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n  exact res 3 n fun k h => by\n    have := (Int.mod_modEq k 3).pow 2\n    unfold Int.ModEq at this\n    omega\n\ntheorem not_three_dvd_sq_add_self_add_two (n : ℤ) : ¬ (3 : ℤ) ∣ n ^ 2 + n + 2 := by\n  exact res 3 n fun k h => by\n    have := (((Int.mod_modEq k 3).pow 2).add (Int.mod_modEq k 3)).add_right 2\n    unfold Int.ModEq at this\n    omega\n\ntheorem linear_congruence_seven_mul_mod_ten (x : ℤ) : 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10] := by\n  exact res 10 x fun k h => by\n    unfold Int.ModEq at *\n    omega\n\ntheorem six_dvd_cube_add_eleven_mul (n : ℤ) : 6 ∣ n ^ 3 + 11 * n := by\n  exact res 6 n fun k h => by\n    have := ((Int.mod_modEq k 6).pow 3).add ((Int.mod_modEq k 6).mul_left 11)\n    unfold Int.ModEq at this\n    omega\n\nend NumberTheory\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "NumberTheory.lean:13:2: error: Type mismatch\n  res 3 n\n    (fun k h =>\n      have this := Int.ModEq.pow 2 (Int.mod_modEq k 3);\n      this)\n    (of_decide_eq_true (id (Eq.refl true)))\n    (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 0))\n      (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 3)) (Eq.refl false))\nhas type\n  (n % 3) ^ 2 % 3 = n ^ 2 % 3\nbut is expected to have type\n  n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1\nNumberTheory.lean:19:2: error: Type mismatch\n  res 3 n\n    (fun k h =>\n      have this := Int.ModEq.add_right 2 (Int.ModEq.add (Int.ModEq.pow 2 (Int.mod_modEq k 3)) (Int.mod_modEq k 3));\n      this)\n    (of_decide_eq_true (id (Eq.refl true)))\n    (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 0))\n      (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 3)) (Eq.refl false))\nhas type\n  ((n % 3) ^ 2 + n % 3 + 2) % 3 = (n ^ 2 + n + 2) % 3\nbut is expected to have type\n  ¬3 ∣ n ^ 2 + n + 2\nNumberTheory.lean:26:11: error: Tactic `unfold` failed: did not unfold 'Int.ModEq'\n\nx k : ℤ\nh : ?m.16 (k % 10)\n⊢ ?m.16 k\nNumberTheory.lean:25:8: error: could not synthesize default value for parameter 'h' using tactics\nNumberTheory.lean:25:8: error: Expected type must not contain metavariables\n  ∀ (r : Fin (Int.toNat 10)), ?m.16 ↑↑r\nNumberTheory.lean:30:2: error: Type mismatch\n  res 6 n\n    (fun k h =>\n      have this := Int.ModEq.add (Int.ModEq.pow 3 (Int.mod_modEq k 6)) (Int.ModEq.mul_left 11 (Int.mod_modEq k 6));\n      this)\n    (of_decide_eq_true (id (Eq.refl true)))\n    (Mathlib.Meta.NormNum.isNat_lt_true (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 0))\n      (Mathlib.Meta.NormNum.isNat_ofNat ℤ (Eq.refl 6)) (Eq.refl false))\nhas type\n  ((n % 6) ^ 3 + 11 * (n % 6)) % 6 = (n ^ 3 + 11 * n) % 6\nbut is expected to have type\n  6 ∣ n ^ 3 + 11 * n"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 5036,
+   "completion_tokens": 9165,
+   "cost_usd": 0.2237884,
+   "lean_seconds": 4.724359035491943
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "NumberTheory.int_forall_of_residues",
+    "kind": "theorem",
+    "type": "∀ (m : ℤ) (P : ℤ → Prop),\n  0 < m → (∀ (n : ℤ), P (n % m) → P n) → (∀ (r : Fin m.toNat), P ↑↑r) → ∀ (n : ℤ), P n",
+    "tokens": 98
+   }
+  ],
+  "new_declarations": "theorem int_forall_of_residues (m : ℤ) (P : ℤ → Prop) (hm : 0 < m)\n    (hP : ∀ n, P (n % m) → P n) (h : ∀ r : Fin m.toNat, P r) (n : ℤ) : P n := by\n  apply hP\n  have h0 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h1 := h ⟨(n % m).toNat, by omega⟩\n  simpa [Int.toNat_of_nonneg h0] using h1",
+  "analysis": "The general theorem G is a residue-reduction principle. Take a predicate `P` on ℤ and a modulus `m > 0`. Suppose `P` is invariant under `n ↦ n % m`, meaning `P (n % m) → P n`. If `P` holds on every residue `r ∈ Fin m.toNat`, then `P` holds for all integers.\n\nEach target is an instance of this:\n- **Invariance (`hP`).** Proved from `Int.mod_modEq` composed with `ModEq.pow`, `ModEq.add` and `ModEq.mul_left`, then finished with `omega`. For the linear congruence, `omega` alone suffices.\n- **Finite residue check.** Discharged by `decide`.",
+  "intro_cost": 98,
+  "savings": {
+   "NumberTheory.sq_mod_three_zero_or_one": -19,
+   "NumberTheory.not_three_dvd_sq_add_self_add_two": -12,
+   "NumberTheory.linear_congruence_seven_mul_mod_ten": -45,
+   "NumberTheory.six_dvd_cube_add_eleven_mul": -9
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "NumberTheory.sq_mod_three_zero_or_one",
+    "NumberTheory.not_three_dvd_sq_add_self_add_two",
+    "NumberTheory.linear_congruence_seven_mul_mod_ten",
+    "NumberTheory.six_dvd_cube_add_eleven_mul"
+   ],
+   "net": -183,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_forall_of_residues (m : ℤ) (P : ℤ → Prop) (hm : 0 < m)\n    (hP : ∀ n, P (n % m) → P n) (h : ∀ r : Fin m.toNat, P r) (n : ℤ) : P n := by\n  apply hP\n  have h0 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h1 := h ⟨(n % m).toNat, by omega⟩\n  simpa [Int.toNat_of_nonneg h0] using h1\n\ntheorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n  exact int_forall_of_residues 3 (fun n => n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1) (by norm_num)\n    (fun n h => by\n      have := (Int.mod_modEq n 3).pow 2\n      unfold Int.ModEq at this\n      omega) (by decide) n\n\ntheorem not_three_dvd_sq_add_self_add_two (n : ℤ) : ¬ (3 : ℤ) ∣ n ^ 2 + n + 2 := by\n  exact int_forall_of_residues 3 (fun n => ¬ (3 : ℤ) ∣ n ^ 2 + n + 2) (by norm_num)\n    (fun n h => by\n      have := (((Int.mod_modEq n 3).pow 2).add (Int.mod_modEq n 3)).add_right 2\n      unfold Int.ModEq at this\n      omega) (by decide) n\n\ntheorem linear_congruence_seven_mul_mod_ten (x : ℤ) : 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10] := by\n  exact int_forall_of_residues 10 (fun x => 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10]) (by norm_num)\n    (fun n h => by\n      unfold Int.ModEq at *\n      omega) (by decide) x\n\ntheorem six_dvd_cube_add_eleven_mul (n : ℤ) : 6 ∣ n ^ 3 + 11 * n := by\n  exact int_forall_of_residues 6 (fun n => (6 : ℤ) ∣ n ^ 3 + 11 * n) (by norm_num)\n    (fun n h => by\n      have := ((Int.mod_modEq n 6).pow 3).add ((Int.mod_modEq n 6).mul_left 11)\n      unfold Int.ModEq at this\n      omega) (by decide) n\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.sq_mod_three_zero_or_one": ":= by\n  exact int_forall_of_residues 3 (fun n => n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1) (by norm_num)\n    (fun n h => by\n      have := (Int.mod_modEq n 3).pow 2\n      unfold Int.ModEq at this\n      omega) (by decide) n",
+    "NumberTheory.not_three_dvd_sq_add_self_add_two": ":= by\n  exact int_forall_of_residues 3 (fun n => ¬ (3 : ℤ) ∣ n ^ 2 + n + 2) (by norm_num)\n    (fun n h => by\n      have := (((Int.mod_modEq n 3).pow 2).add (Int.mod_modEq n 3)).add_right 2\n      unfold Int.ModEq at this\n      omega) (by decide) n",
+    "NumberTheory.linear_congruence_seven_mul_mod_ten": ":= by\n  exact int_forall_of_residues 10 (fun x => 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10]) (by norm_num)\n    (fun n h => by\n      unfold Int.ModEq at *\n      omega) (by decide) x",
+    "NumberTheory.six_dvd_cube_add_eleven_mul": ":= by\n  exact int_forall_of_residues 6 (fun n => (6 : ℤ) ∣ n ^ 3 + 11 * n) (by norm_num)\n    (fun n h => by\n      have := ((Int.mod_modEq n 6).pow 3).add ((Int.mod_modEq n 6).mul_left 11)\n      unfold Int.ModEq at this\n      omega) (by decide) n"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -98,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven",
+    "NumberTheory.sum_three_cubes_mod_nine_ne_four_five",
+    "NumberTheory.sq_ne_five_mul_add_two",
+    "NumberTheory.four_dvd_sq_add_sq_imp_even"
+   ],
+   "net": -13,
+   "verified": true,
+   "savings": {
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven": 5,
+    "NumberTheory.sum_three_cubes_mod_nine_ne_four_five": 39,
+    "NumberTheory.sq_ne_five_mul_add_two": 11,
+    "NumberTheory.four_dvd_sq_add_sq_imp_even": 30
+   },
+   "before_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem sum_three_squares_mod_eight_ne_seven (a b c : ℤ) : (a ^ 2 + b ^ 2 + c ^ 2) % 8 ≠ 7 := by\n  have key : ∀ x : ℤ, x^2 % 8 = 0 ∨ x^2 % 8 = 1 ∨ x^2 % 8 = 4 := by\n    intro x\n    have := Int.emod_nonneg x (by norm_num : (8:ℤ) ≠ 0)\n    have := Int.emod_lt_of_pos x (by norm_num : (0:ℤ) < 8)\n    interval_cases h : x % 8 <;> simp [pow_two, Int.mul_emod, h]\n  have := key a\n  have := key b\n  have := key c\n  omega\n\ntheorem sum_three_cubes_mod_nine_ne_four_five (a b c : ℤ) : (a ^ 3 + b ^ 3 + c ^ 3) % 9 ≠ 4 ∧ (a ^ 3 + b ^ 3 + c ^ 3) % 9 ≠ 5 := by\n  have h : ∀ x : ℤ, x^3 % 9 = 0 ∨ x^3 % 9 = 1 ∨ x^3 % 9 = 8 := by\n    intro x\n    rcases (by omega : x % 9 = 0 ∨ x % 9 = 1 ∨ x % 9 = 2 ∨ x % 9 = 3 ∨ x % 9 = 4 ∨ x % 9 = 5 ∨ x % 9 = 6 ∨ x % 9 = 7 ∨ x % 9 = 8) with h | h | h | h | h | h | h | h | h <;>\n      simp [pow_succ, Int.mul_emod, h]\n  have := h a\n  have := h b\n  have := h c\n  constructor <;> omega\n\ntheorem sq_ne_five_mul_add_two : ¬ ∃ x y : ℤ, x ^ 2 = 5 * y + 2 := by\n  rintro ⟨x, y, h⟩\n  have h2 : x ^ 2 % 5 = x % 5 * (x % 5) % 5 := by rw [pow_two, Int.mul_emod]\n  rcases (by omega : x % 5 = 0 ∨ x % 5 = 1 ∨ x % 5 = 2 ∨ x % 5 = 3 ∨ x % 5 = 4) with h3 | h3 | h3 | h3 | h3 <;> rw [h3] at h2 <;> omega\n\ntheorem four_dvd_sq_add_sq_imp_even (a b : ℤ) (h : (4 : ℤ) ∣ a ^ 2 + b ^ 2) : Even a ∧ Even b := by\n  have h' : (a ^ 2 + b ^ 2) % 4 = 0 := by omega\n  rw [Int.add_emod, pow_two, pow_two, Int.mul_emod a a, Int.mul_emod b b] at h'\n  have ha : a % 4 = 0 ∨ a % 4 = 1 ∨ a % 4 = 2 ∨ a % 4 = 3 := by omega\n  have hb : b % 4 = 0 ∨ b % 4 = 1 ∨ b % 4 = 2 ∨ b % 4 = 3 := by omega\n  rw [Int.even_iff, Int.even_iff]\n  rcases ha with h1 | h1 | h1 | h1 <;> rcases hb with h2 | h2 | h2 | h2 <;>\n    simp [h1, h2] at h' <;> omega\n\nend NumberTheory\n",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_forall_of_residues (m : ℤ) (P : ℤ → Prop) (hm : 0 < m)\n    (hP : ∀ n, P (n % m) → P n) (h : ∀ r : Fin m.toNat, P r) (n : ℤ) : P n := by\n  apply hP\n  have h0 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  have h1 := h ⟨(n % m).toNat, by omega⟩\n  simpa [Int.toNat_of_nonneg h0] using h1\n\ntheorem sum_three_squares_mod_eight_ne_seven (a b c : ℤ) : (a ^ 2 + b ^ 2 + c ^ 2) % 8 ≠ 7 := by\n  have key : ∀ x : ℤ, x^2 % 8 = 0 ∨ x^2 % 8 = 1 ∨ x^2 % 8 = 4 :=\n    int_forall_of_residues 8 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 8) ^ 2 % 8 = n ^ 2 % 8 := (Int.mod_modEq n 8).pow 2\n        omega) (by decide)\n  have := key a\n  have := key b\n  have := key c\n  omega\n\ntheorem sum_three_cubes_mod_nine_ne_four_five (a b c : ℤ) : (a ^ 3 + b ^ 3 + c ^ 3) % 9 ≠ 4 ∧ (a ^ 3 + b ^ 3 + c ^ 3) % 9 ≠ 5 := by\n  have h : ∀ x : ℤ, x^3 % 9 = 0 ∨ x^3 % 9 = 1 ∨ x^3 % 9 = 8 :=\n    int_forall_of_residues 9 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 9) ^ 3 % 9 = n ^ 3 % 9 := (Int.mod_modEq n 9).pow 3\n        omega) (by decide)\n  have := h a\n  have := h b\n  have := h c\n  constructor <;> omega\n\ntheorem sq_ne_five_mul_add_two : ¬ ∃ x y : ℤ, x ^ 2 = 5 * y + 2 := by\n  rintro ⟨x, y, h⟩\n  have k : ∀ x : ℤ, x^2 % 5 ≠ 2 :=\n    int_forall_of_residues 5 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 5) ^ 2 % 5 = n ^ 2 % 5 := (Int.mod_modEq n 5).pow 2\n        omega) (by decide)\n  have := k x\n  omega\n\ntheorem four_dvd_sq_add_sq_imp_even (a b : ℤ) (h : (4 : ℤ) ∣ a ^ 2 + b ^ 2) : Even a ∧ Even b := by\n  have k : ∀ x : ℤ, x^2 % 4 = 0 ∧ x % 2 = 0 ∨ x^2 % 4 = 1 ∧ x % 2 = 1 :=\n    int_forall_of_residues 4 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 4) ^ 2 % 4 = n ^ 2 % 4 := (Int.mod_modEq n 4).pow 2\n        omega) (by decide)\n  have := k a\n  have := k b\n  rw [Int.even_iff, Int.even_iff]\n  omega\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.sum_three_squares_mod_eight_ne_seven": ":= by\n  have key : ∀ x : ℤ, x^2 % 8 = 0 ∨ x^2 % 8 = 1 ∨ x^2 % 8 = 4 :=\n    int_forall_of_residues 8 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 8) ^ 2 % 8 = n ^ 2 % 8 := (Int.mod_modEq n 8).pow 2\n        omega) (by decide)\n  have := key a\n  have := key b\n  have := key c\n  omega",
+    "NumberTheory.sum_three_cubes_mod_nine_ne_four_five": ":= by\n  have h : ∀ x : ℤ, x^3 % 9 = 0 ∨ x^3 % 9 = 1 ∨ x^3 % 9 = 8 :=\n    int_forall_of_residues 9 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 9) ^ 3 % 9 = n ^ 3 % 9 := (Int.mod_modEq n 9).pow 3\n        omega) (by decide)\n  have := h a\n  have := h b\n  have := h c\n  constructor <;> omega",
+    "NumberTheory.sq_ne_five_mul_add_two": ":= by\n  rintro ⟨x, y, h⟩\n  have k : ∀ x : ℤ, x^2 % 5 ≠ 2 :=\n    int_forall_of_residues 5 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 5) ^ 2 % 5 = n ^ 2 % 5 := (Int.mod_modEq n 5).pow 2\n        omega) (by decide)\n  have := k x\n  omega",
+    "NumberTheory.four_dvd_sq_add_sq_imp_even": ":= by\n  have k : ∀ x : ℤ, x^2 % 4 = 0 ∧ x % 2 = 0 ∨ x^2 % 4 = 1 ∧ x % 2 = 1 :=\n    int_forall_of_residues 4 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 4) ^ 2 % 4 = n ^ 2 % 4 := (Int.mod_modEq n 4).pow 2\n        omega) (by decide)\n  have := k a\n  have := k b\n  rw [Int.even_iff, Int.even_iff]\n  omega"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h | h | h <;> rw [pow_two, Int.mul_emod, h] <;> norm_num\n\ntheorem not_three_dvd_sq_add_self_add_two (n : ℤ) : ¬ (3 : ℤ) ∣ n ^ 2 + n + 2 := by\n  intro h\n  have h3 : (n^2 + n + 2) % 3 = 0 := Int.emod_eq_zero_of_dvd h\n  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h0 | h0 | h0 <;>\n    simp [pow_two, Int.add_emod, Int.mul_emod, h0] at h3\n\ntheorem linear_congruence_seven_mul_mod_ten (x : ℤ) : 7 * x ≡ 1 [ZMOD 10] ↔ x ≡ 3 [ZMOD 10] := by\n  unfold Int.ModEq\n  omega\n\ntheorem six_dvd_cube_add_eleven_mul (n : ℤ) : 6 ∣ n ^ 3 + 11 * n := by\n  apply Int.dvd_of_emod_eq_zero\n  rcases (by omega : n % 6 = 0 ∨ n % 6 = 1 ∨ n % 6 = 2 ∨ n % 6 = 3 ∨ n % 6 = 4 ∨ n % 6 = 5) with h | h | h | h | h | h <;>\n  simp [pow_succ, Int.add_emod, Int.mul_emod, h]\n\nend NumberTheory\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 10489,
+  "completion_tokens": 16393,
+  "cost_usd": 0.406798,
+  "llm_seconds": 155.1
+ },
+ "extension": {
+  "retrieved": [
+   "NumberTheory.sum_three_squares_mod_eight_ne_seven",
+   "NumberTheory.sum_three_cubes_mod_nine_ne_four_five",
+   "NumberTheory.four_dvd_sq_add_sq_imp_even",
+   "NumberTheory.sq_ne_five_mul_add_two",
+   "NumberTheory.square_last_digit_excluded"
+  ],
+  "results": {
+   "NumberTheory.sum_three_squares_mod_eight_ne_seven": {
+    "status": "verified",
+    "saving": 5,
+    "body": ":= by\n  have key : ∀ x : ℤ, x^2 % 8 = 0 ∨ x^2 % 8 = 1 ∨ x^2 % 8 = 4 :=\n    int_forall_of_residues 8 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 8) ^ 2 % 8 = n ^ 2 % 8 := (Int.mod_modEq n 8).pow 2\n        omega) (by decide)\n  have := key a\n  have := key b\n  have := key c\n  omega",
+    "round": 1
+   },
+   "NumberTheory.sum_three_cubes_mod_nine_ne_four_five": {
+    "status": "verified",
+    "saving": 39,
+    "body": ":= by\n  have h : ∀ x : ℤ, x^3 % 9 = 0 ∨ x^3 % 9 = 1 ∨ x^3 % 9 = 8 :=\n    int_forall_of_residues 9 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 9) ^ 3 % 9 = n ^ 3 % 9 := (Int.mod_modEq n 9).pow 3\n        omega) (by decide)\n  have := h a\n  have := h b\n  have := h c\n  constructor <;> omega",
+    "round": 1
+   },
+   "NumberTheory.four_dvd_sq_add_sq_imp_even": {
+    "status": "verified",
+    "saving": 30,
+    "body": ":= by\n  have k : ∀ x : ℤ, x^2 % 4 = 0 ∧ x % 2 = 0 ∨ x^2 % 4 = 1 ∧ x % 2 = 1 :=\n    int_forall_of_residues 4 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 4) ^ 2 % 4 = n ^ 2 % 4 := (Int.mod_modEq n 4).pow 2\n        omega) (by decide)\n  have := k a\n  have := k b\n  rw [Int.even_iff, Int.even_iff]\n  omega",
+    "round": 1
+   },
+   "NumberTheory.sq_ne_five_mul_add_two": {
+    "status": "verified",
+    "saving": 11,
+    "body": ":= by\n  rintro ⟨x, y, h⟩\n  have k : ∀ x : ℤ, x^2 % 5 ≠ 2 :=\n    int_forall_of_residues 5 _ (by norm_num)\n      (fun n h => by\n        have e : (n % 5) ^ 2 % 5 = n ^ 2 % 5 := (Int.mod_modEq n 5).pow 2\n        omega) (by decide)\n  have := k x\n  omega",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 15092,
+  "completion_tokens": 24637,
+  "cost_usd": 0.608419,
+  "llm_seconds": 232.6,
+  "seconds": 345.9
+ }
+}

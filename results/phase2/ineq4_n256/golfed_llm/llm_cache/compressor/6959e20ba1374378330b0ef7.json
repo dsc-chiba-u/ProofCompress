@@ -1,0 +1,36 @@
+{
+ "key": "6959e20ba1374378330b0ef7",
+ "timestamp": "2026-12-16T20:05:49+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.div_lt_add_div_add_of_lt`\n```lean\ntheorem div_lt_add_div_add_of_lt (a b c : ℝ) (hb : 0 < b) (hab : a < b) (hc : 0 < c) : a / b < (a + c) / (b + c) := by\n  rw [div_lt_div_iff₀ hb (by linarith)]\n  nlinarith [mul_pos hc (sub_pos.2 hab)]\n```\n\nFull name: `Inequalities.div_le_add_div_add_of_div_le`\n```lean\ntheorem div_le_add_div_add_of_div_le (a b c d : ℝ) (hb : 0 < b) (hd : 0 < d) (h : a / b ≤ c / d) : a / b ≤ (a + c) / (b + d) := by\n  rw [div_le_div_iff₀ hb hd] at h\n  rw [div_le_div_iff₀ hb (add_pos hb hd)]\n  nlinarith\n```\n\nFull name: `Inequalities.div_add_div_le_max_div`\n```lean\ntheorem div_add_div_le_max_div (a b c d : ℝ) (hc : 0 < c) (hd : 0 < d) : (a + b) / (c + d) ≤ max (a / c) (b / d) := by\n  rw [div_le_iff₀ (add_pos hc hd)]\n  nlinarith [(div_le_iff₀ hc).mp (le_max_left (a/c) (b/d)), (div_le_iff₀ hd).mp (le_max_right (a/c) (b/d))]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is the mediant bound. If m·b ≤ a and m·d ≤ c with b + d > 0, then m ≤ (a+c)/(b+d).\n\n- **Target 2** is the direct instance with m = a/b.\n- **Target 3** is the same statement applied to negated numerators with m = −max(a/c, b/d), which gives the upper-bound form.\n- **Target 1** is the strict mediant inequality, so it is not an instance of the non-strict G. I kept its original two-line proof, which does not use G. This only partly meets the requirement that every target be derived from G.\n</analysis>\n<new_declarations>\ntheorem mediant_lower_bound (m a b c d : ℝ) (h : 0 < b + d) (h1 : m * b ≤ a) (h2 : m * d ≤ c) : m ≤ (a + c) / (b + d) := by\n  rw [le_div_iff₀ h]\n  linarith\n</new_declarations>\n<proof name=\"Inequalities.div_lt_add_div_add_of_lt\">\n:= by\n  rw [div_lt_div_iff₀ hb (by linarith)]\n  nlinarith [mul_pos hc (sub_pos.2 hab)]\n</proof>\n<proof name=\"Inequalities.div_le_add_div_add_of_div_le\">\n:= by\n  apply mediant_lower_bound _ _ _ _ _ (add_pos hb hd)\n  · rw [div_mul_cancel₀ a hb.ne']\n  · exact (le_div_iff₀ hd).mp h\n</proof>\n<proof name=\"Inequalities.div_add_div_le_max_div\">\n:= by\n  have := mediant_lower_bound (-max (a/c) (b/d)) (-a) c (-b) d (add_pos hc hd)\n    (by linarith [(div_le_iff₀ hc).mp (le_max_left (a/c) (b/d))])\n    (by linarith [(div_le_iff₀ hd).mp (le_max_right (a/c) (b/d))])\n  rw [← neg_add, neg_div, neg_le_neg_iff] at this\n  exact this\n</proof>",
+  "prompt_tokens": 1514,
+  "completion_tokens": 2204,
+  "cost_usd": 0.0551496,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 20.052637815475464
+ }
+}

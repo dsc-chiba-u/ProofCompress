@@ -1,0 +1,36 @@
+{
+ "key": "03a9c9c6ecf8cd3908dcd526",
+ "timestamp": "2026-12-16T10:44:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.coprime_two_pow_of_odd, NumberTheory.sq_ne_sq_add_one_nat, NumberTheory.mul_succ_ne_sq\n\n```diff\n--- before\n+++ after\n@@ -3,15 +3,14 @@\n namespace NumberTheory\n \n-theorem coprime_two_pow_of_odd (k m : ℕ) (h : Odd m) : Nat.Coprime (2 ^ k) m := (Nat.coprime_two_left.2 h).pow_left k\n+theorem C (k : ℕ) {p m : ℕ} (h : Nat.Coprime p m) : Nat.Coprime (p ^ k) m := h.pow_left k\n \n-theorem sq_ne_sq_add_one_nat (n k : ℕ) (hn : 0 < n) : k ^ 2 ≠ n ^ 2 + 1 := by\n-  intro h\n-  rcases Nat.lt_or_ge n k with hk | hk <;> nlinarith [Nat.pow_le_pow_left hk 2]\n+theorem G (n k : ℕ) (a : n ^ 2 < k ^ 2) (b : k ^ 2 < (n + 1) ^ 2) : False := by\n+  rcases Nat.lt_or_ge n k with h | h <;> nlinarith [Nat.pow_le_pow_left h 2]\n \n-theorem mul_succ_ne_sq (n k : ℕ) (hn : 0 < n) : n * (n + 1) ≠ k ^ 2 := by\n-  intro h\n-  have : n < k := by nlinarith\n-  have : k < n + 1 := by nlinarith\n-  omega\n+theorem coprime_two_pow_of_odd (k m : ℕ) (h : Odd m) : Nat.Coprime (2 ^ k) m := C k (Nat.coprime_two_left.2 h)\n+\n+theorem sq_ne_sq_add_one_nat (n k : ℕ) (hn : 0 < n) : k ^ 2 ≠ n ^ 2 + 1 := fun h => G n k (by nlinarith) (by nlinarith)\n+\n+theorem mul_succ_ne_sq (n k : ℕ) (hn : 0 < n) : n * (n + 1) ≠ k ^ 2 := fun h => G n k (by nlinarith) (by nlinarith)\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Looking at the changes:\n\n1. `C` is a helper that generalizes `coprime_two_pow_of_odd` (abstracting `2` and the oddness condition into a general coprimality hypothesis).\n\n2. `G` is a helper that captures the core arithmetic contradiction used in both `sq_ne_sq_add_one_nat` and `mul_succ_ne_sq`: there's no perfect square strictly between n² and (n+1)².\n\nBoth `sq_ne_sq_add_one_nat` and `mul_succ_ne_sq` are proved by reducing to `G` - they're special cases where the bounds n² < k² < (n+1)² are established from their respective hypotheses.\n\nFor `coprime_two_pow_of_odd`, it's a special case of `C` with p=2 and h derived from oddness.\n\nThe targets are special cases of the new theorems (after instantiating parameters and discharging hypotheses with simple arithmetic). This is a statement-level generalization where concrete terms (the specific squaring condition, the coprimality of 2 with odd numbers) are abstracted into more general forms.\n\nQuestion 4: Can each target be obtained from the new theorems by choosing parameters? Yes - `coprime_two_pow_of_odd` is `C` with specific p=2, `sq_ne_sq_add_one_nat` and `mul_succ_ne_sq` are both instances of `G` after establishing the bounds.\n\nQuestion 5: No new definitions.\nQuestion 6: `G` doesn't just drop hypotheses from targets; it restructures the statement. `C` generalizes by replacing `2` with `p`.\nQuestion 7: Yes - constants (the number 2, the specific quadratic expressions) are abstracted into parameters.\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>Two new helper lemmas generalize the targets: `C` abstracts coprimality of a prime power from the specific case of 2, and `G` captures the general fact that no perfect square lies strictly between consecutive squares n² and (n+1)², which both `sq_ne_sq_add_one_nat` and `mul_succ_ne_sq` reduce to.</interpretation>",
+  "prompt_tokens": 1381,
+  "completion_tokens": 569,
+  "cost_usd": 0.0139458,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 6.151526927947998
+ }
+}

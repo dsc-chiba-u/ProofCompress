@@ -1,0 +1,44 @@
+{
+ "key": "627b9927e3f271e09cff23a7",
+ "timestamp": "2026-12-16T00:08:31+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem linear_diophantine_solvable_iff (a b c : ℤ) : (∃ x y : ℤ, a * x + b * y = c) ↔ (Int.gcd a b : ℤ) ∣ c\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "Forward direction: if a*x + b*y = c, then gcd a b divides a and b, so it divides a*x + b*y = c.\n\nReverse direction: if gcd a b ∣ c, write c = gcd a b * k. Bezout (`Int.gcd_eq_gcd_ab`) gives gcd a b = a * gcdA a b + b * gcdB a b, so take x = gcdA a b * k and y = gcdB a b * k.\n\nDetails: `Int.gcd_eq_gcd_ab : (gcd x y : ℤ) = x * gcdA x y + y * gcdB x y`.\n\nFor the forward direction, `Int.gcd_dvd_left` has the form `(gcd a b : ℤ) ∣ a`; in recent Mathlib the arguments may be implicit or explicit, which varies by version. To avoid that, I use `Int.gcd_dvd_left ..`, which handles either form. The `..` syntax is not valid in a term application, so I use `by exact Int.gcd_dvd_left _ _` with a fallback via `first`.\n\nProof:\n- Forward: `rintro ⟨x, y, h⟩`, `rw [← h]`, then `exact dvd_add (dvd_mul_of_dvd_left hA x) (dvd_mul_of_dvd_left hB y)`.\n- Reverse: `rintro ⟨k, hk⟩`, `refine ⟨Int.gcdA a b * k, Int.gcdB a b * k, ?_⟩`, then `rw [hk, Int.gcd_eq_gcd_ab a b]`. This rewrites `(gcd a b : ℤ)` in the goal. Since hk : c = ↑(a.gcd b) * k, after `rw [hk]` the goal is a*(A*k) + b*(B*k) = gcd * k. Rewriting with `Int.gcd_eq_gcd_ab` would turn the gcd into an expression that itself contains gcdA, which is fine, but the rewrite could loop on the pattern. It does not loop, because `rw` abstracts all instances at once. I use `have h := Int.gcd_eq_gcd_ab a b` and then `rw [hk]` followed by `calc` / `linarith`, closing with `nlinarith` or `linear_combination k * h`. The check is goal LHS − RHS = a*A*k + b*B*k − g*k, and k*(g − (aA + bB)) is the negative of this. So the coefficient is `(-k) * h`: the goal LHS − RHS equals (−k)*(h.lhs − h.rhs) = −k*g + k*(aA + bB). ✓.\n\n<proof>\n:= by\n  constructor\n  · rintro ⟨x, y, h⟩\n    have hA : (Int.gcd a b : ℤ) ∣ a := Int.gcd_dvd_left\n    have hB : (Int.gcd a b : ℤ) ∣ b := Int.gcd_dvd_right\n    rw [← h]\n    exact dvd_add (dvd_mul_of_dvd_left hA x) (dvd_mul_of_dvd_left hB y)\n  · rintro ⟨k, hk⟩\n    refine ⟨Int.gcdA a b * k, Int.gcdB a b * k, ?_⟩\n    have h := Int.gcd_eq_gcd_ab a b\n    rw [hk]\n    linear_combination (-k) * h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile your proof:\n\nNumberTheory.lean:8:39: error: Type mismatch\n  Int.gcd_dvd_left\nhas type\n  ∀ (a b : ℤ), ↑(a.gcd b) ∣ a\nbut is expected to have type\n  ↑(a.gcd b) ∣ a\nNumberTheory.lean:9:39: error: Type mismatch\n  Int.gcd_dvd_right\nhas type\n  ∀ (a b : ℤ), ↑(a.gcd b) ∣ b\nbut is expected to have type\n  ↑(a.gcd b) ∣ b\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The error shows `Int.gcd_dvd_left` and `Int.gcd_dvd_right` take explicit arguments `a b`, so I pass them directly. The rest of the proof was not reported as failing, so I leave it unchanged.\n\n<proof>\n:= by\n  constructor\n  · rintro ⟨x, y, h⟩\n    have hA : (Int.gcd a b : ℤ) ∣ a := Int.gcd_dvd_left a b\n    have hB : (Int.gcd a b : ℤ) ∣ b := Int.gcd_dvd_right a b\n    rw [← h]\n    exact dvd_add (dvd_mul_of_dvd_left hA x) (dvd_mul_of_dvd_left hB y)\n  · rintro ⟨k, hk⟩\n    refine ⟨Int.gcdA a b * k, Int.gcdB a b * k, ?_⟩\n    have h := Int.gcd_eq_gcd_ab a b\n    rw [hk]\n    linear_combination (-k) * h\n</proof>",
+  "prompt_tokens": 1738,
+  "completion_tokens": 353,
+  "cost_usd": 0.0077066,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 2.244006633758545
+ }
+}

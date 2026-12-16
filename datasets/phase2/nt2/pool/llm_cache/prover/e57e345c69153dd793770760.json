@@ -1,0 +1,36 @@
+{
+ "key": "e57e345c69153dd793770760",
+ "timestamp": "2026-12-16T01:20:28+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem pythagorean_three_dvd_mul (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : (3 : ℤ) ∣ a * b\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Squares mod 3 are 0 or 1. If 3 divides neither a nor b, then a² ≡ 1 and b² ≡ 1 (mod 3), so c² ≡ 2 (mod 3), which is impossible. Hence 3 divides a or b, and so 3 ∣ a*b.\n\nIn Lean, I case on a % 3, b % 3 and c % 3. Each of these is 0, 1 or 2. From h, take the equation mod 3 and compute with `Int.add_emod`, `Int.mul_emod` and `pow_two`. The goal `3 ∣ a*b` becomes `(a*b) % 3 = 0` via `Int.dvd_of_emod_eq_zero`.\n\nThe steps are:\n1. Get `ha : a % 3 = 0 ∨ a % 3 = 1 ∨ a % 3 = 2` by `omega`, and likewise for b and c.\n2. Take `h' : (a^2+b^2) % 3 = c^2 % 3` by `rw [h]`.\n3. Rewrite with `pow_two, Int.add_emod, Int.mul_emod a a, Int.mul_emod b b, Int.mul_emod c c` at h'. The rewrite of `Int.mul_emod` could loop or hit the wrong pattern, so I use `simp [pow_two, Int.add_emod, Int.mul_emod, ha, hb, hc] at h'` inside `rcases`.\n4. For the goal, `Int.dvd_of_emod_eq_zero` followed by `simp [Int.mul_emod, ha, hb]`.\n\nIn the cases where a % 3 = 0 or b % 3 = 0 the goal closes by simp. In the other cases h' should reduce to False. The rcases structure is `rcases ha with ha | ha | ha <;> rcases hb with hb | hb | hb <;> rcases hc with hc | hc | hc <;> simp [pow_two, Int.add_emod, Int.mul_emod, ha, hb, hc] at h' ⊢`. A problem is that in the goal-closing cases, simp at h' may fail with \"no progress\" or close the goal early. Using `at h' ⊢` succeeds if at least one location progresses, and if h' becomes False the goal closes. I use `omega` as a fallback with `first`.\n\n<proof>\n:= by\n  have h' : (a ^ 2 + b ^ 2) % 3 = c ^ 2 % 3 := by rw [h]\n  apply Int.dvd_of_emod_eq_zero\n  have ha : a % 3 = 0 ∨ a % 3 = 1 ∨ a % 3 = 2 := by omega\n  have hb : b % 3 = 0 ∨ b % 3 = 1 ∨ b % 3 = 2 := by omega\n  have hc : c % 3 = 0 ∨ c % 3 = 1 ∨ c % 3 = 2 := by omega\n  rcases ha with ha | ha | ha <;> rcases hb with hb | hb | hb <;> rcases hc with hc | hc | hc <;>\n    simp [pow_two, Int.add_emod, Int.mul_emod, ha, hb, hc] at h' ⊢\n</proof>",
+  "prompt_tokens": 359,
+  "completion_tokens": 1087,
+  "cost_usd": 0.012746799999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.934987783432007
+ }
+}

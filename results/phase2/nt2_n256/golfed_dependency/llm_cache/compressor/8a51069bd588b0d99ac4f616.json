@@ -1,0 +1,44 @@
+{
+ "key": "8a51069bd588b0d99ac4f616",
+ "timestamp": "2026-12-16T14:25:35+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.pythagorean_three_dvd_mul`\n```lean\ntheorem pythagorean_three_dvd_mul (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : (3 : ℤ) ∣ a * b := by\n  have := congrArg (Int.cast : ℤ → ZMod 3) h\n  refine (ZMod.intCast_zmod_eq_zero_iff_dvd _ 3).1 ?_\n  push_cast at *\n  revert this\n  generalize (a : ZMod 3) = x\n  generalize (b : ZMod 3) = y\n  generalize (c : ZMod 3) = z\n  revert x y z\n  decide\n```\n\nFull name: `NumberTheory.pythagorean_five_dvd_mul_mul`\n```lean\ntheorem pythagorean_five_dvd_mul_mul (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : (5 : ℤ) ∣ a * b * c := by\n  apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).1\n  have := congrArg (Int.cast : ℤ → ZMod 5) h\n  push_cast at *\n  generalize (a : ZMod 5) = x, (b : ZMod 5) = y, (c : ZMod 5) = z at *\n  revert x y z; decide\n```\n\nFull name: `NumberTheory.no_int_sq_sub_two_sq_eq_three`\n```lean\ntheorem no_int_sq_sub_two_sq_eq_three : ¬ ∃ x y : ℤ, x ^ 2 - 2 * y ^ 2 = 3 := by\n  rintro ⟨x, y, h⟩\n  have h2 := congrArg (Int.cast : ℤ → ZMod 8) h\n  push_cast at h2\n  generalize (x : ZMod 8) = a, (y : ZMod 8) = b at h2\n  revert a b\n  decide\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets have the same structure. An integer statement is reduced mod n, and the resulting statement about residues is checked over every element of the finite ring ZMod n. G captures this: a property of ZMod n that holds for all residues holds for any integer casts, so the integer instance is just a specialization. Each target casts its hypothesis into ZMod n, applies G with the appropriate predicate, and discharges that predicate by `decide`. The third target has only two variables, so it uses a dummy third argument.\n</analysis>\n<new_declarations>\ntheorem zmod_cast_forall (n : ℕ) (P : ZMod n → ZMod n → ZMod n → Prop) (hP : ∀ x y z, P x y z) (a b c : ℤ) : P a b c := hP _ _ _\n</new_declarations>\n<proof name=\"NumberTheory.pythagorean_three_dvd_mul\">\n:= by\n  refine (ZMod.intCast_zmod_eq_zero_iff_dvd _ 3).1 ?_\n  have := congrArg (Int.cast : ℤ → ZMod 3) h\n  push_cast at *\n  exact zmod_cast_forall 3 (fun x y z => x ^ 2 + y ^ 2 = z ^ 2 → x * y = 0) (by decide) a b c this\n</proof>\n<proof name=\"NumberTheory.pythagorean_five_dvd_mul_mul\">\n:= by\n  apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).1\n  have := congrArg (Int.cast : ℤ → ZMod 5) h\n  push_cast at *\n  exact zmod_cast_forall 5 (fun x y z => x ^ 2 + y ^ 2 = z ^ 2 → x * y * z = 0) (by decide) a b c this\n</proof>\n<proof name=\"NumberTheory.no_int_sq_sub_two_sq_eq_three\">\n:= by\n  rintro ⟨x, y, h⟩\n  have h2 := congrArg (Int.cast : ℤ → ZMod 8) h\n  push_cast at h2\n  exact zmod_cast_forall 8 (fun a b _ => a ^ 2 - 2 * b ^ 2 ≠ 3) (by decide) x y 0 h2\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=283 after=340\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets reduce an integer quadratic equation modulo n and then check a property of every residue in ZMod n by `decide`. G covers equations of the shape a² + k·b² = m·c² + r and conclusions given by an arbitrary predicate P on residues. It transfers the integer equation into ZMod n by casting, then applies a residue-level fact hP, which each target proves by `decide`.\n\n- The Pythagorean targets use (k, m, r) = (1, 1, 0). Their predicates are x·y = 0 and x·y·z = 0, which turn into divisibility via `ZMod.intCast_zmod_eq_zero_iff_dvd`.\n- The third target uses (k, m, r) = (-2, 0, 3) with a dummy c = 0 and the constant predicate `False`.\n\nPacking the cast step into G and passing the coefficients as numbers keeps each target proof to one line. That avoids the lambda-plus-push_cast overhead that made the previous attempt longer.\n</analysis>\n<new_declarations>\ntheorem zmod_quad (n : ℕ) (k m r a b c : ℤ) (h : a ^ 2 + k * b ^ 2 = m * c ^ 2 + r) (P : ZMod n → ZMod n → ZMod n → Prop) (hP : ∀ x y z : ZMod n, x ^ 2 + k * y ^ 2 = m * z ^ 2 + r → P x y z) : P a b c :=\n  hP _ _ _ (by exact_mod_cast congrArg (Int.cast : ℤ → ZMod n) h)\n</new_declarations>\n<proof name=\"NumberTheory.pythagorean_three_dvd_mul\">\n:= (ZMod.intCast_zmod_eq_zero_iff_dvd _ 3).1 (by exact_mod_cast zmod_quad 3 1 1 0 a b c (by simpa) (fun x y _ => x * y = 0) (by decide))\n</proof>\n<proof name=\"NumberTheory.pythagorean_five_dvd_mul_mul\">\n:= (ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).1 (by exact_mod_cast zmod_quad 5 1 1 0 a b c (by simpa) (fun x y z => x * y * z = 0) (by decide))\n</proof>\n<proof name=\"NumberTheory.no_int_sq_sub_two_sq_eq_three\">\n:= by\n  rintro ⟨x, y, h⟩\n  exact zmod_quad 8 (-2) 0 3 x y 0 (by linear_combination h) (fun _ _ _ => False) (by decide)\n</proof>",
+  "prompt_tokens": 2525,
+  "completion_tokens": 6867,
+  "cost_usd": 0.162184,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 65.87568926811218
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "27ee2342cdf5c728e10c2bb1",
+ "timestamp": "2026-12-16T16:53:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_mul_abs_le_abs_add_add_abs_sub`\n```lean\ntheorem two_mul_abs_le_abs_add_add_abs_sub (a b : ℝ) : 2 * |a| ≤ |a + b| + |a - b| := by\n  rw [← abs_two, ← abs_mul]\n  convert abs_add_le (a + b) (a - b) using 2\n  ring\n```\n\nFull name: `Inequalities.abs_mul_sub_mul_le`\n```lean\ntheorem abs_mul_sub_mul_le (a b c d : ℝ) : |a * b - c * d| ≤ |a| * |b - d| + |d| * |a - c| := by\n  rw [show a * b - c * d = a * (b - d) + d * (a - c) by ring, ← abs_mul, ← abs_mul]\n  exact abs_add_le _ _\n```\n\nFull name: `Inequalities.abs_add_abs_le_abs_add_add_abs_sub`\n```lean\ntheorem abs_add_abs_le_abs_add_add_abs_sub (a b : ℝ) : |a| + |b| ≤ |a + b| + |a - b| := by\n  rcases abs_cases a with ⟨h1, _⟩ | ⟨h1, _⟩ <;>\n  rcases abs_cases b with ⟨h2, _⟩ | ⟨h2, _⟩ <;>\n  linarith [le_abs_self (a+b), neg_le_abs (a+b), le_abs_self (a-b), neg_le_abs (a-b)]\n```\n\nFull name: `Inequalities.abs_sub_le_abs_sub_add_abs_sub_add_abs_sub`\n```lean\ntheorem abs_sub_le_abs_sub_add_abs_sub_add_abs_sub (a b c d : ℝ) : |a - b| ≤ |a - c| + |c - d| + |d - b| := by linarith [abs_sub_le a c d, abs_sub_le a d b]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is the triangle inequality applied after rewriting a quantity as a sum. G says: if x = y + z, then |x| ≤ |y| + |z|. Each target is an instance with a specific decomposition.\n\n- `two_mul_abs_le_abs_add_add_abs_sub`: use 2a = (a+b) + (a−b), then rewrite |2a| as 2|a|.\n- `abs_mul_sub_mul_le`: use ab − cd = a(b−d) + d(a−c), then apply `abs_mul` to both terms.\n- `abs_add_abs_le_abs_add_add_abs_sub`: apply G twice, to 2a = (a+b)+(a−b) and 2b = (a+b)+(b−a), then combine with `abs_sub_comm` and `linarith`.\n- `abs_sub_le_abs_sub_add_abs_sub_add_abs_sub`: chain G twice through the decompositions a−b = (a−c) + ((c−d)+(d−b)) and (c−d)+(d−b) = (c−d) + (d−b).\n</analysis>\n<new_declarations>\ntheorem abs_le_of_eq_add {x y z : ℝ} (h : x = y + z) : |x| ≤ |y| + |z| := by\n  rw [h]; exact abs_add_le _ _\n</new_declarations>\n<proof name=\"Inequalities.two_mul_abs_le_abs_add_add_abs_sub\">\n:= by\n  have h := abs_le_of_eq_add (show 2 * a = (a + b) + (a - b) by ring)\n  rw [abs_mul, abs_two] at h\n  exact h\n</proof>\n<proof name=\"Inequalities.abs_mul_sub_mul_le\">\n:= by\n  have h := abs_le_of_eq_add (show a * b - c * d = a * (b - d) + d * (a - c) by ring)\n  rw [abs_mul, abs_mul] at h\n  exact h\n</proof>\n<proof name=\"Inequalities.abs_add_abs_le_abs_add_add_abs_sub\">\n:= by\n  have h1 := abs_le_of_eq_add (show 2 * a = (a + b) + (a - b) by ring)\n  have h2 := abs_le_of_eq_add (show 2 * b = (a + b) + (b - a) by ring)\n  rw [abs_mul, abs_two] at h1 h2\n  rw [abs_sub_comm] at h2\n  linarith\n</proof>\n<proof name=\"Inequalities.abs_sub_le_abs_sub_add_abs_sub_add_abs_sub\">\n:= by\n  linarith [abs_le_of_eq_add (show a - b = (a - c) + (c - d + (d - b)) by ring),\n    abs_le_of_eq_add (show c - d + (d - b) = (c - d) + (d - b) by ring)]\n</proof>",
+  "prompt_tokens": 1656,
+  "completion_tokens": 2122,
+  "cost_usd": 0.0539704,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.323334217071533
+ }
+}

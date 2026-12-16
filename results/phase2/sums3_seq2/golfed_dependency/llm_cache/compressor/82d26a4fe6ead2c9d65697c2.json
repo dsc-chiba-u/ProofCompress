@@ -1,0 +1,52 @@
+{
+ "key": "82d26a4fe6ead2c9d65697c2",
+ "timestamp": "2026-12-16T07:26:23+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geom_seq_closed_aux`\n```lean\nlemma geom_seq_closed_aux (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) : ∀ k : ℕ, a k = r ^ k * a 0 := by\n  intro k\n  induction k <;> simp [*, pow_succ] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_add_cube_increment`\n```lean\ntheorem recurrence_add_cube_increment (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 3 * n ^ 2 + 3 * n + 1) : ∀ n, a n = n ^ 3 := by\n  intro n\n  induction n <;> simp [*] <;> ring\n```\n\nFull name: `FiniteSums.geometric_sequence_add_index`\n```lean\ntheorem geometric_sequence_add_index (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (m n : ℕ) : a 0 * a (m + n) = a m * a n := by\n  have e := geom_seq_closed_aux a r h\n  rw [e (m + n), e m, e n]\n  ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is uniqueness of solutions to a first-order recurrence. If two sequences have the same initial value and both satisfy `x (n+1) = f n (x n)`, then they agree everywhere. The closed forms `r^k * a 0` and `n^3` both satisfy their sequence's recurrence, so the first two targets are instances of this fact. The third target follows from the first exactly as before.\n</analysis>\n<new_declarations>\ntheorem rec_unique {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.geom_seq_closed_aux\">\n:= rec_unique (fun _ x => r * x) a (fun k => r ^ k * a 0) (by simp) h (fun n => by dsimp only; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_cube_increment\">\n:= rec_unique (fun n x => x + 3 * n ^ 2 + 3 * n + 1) a (fun n => n ^ 3) (by simp [h0]) h (fun n => by dsimp only; ring)\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= by\n  have e := geom_seq_closed_aux a r h\n  rw [e (m + n), e m, e n]\n  ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:12:189: error: `dsimp` made no progress\nFiniteSums.lean:14:237: error: `dsimp` made no progress\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The two instances failed because `dsimp only` made no progress: the goals were apparently already beta-reduced when elaborated. Each `dsimp only` is now wrapped in `try`, so it is skipped when there is nothing to reduce, and `ring` then closes the goal. I have not re-compiled this version.\n\n<analysis>\nThe shared structure is uniqueness of solutions to a first-order recurrence. If two sequences have the same initial value and both satisfy `x (n+1) = f n (x n)`, then they agree everywhere. The closed forms `r^k * a 0` and `n^3` both satisfy their sequence's recurrence, so the first two targets are instances of this fact. The third target follows from the first exactly as before.\n</analysis>\n<new_declarations>\ntheorem rec_unique {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.geom_seq_closed_aux\">\n:= rec_unique (fun _ x => r * x) a (fun k => r ^ k * a 0) (by simp) h (fun n => by (try dsimp only); ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_cube_increment\">\n:= rec_unique (fun n x => x + 3 * n ^ 2 + 3 * n + 1) a (fun n => n ^ 3) (by simp [h0]) h (fun n => by (try dsimp only); ring)\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= by\n  have e := geom_seq_closed_aux a r h\n  rw [e (m + n), e m, e n]\n  ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=218 after=401\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is induction on a sequence equation: if two sequences agree at 0, and agreement at n implies agreement at n+1, they agree everywhere. Each closed form in the first two targets follows by applying this to the recurrence. The third target still follows from the first exactly as in the original. This version has not been compiled. The token count is probably still above the original 218, because the original proofs are already very short.\n</analysis>\n<new_declarations>\ntheorem G {α : Type*} (a b : ℕ → α) (h0 : a 0 = b 0) (h : ∀ n, a n = b n → a (n + 1) = b (n + 1)) : ∀ n, a n = b n :=\n  fun n => by induction n <;> simp_all\n</new_declarations>\n<proof name=\"FiniteSums.geom_seq_closed_aux\">\n:= G _ _ (by simp) fun n e => by simp [h, e, pow_succ] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_add_cube_increment\">\n:= G _ _ (by simp [h0]) fun n e => by simp [h, e] <;> ring\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_add_index\">\n:= by\n  have e := geom_seq_closed_aux a r h\n  rw [e (m + n), e m, e n]\n  ring\n</proof>",
+  "prompt_tokens": 2894,
+  "completion_tokens": 3482,
+  "cost_usd": 0.0893376,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 34.33555865287781
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "fb385d4f7b4314af3b005e2d",
+ "timestamp": "2026-12-15T23:58:21+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sum_proper_divisors_496 : ∑ i ∈ Nat.properDivisors 496, i = 496\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The statement is that 496 is a perfect number. Since 496 is a concrete numeral, `decide` is one option, but evaluating `Nat.properDivisors 496` by kernel reduction may be heavy. A safer route is `rfl` or `decide` after rewriting.\n\n`Nat.properDivisors n` is defined as `Finset.filter (fun x => x ∣ n) (Finset.Ico 1 n)`. With 496 elements, `decide` may hit the max recursion depth. `simp` with `Nat.properDivisors` could also work but is uncertain.\n\nI'll chain the tactics with `first`. A plain `decide` may fail on the recursion limit, so I try `rfl` first, which uses kernel defeq with `Nat` literals through GMP-accelerated `Nat.decEq`. `Nat.properDivisors` goes through `Finset.filter` on `Multiset` quotients, which reduces fine in the kernel. `rfl` elaborates with `Meta.isDefEq`, which might be slow, whereas `decide` evaluates the `Decidable` instance with kernel reduction (`decide +kernel` does it purely in the kernel). `decide +kernel` is permitted, since it does not use `native_decide`, and it's the most robust option here.\n\n<proof>\n:= by\n  first\n    | decide +kernel\n    | rfl\n    | decide\n    | simp [Nat.properDivisors, Finset.sum_filter, Finset.sum_Ico_eq_sum_range, Finset.sum_range_succ]\n</proof>",
+  "prompt_tokens": 330,
+  "completion_tokens": 517,
+  "cost_usd": 0.006413,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 4.385993957519531
+ }
+}

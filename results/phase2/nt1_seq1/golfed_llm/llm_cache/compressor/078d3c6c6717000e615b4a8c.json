@@ -1,0 +1,52 @@
+{
+ "key": "078d3c6c6717000e615b4a8c",
+ "timestamp": "2026-12-16T07:42:18+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.seven_dvd_ten_mul_add_iff`\n```lean\ntheorem seven_dvd_ten_mul_add_iff (a b : ℤ) : (7 : ℤ) ∣ 10 * a + b ↔ (7 : ℤ) ∣ a - 2 * b := by omega\n```\n\nFull name: `NumberTheory.eleven_dvd_ten_mul_add_iff`\n```lean\ntheorem eleven_dvd_ten_mul_add_iff (a b : ℤ) : (11 : ℤ) ∣ 10 * a + b ↔ (11 : ℤ) ∣ a - b := by\n  constructor <;> intro <;> omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth are instances of one divisibility test. If n ∣ 10k+1, then n ∣ 10a+b ↔ n ∣ a−kb. This holds because a−kb = a(10k+1) − k(10a+b) and 10a+b = 10(a−kb) + b(10k+1). The 7 case uses k=2 (21 = 3·7). The 11 case uses k=1 (11 ∣ 11).\n</analysis>\n<new_declarations>\ntheorem dvd_ten_mul_add_iff_gen (n k a b : ℤ) (h : n ∣ 10*k+1) :\n    n ∣ 10*a+b ↔ n ∣ a - k*b := by\n  constructor\n  · intro h2\n    have e : a - k*b = a*(10*k+1) - k*(10*a+b) := by ring\n    rw [e]; exact dvd_sub (dvd_mul_of_dvd_right h a) (dvd_mul_of_dvd_right h2 k)\n  · intro h2\n    have e : 10*a+b = 10*(a-k*b) + b*(10*k+1) := by ring\n    rw [e]; exact dvd_add (dvd_mul_of_dvd_right h2 10) (dvd_mul_of_dvd_right h b)\n</new_declarations>\n<proof name=\"NumberTheory.seven_dvd_ten_mul_add_iff\">\n:= dvd_ten_mul_add_iff_gen 7 2 a b (by norm_num)\n</proof>\n<proof name=\"NumberTheory.eleven_dvd_ten_mul_add_iff\">\n:= by simpa using dvd_ten_mul_add_iff_gen 11 1 a b (by norm_num)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=80 after=245\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one criterion. If n ∣ u·x − y and n ∣ v·y − x, then n ∣ x ↔ n ∣ y. Each direction is one application of `dvd_sub_right`.\n\nFor 7, take x = 10a+b and y = a−2b. With u = −2 and v = 10, the two differences are −21a and −21b, both divisible by 7.\n\nFor 11, take y = a−b. With u = −1 and v = 10, the differences are −11a and −11b.\n\nThe side conditions are linear in a and b, so `omega` should discharge them.\n</analysis>\n<new_declarations>\ntheorem G {n x y : ℤ} (u v : ℤ) (h : n ∣ u*x - y) (k : n ∣ v*y - x) : n ∣ x ↔ n ∣ y :=\n  ⟨fun g => (dvd_sub_right (g.mul_left u)).1 h, fun g => (dvd_sub_right (g.mul_left v)).1 k⟩\n</new_declarations>\n<proof name=\"NumberTheory.seven_dvd_ten_mul_add_iff\">\n:= G (-2) 10 (by omega) (by omega)\n</proof>\n<proof name=\"NumberTheory.eleven_dvd_ten_mul_add_iff\">\n:= G (-1) 10 (by omega) (by omega)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=80 after=185\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared fact is an exchange criterion. If n ∣ u·x − y and n ∣ v·y − x, then n ∣ x ↔ n ∣ y. Both tests are instances: 7 with u = −2, v = 10, and 11 with u = −1, v = 10. All side conditions are linear, so `omega` closes them.\n\nHowever, I do not think this submission can pass the length check, and no restructuring is likely to fix that. The two original proofs together cost only about 9 tokens (`by omega` and `by constructor <;> intro <;> omega`). Any declaration of G is already longer than that: its name, binders, statement and proof term alone are several dozen tokens. Each specialized proof also costs about 10 tokens, roughly the same as the originals. So any version that routes the targets through a genuine G will count as longer than the current library. I am resubmitting the most compact form I found, but I expect it to fail the token check again.\n</analysis>\n<new_declarations>\ntheorem G {n x y : ℤ} (u v : ℤ) (h : n ∣ u*x - y) (k : n ∣ v*y - x) : n ∣ x ↔ n ∣ y :=\n  ⟨fun g => (dvd_sub_right (g.mul_left u)).1 h, fun g => (dvd_sub_right (g.mul_left v)).1 k⟩\n</new_declarations>\n<proof name=\"NumberTheory.seven_dvd_ten_mul_add_iff\">\n:= G (-2) 10 (by omega) (by omega)\n</proof>\n<proof name=\"NumberTheory.eleven_dvd_ten_mul_add_iff\">\n:= G (-1) 10 (by omega) (by omega)\n</proof>",
+  "prompt_tokens": 2405,
+  "completion_tokens": 1743,
+  "cost_usd": 0.048928,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.35895800590515
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "d69638c73de728531e480f68",
+ "timestamp": "2026-12-16T01:03:50+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem five_dvd_pythagorean_triple_product (x y z : ℤ) (h : x ^ 2 + y ^ 2 = z ^ 2) : 5 ∣ x * y * z\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Work modulo 5. If 5 does not divide x, y, or z, then each square is ±1 mod 5, so x²+y² ∈ {2, 0, -2} mod 5, while z² ∈ {1, 4}. These never agree, so one of x, y, z must be divisible by 5.\n\nIn Lean, the cleanest route is to case on residues mod 5. The hypothesis gives (x²+y²) % 5 = z² % 5. Cast to `ZMod 5` and use `decide`:\n\nhave key : ∀ a b c : ZMod 5, a^2 + b^2 = c^2 → a * b * c = 0 := by decide\n\nThen apply it to the casts, and convert `(x*y*z : ZMod 5) = 0` to divisibility with `(ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).mp`. The name is `ZMod.intCast_zmod_eq_zero_iff_dvd (a : ℤ) (b : ℕ) [NeZero b] : ((a : ZMod b) = 0) ↔ (b : ℤ) ∣ a`. The target is `5 ∣ x*y*z` with `(5:ℤ)`, which should match `((5:ℕ):ℤ)` up to a cast; I use `by exact_mod_cast` to handle this.\n\nSteps:\n- `have h2 : ((x:ZMod 5))^2 + (y:ZMod 5)^2 = (z:ZMod 5)^2 := by exact_mod_cast congrArg (fun t : ℤ => (t : ZMod 5)) h`. The `congrArg` gives `((x^2+y^2 : ℤ) : ZMod 5) = ((z^2:ℤ) : ZMod 5)`, and `push_cast` normalizes it. I use `have := congrArg (Int.cast : ℤ → ZMod 5) h; push_cast at this; exact this`.\n- Then `have h3 := key _ _ _ h2`, which has type `(x:ZMod 5) * y * z = 0`.\n- Next `have h4 : ((x*y*z : ℤ) : ZMod 5) = 0 := by push_cast; exact h3`.\n- Finally `have := (ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).mp h4` and `exact_mod_cast this`.\n\n<proof>\n:= by\n  have key : ∀ a b c : ZMod 5, a^2 + b^2 = c^2 → a * b * c = 0 := by decide\n  have h2 : ((x:ZMod 5))^2 + (y:ZMod 5)^2 = (z:ZMod 5)^2 := by\n    have := congrArg (Int.cast : ℤ → ZMod 5) h\n    push_cast at this\n    exact this\n  have h3 := key _ _ _ h2\n  have h4 : ((x*y*z : ℤ) : ZMod 5) = 0 := by\n    push_cast\n    exact h3\n  have h5 := (ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).mp h4\n  exact_mod_cast h5\n</proof>",
+  "prompt_tokens": 357,
+  "completion_tokens": 1066,
+  "cost_usd": 0.012511399999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.987215518951416
+ }
+}

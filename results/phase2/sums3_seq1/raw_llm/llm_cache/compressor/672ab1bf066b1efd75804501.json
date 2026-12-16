@@ -1,0 +1,44 @@
+{
+ "key": "672ab1bf066b1efd75804501",
+ "timestamp": "2026-12-16T07:02:45+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_quartic_consecutive_products`\n```lean\ntheorem sum_quartic_consecutive_products (n : ℕ) : 5 * ∑ i ∈ Finset.range (n + 1), i * (i + 1) * (i + 2) * (i + 3) = n * (n + 1) * (n + 2) * (n + 3) * (n + 4) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_succ_squares_closed_form`\n```lean\ntheorem sum_succ_squares_closed_form (n : ℕ) : 6 * ∑ i ∈ Finset.range n, (i + 1) ^ 2 = n * (n + 1) * (2 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.gauss_sum_range`\n```lean\ntheorem gauss_sum_range (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets have the form `c * ∑_{i<n+1} f i = g n`. Each is proved by the same induction using `sum_range_succ`. I generalize this to a telescoping lemma with arbitrary `c`, `f` and `g`. Its hypotheses are a base case `c * f 0 = g 0` and a step identity `c * f (n+1) + g n = g (n+1)`. Each target then only needs its closed form plugged in, with the base case closed by `simp`/`norm_num` and the step closed by `ring`. The squares target sums over `range n`, so it first splits on `n` and applies the lemma at the predecessor.\n</analysis>\n<new_declarations>\ntheorem telescoping_sum_mul (c : ℕ) (f g : ℕ → ℕ) (h0 : c * f 0 = g 0)\n    (hs : ∀ n, c * f (n + 1) + g n = g (n + 1)) (n : ℕ) :\n    c * ∑ i ∈ Finset.range (n + 1), f i = g n := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, add_comm, hs]\n</new_declarations>\n<proof name=\"FiniteSums.sum_quartic_consecutive_products\">\n:= telescoping_sum_mul 5 (fun i => i * (i + 1) * (i + 2) * (i + 3))\n    (fun n => n * (n + 1) * (n + 2) * (n + 3) * (n + 4)) (by simp) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_succ_squares_closed_form\">\n:= by\n  cases n with\n  | zero => simp\n  | succ m =>\n    exact telescoping_sum_mul 6 (fun i => (i + 1) ^ 2)\n      (fun m => (m + 1) * (m + 1 + 1) * (2 * (m + 1) + 1)) (by norm_num) (fun n => by ring) m\n</proof>\n<proof name=\"FiniteSums.gauss_sum_range\">\n:= telescoping_sum_mul 2 (fun i => i) (fun n => n * (n + 1)) (by simp) (fun n => by ring) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=219 after=452\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets state `c * ∑_{i<n+1} f i = g n`. The general lemma `telescoping_sum_mul` proves this for arbitrary `c`, `f`, `g` from two hypotheses: a base case `c * f 0 = g 0` and a step identity `g n + c * f (n+1) = g (n+1)`. Two choices aim to keep it short:\n- `c`, `f` and `g` are implicit, so they should be inferred by unifying the conclusion with each target's statement.\n- Both hypotheses are auto-params, discharged by `simp` and `intro; ring` respectively.\n\nEach target should then reduce to `telescoping_sum_mul n`. The squares target sums over `range n`, so it first splits on `n`: `simp` closes the zero case and the lemma handles the successor case. I have not compiled this version. The main risk is whether `ring` sees the auto-param goals with the inferred lambdas already beta-reduced.\n</analysis>\n<new_declarations>\ntheorem telescoping_sum_mul {c : ℕ} {f g : ℕ → ℕ} (n : ℕ) (h0 : c * f 0 = g 0 := by simp)\n    (hs : ∀ n, g n + c * f (n + 1) = g (n + 1) := by intro; ring) :\n    c * ∑ i ∈ Finset.range (n + 1), f i = g n := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, hs]\n</new_declarations>\n<proof name=\"FiniteSums.sum_quartic_consecutive_products\">\n:= telescoping_sum_mul n\n</proof>\n<proof name=\"FiniteSums.sum_succ_squares_closed_form\">\n:= by\n  cases n\n  · simp\n  exact telescoping_sum_mul _\n</proof>\n<proof name=\"FiniteSums.gauss_sum_range\">\n:= telescoping_sum_mul n\n</proof>",
+  "prompt_tokens": 2311,
+  "completion_tokens": 3726,
+  "cost_usd": 0.0921404,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 36.010549545288086
+ }
+}

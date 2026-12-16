@@ -1,0 +1,36 @@
+{
+ "key": "e69fbe687775e8142908b2a0",
+ "timestamp": "2026-12-16T10:46:07+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_three_consecutive_product_four_mul, FiniteSums.sum_four_pow_nat, FiniteSums.sum_succ_mul_succ_factorial_add_one, FiniteSums.sum_range_choose_add_one\n\n```diff\n--- before\n+++ after\n@@ -3,22 +3,21 @@\n namespace FiniteSums\n \n-theorem sum_three_consecutive_product_four_mul (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i + 1) * (i + 2) * (i + 3) = n * (n + 1) * (n + 2) * (n + 3) := by\n+theorem telescope_nat (a c : ℕ) (f g : ℕ → ℕ) (h0 : g 0 = c) (hs : ∀ i, g (i+1) = g i + a * f i) (n : ℕ) : a * ∑ i ∈ Finset.range n, f i + c = g n := by\n   induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ, mul_add, ih]\n-    ring\n+  | zero => simp [h0]\n+  | succ n ih => rw [Finset.sum_range_succ, hs, ← ih]; ring\n \n-theorem sum_four_pow_nat (n : ℕ) : 3 * ∑ i ∈ Finset.range n, 4 ^ i + 1 = 4 ^ n := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih => rw [Finset.sum_range_succ, pow_succ]; omega\n+theorem sum_three_consecutive_product_four_mul (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i + 1) * (i + 2) * (i + 3) = n * (n + 1) * (n + 2) * (n + 3) := telescope_nat 4 0 (fun i => (i + 1) * (i + 2) * (i + 3)) (fun n => n * (n + 1) * (n + 2) * (n + 3)) (by simp) (fun i => by ring) n\n+\n+theorem sum_four_pow_nat (n : ℕ) : 3 * ∑ i ∈ Finset.range n, 4 ^ i + 1 = 4 ^ n := telescope_nat 3 1 (fun i => 4 ^ i) (fun n => 4 ^ n) (by simp) (fun i => by ring) n\n \n theorem sum_succ_mul_succ_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial + 1 = (n + 1).factorial := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih => rw [Finset.sum_range_succ, Nat.factorial_succ (n+1)]; nlinarith\n+  have := telescope_nat 1 1 (fun i => (i + 1) * (i + 1).factorial) (fun n => (n + 1).factorial) (by simp) (fun i => by rw [Nat.factorial_succ (i+1)]; ring) n\n+  rwa [one_mul] at this\n \n-theorem sum_range_choose_add_one (n : ℕ) : ∑ i ∈ Finset.range n, n.choose i + 1 = 2 ^ n := by rw [← Nat.sum_range_choose, Finset.sum_range_succ, Nat.choose_self]\n+theorem sum_range_choose_add_one (n : ℕ) : ∑ i ∈ Finset.range n, n.choose i + 1 = 2 ^ n := by\n+  have h := telescope_nat 1 1 (fun i => n.choose i) (fun m => ∑ i ∈ Finset.range m, n.choose i + 1) (by simp) (fun i => by simp only [Finset.sum_range_succ]; ring) n\n+  rw [one_mul] at h\n+  exact h.trans (by rw [← Nat.sum_range_choose, Finset.sum_range_succ, Nat.choose_self])\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new `telescope_nat` lemma captures the common telescoping/induction pattern used in all four target proofs, but some targets still need additional steps (like rewriting `one_mul` or applying `Nat.sum_range_choose`) after invoking it, so it is a shared proof fragment rather than a direct generalization.</interpretation>",
+  "prompt_tokens": 1930,
+  "completion_tokens": 137,
+  "cost_usd": 0.0086295,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-4-6",
+  "seconds": 1.8338372707366943
+ }
+}

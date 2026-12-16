@@ -1,0 +1,36 @@
+{
+ "key": "6d630087b8887a90a54ae99b",
+ "timestamp": "2026-12-16T18:57:30+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sqrt_mul_le_half_add`\n```lean\ntheorem sqrt_mul_le_half_add (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt (a * b) ≤ (a + b) / 2 := by\n  rw [Real.sqrt_le_iff]; constructor <;> nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.avg_log_le_log_avg`\n```lean\ntheorem avg_log_le_log_avg (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : (Real.log a + Real.log b) / 2 ≤ Real.log ((a + b) / 2) := by\n  have h2 := Real.log_le_log (mul_pos ha hb) (show a * b ≤ ((a + b) / 2) ^ 2 by nlinarith [sq_nonneg (a - b)])\n  rw [Real.log_mul ha.ne' hb.ne', Real.log_pow] at h2\n  push_cast at h2\n  linarith\n```\n\nFull name: `Inequalities.sqrt_one_add_le_one_add_half`\n```lean\ntheorem sqrt_one_add_le_one_add_half (x : ℝ) (hx : -1 ≤ x) : Real.sqrt (1 + x) ≤ 1 + x / 2 := by rw [Real.sqrt_le_iff]; constructor <;> nlinarith [sq_nonneg x]\n```\n\nFull name: `Inequalities.avg_three_le_sqrt_avg_sq`\n```lean\ntheorem avg_three_le_sqrt_avg_sq (a b c : ℝ) : (a + b + c) / 3 ≤ Real.sqrt ((a ^ 2 + b ^ 2 + c ^ 2) / 3) := (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (a - c)]))\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared core is the two-variable AM–GM inequality √(ab) ≤ (a+b)/2. I generalize it by weakening the hypotheses: only 0 ≤ a + b is needed, not 0 ≤ a and 0 ≤ b. The instances are as follows.\n- `sqrt_mul_le_half_add` is G directly.\n- `sqrt_one_add_le_one_add_half` is G with a = 1, b = 1 + x.\n- `avg_log_le_log_avg` follows by applying the monotone function log to G and using log √(ab) = (log a + log b)/2.\n- `avg_three_le_sqrt_avg_sq` is a three-variable QM–AM bound that does not reduce naturally to G, so it keeps its existing one-line proof.\n</analysis>\n<new_declarations>\ntheorem sqrt_mul_le_half_add_gen (a b : ℝ) (h : 0 ≤ a + b) : Real.sqrt (a * b) ≤ (a + b) / 2 := by\n  rw [Real.sqrt_le_iff]; constructor <;> nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.sqrt_mul_le_half_add\">\n:= sqrt_mul_le_half_add_gen a b (by linarith)\n</proof>\n<proof name=\"Inequalities.avg_log_le_log_avg\">\n:= by\n  have h := Real.log_le_log (Real.sqrt_pos.2 (mul_pos ha hb)) (sqrt_mul_le_half_add_gen a b (by linarith))\n  rw [Real.log_sqrt (mul_pos ha hb).le, Real.log_mul ha.ne' hb.ne'] at h\n  linarith\n</proof>\n<proof name=\"Inequalities.sqrt_one_add_le_one_add_half\">\n:= by\n  have h := sqrt_mul_le_half_add_gen 1 (1 + x) (by linarith)\n  rw [one_mul] at h\n  linarith\n</proof>\n<proof name=\"Inequalities.avg_three_le_sqrt_avg_sq\">\n:= (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (a - c)]))\n</proof>",
+  "prompt_tokens": 1692,
+  "completion_tokens": 1965,
+  "cost_usd": 0.050674800000000006,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 16.45451021194458
+ }
+}

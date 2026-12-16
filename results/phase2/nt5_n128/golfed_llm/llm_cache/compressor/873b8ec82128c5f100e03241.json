@@ -1,0 +1,52 @@
+{
+ "key": "873b8ec82128c5f100e03241",
+ "timestamp": "2026-12-16T14:23:12+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.exists_inverse_iff_gcd_eq_one`\n```lean\ntheorem exists_inverse_iff_gcd_eq_one (a n : ℤ) : (∃ x : ℤ, a * x ≡ 1 [ZMOD n]) ↔ Int.gcd a n = 1 := by\n  rw [← Int.isCoprime_iff_gcd_eq_one]\n  constructor\n  · rintro ⟨x, hx⟩\n    obtain ⟨k, hk⟩ := Int.modEq_iff_dvd.mp hx\n    exact ⟨x, k, by linarith⟩\n  · rintro ⟨u, v, huv⟩\n    exact ⟨u, Int.modEq_iff_dvd.2 ⟨v, by linarith⟩⟩\n```\n\nFull name: `NumberTheory.linear_congruence_solvable_iff`\n```lean\ntheorem linear_congruence_solvable_iff (a b n : ℤ) : (∃ x : ℤ, a * x ≡ b [ZMOD n]) ↔ (Int.gcd a n : ℤ) ∣ b := by\n  constructor\n  · rintro ⟨x, hx⟩\n    simpa using (dvd_add ((Int.gcd_dvd_right ..).trans (Int.modEq_iff_dvd.mp hx)) ((Int.gcd_dvd_left ..).mul_right x) : (Int.gcd a n : ℤ) ∣ b - a * x + a * x)\n  · rintro ⟨k, hk⟩\n    exact ⟨Int.gcdA a n * k, Int.modEq_iff_dvd.mpr ⟨Int.gcdB a n * k, by linear_combination hk + k * Int.gcd_eq_gcd_ab a n⟩⟩\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nSolvability of a·x ≡ b (mod n) holds exactly when gcd(a,n) divides b. This is the general theorem G. The modular-inverse criterion is the special case b = 1. In that case, the condition gcd(a,n) ∣ 1 is equivalent to gcd(a,n) = 1, because the gcd is a nonnegative integer.\n</analysis>\n<new_declarations>\ntheorem lin_cong_gen (a b n : ℤ) : (∃ x : ℤ, a * x ≡ b [ZMOD n]) ↔ (Int.gcd a n : ℤ) ∣ b := by\n  constructor\n  · rintro ⟨x, hx⟩\n    simpa using (dvd_add ((Int.gcd_dvd_right ..).trans (Int.modEq_iff_dvd.mp hx)) ((Int.gcd_dvd_left ..).mul_right x) : (Int.gcd a n : ℤ) ∣ b - a * x + a * x)\n  · rintro ⟨k, hk⟩\n    exact ⟨Int.gcdA a n * k, Int.modEq_iff_dvd.mpr ⟨Int.gcdB a n * k, by linear_combination hk + k * Int.gcd_eq_gcd_ab a n⟩⟩\n</new_declarations>\n<proof name=\"NumberTheory.exists_inverse_iff_gcd_eq_one\">\n:= by\n  rw [lin_cong_gen]\n  exact ⟨fun h => by exact_mod_cast Int.eq_one_of_dvd_one (by positivity) h, fun h => by simp [h]⟩\n</proof>\n<proof name=\"NumberTheory.linear_congruence_solvable_iff\">\n:= lin_cong_gen a b n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: NumberTheory.lin_cong_gen contains the statement of NumberTheory.linear_congruence_solvable_iff\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe previous G was rejected because it restated the second target verbatim. The new G abstracts the gcd into an arbitrary integer d. The only assumptions are that d divides both a and n, and that d has a Bézout representation d = a·u + n·v. Under these, a·x ≡ b (mod n) is solvable iff d ∣ b; this is a strictly more general statement than either target.\n\nThe linear-congruence criterion follows by taking d = gcd(a,n) with the Bézout coefficients `Int.gcdA` and `Int.gcdB`. The inverse criterion is the further special case b = 1. There, gcd(a,n) ∣ 1 is equivalent to gcd(a,n) = 1 because the gcd is nonnegative.\n</analysis>\n<new_declarations>\ntheorem lin_cong_gen (a b n d : ℤ) (ha : d ∣ a) (hn : d ∣ n) (u v : ℤ) (h : d = a * u + n * v) :\n    (∃ x : ℤ, a * x ≡ b [ZMOD n]) ↔ d ∣ b := by\n  constructor\n  · rintro ⟨x, hx⟩\n    simpa using (dvd_add (hn.trans (Int.modEq_iff_dvd.mp hx)) (ha.mul_right x) : d ∣ b - a * x + a * x)\n  · rintro ⟨k, hk⟩\n    exact ⟨u * k, Int.modEq_iff_dvd.mpr ⟨v * k, by linear_combination hk + k * h⟩⟩\n</new_declarations>\n<proof name=\"NumberTheory.exists_inverse_iff_gcd_eq_one\">\n:= by\n  rw [lin_cong_gen a 1 n (Int.gcd a n : ℤ) (Int.gcd_dvd_left ..) (Int.gcd_dvd_right ..) _ _ (Int.gcd_eq_gcd_ab a n)]\n  exact ⟨fun h => by exact_mod_cast Int.eq_one_of_dvd_one (by positivity) h, fun h => by simp [h]⟩\n</proof>\n<proof name=\"NumberTheory.linear_congruence_solvable_iff\">\n:= lin_cong_gen a b n (Int.gcd a n : ℤ) (Int.gcd_dvd_left ..) (Int.gcd_dvd_right ..) _ _ (Int.gcd_eq_gcd_ab a n)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=223 after=296\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe new general theorem G gives an explicit criterion that does not mention gcd: a·x ≡ b (mod n) is solvable iff b = u·a + v·n for some integers u, v.\n\n- **Inverse criterion.** The case b = 1 of the right-hand side is definitionally `IsCoprime a n`. That is equivalent to gcd(a,n) = 1 by `Int.isCoprime_iff_gcd_eq_one`.\n- **Linear-congruence criterion.** gcd(a,n) divides every u·a + v·n. Conversely, if b = gcd·k, the Bézout coefficients `Int.gcdA`, `Int.gcdB` scaled by k give b as such a combination.\n\nBoth targets are short specializations of G. G is meant to be cheaper overall than the previous gcd-parametrized version, but I have not compiled or token-counted this version.\n</analysis>\n<new_declarations>\ntheorem lin_cong_gen (a b n : ℤ) : (∃ x : ℤ, a * x ≡ b [ZMOD n]) ↔ ∃ u v : ℤ, u * a + v * n = b := by\n  constructor\n  · rintro ⟨x, hx⟩\n    obtain ⟨k, hk⟩ := Int.modEq_iff_dvd.mp hx\n    exact ⟨x, k, by linarith⟩\n  · rintro ⟨u, v, huv⟩\n    exact ⟨u, Int.modEq_iff_dvd.2 ⟨v, by linarith⟩⟩\n</new_declarations>\n<proof name=\"NumberTheory.exists_inverse_iff_gcd_eq_one\">\n:= by\n  rw [← Int.isCoprime_iff_gcd_eq_one]\n  exact lin_cong_gen a 1 n\n</proof>\n<proof name=\"NumberTheory.linear_congruence_solvable_iff\">\n:= by\n  rw [lin_cong_gen]\n  constructor\n  · rintro ⟨u, v, rfl⟩\n    exact Dvd.dvd.linear_comb (Int.gcd_dvd_left ..) (Int.gcd_dvd_right ..) u v\n  · rintro ⟨k, hk⟩\n    exact ⟨Int.gcdA a n * k, Int.gcdB a n * k, by linear_combination -hk - k * Int.gcd_eq_gcd_ab a n⟩\n</proof>",
+  "prompt_tokens": 3240,
+  "completion_tokens": 2876,
+  "cost_usd": 0.077528,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 25.017124891281128
+ }
+}

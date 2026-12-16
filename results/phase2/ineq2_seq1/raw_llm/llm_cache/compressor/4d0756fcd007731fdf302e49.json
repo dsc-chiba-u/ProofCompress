@@ -1,0 +1,52 @@
+{
+ "key": "4d0756fcd007731fdf302e49",
+ "timestamp": "2026-12-16T13:25:58+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.rearrangement_two_terms`\n```lean\ntheorem rearrangement_two_terms (a b c d : ℝ) (hab : a ≤ b) (hcd : c ≤ d) : a * d + b * c ≤ a * c + b * d := by\n  nlinarith [mul_nonneg (sub_nonneg.mpr hab) (sub_nonneg.mpr hcd)]\n```\n\nFull name: `Inequalities.add_inv_le_div_sq_add_div_sq`\n```lean\ntheorem add_inv_le_div_sq_add_div_sq (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 1 / a + 1 / b ≤ a / b ^ 2 + b / a ^ 2 := by\n  rw [div_add_div _ _ ha.ne' hb.ne', div_add_div _ _ (by positivity) (by positivity), div_le_div_iff₀ (by positivity) (by positivity)]\n  nlinarith [mul_nonneg (mul_pos ha hb).le (mul_nonneg (add_pos ha hb).le (sq_nonneg (a-b)))]\n```\n\nFull name: `Inequalities.cube_add_ge_mixed`\n```lean\ntheorem cube_add_ge_mixed (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a ^ 2 * b + a * b ^ 2 ≤ a ^ 3 + b ^ 3 := by\n  nlinarith [mul_nonneg (add_nonneg ha hb) (sq_nonneg (a - b))]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are two-term rearrangement inequalities. The general theorem G replaces the ordering hypotheses `a ≤ b`, `c ≤ d` with the weaker condition that `(b-a)` and `(d-c)` have a nonnegative product. Its conclusion is `a*d + b*c ≤ a*c + b*d`. Each target is then an instance:\n- Target 1 uses the pair `(c, d)` directly.\n- Target 3 uses `(a², b²)`. The product `(b-a)(b²-a²) = (a+b)(a-b)²` is nonnegative.\n- Target 2 uses `(1/b², 1/a²)`. The product `(b-a)(1/a² - 1/b²) = (b-a)²(a+b)/(a²b²)` is nonnegative.\n</analysis>\n<new_declarations>\ntheorem rearrangement_two_terms_general (a b c d : ℝ) (h : 0 ≤ (b - a) * (d - c)) : a * d + b * c ≤ a * c + b * d := by\n  nlinarith\n</new_declarations>\n<proof name=\"Inequalities.rearrangement_two_terms\">\n:= rearrangement_two_terms_general a b c d (mul_nonneg (sub_nonneg.mpr hab) (sub_nonneg.mpr hcd))\n</proof>\n<proof name=\"Inequalities.add_inv_le_div_sq_add_div_sq\">\n:= by\n  have h : 0 ≤ (b - a) * (1 / a ^ 2 - 1 / b ^ 2) := by\n    have e : (b - a) * (1 / a ^ 2 - 1 / b ^ 2) = (b - a) ^ 2 * (a + b) / (a ^ 2 * b ^ 2) := by\n      field_simp <;> ring\n    rw [e]; positivity\n  calc 1 / a + 1 / b = a * (1 / a ^ 2) + b * (1 / b ^ 2) := by field_simp <;> ring\n    _ ≤ a * (1 / b ^ 2) + b * (1 / a ^ 2) := rearrangement_two_terms_general a b (1 / b ^ 2) (1 / a ^ 2) h\n    _ = a / b ^ 2 + b / a ^ 2 := by ring\n</proof>\n<proof name=\"Inequalities.cube_add_ge_mixed\">\n:= by\n  nlinarith [rearrangement_two_terms_general a b (a ^ 2) (b ^ 2) (by nlinarith [mul_nonneg (add_nonneg ha hb) (sq_nonneg (a - b))])]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=236 after=427\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem G says that if `p - q = x * y` with `0 ≤ x` and `0 ≤ y`, then `q ≤ p`. All arguments are implicit, so each use only supplies three proofs. Each target is an instance with a different choice of factors:\n- `rearrangement_two_terms` uses `x = b - a`, `y = d - c`.\n- `cube_add_ge_mixed` uses `x = a + b`, `y = (a - b)^2`.\n- `add_inv_le_div_sq_add_div_sq` uses `x = (a + b)/(a^2 b^2)`, `y = (a - b)^2`, since `a/b² + b/a² - (1/a + 1/b) = (a + b)(a - b)²/(a²b²)`.\n</analysis>\n<new_declarations>\ntheorem le_of_sub_eq_mul_nonneg {x y p q : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) (h : p - q = x * y) : q ≤ p := by\n  nlinarith [mul_nonneg hx hy]\n</new_declarations>\n<proof name=\"Inequalities.rearrangement_two_terms\">\n:= le_of_sub_eq_mul_nonneg (sub_nonneg.2 hab) (sub_nonneg.2 hcd) (by ring)\n</proof>\n<proof name=\"Inequalities.add_inv_le_div_sq_add_div_sq\">\n:= le_of_sub_eq_mul_nonneg (by positivity : (0:ℝ) ≤ (a + b) / (a ^ 2 * b ^ 2)) (sq_nonneg (a - b)) (by field_simp <;> ring)\n</proof>\n<proof name=\"Inequalities.cube_add_ge_mixed\">\n:= le_of_sub_eq_mul_nonneg (add_nonneg ha hb) (sq_nonneg (a - b)) (by ring)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=236 after=268\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe general theorem `G` says: if `p - q = x * y` with `0 ≤ x` and `0 ≤ y`, then `q ≤ p`. Each target is an instance with a suitable factorization of the difference of the two sides:\n- `rearrangement_two_terms` uses `x = b - a` and `y = d - c`.\n- `cube_add_ge_mixed` uses `x = a + b` and `y = (a - b)^2`.\n- `add_inv_le_div_sq_add_div_sq` uses `x = a + b` and `y = ((a - b)/(a b))^2`, since `a/b² + b/a² - (1/a + 1/b) = (a + b)(a - b)²/(a²b²)`.\n\nTo cut tokens, `G` has a one-letter name, uses arrow hypotheses instead of named binders, and is proved by `intros; nlinarith`. In the second target, choosing `x = a + b` avoids a long type ascription. The token savings are estimated by hand, not measured.\n</analysis>\n<new_declarations>\ntheorem G {x y p q : ℝ} : 0 ≤ x → 0 ≤ y → p - q = x * y → q ≤ p := by\n  intros; nlinarith\n</new_declarations>\n<proof name=\"Inequalities.rearrangement_two_terms\">\n:= G (sub_nonneg.2 hab) (sub_nonneg.2 hcd) (by ring)\n</proof>\n<proof name=\"Inequalities.add_inv_le_div_sq_add_div_sq\">\n:= G (add_pos ha hb).le (sq_nonneg ((a - b) / (a * b))) (by field_simp <;> ring)\n</proof>\n<proof name=\"Inequalities.cube_add_ge_mixed\">\n:= G (add_nonneg ha hb) (sq_nonneg (a - b)) (by ring)\n</proof>",
+  "prompt_tokens": 3244,
+  "completion_tokens": 8124,
+  "cost_usd": 0.1930016,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 74.40564036369324
+ }
+}

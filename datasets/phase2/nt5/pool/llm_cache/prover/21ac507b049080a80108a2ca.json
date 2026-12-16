@@ -1,0 +1,36 @@
+{
+ "key": "21ac507b049080a80108a2ca",
+ "timestamp": "2026-12-16T02:29:26+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem prime_not_perfect_square (p : ℕ) (hp : Nat.Prime p) : ¬ ∃ r : ℕ, r ^ 2 = p\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Suppose r^2 = p. Then r ∣ p, since p = r * r. Because p is prime, r = 1 or r = p.\n\nIf r = 1, then p = 1, contradicting primality.\n\nIf r = p, then p^2 = p, so p = 1 (since p > 0), again a contradiction.\n\nIn Lean, `Nat.Prime.eq_one_or_self_of_dvd : p.Prime → ∀ a, a ∣ p → a = 1 ∨ a = p`. The divisibility `r ∣ p` comes from `⟨r, by rw [← h]; ring⟩`, where the goal is `p = r * r`. After `rw [← h]` every `p` becomes `r^2`, but `h : r^2 = p` rewrites occurrences of `p` into `r^2`, giving `r^2 = r * r`, which `ring` closes. To avoid rewriting trouble, use `subst`: with `h : r^2 = p`, `subst h` replaces p by r^2 everywhere, and hp becomes `Nat.Prime (r^2)`.\n\nMathlib also has `Nat.Prime.eq_one_of_pos_of_dvd`, but a simpler route is `Nat.Prime.pow_not_prime`: `2 ≤ n → ¬ (x^n).Prime`, though its exact form may differ. I'll use the divisibility proof instead.\n\nAfter `subst`, hp : Nat.Prime (r^2). Then `have hd : r ∣ r^2 := ⟨r, by ring⟩`, and `rcases hp.eq_one_or_self_of_dvd r hd with h | h`.\n- Case r = 1: `subst h` turns hp into `Nat.Prime (1^2)`, and `norm_num at hp` closes it.\n- Case r = r^2: r = 0 or r = 1 follows by nlinarith-style reasoning. Rather than that, note that hp.two_le gives 2 ≤ r^2. With r = r^2 we get 2 ≤ r, so r*r ≥ 2*r > r, contradicting r^2 = r. Concretely: `have h2 := hp.two_le`, then `nlinarith` with h : r = r^2 and h2 : 2 ≤ r^2. We have r ≥ 2 from h and h2 by rewriting. Then r^2 ≥ 2r, so r ≥ 2r, so r ≤ 0, contradiction. `nlinarith` should handle it with the hint terms.\n\n<proof>\n:= by\n  rintro ⟨r, h⟩\n  subst h\n  have hd : r ∣ r ^ 2 := ⟨r, by ring⟩\n  rcases hp.eq_one_or_self_of_dvd r hd with h | h\n  · subst h\n    norm_num at hp\n  · have h2 := hp.two_le\n    have hr : 2 ≤ r := by\n      rw [h] at *\n      omega\n    nlinarith [hr, h, h2]\n</proof>\n\nCaveat: in the last step `rw [h] at *` could loop or misbehave, since h : r = r^2 rewrites r inside r^2. I'll use a safer version below.\n\n<proof>\n:= by\n  rintro ⟨r, h⟩\n  subst h\n  have hd : r ∣ r ^ 2 := ⟨r, by ring⟩\n  rcases hp.eq_one_or_self_of_dvd r hd with h | h\n  · subst h\n    norm_num at hp\n  · have h2 := hp.two_le\n    have hr : 2 ≤ r := by\n      calc 2 ≤ r ^ 2 := h2\n        _ = r := h.symm\n    nlinarith [hr, h, h2]\n</proof>",
+  "prompt_tokens": 348,
+  "completion_tokens": 1243,
+  "cost_usd": 0.014438600000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 8.871712446212769
+ }
+}

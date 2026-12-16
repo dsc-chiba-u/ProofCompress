@@ -1,0 +1,44 @@
+{
+ "key": "ac6b93ab229ac68523da52b4",
+ "timestamp": "2026-12-16T07:41:33+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.totient_two_mul_prime`\n```lean\ntheorem totient_two_mul_prime (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : Nat.totient (2 * p) = p - 1 := by\n  rw [Nat.totient_mul ((Nat.coprime_primes Nat.prime_two hp).2 h.symm), Nat.totient_prime hp, Nat.totient_two, one_mul]\n```\n\nFull name: `NumberTheory.totient_two_mul_of_odd`\n```lean\ntheorem totient_two_mul_of_odd (n : ℕ) (h : Odd n) : Nat.totient (2 * n) = Nat.totient n := by\n  rw [Nat.totient_mul (Nat.coprime_two_left.mpr h), Nat.totient_two, one_mul]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one fact: if m is coprime to n and φ(m) = 1, then φ(m·n) = φ(n). The general theorem abstracts the factor 2 into an arbitrary m with φ(m) = 1. The prime case then reduces to φ(p) = p − 1. The odd case is a direct instance, using that 2 is coprime to any odd n and that φ(2) = 1.\n</analysis>\n<new_declarations>\ntheorem totient_mul_of_totient_eq_one {m n : ℕ} (h : m.Coprime n) (hm : m.totient = 1) :\n    (m * n).totient = n.totient := by\n  rw [Nat.totient_mul h, hm, one_mul]\n</new_declarations>\n<proof name=\"NumberTheory.totient_two_mul_prime\">\n:= by\n  rw [totient_mul_of_totient_eq_one ((Nat.coprime_primes Nat.prime_two hp).2 h.symm) Nat.totient_two, Nat.totient_prime hp]\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_of_odd\">\n:= totient_mul_of_totient_eq_one (Nat.coprime_two_left.mpr h) Nat.totient_two\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=99 after=132\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version cost more tokens than it saved, so this version shrinks both the general theorem and the proofs that use it. I haven't compiled it; it relies on the assumptions listed at the end.\n\n<analysis>\nBoth targets are instances of one fact: whenever 2 is coprime to n, φ(2·n) = φ(n). This weakens the oddness hypothesis to coprimality with 2. Primality of p ≠ 2 gives this coprimality through the fact that p is odd, and plain oddness of n gives it directly. Coprimality with 2 is equivalent to oddness (`Nat.coprime_two_left`), which `simp` is expected to use when it applies the general lemma.\n</analysis>\n<new_declarations>\ntheorem totient_two_mul_of_coprime {n} (h : Nat.Coprime 2 n) : (2 * n).totient = n.totient := by\n  simp [Nat.totient_mul h, Nat.totient_two]\n</new_declarations>\n<proof name=\"NumberTheory.totient_two_mul_prime\">\n:= by\n  simp [totient_two_mul_of_coprime, Nat.totient_prime hp, hp.odd_of_ne_two h]\n</proof>\n<proof name=\"NumberTheory.totient_two_mul_of_odd\">\n:= by\n  simp [totient_two_mul_of_coprime, h]\n</proof>\n\nThe approach depends on two things that may not hold:\n- **`simp` tag on `Nat.coprime_two_left`:** `Nat.coprime_two_left` must be tagged `simp`, so that `simp` can reduce the side condition `Nat.Coprime 2 p` to `Odd p`.\n- **Lemma name:** `hp.odd_of_ne_two h` assumes the lemma `Nat.Prime.odd_of_ne_two` exists under that name.\n\nIf either fails, the fallback is to supply the coprimality explicitly, e.g. `totient_two_mul_of_coprime (Nat.coprime_two_left.2 h)`. That is safer but a few tokens longer, and might not come in under the original token count.",
+  "prompt_tokens": 1771,
+  "completion_tokens": 3476,
+  "cost_usd": 0.08426439999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 31.761751651763916
+ }
+}

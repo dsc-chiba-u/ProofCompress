@@ -1,0 +1,36 @@
+{
+ "key": "d58b9f6837ef5894e3802703",
+ "timestamp": "2026-12-16T03:49:20+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sum_inv_sqrt_add_sqrt_telescoping (n : ℕ) : ∑ i ∈ Finset.range n, 1 / (Real.sqrt ((i : ℝ) + 1) + Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n. The base case is `0 = sqrt 0`, which simp closes. For the step, we need `sqrt n + 1/(sqrt(n+1) + sqrt n) = sqrt(n+1)`.\n\nLet a = sqrt(n+1) and b = sqrt n. Then a² = n+1, b² = n, and a + b > 0 since a > 0. We have 1/(a+b) = a - b because (a-b)(a+b) = a² - b² = 1.\n\nIn Lean, `Finset.sum_range_succ` rewrites the sum, then the induction hypothesis rewrites the first part. The cast `((n:ℕ):ℝ)+1` appears as `(n:ℝ)+1`, while the goal has `Nat.cast (n+1)`, so `push_cast` handles it.\n\nAfter `rw [Finset.sum_range_succ, ih]`, the goal is `sqrt n + 1/(sqrt (n+1) + sqrt n) = sqrt ((n+1 : ℕ) : ℝ)`. Then `push_cast`. Set ha : a² = n+1 via `Real.sq_sqrt` with `0 ≤ (n:ℝ)+1`, and hb : b² = n. Positivity: `Real.sqrt_pos.mpr` of `0 < (n:ℝ)+1`. Then `field_simp` and `nlinarith`, but I'd rather do it directly: have h : 1/(a+b) = a - b := by rw [div_eq_iff (ne_of_gt hpos)]; nlinarith. The goal `1 = (a-b)*(a+b)` is linear in ha and hb after expansion, so nlinarith (or linarith after ring_nf) works. Then `rw [h]; ring`.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    have hn : (0:ℝ) ≤ (n:ℝ) := Nat.cast_nonneg n\n    have ha : Real.sqrt ((n:ℝ)+1) ^ 2 = (n:ℝ)+1 := Real.sq_sqrt (by linarith)\n    have hb : Real.sqrt (n:ℝ) ^ 2 = (n:ℝ) := Real.sq_sqrt hn\n    have hapos : 0 < Real.sqrt ((n:ℝ)+1) := Real.sqrt_pos.mpr (by linarith)\n    have hbnn : 0 ≤ Real.sqrt (n:ℝ) := Real.sqrt_nonneg _\n    have hpos : 0 < Real.sqrt ((n:ℝ)+1) + Real.sqrt (n:ℝ) := by linarith\n    have h : 1 / (Real.sqrt ((n:ℝ)+1) + Real.sqrt (n:ℝ)) = Real.sqrt ((n:ℝ)+1) - Real.sqrt (n:ℝ) := by\n      rw [div_eq_iff (ne_of_gt hpos)]\n      nlinarith\n    rw [h]\n    ring\n</proof>",
+  "prompt_tokens": 397,
+  "completion_tokens": 1077,
+  "cost_usd": 0.0127204,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.4808127880096436
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "7e26864cffa2937ed809c4d1",
+ "timestamp": "2026-12-16T00:23:35+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem abs_sin_le_abs (x : ℝ) : |Real.sin x| ≤ |x|\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Mathlib has `Real.abs_sin_le_abs`? I'm not certain of the name, so I'll build the proof from facts I know.\n\nKnown facts:\n- `Real.sin_le : 0 ≤ x → sin x ≤ x`\n- `Real.sin_lt : 0 < x → sin x < x`\n- `Real.neg_one_le_sin` and `Real.sin_le_one`\n\nProof by cases on the sign of x:\n- If `0 ≤ x`: `sin x ≤ x`, and `-sin x = sin(-x)`. We need `-x ≤ sin x`, i.e. `-sin x ≤ x`. Since `|sin x| ≤ 1`, this is clear when `x ≥ 1`. For `x < 1`, use `sin(-x)`... that has the wrong sign, so this route needs a different argument.\n\nBetter: use `abs_le`, which needs `-|x| ≤ sin x ≤ |x|`.\n- For `x ≥ 0`: the upper bound is `sin x ≤ x`. The lower bound needs `sin x ≥ -x`. Here `Real.sin_le` applied to `x` gives `sin x ≤ x`, and applied to `-x`... that needs `-x ≥ 0`, which fails. Alternatively, `Real.sin_lt` doesn't help either.\n- Mathlib has `Real.neg_le_sin`? I'm unsure. Instead use the case split on x ≤ π: `sin x ≥ 0` there by `Real.sin_nonneg_of_nonneg_of_le_pi`, so `-x ≤ 0 ≤ sin x`. For `x > π`: `sin x ≥ -1 ≥ -π ≥ -x`, using `Real.pi_gt_three`.\n\nOverall, for the case `0 ≤ x` take `abs_of_nonneg`, then `abs_le`. The case `x < 0` follows by symmetry: apply the `0 ≤ x` result to `-x` and use `Real.sin_neg`, `abs_neg`.\n\nI'll structure it as a `have` for nonnegative x, then finish with cases.\n\n<proof>\n:= by\n  have h : ∀ y : ℝ, 0 ≤ y → |Real.sin y| ≤ |y| := by\n    intro y hy\n    rw [abs_of_nonneg hy, abs_le]\n    constructor\n    · by_cases hp : y ≤ Real.pi\n      · have := Real.sin_nonneg_of_nonneg_of_le_pi hy hp\n        linarith\n      · push_neg at hp\n        have := Real.neg_one_le_sin y\n        have := Real.pi_gt_three\n        linarith\n    · exact Real.sin_le hy\n  rcases le_total 0 x with hx | hx\n  · exact h x hx\n  · have := h (-x) (by linarith)\n    rwa [Real.sin_neg, abs_neg, abs_neg] at this\n</proof>",
+  "prompt_tokens": 326,
+  "completion_tokens": 1000,
+  "cost_usd": 0.0117172,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.01573634147644
+ }
+}

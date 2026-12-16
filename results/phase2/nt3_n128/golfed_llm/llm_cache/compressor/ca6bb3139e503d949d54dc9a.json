@@ -1,0 +1,44 @@
+{
+ "key": "ca6bb3139e503d949d54dc9a",
+ "timestamp": "2026-12-16T15:36:41+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.prime_sq_add_two_prime_eq_three`\n```lean\ntheorem prime_sq_add_two_prime_eq_three (p : ℕ) (hp : p.Prime) (h : (p ^ 2 + 2).Prime) : p = 3 := by\n  by_contra hne\n  have h3 : ¬ 3 ∣ p := fun hd => hne ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp hd).symm\n  have hm : p % 3 = 1 ∨ p % 3 = 2 := by omega\n  have h4 := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h).mp (by\n    apply Nat.dvd_of_mod_eq_zero\n    rcases hm with hmod | hmod <;> simp [Nat.add_mod, Nat.pow_mod, hmod])\n  nlinarith [hp.two_le]\n```\n\nFull name: `NumberTheory.prime_two_mul_add_one_four_mul_add_one_eq_three`\n```lean\ntheorem prime_two_mul_add_one_four_mul_add_one_eq_three (p : ℕ) (hp : p.Prime) (h1 : (2 * p + 1).Prime) (h2 : (4 * p + 1).Prime) : p = 3 := by\n  have h3 : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2 := by omega\n  have hp2 := hp.two_le\n  rcases h3 with h | h | h\n  · have hd : 3 ∣ p := Nat.dvd_of_mod_eq_zero h\n    exact ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp hd).symm\n  · have hd : 3 ∣ 2 * p + 1 := by omega\n    have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h1).mp hd\n    omega\n  · have hd : 3 ∣ 4 * p + 1 := by omega\n    have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h2).mp hd\n    omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets share one argument. A prime p is either divisible by 3 (so p = 3), or p ≡ 1 or p ≡ 2 (mod 3). In each nonzero residue case, some auxiliary prime is a multiple of 3 that exceeds 3, which is impossible. The general theorem G takes the prime p and two auxiliary primes a and b as parameters. Its hypotheses say that when p ≡ 1 (mod 3), 3 divides a and a > 3; when p ≡ 2 (mod 3), the same holds for b. G concludes p = 3. The first target is the instance a = b = p²+2. The second target is the instance a = 2p+1, b = 4p+1.\n</analysis>\n<new_declarations>\ntheorem prime_eq_three_of_mod_three_witness (p a b : ℕ) (hp : p.Prime) (ha : a.Prime) (hb : b.Prime)\n    (h1 : p % 3 = 1 → 3 ∣ a ∧ 3 < a) (h2 : p % 3 = 2 → 3 ∣ b ∧ 3 < b) : p = 3 := by\n  have key : ∀ q : ℕ, q.Prime → 3 ∣ q → q = 3 := fun q hq hd =>\n    ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hq).mp hd).symm\n  have : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2 := by omega\n  rcases this with h | h | h\n  · exact key p hp (Nat.dvd_of_mod_eq_zero h)\n  · have := h1 h\n    have := key a ha this.1\n    omega\n  · have := h2 h\n    have := key b hb this.1\n    omega\n</new_declarations>\n<proof name=\"NumberTheory.prime_sq_add_two_prime_eq_three\">\n:= by\n  refine prime_eq_three_of_mod_three_witness p _ _ hp h h ?_ ?_ <;> intro hm <;>\n    exact ⟨Nat.dvd_of_mod_eq_zero (by simp [Nat.add_mod, Nat.pow_mod, hm]), by nlinarith [hp.two_le]⟩\n</proof>\n<proof name=\"NumberTheory.prime_two_mul_add_one_four_mul_add_one_eq_three\">\n:= by\n  have := hp.two_le\n  exact prime_eq_three_of_mod_three_witness p _ _ hp h1 h2\n    (fun _ => ⟨by omega, by omega⟩) (fun _ => ⟨by omega, by omega⟩)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=277 after=332\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets use the same argument. A prime p is either divisible by 3 (so p = 3), or p ≡ 1 or p ≡ 2 (mod 3). In each nonzero residue case, some auxiliary prime is a multiple of 3 that is larger than 3, which is impossible. The general theorem G takes p and two auxiliary primes a and b as parameters, with these hypotheses:\n- if 2 ≤ p and p ≡ 1 (mod 3), then 3 ∣ a and 3 < a;\n- if 2 ≤ p and p ≡ 2 (mod 3), then 3 ∣ b and 3 < b.\n\nThe premise 2 ≤ p is placed inside the hypotheses so that each target can discharge them with only `omega` or `nlinarith`. The first target is the instance a = b = p²+2. The second target is the instance a = 2p+1, b = 4p+1.\n</analysis>\n<new_declarations>\ntheorem prime_eq_three_of_mod_three_witness (p a b : ℕ) (hp : p.Prime) (ha : a.Prime) (hb : b.Prime)\n    (h1 : 2 ≤ p → p % 3 = 1 → 3 ∣ a ∧ 3 < a) (h2 : 2 ≤ p → p % 3 = 2 → 3 ∣ b ∧ 3 < b) : p = 3 := by\n  have k := fun q (hq : q.Prime) => (Nat.prime_dvd_prime_iff_eq Nat.prime_three hq).mp\n  rcases (by omega : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2) with h | h | h\n  · exact (k p hp (Nat.dvd_of_mod_eq_zero h)).symm\n  · have := h1 hp.two_le h\n    have := k a ha this.1\n    omega\n  · have := h2 hp.two_le h\n    have := k b hb this.1\n    omega\n</new_declarations>\n<proof name=\"NumberTheory.prime_sq_add_two_prime_eq_three\">\n:= by\n  refine prime_eq_three_of_mod_three_witness p _ _ hp h h ?_ ?_ <;> intro _ hm <;>\n    exact ⟨Nat.dvd_of_mod_eq_zero (by simp [Nat.add_mod, Nat.pow_mod, hm]), by nlinarith⟩\n</proof>\n<proof name=\"NumberTheory.prime_two_mul_add_one_four_mul_add_one_eq_three\">\n:= prime_eq_three_of_mod_three_witness p _ _ hp h1 h2 (fun _ _ => by omega) (fun _ _ => by omega)\n</proof>",
+  "prompt_tokens": 2709,
+  "completion_tokens": 3042,
+  "cost_usd": 0.0788436,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 26.619245767593384
+ }
+}

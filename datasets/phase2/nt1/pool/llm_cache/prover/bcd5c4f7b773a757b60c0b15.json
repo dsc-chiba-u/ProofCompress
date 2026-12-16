@@ -1,0 +1,36 @@
+{
+ "key": "bcd5c4f7b773a757b60c0b15",
+ "timestamp": "2026-12-16T00:28:52+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem four_dvd_sq_add_sq_imp (x y : ℤ) (h : 4 ∣ x ^ 2 + y ^ 2) : 2 ∣ x ∧ 2 ∣ y\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Squares mod 4 are 0 or 1, so if 4 divides x² + y², both squares must be 0 mod 4, which forces x and y to be even.\n\nProof by cases on x % 4 and y % 4. Writing x = 4a + r, we get x² % 4 from r. Rather than do this by hand, work in `ZMod 4`: cast h to `(x:ZMod 4)^2 + (y:ZMod 4)^2 = 0`. Then, for evenness, I would need to relate back to divisibility by 2, which is messier.\n\nThe alternative is to use `Int.emod_emod_of_dvd` with cases on `x % 4`:\n- Have `hx : x % 4 = 0 ∨ x % 4 = 1 ∨ x % 4 = 2 ∨ x % 4 = 3` by omega.\n- Have `h4 : (x^2 + y^2) % 4 = 0` from `Int.emod_eq_zero_of_dvd h`.\n- Rewrite with `Int.add_emod`, `pow_two`, `Int.mul_emod`, and then case on the residues, simplifying each case.\n- The goal `2 ∣ x` follows by omega from the residue of x mod 4 (omega handles dvd by numerals).\n\nIn each case, after `rcases hx with hx | hx | hx | hx <;> rcases hy with hy | hy | hy | hy <;> simp [hx, hy, pow_two, Int.add_emod, Int.mul_emod] at h4`, the contradictory cases are closed by the simp. The remaining cases are the ones where both are even, closed by `omega`. To be safe, I use `first | omega | (simp ... at h4)`, structured so that the goal gets closed either way.\n\nI'll write it as: `refine ⟨?_, ?_⟩ <;> rcases ... <;> simp [...] at h4 <;> omega`. If simp closes the goal by turning h4 into False, the trailing `<;> omega` runs on no goals, which is fine. If simp fails to make progress or errors in the consistent cases, that is a problem; so I use `first | omega | simp [...] at h4`. The omega attempt comes first: in the even cases it succeeds using hx. In the odd cases, omega fails, then simp rewrites h4 to False and closes the goal.\n\n<proof>\n:= by\n  have h4 : (x ^ 2 + y ^ 2) % 4 = 0 := Int.emod_eq_zero_of_dvd h\n  have hx : x % 4 = 0 ∨ x % 4 = 1 ∨ x % 4 = 2 ∨ x % 4 = 3 := by omega\n  have hy : y % 4 = 0 ∨ y % 4 = 1 ∨ y % 4 = 2 ∨ y % 4 = 3 := by omega\n  refine ⟨?_, ?_⟩ <;>\n  rcases hx with hx | hx | hx | hx <;> rcases hy with hy | hy | hy | hy <;>\n  first\n    | omega\n    | (simp [pow_two, Int.add_emod, Int.mul_emod, hx, hy] at h4)\n</proof>",
+  "prompt_tokens": 363,
+  "completion_tokens": 1060,
+  "cost_usd": 0.0124586,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.716361045837402
+ }
+}

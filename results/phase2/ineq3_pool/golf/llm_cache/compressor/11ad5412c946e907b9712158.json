@@ -1,0 +1,44 @@
+{
+ "key": "11ad5412c946e907b9712158",
+ "timestamp": "2026-12-16T03:47:38+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given one theorem of a Lean 4 library\nwith its current proof. Rewrite the proof so that it is as short as possible, measured in\nLean source tokens (identifiers count as one token each; comments and whitespace are free).\n\nRules (violations are rejected automatically):\n- Supply only the new proof. The statement is kept verbatim by the system.\n- Do not add any declaration. Do not use the other theorems of the library unless the\n  current proof already uses them.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= ...\n</proof>\n\nIf you cannot make the proof shorter, answer with nothing but `<decline></decline>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\ntheorem div_one_add_add_le_sum (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : (a + b) / (1 + a + b) ≤ a / (1 + a) + b / (1 + b) := by\n  have h1 : (0:ℝ) < 1 + a := by linarith\n  have h2 : (0:ℝ) < 1 + b := by linarith\n  have h3 : (0:ℝ) < 1 + a + b := by linarith\n  rw [div_add_div _ _ h1.ne' h2.ne', div_le_div_iff₀ h3 (mul_pos h1 h2)]\n  nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha, mul_nonneg (mul_nonneg ha hb) hb]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "A direct `nlinarith` route already beats the original, but splitting the fraction is shorter. This version is untested: I haven't compiled it.\n\nThe idea is to rewrite the left side with `add_div` as `a / (1 + a + b) + b / (1 + a + b)`. Then compare it term by term with the right side.\n\n- `gcongr` should reduce the goal to the denominator comparisons `1 + a ≤ 1 + a + b` and `1 + b ≤ 1 + a + b`.\n- It should also produce positivity side goals such as `0 < 1 + a`.\n- Its built-in `positivity` cannot prove `0 < 1 + a` without using the hypotheses `ha` and `hb`. I am relying on `gcongr` leaving those side goals open rather than failing.\n- `<;> linarith` then closes every remaining goal from `ha` and `hb`.\n\n<proof>\n:= by\n  rw [add_div]\n  gcongr <;> linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile:\n\nInequalities.lean:7:13: error: linarith failed to find a contradiction\ncase h₂\na b : ℝ\nha : 0 ≤ a\nhb : 0 ≤ b\na✝ : b < a\n⊢ False\nfailed\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous `gcongr` call decomposed the goal in an unwanted way: it produced the goal `a ≤ b`, which `linarith` cannot prove. This version gives `gcongr` an explicit pattern, `a / ?_ + b / ?_`, which keeps the numerators fixed and compares only the denominators. That should leave `1 + a ≤ 1 + a + b` and `1 + b ≤ 1 + a + b`, plus positivity side goals, all of which `linarith` closes from `ha` and `hb`. I have not compiled this version.\n\n<proof>\n:= by\n  rw [add_div]\n  gcongr a / ?_ + b / ?_ <;> linarith\n</proof>",
+  "prompt_tokens": 1042,
+  "completion_tokens": 1000,
+  "cost_usd": 0.0265848,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 9.635798931121826
+ }
+}

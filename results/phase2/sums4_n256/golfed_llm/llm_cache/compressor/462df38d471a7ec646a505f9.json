@@ -1,0 +1,52 @@
+{
+ "key": "462df38d471a7ec646a505f9",
+ "timestamp": "2026-12-16T16:41:35+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_succ_div_two_pow_succ`\n```lean\ntheorem sum_succ_div_two_pow_succ (n : ℕ) : ∑ i ∈ Finset.range n, ((i : ℝ) + 1) / 2 ^ (i + 1) = 2 - ((n : ℝ) + 2) / 2 ^ n := by\n  induction n <;> simp_all [Finset.sum_range_succ]\n  field_simp\n  ring\n```\n\nFull name: `FiniteSums.sum_range_succ_div_two_pow`\n```lean\ntheorem sum_range_succ_div_two_pow (n : ℕ) : ∑ i ∈ Finset.range (n + 1), (i : ℝ) / 2 ^ i = 2 - ((n : ℝ) + 2) / 2 ^ n := by\n  induction n with\n  | zero => norm_num\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, pow_succ]\n    push_cast\n    field_simp\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets compute the same closed form, ∑_{i≤n} i/2^i = 2 − (n+2)/2^n. The first target is the second one after an index shift: the i = 0 term vanishes and the remaining terms are re-indexed by i ↦ i+1. G generalizes the second identity by an arbitrary constant weight c, stating ∑ c·i/2^i = c·(2 − (n+2)/2^n). Each target is the instance c = 1. The first target additionally needs `Finset.sum_range_succ'` to perform the shift.\n</analysis>\n<new_declarations>\ntheorem sum_const_mul_div_two_pow (c : ℝ) (n : ℕ) : ∑ i ∈ Finset.range (n + 1), c * (i : ℝ) / 2 ^ i = c * (2 - ((n : ℝ) + 2) / 2 ^ n) := by\n  induction n with\n  | zero => norm_num\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, pow_succ]\n    push_cast\n    field_simp\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_div_two_pow_succ\">\n:= by\n  have := sum_const_mul_div_two_pow 1 n\n  rw [Finset.sum_range_succ'] at this\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.sum_range_succ_div_two_pow\">\n:= by\n  simpa using sum_const_mul_div_two_pow 1 n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=139 after=211\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets express the same closed form, ∑_{i<n} (i+1)/2^(i+1) = 2 − (n+2)/2^n. The second target is the first one after re-indexing with `Finset.sum_range_succ'`, because the i = 0 term vanishes. G generalizes the first identity by an arbitrary constant weight c, giving ∑ c·(i+1)/2^(i+1) = c·(2 − (n+2)/2^n). G is proved with the original short induction. Both targets are the instance c = 1, simplified with `simpa`. The second target first applies the index shift.\n</analysis>\n<new_declarations>\ntheorem sum_const_mul_succ_div_two_pow_succ (c : ℝ) (n : ℕ) : ∑ i ∈ Finset.range n, c * ((i : ℝ) + 1) / 2 ^ (i + 1) = c * (2 - ((n : ℝ) + 2) / 2 ^ n) := by\n  induction n <;> simp_all [Finset.sum_range_succ]\n  field_simp\n  ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_div_two_pow_succ\">\n:= by\n  simpa using sum_const_mul_succ_div_two_pow_succ 1 n\n</proof>\n<proof name=\"FiniteSums.sum_range_succ_div_two_pow\">\n:= by\n  rw [Finset.sum_range_succ']\n  simpa using sum_const_mul_succ_div_two_pow_succ 1 n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=139 after=196\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets compute the same closed form. The first target is ∑_{i<n} (i+1)/2^(i+1) = 2 − (n+2)/2^n. The second target becomes the first after re-indexing with `Finset.sum_range_succ'`, because its i = 0 term vanishes. G generalizes the first identity by an arbitrary real weight c: ∑ c·(i+1)/2^(i+1) = c·(2 − (n+2)/2^n). Both targets are the instance c = 1, closed with `simpa`; the second also passes the index shift to `simpa`.\n\nTo cut tokens, G's statement drops the explicit `(i : ℝ)` and `(n : ℝ)` ascriptions and relies on automatic coercion. All proofs are one-liners. I have not compiled this version. I also expect it may still not beat the 139-token baseline. My rough count puts G's statement plus proof at about 60 tokens. That exceeds the roughly 45 tokens saved by shortening the two target proofs.\n</analysis>\n<new_declarations>\ntheorem sum_const_mul_succ_div_two_pow_succ (n : ℕ) (c : ℝ) : ∑ i ∈ Finset.range n, c * (i + 1) / 2 ^ (i + 1) = c * (2 - (n + 2) / 2 ^ n) := by\n  induction n <;> simp_all [Finset.sum_range_succ]\n  field_simp\n  ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_div_two_pow_succ\">\n:= by simpa using sum_const_mul_succ_div_two_pow_succ n 1\n</proof>\n<proof name=\"FiniteSums.sum_range_succ_div_two_pow\">\n:= by simpa [Finset.sum_range_succ'] using sum_const_mul_succ_div_two_pow_succ n 1\n</proof>",
+  "prompt_tokens": 2530,
+  "completion_tokens": 3655,
+  "cost_usd": 0.091542,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 35.91493773460388
+ }
+}

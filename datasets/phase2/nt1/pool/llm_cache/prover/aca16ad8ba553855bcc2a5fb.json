@@ -1,0 +1,36 @@
+{
+ "key": "aca16ad8ba553855bcc2a5fb",
+ "timestamp": "2026-12-16T00:10:14+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem three_dvd_sq_add_sq_imp (x y : ℤ) (h : 3 ∣ x ^ 2 + y ^ 2) : 3 ∣ x ∧ 3 ∣ y\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Work modulo 3. Squares are 0 or 1 mod 3, so the sum of two squares is divisible by 3 only if both squares are 0, which forces both x and y to be divisible by 3.\n\nIn Lean, I case on `x % 3` and `y % 3`. Since `3 ∣ n ↔ n % 3 = 0`, I rewrite with `Int.emod_emod_of_dvd` and use the `Int.add_emod` and `pow_two`/`Int.mul_emod` lemmas.\n\nConcretely, rewrite `h` with `Int.dvd_iff_emod_eq_zero` to get `(x^2 + y^2) % 3 = 0`. Then case on `x % 3 ∈ {0,1,2}` and `y % 3 ∈ {0,1,2}`. In each case, simplify `h` with `pow_two, Int.add_emod, Int.mul_emod, hx, hy`. The goal, after the same rewriting, is `x % 3 = 0 ∧ y % 3 = 0`. The goal is closed by `omega` after the `simp` calls, or `simp` closes it.\n\nThe structure is:\n```lean\n  have hx : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n  have hy : y % 3 = 0 ∨ y % 3 = 1 ∨ y % 3 = 2 := by omega\n  rw [Int.dvd_iff_emod_eq_zero] at h ⊢\n  rw [Int.dvd_iff_emod_eq_zero]\n  rcases hx with hx | hx | hx <;> rcases hy with hy | hy | hy <;>\n    simp [pow_two, Int.add_emod, Int.mul_emod, hx, hy] at h ⊢\n```\nCare is needed: `rw ... at h ⊢` on a conjunction goal would fail, so I state the conclusion in `emod` form first with `suffices`. In the cases where `h` becomes false, `simp at h` closes the goal. In the case where both are 0, `h` simplifies to `True` and may be removed, which could make `simp at h ⊢` fail. I therefore use `omega` as the fallback via `first`.\n\n<proof>\n:= by\n  have h' : (x ^ 2 + y ^ 2) % 3 = 0 := by omega\n  have hx : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n  have hy : y % 3 = 0 ∨ y % 3 = 1 ∨ y % 3 = 2 := by omega\n  suffices H : x % 3 = 0 ∧ y % 3 = 0 by\n    constructor <;> omega\n  rcases hx with hx | hx | hx <;> rcases hy with hy | hy | hy <;>\n    first\n    | exact ⟨hx, hy⟩\n    | (exfalso\n       simp [pow_two, Int.add_emod, Int.mul_emod, hx, hy] at h')\n</proof>",
+  "prompt_tokens": 363,
+  "completion_tokens": 1024,
+  "cost_usd": 0.0120626,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.6751885414123535
+ }
+}

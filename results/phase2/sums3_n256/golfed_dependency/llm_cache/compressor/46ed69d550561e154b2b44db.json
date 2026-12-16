@@ -1,0 +1,52 @@
+{
+ "key": "46ed69d550561e154b2b44db",
+ "timestamp": "2026-12-16T17:28:28+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_cube_differences`\n```lean\ntheorem sum_cube_differences (n : ℕ) : ∑ i ∈ Finset.range n, (((i : ℤ) + 1) ^ 3 - (i : ℤ) ^ 3) = (n : ℤ) ^ 3 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    ring\n```\n\nFull name: `FiniteSums.sum_square_differences`\n```lean\ntheorem sum_square_differences (n : ℕ) : ∑ i ∈ Finset.range n, (((i : ℤ) + 1) ^ 2 - (i : ℤ) ^ 2) = (n : ℤ) ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    ring\n```\n\nFull name: `FiniteSums.sum_fourth_power_differences`\n```lean\ntheorem sum_fourth_power_differences (n : ℕ) : ∑ i ∈ Finset.range n, (((i : ℤ) + 1) ^ 4 - (i : ℤ) ^ 4) = (n : ℤ) ^ 4 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    ring\n```\n\nFull name: `FiniteSums.sum_even_odd_square_differences`\n```lean\ntheorem sum_even_odd_square_differences (n : ℕ) : ∑ i ∈ Finset.range n, ((2 * (i : ℤ) + 2) ^ 2 - (2 * (i : ℤ) + 1) ^ 2) = (n : ℤ) * (2 * (n : ℤ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of telescoping summation. If g i = f (i+1) - f i for every i and f 0 = 0, then ∑_{i<n} g i = f n. The first three targets take f i = i^k for k = 3, 2, 4. The fourth takes f i = i(2i+1), since (2i+2)^2 - (2i+1)^2 = 4i+3 = f(i+1) - f(i).\n</analysis>\n<new_declarations>\ntheorem telescope_general (f g : ℕ → ℤ) (h0 : f 0 = 0) (h : ∀ i, g i = f (i+1) - f i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i = f n := by\n  rw [Finset.sum_congr rfl (fun i _ => h i), Finset.sum_range_sub, h0, sub_zero]\n</new_declarations>\n<proof name=\"FiniteSums.sum_cube_differences\">\n:= by\n  refine telescope_general (fun i => (i:ℤ)^3) _ (by simp) (fun i => ?_) n\n  push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_square_differences\">\n:= by\n  refine telescope_general (fun i => (i:ℤ)^2) _ (by simp) (fun i => ?_) n\n  push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_fourth_power_differences\">\n:= by\n  refine telescope_general (fun i => (i:ℤ)^4) _ (by simp) (fun i => ?_) n\n  push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_even_odd_square_differences\">\n:= by\n  refine telescope_general (fun i => (i:ℤ) * (2 * (i:ℤ) + 1)) _ (by simp) (fun i => ?_) n\n  push_cast <;> ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=305 after=450\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are telescoping sums. The general theorem G takes `g : ℕ → ℤ` and `f : ℤ → ℤ` with `g i = f (i+1) - f i` for all `i` and `f 0 = 0`, and concludes `∑_{i<n} g i = f n`. The first three targets use `f x = x^k` for k = 3, 2, 4. The fourth uses `f x = x(2x+1)`, because (2i+2)² − (2i+1)² = 4i+3 = f(i+1) − f(i).\n\nTo save tokens, `g` is stated as a bare function, so each target supplies it as `_` and Lean should infer it from the goal. Each target proof is then a one-line term. `beta_reduce` before `ring` is there to remove the lambda redexes `(fun x => …) (↑i+1)` that appear in the hypothesis. I have not compiled this revised version.\n</analysis>\n<new_declarations>\ntheorem telescope_general (f : ℤ → ℤ) (g : ℕ → ℤ) (h : ∀ i : ℕ, g i = f (i+1) - f i) (h0 : f 0 = 0) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i = f n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, h]; push_cast; ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_cube_differences\">\n:= telescope_general (·^3) _ (fun _ => by beta_reduce; ring) (by simp) n\n</proof>\n<proof name=\"FiniteSums.sum_square_differences\">\n:= telescope_general (·^2) _ (fun _ => by beta_reduce; ring) (by simp) n\n</proof>\n<proof name=\"FiniteSums.sum_fourth_power_differences\">\n:= telescope_general (·^4) _ (fun _ => by beta_reduce; ring) (by simp) n\n</proof>\n<proof name=\"FiniteSums.sum_even_odd_square_differences\">\n:= telescope_general (fun x => x * (2 * x + 1)) _ (fun _ => by beta_reduce; ring) (by simp) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=305 after=422\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 3255,
+  "completion_tokens": 4619,
+  "cost_usd": 0.11594,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 45.297025203704834
+ }
+}

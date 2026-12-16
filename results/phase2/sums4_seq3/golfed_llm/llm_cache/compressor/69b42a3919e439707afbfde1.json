@@ -1,0 +1,44 @@
+{
+ "key": "69b42a3919e439707afbfde1",
+ "timestamp": "2026-12-16T08:04:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_roots_one_two`\n```lean\ntheorem recurrence_roots_one_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = 3 * a (n + 1) - 2 * a n) (n : ℕ) : a n = 2 ^ n - 1 := by\n  have key : ∀ n, a n = 2 ^ n - 1 ∧ a (n + 1) = 2 ^ (n + 1) - 1 := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ n ih => exact ⟨ih.2, by rw [h n, ih.1, ih.2]; ring⟩\n  exact (key n).1\n```\n\nFull name: `FiniteSums.recurrence_double_root_closed_form`\n```lean\ntheorem recurrence_double_root_closed_form (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 2) (h : ∀ n, a (n + 2) = 4 * a (n + 1) - 4 * a n) (n : ℕ) : a n = (n : ℝ) * 2 ^ n := by\n  induction n using Nat.twoStepInduction <;> simp_all <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one uniqueness principle. Two real sequences that satisfy the same second-order linear recurrence `x (n+2) = p * x (n+1) - q * x n` and agree at indices 0 and 1 agree everywhere. Each target applies this to its sequence `a` and to its proposed closed form `b`:\n- Target 1 uses `p = 3`, `q = 2` and `b n = 2^n - 1`.\n- Target 2 uses `p = 4`, `q = 4` and `b n = n * 2^n`.\n\nWhat remains in each case is to check the two initial values and that the closed form satisfies the recurrence.\n</analysis>\n<new_declarations>\ntheorem rec2_unique (a b : ℕ → ℝ) (p q : ℝ) (h0 : a 0 = b 0) (h1 : a 1 = b 1)\n    (ha : ∀ n, a (n + 2) = p * a (n + 1) - q * a n)\n    (hb : ∀ n, b (n + 2) = p * b (n + 1) - q * b n) (n : ℕ) : a n = b n := by\n  have key : ∀ n, a n = b n ∧ a (n + 1) = b (n + 1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih =>\n      refine ⟨ih.2, ?_⟩\n      show a (n + 2) = b (n + 2)\n      rw [ha, hb, ih.1, ih.2]\n  exact (key n).1\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_roots_one_two\">\n:= by\n  exact rec2_unique a (fun n => 2 ^ n - 1) 3 2 (by norm_num [h0]) (by norm_num [h1]) h\n    (fun n => by\n      show (2:ℝ) ^ (n + 2) - 1 = 3 * (2 ^ (n + 1) - 1) - 2 * (2 ^ n - 1)\n      ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_double_root_closed_form\">\n:= by\n  exact rec2_unique a (fun n => (n : ℝ) * 2 ^ n) 4 4 (by norm_num [h0]) (by norm_num [h1]) h\n    (fun n => by\n      show ((n + 2 : ℕ) : ℝ) * 2 ^ (n + 2) = 4 * (((n + 1 : ℕ) : ℝ) * 2 ^ (n + 1)) - 4 * ((n : ℝ) * 2 ^ n)\n      push_cast\n      ring) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=243 after=550\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of one uniqueness principle. Two real sequences that satisfy the same second-order linear recurrence `x (n+2) = p * x (n+1) - q * x n` and agree at indices 0 and 1 agree everywhere. Each target applies this to its sequence `a` and to its closed form:\n- Target 1 uses `p = 3`, `q = 2` and the closed form `2^n - 1`.\n- Target 2 uses `p = 4`, `q = 4` and the closed form `n * 2^n`.\n\nThis version is written to use fewer tokens than the previous one:\n- G's proof uses the same pair-induction as the original target 1 proof.\n- Each target proof is a single application of G.\n- The side goals (initial values and checking that the closed form satisfies the recurrence) are closed by `norm_num` followed by `ring` where needed.\n\nI have not compiled this version.\n</analysis>\n<new_declarations>\ntheorem rec2_unique (a b : ℕ → ℝ) (p q : ℝ) (h0 : a 0 = b 0) (h1 : a 1 = b 1)\n    (ha : ∀ n, a (n + 2) = p * a (n + 1) - q * a n)\n    (hb : ∀ n, b (n + 2) = p * b (n + 1) - q * b n) (n : ℕ) : a n = b n := by\n  have : ∀ n, a n = b n ∧ a (n + 1) = b (n + 1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih => exact ⟨ih.2, by rw [ha n, hb n, ih.1, ih.2]⟩\n  exact (this n).1\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_roots_one_two\">\n:= rec2_unique a (2 ^ · - 1) 3 2 (by norm_num [h0]) (by norm_num [h1]) h (fun n => by norm_num <;> ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_double_root_closed_form\">\n:= rec2_unique a (fun n => (n : ℝ) * 2 ^ n) 4 4 (by norm_num [h0]) (by norm_num [h1]) h (fun n => by norm_num <;> ring) n\n</proof>",
+  "prompt_tokens": 2412,
+  "completion_tokens": 3171,
+  "cost_usd": 0.0803748,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 28.55914068222046
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "29db5611d3e0876405b192b4",
+ "timestamp": "2026-12-16T00:51:22+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem modeq_cancel_left_of_coprime (a b c n : ℕ) (h : Nat.Coprime a n) (hmod : Nat.ModEq n (a * b) (a * c)) : Nat.ModEq n b c\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The statement is `Nat.ModEq.cancel_left_of_coprime`, but I'm not sure of its exact hypotheses, so I'll use `Nat.ModEq.cancel_left_div_gcd` or prove the cancellation directly.\n\nIn current Mathlib there is `Nat.ModEq.cancel_left_of_coprime (hmc : Nat.gcd m c = 1) (h : c * a ≡ c * b [MOD m]) : a ≡ b [MOD m]`. Here `m = n` and `c = a`, so the hypothesis needed is `Nat.gcd n a = 1`. Our `h : Nat.Coprime a n` unfolds to `Nat.gcd a n = 1`, so I use `Nat.Coprime.symm` to flip it, since `Nat.Coprime n a` is definitionally `Nat.gcd n a = 1`.\n\nTo be safe against a signature mismatch, I use `first` with an alternative. The fallback goes through integers: `Nat.modEq_iff_dvd` gives `(n:ℤ) ∣ (a*c : ℤ) - a*b`. Then `IsCoprime` for the integer cast of `n` and `a` lets us cancel with `IsCoprime.dvd_of_dvd_mul_left`.\n\nFallback details: `Nat.modEq_iff_dvd : a ≡ b [MOD n] ↔ (n:ℤ) ∣ b - a`. From `hmod` we get `(n:ℤ) ∣ a*c - a*b` after casting. Rewrite this as `a * (c - b)`. With `IsCoprime (n:ℤ) (a:ℤ)` from `Nat.isCoprime_iff_coprime : IsCoprime (m:ℤ) (n:ℤ) ↔ Nat.Coprime m n`, applying `IsCoprime.dvd_of_dvd_mul_left : IsCoprime k n → k ∣ m * n → k ∣ m` requires the form `(c-b) * a`, so I write it that way.\n\n<proof>\n:= by\n  first\n  | exact Nat.ModEq.cancel_left_of_coprime h.symm hmod\n  | exact Nat.ModEq.cancel_left_of_coprime (by simpa [Nat.Coprime, Nat.gcd_comm] using h) hmod\n  | (rw [Nat.modEq_iff_dvd] at hmod ⊢\n     have hc : IsCoprime (n:ℤ) (a:ℤ) := (Nat.isCoprime_iff_coprime).2 h.symm\n     have h2 : (n:ℤ) ∣ ((c:ℤ) - b) * a := by\n       have : ((a * c : ℕ) : ℤ) - ((a * b : ℕ) : ℤ) = ((c:ℤ) - b) * a := by\n         push_cast; ring\n       rw [← this]; exact hmod\n     exact hc.dvd_of_dvd_mul_right h2)\n</proof>",
+  "prompt_tokens": 369,
+  "completion_tokens": 1020,
+  "cost_usd": 0.012031799999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.664043188095093
+ }
+}

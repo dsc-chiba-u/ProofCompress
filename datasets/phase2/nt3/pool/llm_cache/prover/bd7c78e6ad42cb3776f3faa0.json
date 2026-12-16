@@ -1,0 +1,36 @@
+{
+ "key": "bd7c78e6ad42cb3776f3faa0",
+ "timestamp": "2026-12-15T23:59:18+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sq_sub_sq_ne_four_mul_add_two (x y k : ℤ) : x ^ 2 - y ^ 2 ≠ 4 * k + 2\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The idea is to work modulo 4: a difference of two squares is never congruent to 2 mod 4.\n\nSuppose x² − y² = 4k + 2. Every integer square is congruent to 0 or 1 mod 4, so x² − y² mod 4 is one of 0, 1, 3, and never 2. This contradicts x² − y² ≡ 2 (mod 4).\n\nTo make this precise in Lean, I split on the parity of x and y. Write x = 2a or 2a+1, and y = 2b or 2b+1. In each of the four cases, substituting and applying `omega` would need the squares to be linear, which they are not. So I expand instead:\n\n- x = 2a, y = 2b: x² − y² = 4a² − 4b², and the equation reads 4(a² − b²) = 4k + 2. Setting u = a² − b² makes this 4u = 4k + 2, which `omega` refutes.\n- x = 2a+1, y = 2b+1: x² − y² = 4a² + 4a − 4b² − 4b, which is again a multiple of 4.\n- The mixed cases give 4(…) − 1 or 4(…) + 1 after expansion, neither of which is 2 mod 4.\n\nTo let `omega` handle the nonlinear terms, I generalize them. After `subst` and `ring_nf`, the terms like a^2 remain as atoms, and `omega` treats nonlinear subterms as atoms, which usually works. As a safer route, I take the equation `h`, produce `h2 : (expanded expression) = 4*k+2` via `nlinarith`-free means, and then call `omega`.\n\nConcretely: obtain a and b with `Int.even_or_odd'`, subst, and then `ring_nf at h; omega`. In case `ring_nf` produces forms that `omega` cannot parse, it still treats `a^2` as an atom, which `omega` does not do automatically. So I use a different method that avoids this: cast to `ZMod 4` and decide.\n\nFrom h, `((x^2 - y^2 : ℤ) : ZMod 4) = ((4*k+2 : ℤ) : ZMod 4)`. Pushing the cast gives x² − y² = 2 in ZMod 4, since 4 = 0 there. Then I generalize (x : ZMod 4) and (y : ZMod 4) and run `decide` over all values.\n\n<proof>\n:= by\n  intro h\n  have h2 := congrArg (fun n : ℤ => (n : ZMod 4)) h\n  simp only [Int.cast_sub, Int.cast_pow, Int.cast_add, Int.cast_mul, Int.cast_ofNat, Int.cast_one] at h2\n  have h4 : (4 : ZMod 4) = 0 := by decide\n  rw [h4] at h2\n  generalize (x : ZMod 4) = a at h2\n  generalize (y : ZMod 4) = b at h2\n  generalize (k : ZMod 4) = c at h2\n  revert a b c\n  decide\n</proof>",
+  "prompt_tokens": 350,
+  "completion_tokens": 1005,
+  "cost_usd": 0.011825,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.455889701843262
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "7743c4c40d59a477aca2f86b",
+ "timestamp": "2026-12-16T01:24:34+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem geometric_sequence_tsum (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ n, a (n + 1) = r * a n) : ∑' n : ℕ, a n = a 0 / (1 - r)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Since a n = a 0 * r^n, the sum is a 0 * ∑ r^n = a 0 * (1 - r)⁻¹.\n\nProof steps:\n- `have h1 : ∀ n, a n = a 0 * r ^ n` by induction: the base case is `simp`, and the step uses `h n` with `pow_succ`.\n- Rewrite `a` with `funext`, then use `tsum_mul_left` and `tsum_geometric_of_abs_lt_one hr`.\n\nFor the induction step, `a (n+1) = r * a n = r * (a 0 * r^n)`, and the goal is `a 0 * r^(n+1)`. After `rw [h n, ih, pow_succ]`, `ring` closes it.\n\nFor the final step, `have : (fun n => a n) = fun n => a 0 * r^n := funext h1`, then `simp_rw [h1]` could loop because `a 0` appears on the right-hand side. `rw` with the function equality avoids that: `show ∑' n, a n = _`, then `rw [this, tsum_mul_left, tsum_geometric_of_abs_lt_one hr, div_eq_mul_inv]`.\n\nThe rewrite with `this` works because `∑' n, a n` is `tsum (fun n => a n)`, which is eta-reduced to `tsum a`. The statement `(fun n => a n) = ...` may be elaborated eta-reduced as `a = ...`, so I state it as `a = fun n => a 0 * r^n`. The rewrite would then also touch the `a 0` on the right-hand side, since `a` occurs there. To avoid that, use `calc` with `tsum_congr`: `∑' n, a n = ∑' n, a 0 * r^n := tsum_congr h1`. This is safe.\n\n<proof>\n:= by\n  have h1 : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ n ih =>\n      rw [h n, ih, pow_succ]\n      ring\n  calc ∑' n : ℕ, a n = ∑' n : ℕ, a 0 * r ^ n := tsum_congr h1\n    _ = a 0 / (1 - r) := by\n      rw [tsum_mul_left, tsum_geometric_of_abs_lt_one hr, div_eq_mul_inv]\n</proof>",
+  "prompt_tokens": 383,
+  "completion_tokens": 799,
+  "cost_usd": 0.0096316,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.60825514793396
+ }
+}

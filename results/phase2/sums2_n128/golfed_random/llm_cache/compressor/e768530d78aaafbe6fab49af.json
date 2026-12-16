@@ -1,0 +1,44 @@
+{
+ "key": "e768530d78aaafbe6fab49af",
+ "timestamp": "2026-12-16T19:16:58+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.fib_cassini_int`\n```lean\ntheorem fib_cassini_int (n : ℕ) : ((Nat.fib (n + 1) : ℤ)) ^ 2 = (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    simp only [Nat.fib_add_two, Nat.cast_add] at *\n    linear_combination -ih\n```\n\nFull name: `FiniteSums.sum_three_consecutive_product_int`\n```lean\ntheorem sum_three_consecutive_product_int (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one uniqueness principle for integer sequences. If f 0 = g 0, and the difference f − g satisfies a linear recurrence (f−g)(n+1) = c n · (f−g)(n), then f = g. For Cassini take c ≡ −1; for the consecutive-products sum take c ≡ 1. Each step condition is checked by expanding the recurrence and applying `ring`. I have not compiled this, so the claimed steps are unchecked.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_diff_rec (f g c : ℕ → ℤ) (h0 : f 0 = g 0)\n    (h : ∀ n, f (n + 1) - g (n + 1) = c n * (f n - g n)) (n : ℕ) : f n = g n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih =>\n    have := h k\n    rw [ih, sub_self, mul_zero] at this\n    exact sub_eq_zero.mp this\n</new_declarations>\n<proof name=\"FiniteSums.fib_cassini_int\">\n:= seq_eq_of_diff_rec (fun n => ((Nat.fib (n + 1) : ℤ)) ^ 2)\n    (fun n => (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n) (fun _ => -1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add, pow_succ]; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= seq_eq_of_diff_rec (fun n => 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2))\n    (fun n => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) (fun _ => 1) (by simp)\n    (fun n => by simp only [Finset.sum_range_succ]; push_cast; ring) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=197 after=459\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of one uniqueness principle for integer sequences. Suppose f 0 = g 0 and every step satisfies f (n+1) = g (n+1) + c·(f n − g n) for a constant c. Then f n = g n for all n.\n\n- **Cassini:** take c = −1. The step identity follows from fib (n+2) = fib n + fib (n+1) and `ring`.\n- **Consecutive-products sum:** take c = 1. The step identity follows from `Finset.sum_range_succ`, `push_cast` and `ring`.\n\nTo save tokens, f and g are left implicit in G. The intent is that Lean infers them from the goal `f n = g n`, since n is a local variable there. The proof of G is a single `induction ... <;> simp_all`. Neither the inference of f and g nor the `simp_all` step has been compiled yet.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_diff_rec {f g : ℕ → ℤ} (c : ℤ) (h0 : f 0 = g 0)\n    (h : ∀ n, f (n + 1) = g (n + 1) + c * (f n - g n)) (n : ℕ) : f n = g n := by\n  induction n <;> simp_all\n</new_declarations>\n<proof name=\"FiniteSums.fib_cassini_int\">\n:= seq_eq_of_diff_rec (-1) (by simp) (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= seq_eq_of_diff_rec 1 (by simp) (fun n => by simp only [Finset.sum_range_succ]; push_cast; ring) n\n</proof>",
+  "prompt_tokens": 2205,
+  "completion_tokens": 3640,
+  "cost_usd": 0.089782,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 34.496371030807495
+ }
+}

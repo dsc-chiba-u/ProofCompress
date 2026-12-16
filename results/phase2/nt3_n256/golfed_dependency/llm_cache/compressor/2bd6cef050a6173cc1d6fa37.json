@@ -1,0 +1,36 @@
+{
+ "key": "2bd6cef050a6173cc1d6fa37",
+ "timestamp": "2026-12-16T14:28:14+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.sq_mod_three_zero_or_one`\n```lean\ntheorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h | h | h <;> rw [pow_two, Int.mul_emod, h] <;> norm_num\n```\n\nFull name: `NumberTheory.sq_mod_five_cases`\n```lean\ntheorem sq_mod_five_cases (n : ℤ) : n ^ 2 % 5 = 0 ∨ n ^ 2 % 5 = 1 ∨ n ^ 2 % 5 = 4 := by\n  have h2 : n ^ 2 % 5 = n % 5 * (n % 5) % 5 := by rw [pow_two, Int.mul_emod]\n  have h : n % 5 = 0 ∨ n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4 := by omega\n  rcases h with h | h | h | h | h <;> rw [h2, h] <;> norm_num\n```\n\nFull name: `NumberTheory.odd_sq_add_odd_sq_mod_eight`\n```lean\ntheorem odd_sq_add_odd_sq_mod_eight (a b : ℤ) (ha : Odd a) (hb : Odd b) : (a ^ 2 + b ^ 2) % 8 = 2 := by\n  have h : ∀ x : ℤ, Odd x → x ^ 2 % 8 = 1 := by\n    intro x hx\n    have := Int.odd_iff.mp hx\n    rw [pow_two, Int.mul_emod]\n    rcases (by omega : x % 8 = 1 ∨ x % 8 = 3 ∨ x % 8 = 5 ∨ x % 8 = 7) with h | h | h | h <;> rw [h] <;> norm_num\n  have := h a ha\n  have := h b hb\n  omega\n```\n\nFull name: `NumberTheory.no_sq_modeq_neg_one_mod_three`\n```lean\ntheorem no_sq_modeq_neg_one_mod_three : ¬ ∃ x : ℤ, x ^ 2 ≡ -1 [ZMOD 3] := by\n  rintro ⟨x, hx⟩\n  unfold Int.ModEq at hx\n  obtain h | h | h : x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 := by omega\n  all_goals rw [pow_two, Int.mul_emod, h] at hx <;> norm_num at hx\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets rest on one fact. For any modulus m > 0, the square n² mod m is determined by the residue r = n mod m, where 0 ≤ r < m and n² % m = r·r % m. Stating this once, with the residue made explicit, turns each target into a short `interval_cases` on r. The resulting cases are then closed by `omega`. The product is written as `r * r` rather than `r ^ 2` so that after substitution `omega` sees only a product of literals. The general lemma is parametric in both n and m. The four targets use m = 3, 5, 8 and 3.\n</analysis>\n<new_declarations>\ntheorem sq_emod_cases (n m : ℤ) (hm : 0 < m) :\n    ∃ r, 0 ≤ r ∧ r < m ∧ n % m = r ∧ n ^ 2 % m = r * r % m :=\n  ⟨n % m, Int.emod_nonneg _ hm.ne', Int.emod_lt_of_pos _ hm, rfl, by rw [pow_two, Int.mul_emod]⟩\n</new_declarations>\n<proof name=\"NumberTheory.sq_mod_three_zero_or_one\">\n:= by\n  obtain ⟨r, h0, h1, -, h⟩ := sq_emod_cases n 3 (by norm_num)\n  interval_cases r <;> omega\n</proof>\n<proof name=\"NumberTheory.sq_mod_five_cases\">\n:= by\n  obtain ⟨r, h0, h1, -, h⟩ := sq_emod_cases n 5 (by norm_num)\n  interval_cases r <;> omega\n</proof>\n<proof name=\"NumberTheory.odd_sq_add_odd_sq_mod_eight\">\n:= by\n  have h : ∀ x : ℤ, Odd x → x ^ 2 % 8 = 1 := by\n    intro x hx\n    have := Int.odd_iff.mp hx\n    obtain ⟨r, h0, h1, h2, h⟩ := sq_emod_cases x 8 (by norm_num)\n    interval_cases r <;> omega\n  have := h a ha\n  have := h b hb\n  omega\n</proof>\n<proof name=\"NumberTheory.no_sq_modeq_neg_one_mod_three\">\n:= by\n  rintro ⟨x, hx⟩\n  unfold Int.ModEq at hx\n  obtain ⟨r, h0, h1, -, h⟩ := sq_emod_cases x 3 (by norm_num)\n  interval_cases r <;> omega\n</proof>",
+  "prompt_tokens": 1932,
+  "completion_tokens": 3139,
+  "cost_usd": 0.0775588,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 28.23894166946411
+ }
+}

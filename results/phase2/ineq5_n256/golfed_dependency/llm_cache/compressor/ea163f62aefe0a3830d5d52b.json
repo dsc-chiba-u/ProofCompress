@@ -1,0 +1,36 @@
+{
+ "key": "ea163f62aefe0a3830d5d52b",
+ "timestamp": "2026-12-16T17:06:10+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_pow_pred_le_factorial`\n```lean\ntheorem two_pow_pred_le_factorial (n : ℕ) : 2 ^ (n - 1) ≤ Nat.factorial n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rcases n with _ | m\n    · simp\n    · simp only [Nat.add_sub_cancel] at *\n      rw [Nat.factorial_succ (m+1), pow_succ]\n      nlinarith [Nat.zero_le (m * Nat.factorial (m+1))]\n```\n\nFull name: `Inequalities.nat_sq_le_two_pow`\n```lean\ntheorem nat_sq_le_two_pow (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2 n]\n    nlinarith [Nat.mul_le_mul_right n hn]\n```\n\nFull name: `Inequalities.factorial_lt_pow_self`\n```lean\ntheorem factorial_lt_pow_self (n : ℕ) (h : 2 ≤ n) : Nat.factorial n < n ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => decide\n  | succ n hn ih =>\n    rw [Nat.factorial_succ, pow_succ]\n    have := Nat.pow_le_pow_left (Nat.le_succ n) n\n    nlinarith [Nat.succ_pos n]\n```\n\nFull name: `Inequalities.nat_mul_succ_le_two_pow_succ`\n```lean\ntheorem nat_mul_succ_le_two_pow_succ (n : ℕ) : n * (n + 1) ≤ 2 ^ (n + 1) := by\n  induction n with\n  | zero => norm_num\n  | succ k ih =>\n    rcases k with _ | _ | k\n    · norm_num\n    · norm_num\n    · rw [pow_succ]; nlinarith\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are inequalities `f n ≤ g n` (or `<`) proved by induction from a starting index `m`. Each induction step has the same shape: `f` grows by at most a factor `c k`, and `g` grows by at least that factor. So G is a comparison principle. If `f m ≤ g m`, `f (k+1) ≤ c k * f k` and `c k * g k ≤ g (k+1)` for all `k ≥ m`, then `f n ≤ g n` for all `n ≥ m`. The targets are instances:\n- `2^(n-1) ≤ n!` uses `c = 2` and `m = 1`.\n- `n^2 ≤ 2^n` uses `c = 2` and `m = 4`.\n- `n! < n^n` is the case `n! + 1 ≤ n^n` with `c k = k+1` and `m = 2`.\n- `n(n+1) ≤ 2^(n+1)` uses `c = 2` and `m = 2`.\n\nThe small cases below the starting index are handled directly.\n</analysis>\n<new_declarations>\ntheorem ratio_compare_le (f g c : ℕ → ℕ) (m n : ℕ) (hmn : m ≤ n) (h0 : f m ≤ g m)\n    (h1 : ∀ k ≥ m, f (k+1) ≤ c k * f k) (h2 : ∀ k ≥ m, c k * g k ≤ g (k+1)) :\n    f n ≤ g n := by\n  induction n, hmn using Nat.le_induction with\n  | base => exact h0\n  | succ k hk ih => exact (h1 k hk).trans ((Nat.mul_le_mul_left _ ih).trans (h2 k hk))\n</new_declarations>\n<proof name=\"Inequalities.two_pow_pred_le_factorial\">\n:= by\n  rcases n with _ | n\n  · simp\n  exact ratio_compare_le (fun n => 2^(n-1)) Nat.factorial (fun _ => 2) 1 _ (by omega) le_rfl\n    (fun k hk => by\n      obtain ⟨j, rfl⟩ : ∃ j, k = j+1 := ⟨k-1, by omega⟩\n      dsimp only\n      rw [Nat.add_sub_cancel, Nat.add_sub_cancel]\n      exact (pow_succ' 2 j).le)\n    (fun k hk => by\n      dsimp only\n      rw [Nat.factorial_succ]\n      exact Nat.mul_le_mul_right _ (by omega))\n</proof>\n<proof name=\"Inequalities.nat_sq_le_two_pow\">\n:= ratio_compare_le (fun n => n^2) (fun n => 2^n) (fun _ => 2) 4 n h (by norm_num)\n    (fun k hk => by dsimp only; nlinarith) (fun k _ => (pow_succ' 2 k).ge)\n</proof>\n<proof name=\"Inequalities.factorial_lt_pow_self\">\n:= Nat.lt_of_succ_le (ratio_compare_le (fun n => n.factorial + 1) (fun n => n^n) (fun k => k+1) 2 n h\n    (by decide)\n    (fun k _ => by dsimp only; rw [Nat.factorial_succ]; nlinarith)\n    (fun k _ => by\n      dsimp only\n      rw [pow_succ' (k+1) k]\n      exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.le_succ k) k)))\n</proof>\n<proof name=\"Inequalities.nat_mul_succ_le_two_pow_succ\">\n:= by\n  rcases n with _ | _ | n\n  · norm_num\n  · norm_num\n  exact ratio_compare_le (fun n => n*(n+1)) (fun n => 2^(n+1)) (fun _ => 2) 2 _ (by omega) (by norm_num)\n    (fun k hk => by dsimp only; nlinarith) (fun k _ => (pow_succ' 2 (k+1)).ge)\n</proof>",
+  "prompt_tokens": 1695,
+  "completion_tokens": 5515,
+  "cost_usd": 0.128788,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 46.291539430618286
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "91f12e7a34815012fd9d6e91",
+ "timestamp": "2026-12-16T08:50:50+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_mul_sub_le_sq_div`\n```lean\ntheorem two_mul_sub_le_sq_div (a b : ℝ) (hb : 0 < b) : 2 * a - b ≤ a ^ 2 / b := by\n  rw [le_div_iff₀ hb]\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.two_sub_le_inv`\n```lean\ntheorem two_sub_le_inv (x : ℝ) (hx : 0 < x) : 2 - x ≤ 1 / x := by\n  rw [le_div_iff₀ hx]\n  nlinarith [sq_nonneg (x - 1)]\n```\n\nFull name: `Inequalities.three_mul_sub_two_mul_le_cube_div_sq`\n```lean\ntheorem three_mul_sub_two_mul_le_cube_div_sq (a b : ℝ) (ha : 0 ≤ a) (hb : 0 < b) : 3 * a - 2 * b ≤ a ^ 3 / b ^ 2 := by\n  rw [le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (a-b)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe three targets are instances of one Bernoulli-type inequality: (n+1)·a − n·b ≤ a^(n+1)/b^n for a ≥ 0 and b > 0. It is proved by applying Mathlib's `one_add_mul_le_pow` to t = a/b − 1. This needs t ≥ −2, which holds since a/b ≥ 0. The result is then multiplied by b.\n- Target 3 is the case n = 2.\n- Target 2 is the case n = 1 with a = 1.\n- Target 1 is the case n = 1 applied to |a|. It then uses 2a ≤ 2|a| and |a|² = a².\n</analysis>\n<new_declarations>\ntheorem bernoulli_div_pow_general (n : ℕ) (a b : ℝ) (ha : 0 ≤ a) (hb : 0 < b) :\n    ((n : ℝ) + 1) * a - n * b ≤ a ^ (n + 1) / b ^ n := by\n  have h := one_add_mul_le_pow (a := a / b - 1) (by linarith [div_nonneg ha hb.le]) (n + 1)\n  have e : a ^ (n + 1) / b ^ n = b * (a / b) ^ (n + 1) := by\n    rw [div_pow]; field_simp; ring\n  rw [e, show ((n : ℝ) + 1) * a - n * b = b * (1 + ((n : ℝ) + 1) * (a / b - 1)) by\n    field_simp; ring]\n  exact mul_le_mul_of_nonneg_left (by simpa using h) hb.le\n</new_declarations>\n<proof name=\"Inequalities.two_mul_sub_le_sq_div\">\n:= by\n  have := bernoulli_div_pow_general 1 |a| b (abs_nonneg a) hb\n  norm_num [sq_abs] at this\n  linarith [le_abs_self a]\n</proof>\n<proof name=\"Inequalities.two_sub_le_inv\">\n:= by\n  have := bernoulli_div_pow_general 1 1 x zero_le_one hx\n  norm_num at this ⊢\n  linarith\n</proof>\n<proof name=\"Inequalities.three_mul_sub_two_mul_le_cube_div_sq\">\n:= by\n  have := bernoulli_div_pow_general 2 a b ha hb\n  norm_num at this ⊢\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=146 after=346\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets have the form x ≤ y/d with d > 0, where y − x·d equals (a − b)²·c for some c ≥ 0.\n- Target 1: a² − (2a − b)·b = (a − b)²·1.\n- Target 2: 1 − (2 − x)·x = (x − 1)²·1.\n- Target 3: a³ − (3a − 2b)·b² = (a − b)²·(a + 2b), and a + 2b ≥ 0 because a ≥ 0 and b > 0.\n\nThe general lemma G takes the identity and the nonnegativity of c as hypotheses and concludes x ≤ y/d. Each target is then a one-line application of G, with the identity checked by `ring`.\n</analysis>\n<new_declarations>\ntheorem le_div_of_sq_mul {x y : ℝ} (a b c d : ℝ) (hd : 0 < d) (hc : 0 ≤ c)\n    (h : y - x * d = (a - b) ^ 2 * c) : x ≤ y / d := by\n  rw [le_div_iff₀ hd]\n  nlinarith [mul_nonneg (sq_nonneg (a - b)) hc]\n</new_declarations>\n<proof name=\"Inequalities.two_mul_sub_le_sq_div\">\n:= le_div_of_sq_mul a b 1 b hb zero_le_one (by ring)\n</proof>\n<proof name=\"Inequalities.two_sub_le_inv\">\n:= le_div_of_sq_mul x 1 1 x hx zero_le_one (by ring)\n</proof>\n<proof name=\"Inequalities.three_mul_sub_two_mul_le_cube_div_sq\">\n:= le_div_of_sq_mul a b (a + 2 * b) (b ^ 2) (pow_pos hb 2) (by linarith) (by ring)\n</proof>",
+  "prompt_tokens": 2280,
+  "completion_tokens": 3225,
+  "cost_usd": 0.080982,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 31.171969175338745
+ }
+}

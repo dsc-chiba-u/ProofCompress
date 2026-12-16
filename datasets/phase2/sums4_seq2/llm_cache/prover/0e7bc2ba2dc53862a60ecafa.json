@@ -1,0 +1,36 @@
+{
+ "key": "0e7bc2ba2dc53862a60ecafa",
+ "timestamp": "2026-12-16T04:36:14+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are building a Lean 4 library one theorem\nat a time. You are shown the library so far and the next theorem. Prove the next theorem.\n\nRules (violations are rejected automatically):\n- The statement of the theorem is kept verbatim by the system; you supply its proof.\n- You may use any theorem or lemma that already appears in the library so far.\n- You may add auxiliary lemmas of your own if you find them useful. They are inserted\n  immediately before the theorem and become part of the library. Give them fresh names.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports. Only `theorem` and `lemma` declarations may be added.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format (the <lemmas> block is optional; omit it if you add none):\n\n<lemmas>\nlemma my_auxiliary_lemma ... := by\n  ...\n</lemmas>\n<proof>\n:= by\n  ...\n</proof>\n\nThe <proof> block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => rw [h0]; norm_num\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n    have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n    have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n    field_simp\n    ring\n\ntheorem recurrence_lucas_closed_form (a : ℕ → ℕ) (h0 : a 0 = 2) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) (n : ℕ) : (a n : ℤ) = 2 * (Nat.fib (n + 1) : ℤ) - (Nat.fib n : ℤ) := by\n  have key : ∀ n, (a n : ℤ) = 2 * (Nat.fib (n + 1) : ℤ) - (Nat.fib n : ℤ) ∧\n      (a (n + 1) : ℤ) = 2 * (Nat.fib (n + 2) : ℤ) - (Nat.fib (n + 1) : ℤ) := by\n    intro n\n    induction n with\n    | zero => simp [h0, h1]\n    | succ k ih =>\n      refine ⟨ih.2, ?_⟩\n      have e1 : (a (k+2) : ℤ) = a (k+1) + a k := by\n        rw [h k]; push_cast; ring\n      have f1 : (Nat.fib (k+3) : ℤ) = Nat.fib (k+1) + Nat.fib (k+2) := by\n        rw [show k+3 = (k+1)+2 from rfl, Nat.fib_add_two]; push_cast; ring\n      have f2 : (Nat.fib (k+2) : ℤ) = Nat.fib k + Nat.fib (k+1) := by\n        rw [Nat.fib_add_two]; push_cast; ring\n      show (a (k+2) : ℤ) = 2 * (Nat.fib (k + 3) : ℤ) - (Nat.fib (k + 2) : ℤ)\n      linarith [ih.1, ih.2, e1, f1, f2]\n  exact (key n).1\n\ntheorem recurrence_squaring_double_exponential (a : ℕ → ℕ) (h0 : a 0 = 2) (h : ∀ n, a (n + 1) = a n ^ 2) (n : ℕ) : a n = 2 ^ (2 ^ n)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n. The base case is `a 0 = 2 = 2^(2^0) = 2^1`. For the step, `a (n+1) = a n ^ 2 = (2^(2^n))^2 = 2^(2^n * 2) = 2^(2^(n+1))`.\n\nIn Lean, `rw [h, ih, ← pow_mul, pow_succ]` rewrites the goal `a (n+1) = 2^(2^(n+1))` to `(2^(2^n))^2 = 2^(2^(n+1))`. Then `← pow_mul` turns the left side into `2^(2^n * 2)`. After that, `pow_succ` may rewrite the first match of the pattern `?a^(?n+1)`, which could be unexpected. To avoid this, I rewrite explicitly with `pow_succ 2 n` (so `2^(n+1) = 2^n * 2`).\n\nThe `2` in `pow_succ 2 n` would elaborate as a natural number, which is fine because the exponent is a ℕ. After `rw [h, ih, ← pow_mul]` the goal is `2^(2^n*2) = 2^(2^(n+1))`, and `rw [pow_succ 2 n]` rewrites `2^(n+1)` to `2^n * 2`. The goal then closes by `rfl`, which `rw` tries automatically.\n\nThe base case is `simp [h0]`, which reduces `2^(2^0)` to `2`.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih, ← pow_mul, pow_succ 2 n]\n</proof>",
+  "prompt_tokens": 1453,
+  "completion_tokens": 554,
+  "cost_usd": 0.0092906,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 3.883197784423828
+ }
+}

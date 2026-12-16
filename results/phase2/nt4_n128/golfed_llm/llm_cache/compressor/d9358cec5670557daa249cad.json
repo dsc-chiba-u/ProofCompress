@@ -1,0 +1,44 @@
+{
+ "key": "d9358cec5670557daa249cad",
+ "timestamp": "2026-12-16T14:40:54+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.exists_four_seven_representation`\n```lean\ntheorem exists_four_seven_representation (n : ℕ) (h : 18 ≤ n) : ∃ a b : ℕ, n = 4 * a + 7 * b := ⟨(n - 7 * (3 * n % 4)) / 4, 3 * n % 4, by omega⟩\n```\n\nFull name: `NumberTheory.exists_four_five_representation`\n```lean\ntheorem exists_four_five_representation (n : ℕ) (h : 12 ≤ n) : ∃ a b : ℕ, n = 4 * a + 5 * b := ⟨n / 4 - n % 4, n % 4, by omega⟩\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one general fact. Suppose `c` is an inverse of `b` modulo `a`, i.e. `b * c % a = 1 % a`. Set `y = c * n % a`. Then `b * y ≡ n (mod a)`. So whenever `b * y ≤ n`, we get `n = a * ((n - b*y)/a) + b * y`.\n\nThe specific choices are:\n- For (4, 7), take `c = 3`, since 21 ≡ 1 (mod 4).\n- For (4, 5), take `c = 1`.\n\nIn each case the size condition `b * (c*n % a) ≤ n` is linear in `n % 4`, so `omega` discharges it from the lower bound on `n`.\n</analysis>\n<new_declarations>\ntheorem exists_lin_rep_of_inv (a b c n : ℕ) (hc : b * c % a = 1 % a)\n    (hle : b * (c * n % a) ≤ n) : ∃ x y : ℕ, n = a * x + b * y := by\n  refine ⟨(n - b * (c * n % a)) / a, c * n % a, ?_⟩\n  have h1 : b * (c * n % a) % a = n % a := by\n    rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod, ← mul_assoc, Nat.mul_mod, hc,\n      ← Nat.mul_mod, one_mul]\n  have h2 : a ∣ n - b * (c * n % a) := (Nat.modEq_iff_dvd' hle).mp h1\n  rw [Nat.mul_div_cancel' h2]\n  omega\n</new_declarations>\n<proof name=\"NumberTheory.exists_four_seven_representation\">\n:= exists_lin_rep_of_inv 4 7 3 n (by norm_num) (by omega)\n</proof>\n<proof name=\"NumberTheory.exists_four_five_representation\">\n:= exists_lin_rep_of_inv 4 5 1 n (by norm_num) (by omega)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=110 after=256\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nI generalized to an arbitrary representation `n = a*x + b*y`. If some `y` satisfies `b*y ≤ n` and `a ∣ n - b*y`, then the quotient of `n - b*y` by `a` is the required `x`.\n\nBoth targets are instances with `a = 4`:\n- For `b = 7`, take `y = 3*n % 4`.\n- For `b = 5`, take `y = n % 4`.\n\nWith these literal coefficients the side conditions are linear, so `omega` discharges both.\n\nThis version cuts the previous 256 tokens a lot, but I could not confirm it beats 110. By my rough count it does not: `G` is about 45 tokens and each specialization about 18, against original proofs of about 25 each.\n\nThere is also an untested assumption. The `omega` call inside `G` relies on `omega` treating the non-literal products `a*x` and `b*y` as opaque atoms; if it does not, that step fails.\n</analysis>\n<new_declarations>\ntheorem lin_rep_of_dvd (a b n y : ℕ) (h : b * y ≤ n) (d : a ∣ n - b * y) :\n    ∃ x y : ℕ, n = a * x + b * y :=\n  let ⟨x, hx⟩ := d; ⟨x, y, by omega⟩\n</new_declarations>\n<proof name=\"NumberTheory.exists_four_seven_representation\">\n:= lin_rep_of_dvd 4 7 n (3 * n % 4) (by omega) (by omega)\n</proof>\n<proof name=\"NumberTheory.exists_four_five_representation\">\n:= lin_rep_of_dvd 4 5 n (n % 4) (by omega) (by omega)\n</proof>",
+  "prompt_tokens": 1981,
+  "completion_tokens": 2533,
+  "cost_usd": 0.0644424,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 24.08717942237854
+ }
+}

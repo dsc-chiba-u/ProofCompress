@@ -1,0 +1,36 @@
+{
+ "key": "54552401fcdc3dde012c598f",
+ "timestamp": "2026-12-16T20:11:27+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_arithmetic_strict_mono`\n```lean\ntheorem recurrence_arithmetic_strict_mono (a : ℕ → ℝ) (d : ℝ) (hd : 0 < d) (h : ∀ n, a (n + 1) = a n + d) : StrictMono a := strictMono_nat_of_lt_succ fun n => by linarith [h n]\n```\n\nFull name: `FiniteSums.recurrence_arithmetic_strict_anti`\n```lean\ntheorem recurrence_arithmetic_strict_anti (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := strictAnti_nat_of_succ_lt fun n => by linarith [h n]\n```\n\nFull name: `FiniteSums.recurrence_geometric_strict_mono_of_one_lt`\n```lean\ntheorem recurrence_geometric_strict_mono_of_one_lt (a : ℕ → ℝ) (r : ℝ) (hr : 1 < r) (h0 : 0 < a 0) (h : ∀ n, a (n + 1) = r * a n) : StrictMono a := by\n  have pos : ∀ n, 0 < a n := fun n => by\n    induction n with\n    | zero => exact h0\n    | succ n ih => rw [h]; nlinarith\n  exact strictMono_nat_of_lt_succ fun n => by rw [h n]; nlinarith [pos n]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The common structure is a sequence defined by a recurrence `a (n+1) = f (a n)`. Each target follows from one invariance lemma. Suppose a set `S` contains `a 0`, `f` maps `S` into `S`, and every `x ∈ S` satisfies `R x (f x)` for some relation `R`. Then every step satisfies `R (a n) (a (n+1))`. Each target then uses one instance:\n\n| Target | `f` | `S` | `R` | Closing lemma |\n|---|---|---|---|---|\n| arithmetic, strictly increasing | `x + d` | `univ` | `<` | `strictMono_nat_of_lt_succ` |\n| arithmetic, strictly decreasing | `x + d` | `univ` | `>` | `strictAnti_nat_of_succ_lt` |\n| geometric, `r > 1` | `r * x` | positive reals | `<` | `strictMono_nat_of_lt_succ` |\n\nThis has not been compiled. The proofs rely on Lean accepting the lambda forms of `f` and `R` up to beta-reduction, with `show` used to state each goal explicitly before `linarith`/`nlinarith`.\n\n<analysis>\nAll three targets concern a recurrence `a (n+1) = f (a n)` where `f` preserves an invariant set `S` containing `a 0` and relates each `x ∈ S` to `f x` by a relation `R`. The general lemma `G` proves `R (a n) (a (n+1))` for every `n`, by induction that keeps `a n` inside `S`. Taking `R` as `<` or `>` and feeding the result to `strictMono_nat_of_lt_succ` or `strictAnti_nat_of_succ_lt` gives the targets. The arithmetic cases use `S = univ` with `f = (· + d)`. The geometric case uses `S` = the positive reals with `f = (r * ·)`.\n</analysis>\n<new_declarations>\ntheorem recurrence_invariant_step {α : Type*} (a : ℕ → α) (f : α → α) (S : Set α) (R : α → α → Prop) (h0 : a 0 ∈ S) (hS : ∀ x ∈ S, f x ∈ S ∧ R x (f x)) (h : ∀ n, a (n + 1) = f (a n)) (n : ℕ) : R (a n) (a (n + 1)) := by\n  have hm : ∀ n, a n ∈ S := fun n => by\n    induction n with\n    | zero => exact h0\n    | succ n ih => rw [h]; exact (hS _ ih).1\n  rw [h]; exact (hS _ (hm n)).2\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_arithmetic_strict_mono\">\n:= strictMono_nat_of_lt_succ (recurrence_invariant_step a (fun x => x + d) Set.univ (fun x y => x < y) trivial (fun x _ => ⟨trivial, by show x < x + d; linarith⟩) h)\n</proof>\n<proof name=\"FiniteSums.recurrence_arithmetic_strict_anti\">\n:= strictAnti_nat_of_succ_lt (recurrence_invariant_step a (fun x => x + d) Set.univ (fun x y => y < x) trivial (fun x _ => ⟨trivial, by show x + d < x; linarith⟩) h)\n</proof>\n<proof name=\"FiniteSums.recurrence_geometric_strict_mono_of_one_lt\">\n:= strictMono_nat_of_lt_succ (recurrence_invariant_step a (fun x => r * x) {x | 0 < x} (fun x y => x < y) h0 (fun x (hx : 0 < x) => ⟨by show 0 < r * x; nlinarith, by show x < r * x; nlinarith⟩) h)\n</proof>",
+  "prompt_tokens": 1502,
+  "completion_tokens": 2651,
+  "cost_usd": 0.0649308,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 22.325790882110596
+ }
+}

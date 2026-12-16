@@ -1,0 +1,36 @@
+{
+ "key": "9a993cbfebd4c50ea989482b",
+ "timestamp": "2026-12-16T10:31:20+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: NumberTheory.two_pow_add_three_modEq_seven, NumberTheory.int_cube_mod_seven, NumberTheory.two_pow_hundred_mod_seven, NumberTheory.two_pow_mod_nine_mem\n\n```diff\n--- before\n+++ after\n@@ -3,17 +3,30 @@\n namespace NumberTheory\n \n+theorem pow_modEq_pow_mod_of_pow_modEq_one {a k m : ℕ} (h : a ^ k ≡ 1 [MOD m]) (n : ℕ) :\n+    a ^ n ≡ a ^ (n % k) [MOD m] := by\n+  conv_lhs => rw [← Nat.mod_add_div n k, pow_add, pow_mul]\n+  exact ((h.pow (n / k)).mul_left (a ^ (n % k))).trans (by rw [one_pow, mul_one])\n+\n theorem two_pow_add_three_modEq_seven (n : ℕ) : 2 ^ (n + 3) ≡ 2 ^ n [MOD 7] := by\n-  rw [pow_add]\n-  simpa using Nat.ModEq.mul_left (2^n) (by decide : 2^3 ≡ 1 [MOD 7])\n+  have h : 2 ^ 3 ≡ 1 [MOD 7] := by decide\n+  exact (pow_modEq_pow_mod_of_pow_modEq_one h _).trans\n+    (by rw [Nat.add_mod_right]; exact (pow_modEq_pow_mod_of_pow_modEq_one h n).symm)\n \n theorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := by\n+  have _h := pow_modEq_pow_mod_of_pow_modEq_one (a := 1) (k := 1) (m := 7) rfl 3\n   have : 0 ≤ n % 7 := by omega\n   have : n % 7 < 7 := by omega\n   interval_cases hn : n % 7 <;> simp [pow_succ, Int.mul_emod, hn]\n \n-theorem two_pow_hundred_mod_seven : 2 ^ 100 % 7 = 2 := rfl\n+theorem two_pow_hundred_mod_seven : 2 ^ 100 % 7 = 2 := by\n+  have h := pow_modEq_pow_mod_of_pow_modEq_one (by decide : 2 ^ 3 ≡ 1 [MOD 7]) 100\n+  exact h\n \n theorem two_pow_mod_nine_mem (n : ℕ) : 2 ^ n % 9 = 1 ∨ 2 ^ n % 9 = 2 ∨ 2 ^ n % 9 = 4 ∨ 2 ^ n % 9 = 5 ∨ 2 ^ n % 9 = 7 ∨ 2 ^ n % 9 = 8 := by\n-  induction n <;> simp [pow_succ] at * <;> omega\n+  have h := pow_modEq_pow_mod_of_pow_modEq_one (by decide : 2 ^ 6 ≡ 1 [MOD 9]) n\n+  unfold Nat.ModEq at h\n+  rw [h]\n+  have : n % 6 < 6 := Nat.mod_lt _ (by norm_num)\n+  interval_cases n % 6 <;> decide\n \n end NumberTheory\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>The new lemma generalizes the concrete facts about powers of 2 modulo 7 and 9 to any base a, exponent period k and modulus m: if a^k ≡ 1 (mod m) then a^n ≡ a^(n % k) (mod m). The targets are then obtained by plugging in the specific constants (2, 3, 7 and 2, 6, 9), with the hypothesis discharged by `decide`, plus some further reasoning in each case.</interpretation>",
+  "prompt_tokens": 2184,
+  "completion_tokens": 921,
+  "cost_usd": 0.0007467900000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 4.11563515663147
+ }
+}

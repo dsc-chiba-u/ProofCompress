@@ -1,0 +1,52 @@
+{
+ "key": "ca9e3a14ad80304b74ea6f0b",
+ "timestamp": "2026-12-16T17:14:52+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_first_odd_numbers`\n```lean\ntheorem sum_first_odd_numbers (n : ℕ) : ∑ i ∈ Finset.range n, (2 * i + 1) = n ^ 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ]\n  ring\n```\n\nFull name: `FiniteSums.recurrence_odd_increments`\n```lean\ntheorem recurrence_odd_increments (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (2 * n + 1)) : ∀ n, a n = n ^ 2 := fun n => by induction n <;> simp [*] <;> ring\n```\n\nFull name: `FiniteSums.sum_cube_difference_terms_nat`\n```lean\ntheorem sum_cube_difference_terms_nat (n : ℕ) : ∑ i ∈ Finset.range n, (3 * i ^ 2 + 3 * i + 1) = n ^ 3 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_cube_increments`\n```lean\ntheorem recurrence_cube_increments (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (3 * n ^ 2 + 3 * n + 1)) : ∀ n, a n = n ^ 3 := by\n  intro n\n  induction n <;> simp [*] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one telescoping uniqueness principle. Suppose a sequence `a` and a closed form `f` agree at 0, and both have the same increments `g n` at every step. Then `a n = f n` for all `n`.\n\n- The two recurrence theorems apply this directly, with `a` the given sequence.\n- The two sum theorems use `a n = ∑ i ∈ range n, g i`. The step condition for `a` is then exactly `Finset.sum_range_succ`.\n- The closed forms are `n^2` with increments `2n+1`, and `n^3` with increments `3n^2+3n+1`. Each one-step identity is closed by `ring`.\n</analysis>\n<new_declarations>\ntheorem telescope_unique (a f g : ℕ → ℕ) (h0 : a 0 = f 0) (h : ∀ n, a (n + 1) = a n + g n)\n    (hf : ∀ n, f (n + 1) = f n + g n) : ∀ n, a n = f n := fun n => by\n  induction n <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.sum_first_odd_numbers\">\n:= telescope_unique (fun n => ∑ i ∈ Finset.range n, (2 * i + 1)) (· ^ 2) (fun i => 2 * i + 1)\n    (by simp) (fun n => Finset.sum_range_succ _ _) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_odd_increments\">\n:= telescope_unique a (· ^ 2) (fun i => 2 * i + 1) (by simp [h0]) h (fun n => by ring)\n</proof>\n<proof name=\"FiniteSums.sum_cube_difference_terms_nat\">\n:= telescope_unique (fun n => ∑ i ∈ Finset.range n, (3 * i ^ 2 + 3 * i + 1)) (· ^ 3)\n    (fun i => 3 * i ^ 2 + 3 * i + 1) (by simp) (fun n => Finset.sum_range_succ _ _)\n    (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= telescope_unique a (· ^ 3) (fun i => 3 * i ^ 2 + 3 * i + 1) (by simp [h0]) h (fun n => by ring)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=224 after=475\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one uniqueness principle for recurrences. Suppose `a` and a closed form `f` agree at 0, and both grow by the same increments `g n` at every step. Then `a n = f n` for all `n`.\n\n- **Recurrence theorems.** Each is a direct instance of `G`. The closed form `f` and the increment `g` should be inferred from the expected type and from `h`. The one remaining step identity for `f` is closed by `ring`.\n- **Sum theorems.** Each follows from the matching recurrence theorem, taking `a` to be the partial-sum sequence. Its step condition is exactly `Finset.sum_range_succ`.\n\nThis answer is not checked to be shorter. By my estimate, the `G` declaration plus four specialisations come to roughly 105 tokens, against roughly 70 for the original proofs. I did not find a way to compress `G` further.\n</analysis>\n<new_declarations>\ntheorem G (a f g : ℕ → ℕ) (h0 : a 0 = f 0) (h : ∀ n, a (n + 1) = a n + g n)\n    (hf : ∀ n, f (n + 1) = f n + g n) : ∀ n, a n = f n := fun n => by\n  induction n <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.sum_first_odd_numbers\">\n:= recurrence_odd_increments (fun n => ∑ i ∈ Finset.range n, (2 * i + 1)) (by simp) (fun _ => Finset.sum_range_succ _ _) n\n</proof>\n<proof name=\"FiniteSums.recurrence_odd_increments\">\n:= G a _ _ h0 h fun _ => by ring\n</proof>\n<proof name=\"FiniteSums.sum_cube_difference_terms_nat\">\n:= recurrence_cube_increments (fun n => ∑ i ∈ Finset.range n, (3 * i ^ 2 + 3 * i + 1)) (by simp) (fun _ => Finset.sum_range_succ _ _) n\n</proof>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= G a _ _ h0 h fun _ => by ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:9:85: error(lean.unknownIdentifier): Unknown identifier `recurrence_odd_increments`\nFiniteSums.lean:13:105: error(lean.unknownIdentifier): Unknown identifier `recurrence_cube_increments`\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are instances of one uniqueness principle for recurrences. Suppose a sequence `a` and a closed form `f` agree at 0, and both grow by the same increments `g n` at every step. Then `a n = f n` for all `n`.\n\n- **Recurrence theorems.** These apply `G` directly. Lean should infer `f` and `g` from the expected type and from `h`. The step identity for `f` is closed by `ring`.\n- **Sum theorems.** These also apply `G` directly, with `a` the partial-sum sequence. Its step condition is exactly `Finset.sum_range_succ`.\n\nThe previous answer failed because the sum theorems come before the recurrence theorems in the library, so they cannot refer to them. Here every target uses `G` only.\n\nI have not compiled this version. It relies on Lean inferring `a`, `f` and `g` from the goal and from `Finset.sum_range_succ`, which may not succeed. The earlier recurrence proofs produced no errors, so that part probably works.\n</analysis>\n<new_declarations>\ntheorem G (a f g : ℕ → ℕ) (h0 : a 0 = f 0) (h : ∀ n, a (n + 1) = a n + g n)\n    (hf : ∀ n, f (n + 1) = f n + g n) : ∀ n, a n = f n := fun n => by\n  induction n <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.sum_first_odd_numbers\">\n:= G _ _ _ (by simp) (fun _ => Finset.sum_range_succ _ _) (fun _ => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_odd_increments\">\n:= G a _ _ h0 h fun _ => by ring\n</proof>\n<proof name=\"FiniteSums.sum_cube_difference_terms_nat\">\n:= G _ _ _ (by simp) (fun _ => Finset.sum_range_succ _ _) (fun _ => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= G a _ _ h0 h fun _ => by ring\n</proof>",
+  "prompt_tokens": 3330,
+  "completion_tokens": 1842,
+  "cost_usd": 0.055176,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.584893941879272
+ }
+}

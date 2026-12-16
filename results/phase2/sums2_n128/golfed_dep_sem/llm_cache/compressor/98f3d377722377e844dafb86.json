@@ -1,0 +1,36 @@
+{
+ "key": "98f3d377722377e844dafb86",
+ "timestamp": "2026-12-16T16:54:50+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_add_index_closed_form`\n```lean\ntheorem recurrence_add_index_closed_form (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n + (n : ℝ)) : ∀ n, 2 * a n = 2 * a 0 + (n : ℝ) * ((n : ℝ) - 1) := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [h]\n    push_cast\n    nlinarith\n```\n\nFull name: `FiniteSums.arith_recurrence_mean`\n```lean\ntheorem arith_recurrence_mean (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a (n + 2) + a n = 2 * a (n + 1) := by linarith [h n, h (n + 1)]\n```\n\nFull name: `FiniteSums.recurrence_half_add_one_le_two`\n```lean\ntheorem recurrence_half_add_one_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = a n / 2 + 1) : ∀ n, a n ≤ 2 := fun n => Nat.rec h0 (fun n ih => by linarith [h n]) n\n```\n\nFull name: `FiniteSums.recurrence_average_invariant`\n```lean\ntheorem recurrence_average_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := by\n  intro n\n  induction n with\n  | zero => rfl\n  | succ n ih => linarith [h n, show a (n+1+1) = a (n+2) from rfl]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is an invariant propagated along the recurrence by induction. I generalize it to a contraction principle: if f(n+1) ≤ c·f(n) with c ≥ 0 and f(0) ≤ 0, then f(n) ≤ 0 for all n.\n\n- **Bound target (`recurrence_half_add_one_le_two`):** take f = a − 2 and c = 1/2.\n- **Closed-form and conserved-quantity targets (`recurrence_add_index_closed_form`, `recurrence_average_invariant`):** take c = 1 and apply G to both g and −g, where g is \"left side minus right side\". The two inequalities give g = 0.\n- **Arithmetic-mean target (`arith_recurrence_mean`):** this is a direct two-step consequence of the recurrence and needs no induction. I kept its original `linarith` proof, which does not use G. This may not satisfy the requirement that every target be derived from G.\n\nI did not compile this. The two-sided applications repeat each invariant, so it is also unconfirmed that the library gets shorter overall.\n</analysis>\n<new_declarations>\ntheorem nonpos_of_contract (f : ℕ → ℝ) (c : ℝ) (hc : 0 ≤ c) (h : ∀ n, f (n + 1) ≤ c * f n) (h0 : f 0 ≤ 0) : ∀ n, f n ≤ 0 := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact (h n).trans (mul_nonpos_of_nonneg_of_nonpos hc ih)\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_index_closed_form\">\n:= by\n  intro n\n  have h1 := nonpos_of_contract (fun n => 2 * a n - 2 * a 0 - (n : ℝ) * ((n : ℝ) - 1)) 1 zero_le_one (fun n => by simp only [h, Nat.cast_succ]; nlinarith) (by simp) n\n  have h2 := nonpos_of_contract (fun n => -(2 * a n - 2 * a 0 - (n : ℝ) * ((n : ℝ) - 1))) 1 zero_le_one (fun n => by simp only [h, Nat.cast_succ]; nlinarith) (by simp) n\n  simp only at h1 h2\n  linarith\n</proof>\n<proof name=\"FiniteSums.arith_recurrence_mean\">\n:= by linarith [h n, h (n + 1)]\n</proof>\n<proof name=\"FiniteSums.recurrence_half_add_one_le_two\">\n:= by\n  intro n\n  have := nonpos_of_contract (fun n => a n - 2) (1 / 2) (by norm_num) (fun n => by beta_reduce; linarith [h n]) (by beta_reduce; linarith) n\n  simp only at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_average_invariant\">\n:= by\n  intro n\n  have h1 := nonpos_of_contract (fun n => 2 * a (n + 1) + a n - 2 * a 1 - a 0) 1 zero_le_one (fun n => by beta_reduce; linarith [h n, show a (n+1+1) = a (n+2) from rfl]) (by beta_reduce; linarith [show a (0+1) = a 1 from rfl]) n\n  have h2 := nonpos_of_contract (fun n => -(2 * a (n + 1) + a n - 2 * a 1 - a 0)) 1 zero_le_one (fun n => by beta_reduce; linarith [h n, show a (n+1+1) = a (n+2) from rfl]) (by beta_reduce; linarith [show a (0+1) = a 1 from rfl]) n\n  simp only at h1 h2\n  linarith\n</proof>",
+  "prompt_tokens": 1633,
+  "completion_tokens": 5990,
+  "cost_usd": 0.1389652,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 56.175880432128906
+ }
+}

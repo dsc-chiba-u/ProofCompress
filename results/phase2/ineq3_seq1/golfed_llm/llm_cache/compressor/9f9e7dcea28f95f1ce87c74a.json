@@ -1,0 +1,52 @@
+{
+ "key": "9f9e7dcea28f95f1ce87c74a",
+ "timestamp": "2026-12-16T08:30:54+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.convex_combination_sq_le`\n```lean\ntheorem convex_combination_sq_le (a b t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1) : (t * a + (1 - t) * b) ^ 2 ≤ t * a ^ 2 + (1 - t) * b ^ 2 := by\n  nlinarith [mul_nonneg (mul_nonneg h0 (sub_nonneg.mpr h1)) (sq_nonneg (a - b))]\n```\n\nFull name: `Inequalities.avg_le_sqrt_avg_sq`\n```lean\ntheorem avg_le_sqrt_avg_sq (a b : ℝ) : (a + b) / 2 ≤ Real.sqrt ((a ^ 2 + b ^ 2) / 2) := (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq_nonneg (a - b)]))\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the two-point Jensen inequality for the square function, (t·a + s·b)² ≤ t·a² + s·b². It is stated here for arbitrary nonnegative weights t, s with t + s = 1. The first target takes s = 1 − t. The second target takes t = s = 1/2, which gives ((a+b)/2)² ≤ (a²+b²)/2; this is then combined with `Real.abs_le_sqrt`.\n</analysis>\n<new_declarations>\ntheorem jensen_sq_two (a b t s : ℝ) (h0 : 0 ≤ t) (h1 : 0 ≤ s) (hs : t + s = 1) : (t * a + s * b) ^ 2 ≤ t * a ^ 2 + s * b ^ 2 := by\n  obtain rfl : s = 1 - t := by linarith\n  nlinarith [mul_nonneg (mul_nonneg h0 h1) (sq_nonneg (a - b))]\n</new_declarations>\n<proof name=\"Inequalities.convex_combination_sq_le\">\n:= jensen_sq_two a b t (1 - t) h0 (by linarith) (by ring)\n</proof>\n<proof name=\"Inequalities.avg_le_sqrt_avg_sq\">\n:= (le_abs_self _).trans (Real.abs_le_sqrt (by convert jensen_sq_two a b (1/2) (1/2) (by norm_num) (by norm_num) (by norm_num) using 1 <;> ring))\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=148 after=260\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets rest on one fact: a nonnegative multiple of a squared difference, c·(a − b)², is nonnegative. The first target is the two-point Jensen inequality with c = t(1 − t); after expansion, its two sides differ by exactly t(1 − t)(a − b)². The second target needs ((a+b)/2)² ≤ (a² + b²)/2, whose two sides differ by (a − b)²/4, the case c = 1 up to a constant factor. So G states this fact with the weight c as a parameter, and each target closes by `nlinarith` applied to one instance of G. The earlier version of G restated the whole Jensen inequality, which cost more tokens than it saved; this smaller G is meant to keep the overhead low. It is not certain the new total falls below 148: G costs roughly 25 tokens, while my estimate of the savings in the two proofs is only about 7, so it may still come out longer.\n</analysis>\n<new_declarations>\ntheorem G (a b c : ℝ) (h : 0 ≤ c) : 0 ≤ c * (a - b) ^ 2 := mul_nonneg h (sq_nonneg _)\n</new_declarations>\n<proof name=\"Inequalities.convex_combination_sq_le\">\n:= by\n  nlinarith [G a b _ (mul_nonneg h0 (sub_nonneg.mpr h1))]\n</proof>\n<proof name=\"Inequalities.avg_le_sqrt_avg_sq\">\n:= (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [G a b 1 zero_le_one]))\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: Inequalities.avg_le_sqrt_avg_sq\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 2560,
+  "completion_tokens": 1302,
+  "cost_usd": 0.039908,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 13.87976884841919
+ }
+}

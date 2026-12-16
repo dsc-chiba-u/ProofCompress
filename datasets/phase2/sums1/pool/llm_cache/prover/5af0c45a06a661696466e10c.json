@@ -1,0 +1,36 @@
+{
+ "key": "5af0c45a06a661696466e10c",
+ "timestamp": "2026-12-16T03:40:50+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem fib_cassini_int (n : ℕ) : (Nat.fib (n + 2) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib (n + 1) : ℤ) ^ 2 = (-1) ^ (n + 1)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Cassini's identity: F(n+2)F(n) − F(n+1)² = (−1)^(n+1). Check n=0: F2·F0 − F1² = 0 − 1 = −1 = (−1)^1. ✓.\n\nThe proof is by induction on n. Write a = F n, b = F(n+1), so F(n+2) = a + b.\n\nThe statement at n is (a+b)·a − b² = (−1)^(n+1).\n\nFor the step n+1, F(n+3) = b + (a+b) = a + 2b. The statement is (a+2b)·b − (a+b)² = (−1)^(n+2).\n\nExpanding the left side: ab + 2b² − a² − 2ab − b² = b² − ab − a². This is the negative of (a² + ab − b²), which is the left side at n. So it equals −(−1)^(n+1) = (−1)^(n+2). ✓\n\nIn Lean, the induction step uses `Nat.fib_add_two` to rewrite F(n+2) and F(n+3), then `push_cast`, and finally `pow_succ` together with `linarith`.\n\nFor the step, the hypothesis ih is `(F(n+2):ℤ) * F n - F(n+1)^2 = (-1)^(n+1)`. The goal is `(F(n+1+2):ℤ) * F(n+1) - F(n+1+1)^2 = (-1)^(n+1+1)`. I rewrite with `have h1 : Nat.fib (n+1+2) = Nat.fib (n+1) + Nat.fib (n+2) := Nat.fib_add_two`, and `Nat.fib_add_two` also gives `Nat.fib (n+2) = Nat.fib n + Nat.fib (n+1)`. The goal contains `n+1+1`, which is syntactically different from `n+2` but defeq, so I state `h3 : Nat.fib (n+1+1) = Nat.fib (n+2) := rfl` and rewrite with it. Then I rewrite the goal with h1 and h3, push the casts, and substitute h2 into everything. To avoid trouble with rewriting, I set the casts as real facts and finish with `nlinarith`/`linarith`. The final goal is linear in terms of the ih once `(-1)^(n+2) = -(-1)^(n+1)` is available, and the polynomial identity follows by `linarith` after `ring_nf`. To be safe I use `linear_combination (-1) * ih` after rewriting the casts as equalities. The goal minus (−1)·ih should be zero by ring, with the powers handled by `pow_succ`. I first rewrite `pow_succ` in the goal and in ih.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have h1 : ((Nat.fib (n+1+2) : ℕ) : ℤ) = (Nat.fib (n+1) : ℤ) + (Nat.fib (n+2) : ℤ) := by\n      rw [Nat.fib_add_two]; push_cast; ring\n    have h2 : ((Nat.fib (n+2) : ℕ) : ℤ) = (Nat.fib n : ℤ) + (Nat.fib (n+1) : ℤ) := by\n      rw [Nat.fib_add_two]; push_cast; ring\n    have h3 : Nat.fib (n+1+1) = Nat.fib (n+2) := rfl\n    rw [h3, h1]\n    rw [h2] at ih ⊢\n    rw [pow_succ] at ih\n    rw [pow_succ, pow_succ]\n    rw [pow_succ] at ih\n    linear_combination (-1) * ih\n</proof>",
+  "prompt_tokens": 383,
+  "completion_tokens": 1236,
+  "cost_usd": 0.014438600000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 8.149139404296875
+ }
+}

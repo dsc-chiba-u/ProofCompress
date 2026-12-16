@@ -1,0 +1,36 @@
+{
+ "key": "f268c7613311cb07265a8669",
+ "timestamp": "2026-12-16T00:01:49+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem gcd_pow_pow_eq_pow_gcd (a b n : ℕ) : Nat.gcd (a ^ n) (b ^ n) = (Nat.gcd a b) ^ n\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Mathlib has `Nat.pow_gcd_pow`? Not sure of the name. I recall `Nat.Coprime.pow` and `Nat.gcd_pow`? There is `Nat.pow_dvd_pow_iff`. In Mathlib, `Nat.gcd_pow`? I'm not certain. A safer route is the general `gcd_pow_left`-style lemma for `GCDMonoid`: `gcd_pow_right_dvd_pow_gcd` and `pow_dvd_of_mul_eq_pow`. Using these needs normalization, which is messy.\n\nA direct proof avoids library names:\n\n- If gcd a b = 0, then a = b = 0. For n = 0 both sides are 1. For n > 0 both sides are 0.\n- Otherwise set g = gcd a b > 0. Write a = g*x, b = g*y with x, y coprime (`Nat.exists_coprime`). Then a^n = g^n * x^n and b^n = g^n * y^n. Then gcd = g^n * gcd(x^n, y^n) = g^n * 1, using `Nat.gcd_mul_left` and `Nat.Coprime.pow`.\n\n`Nat.exists_coprime (m n : ℕ) : ∃ m' n', Coprime m' n' ∧ m = m' * gcd m n ∧ n = n' * gcd m n` — in recent versions the hypothesis `0 < gcd m n` has been dropped. To be robust, I use `Nat.exists_coprime'`-free reasoning: define x = a / g and y = b / g, and use `Nat.coprime_div_gcd_div_gcd (H : 0 < gcd m n) : Coprime (m / gcd m n) (n / gcd m n)`. Then a = g * (a/g) via `(Nat.mul_div_cancel' (Nat.gcd_dvd_left a b)).symm`.\n\nProof structure:\n```\nrcases Nat.eq_zero_or_pos (Nat.gcd a b) with h | h\n· have ha : a = 0 := Nat.eq_zero_of_gcd_eq_zero_left h\n  have hb : b = 0 := Nat.eq_zero_of_gcd_eq_zero_right h\n  subst ha; subst hb\n  simp\n· ...\n```\nIn the zero case after subst, the goal is `gcd (0^n) (0^n) = gcd 0 0 ^ n`. `simp` gives `0^n` on both sides, which is fine, and `Nat.gcd_self` handles the left side. This should close.\n\nIn the positive case, set x, y with the equations ha : a = g * x. Rewriting a inside g = gcd a b is circular, so I generalize first: obtain x, y, hx, hy, and the coprimality fact, then compute the gcd with `calc`, rewriting only in the `a^n` and `b^n` terms via `have e1 : a^n = g^n * x^n`. This is `by rw [ha', mul_pow]` where rewriting `a` would also rewrite inside g if g is spelled `gcd a b`. So I generalize g first with `obtain ⟨g, hg⟩ : ∃ g, g = Nat.gcd a b := ⟨_, rfl⟩`, and then `rw [← hg]` everywhere. Instead of rewriting, I use `calc` with `congrArg`-style steps: `have e1 : a^n = g^n * x^n := by rw [← mul_pow, ← ha']` where ha' : g * x = a. The rewrite `← ha'` turns `a` into `g*x`, which may also hit other occurrences. The goal after `← mul_pow` is `a^n = (g*x)^n`, and `rw [ha']` rewrites `g*x` into `a`, giving `a^n = a^n`, closed by rfl. Good.\n\n<proof>\n:= by\n  rcases Nat.eq_zero_or_pos (Nat.gcd a b) with h | h\n  · have ha : a = 0 := Nat.eq_zero_of_gcd_eq_zero_left h\n    have hb : b = 0 := Nat.eq_zero_of_gcd_eq_zero_right h\n    subst ha; subst hb\n    simp\n  · have hc : Nat.Coprime (a / Nat.gcd a b) (b / Nat.gcd a b) :=\n      Nat.coprime_div_gcd_div_gcd h\n    have ha' : Nat.gcd a b * (a / Nat.gcd a b) = a :=\n      Nat.mul_div_cancel' (Nat.gcd_dvd_left a b)\n    have hb' : Nat.gcd a b * (b / Nat.gcd a b) = b :=\n      Nat.mul_div_cancel' (Nat.gcd_dvd_right a b)\n    generalize a / Nat.gcd a b = x at *\n    generalize b / Nat.gcd a b = y at *\n    generalize Nat.gcd a b = g at *\n    have e1 : a ^ n = g ^ n * x ^ n := by rw [← mul_pow, ha']\n    have e2 : b ^ n = g ^ n * y ^ n := by rw [← mul_pow, hb']\n    rw [e1, e2, Nat.gcd_mul_left, Nat.Coprime.pow n n hc]\n    simp\n</proof>",
+  "prompt_tokens": 359,
+  "completion_tokens": 1799,
+  "cost_usd": 0.020578799999999998,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 12.36982274055481
+ }
+}

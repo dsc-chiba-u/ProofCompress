@@ -1,0 +1,36 @@
+{
+ "key": "7759a07ba37e71b804f07e11",
+ "timestamp": "2026-12-16T15:00:49+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.pythagorean_triple_five_dvd_mul`\n```lean\ntheorem pythagorean_triple_five_dvd_mul (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : 5 ∣ a * b * c := by\n  apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ 5).1\n  have := congrArg (Int.cast : ℤ → ZMod 5) h\n  push_cast at *\n  generalize (a : ZMod 5) = x at *\n  generalize (b : ZMod 5) = y at *\n  generalize (c : ZMod 5) = z at *\n  revert x y z\n  decide\n```\n\nFull name: `NumberTheory.forty_two_dvd_pow_seven_sub_self`\n```lean\ntheorem forty_two_dvd_pow_seven_sub_self (n : ℤ) : 42 ∣ n ^ 7 - n := by\n  have h : ∀ x : ZMod 42, x ^ 7 - x = 0 := by decide\n  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd (n ^ (7 : ℕ) - n) 42).mp (by push_cast; exact h n)\n```\n\nFull name: `NumberTheory.twentyfour_dvd_odd_cube_sub_self`\n```lean\ntheorem twentyfour_dvd_odd_cube_sub_self (n : ℤ) (h : Odd n) : (24 : ℤ) ∣ n ^ 3 - n := by\n  obtain ⟨k, rfl⟩ := h\n  apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ 24).1\n  push_cast\n  generalize (k : ZMod 24) = x\n  revert x\n  decide\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets have the same shape. An integer quantity P(a) is shown to be divisible by m by reducing to ZMod m, where it becomes Q(f a). The same is done for a side hypothesis H(a) = 0, which becomes R(f a) = 0. A finite check `∀ x, R x = 0 → Q x = 0` is then discharged by `decide`. G abstracts the modulus m, the domains α (integer data) and β (residue data), the reduction map f, and the polynomials P, H, Q, R.\n\n- The Pythagorean theorem is the instance α = ℤ³, β = (ZMod 5)³, with hypothesis a² + b² − c² = 0.\n- The other two are one-variable instances with the trivial hypothesis 0 = 0. For the odd case the variable is k, with n = 2k + 1.\n</analysis>\n<new_declarations>\ntheorem zmod_reduce_dvd {α β : Type*} (m : ℕ) (P H : α → ℤ) (Q R : β → ZMod m) (f : α → β)\n    (hP : ∀ a, (P a : ZMod m) = Q (f a)) (hH : ∀ a, (H a : ZMod m) = R (f a))\n    (hQ : ∀ x, R x = 0 → Q x = 0) (a : α) (ha : H a = 0) : (m : ℤ) ∣ P a :=\n  (ZMod.intCast_zmod_eq_zero_iff_dvd _ m).1\n    ((hP a).trans (hQ _ ((hH a).symm.trans (by simp [ha]))))\n</new_declarations>\n<proof name=\"NumberTheory.pythagorean_triple_five_dvd_mul\">\n:= by\n  exact_mod_cast zmod_reduce_dvd 5 (fun p : ℤ × ℤ × ℤ => p.1 * p.2.1 * p.2.2)\n    (fun p => p.1 ^ 2 + p.2.1 ^ 2 - p.2.2 ^ 2)\n    (fun x : ZMod 5 × ZMod 5 × ZMod 5 => x.1 * x.2.1 * x.2.2)\n    (fun x => x.1 ^ 2 + x.2.1 ^ 2 - x.2.2 ^ 2)\n    (fun p => ((p.1 : ZMod 5), (p.2.1 : ZMod 5), (p.2.2 : ZMod 5)))\n    (fun _ => by simp) (fun _ => by simp) (by decide) (a, b, c) (sub_eq_zero.2 h)\n</proof>\n<proof name=\"NumberTheory.forty_two_dvd_pow_seven_sub_self\">\n:= by\n  exact_mod_cast zmod_reduce_dvd 42 (fun n : ℤ => n ^ 7 - n) (fun _ => 0)\n    (fun x : ZMod 42 => x ^ 7 - x) (fun _ => 0) (fun n => (n : ZMod 42))\n    (fun _ => by simp) (fun _ => by simp) (by decide) n rfl\n</proof>\n<proof name=\"NumberTheory.twentyfour_dvd_odd_cube_sub_self\">\n:= by\n  obtain ⟨k, rfl⟩ := h\n  exact_mod_cast zmod_reduce_dvd 24 (fun k : ℤ => (2 * k + 1) ^ 3 - (2 * k + 1)) (fun _ => 0)\n    (fun x : ZMod 24 => (2 * x + 1) ^ 3 - (2 * x + 1)) (fun _ => 0) (fun n => (n : ZMod 24))\n    (fun _ => by simp) (fun _ => by simp) (by decide) k rfl\n</proof>",
+  "prompt_tokens": 1607,
+  "completion_tokens": 4159,
+  "cost_usd": 0.0985688,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 35.25986289978027
+ }
+}

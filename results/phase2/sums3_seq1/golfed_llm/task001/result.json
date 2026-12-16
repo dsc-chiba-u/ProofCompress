@@ -1,0 +1,315 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_triangular_numbers",
+  "FiniteSums.recurrence_add_succ_mul_factorial",
+  "FiniteSums.recurrence_add_cube_increment",
+  "FiniteSums.recurrence_telescoping_inverse"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "no_gain",
+   "detail": "tokens: before=364 after=657",
+   "response": "The shared structure is telescoping. Suppose two sequences `a` and `f` in an additive commutative monoid start at the same value and both grow by the same increment `d n` at each step. Then they are equal for every `n`. Each target is an instance with suitable choices:\n- **Triangular numbers:** `a' n = 2 * a n`, `f n = n * (n + 1)`, `d n = 2 * (n + 1)`.\n- **Factorial:** `a' n = a n + 1`, `f n = (n + 1)!`, `d n = (n + 1) * (n + 1)!`.\n- **Cubes:** `f n = n ^ 3`, `d n = 3 * n ^ 2 + 3 * n + 1`.\n- **Inverse telescoping (over ℝ):** `f n = 1 - 1 / (n + 1)`, `d n = 1 / ((n + 1) * (n + 2))`.\n\nThe side conditions are then closed by `simp`, `ring`, or `field_simp`. I have not compiled this; one risk is that a lambda applied to `n + 1` is not beta-reduced automatically before `ring` runs in the step goals.\n\n<analysis>\nAll targets are instances of one telescoping lemma: if a 0 = f 0, a (n+1) = a n + d n and f (n+1) = f n + d n, then a n = f n for all n. The lemma holds in any additive commutative monoid. The first two targets apply it to the transformed sequences 2 * a n and a n + 1. The last two apply it directly to a.\n</analysis>\n<new_declarations>\ntheorem telescope_eq {M : Type*} [AddCommMonoid M] (a f d : ℕ → M) (h0 : a 0 = f 0)\n    (h : ∀ n, a (n + 1) = a n + d n) (hf : ∀ n, f (n + 1) = f n + d n) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hf, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_numbers\">\n:= telescope_eq (fun n => 2 * a n) (fun n => n * (n + 1)) (fun n => 2 * (n + 1))\n    (by simp [h0]) (fun n => by rw [h]; ring) (fun n => by ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_mul_factorial\">\n:= telescope_eq (fun n => a n + 1) (fun n => Nat.factorial (n + 1))\n    (fun n => (n + 1) * Nat.factorial (n + 1))\n    (by simp [h0]) (fun n => by rw [h]; ring)\n    (fun n => by rw [Nat.factorial_succ (n + 1)]; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_cube_increment\">\n:= telescope_eq a (fun n => n ^ 3) (fun n => 3 * n ^ 2 + 3 * n + 1)\n    (by simp [h0]) (fun n => by rw [h]; ring) (fun n => by ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_telescoping_inverse\">\n:= telescope_eq a (fun n => 1 - 1 / ((n : ℝ) + 1))\n    (fun n => 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2)))\n    (by simp [h0]) h\n    (fun n => by\n      push_cast\n      field_simp\n      ring)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescope_eq {M : Type*} [AddCommMonoid M] (a f d : ℕ → M) (h0 : a 0 = f 0)\n    (h : ∀ n, a (n + 1) = a n + d n) (hf : ∀ n, f (n + 1) = f n + d n) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hf, ih]\n\ntheorem recurrence_triangular_numbers (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + n + 1) : ∀ n, 2 * a n = n * (n + 1) := telescope_eq (fun n => 2 * a n) (fun n => n * (n + 1)) (fun n => 2 * (n + 1))\n    (by simp [h0]) (fun n => by rw [h]; ring) (fun n => by ring)\n\ntheorem recurrence_add_succ_mul_factorial (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) * Nat.factorial (n + 1)) : ∀ n, a n + 1 = Nat.factorial (n + 1) := telescope_eq (fun n => a n + 1) (fun n => Nat.factorial (n + 1))\n    (fun n => (n + 1) * Nat.factorial (n + 1))\n    (by simp [h0]) (fun n => by rw [h]; ring)\n    (fun n => by rw [Nat.factorial_succ (n + 1)]; ring)\n\ntheorem recurrence_add_cube_increment (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 3 * n ^ 2 + 3 * n + 1) : ∀ n, a n = n ^ 3 := telescope_eq a (fun n => n ^ 3) (fun n => 3 * n ^ 2 + 3 * n + 1)\n    (by simp [h0]) (fun n => by rw [h]; ring) (fun n => by ring)\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := telescope_eq a (fun n => 1 - 1 / ((n : ℝ) + 1))\n    (fun n => 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2)))\n    (by simp [h0]) h\n    (fun n => by\n      push_cast\n      field_simp\n      ring)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.telescope_eq"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 364,
+     "after": 657,
+     "net": -293,
+     "ratio": -0.804945054945055
+    },
+    "chars": {
+     "before": 715,
+     "after": 1081,
+     "net": -366,
+     "ratio": -0.5118881118881119
+    },
+    "nodes": {
+     "before": 671,
+     "after": 1197,
+     "net": -526,
+     "ratio": -0.7839046199701938
+    },
+    "term_size": {
+     "before": 8791,
+     "after": 6684,
+     "net": 2107,
+     "ratio": 0.23967694232738027
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.telescope_eq",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (a f d : ℕ → M),\n  a 0 = f 0 →\n    (∀ (n : ℕ), a (n + 1) = a n + d n) → (∀ (n : ℕ), f (n + 1) = f n + d n) → ∀ (n : ℕ), a n = f n",
+     "tokens": 103
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_triangular_numbers": 124,
+    "FiniteSums.recurrence_add_succ_mul_factorial": 150,
+    "FiniteSums.recurrence_add_cube_increment": 114,
+    "FiniteSums.recurrence_telescoping_inverse": 162
+   },
+   "prompt_tokens": 1728,
+   "completion_tokens": 3588,
+   "cost_usd": 0.0865392,
+   "lean_seconds": 26.551284074783325
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=364 after=481",
+   "response": "The first version was longer because each proof had to spell out `f` and the increment `d` as lambdas. The new lemma drops `d` and states the step as a single cross-sum condition, `a (n+1) + f n = a n + f (n+1)`. Both `a` and `f` are then inferred from the goal `∀ n, a' n = f n`, so each target proof is one short term. I have not compiled this version, and I have not recounted tokens; I estimate it is well under the original 364.\n\n<analysis>\nAll four targets follow one telescoping principle. If two sequences in a cancellative additive commutative monoid agree at 0, and satisfy `a (n+1) + f n = a n + f (n+1)` (equal increments), they agree everywhere. Each target applies this with `a` and `f` read off its goal: `2 * a n` and `n * (n + 1)`, `a n + 1` and `(n+1)!`, `a n` and `n ^ 3`, `a n` and `1 - 1/(n+1)`. The two side conditions are closed by `simp [h0]`, and by `rw [h]` followed by `ring` (or `field_simp` over ℝ).\n</analysis>\n<new_declarations>\ntheorem telescope_eq {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M) (h0 : a 0 = f 0)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact add_right_cancel ((h n).trans (by rw [ih, add_comm]))\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_numbers\">\n:= telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_succ_mul_factorial\">\n:= telescope_eq _ _ (by simp [h0]) (fun n => by rw [h, Nat.factorial_succ (n + 1)]; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_cube_increment\">\n:= telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_telescoping_inverse\">\n:= telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; push_cast; field_simp; ring)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescope_eq {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M) (h0 : a 0 = f 0)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact add_right_cancel ((h n).trans (by rw [ih, add_comm]))\n\ntheorem recurrence_triangular_numbers (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + n + 1) : ∀ n, 2 * a n = n * (n + 1) := telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; ring)\n\ntheorem recurrence_add_succ_mul_factorial (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) * Nat.factorial (n + 1)) : ∀ n, a n + 1 = Nat.factorial (n + 1) := telescope_eq _ _ (by simp [h0]) (fun n => by rw [h, Nat.factorial_succ (n + 1)]; ring)\n\ntheorem recurrence_add_cube_increment (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 3 * n ^ 2 + 3 * n + 1) : ∀ n, a n = n ^ 3 := telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; ring)\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; push_cast; field_simp; ring)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.telescope_eq"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 364,
+     "after": 481,
+     "net": -117,
+     "ratio": -0.32142857142857145
+    },
+    "chars": {
+     "before": 715,
+     "after": 887,
+     "net": -172,
+     "ratio": -0.24055944055944056
+    },
+    "nodes": {
+     "before": 671,
+     "after": 879,
+     "net": -208,
+     "ratio": -0.30998509687034276
+    },
+    "term_size": {
+     "before": 8791,
+     "after": 7841,
+     "net": 950,
+     "ratio": 0.10806506654533045
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.telescope_eq",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCancelCommMonoid M] (a f : ℕ → M),\n  a 0 = f 0 → (∀ (n : ℕ), a (n + 1) + f n = a n + f (n + 1)) → ∀ (n : ℕ), a n = f n",
+     "tokens": 104
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_triangular_numbers": 80,
+    "FiniteSums.recurrence_add_succ_mul_factorial": 98,
+    "FiniteSums.recurrence_add_cube_increment": 81,
+    "FiniteSums.recurrence_telescoping_inverse": 114
+   },
+   "prompt_tokens": 3019,
+   "completion_tokens": 3009,
+   "cost_usd": 0.0794816,
+   "lean_seconds": 16.789618968963623
+  },
+  {
+   "index": 3,
+   "status": "format_error",
+   "detail": "missing <new_declarations> block",
+   "response": "",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 3956,
+   "completion_tokens": 16000,
+   "cost_usd": 0.3694064,
+   "lean_seconds": 0.0
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.telescope_eq",
+    "kind": "theorem",
+    "type": "∀ {M : Type u_1} [inst : AddCancelCommMonoid M] (a f : ℕ → M),\n  a 0 = f 0 → (∀ (n : ℕ), a (n + 1) + f n = a n + f (n + 1)) → ∀ (n : ℕ), a n = f n",
+    "tokens": 104
+   }
+  ],
+  "new_declarations": "theorem telescope_eq {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M) (h0 : a 0 = f 0)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact add_right_cancel ((h n).trans (by rw [ih, add_comm]))",
+  "analysis": "All four targets follow one telescoping principle. If two sequences in a cancellative additive commutative monoid agree at 0, and satisfy `a (n+1) + f n = a n + f (n+1)` (equal increments), they agree everywhere. Each target applies this with `a` and `f` read off its goal: `2 * a n` and `n * (n + 1)`, `a n + 1` and `(n+1)!`, `a n` and `n ^ 3`, `a n` and `1 - 1/(n+1)`. The two side conditions are closed by `simp [h0]`, and by `rw [h]` followed by `ring` (or `field_simp` over ℝ).",
+  "intro_cost": 104,
+  "savings": {
+   "FiniteSums.recurrence_triangular_numbers": 0,
+   "FiniteSums.recurrence_add_succ_mul_factorial": -1,
+   "FiniteSums.recurrence_add_cube_increment": -12,
+   "FiniteSums.recurrence_telescoping_inverse": 0
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_triangular_numbers",
+    "FiniteSums.recurrence_add_succ_mul_factorial",
+    "FiniteSums.recurrence_add_cube_increment",
+    "FiniteSums.recurrence_telescoping_inverse"
+   ],
+   "net": -117,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescope_eq {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M) (h0 : a 0 = f 0)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact add_right_cancel ((h n).trans (by rw [ih, add_comm]))\n\ntheorem recurrence_triangular_numbers (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + n + 1) : ∀ n, 2 * a n = n * (n + 1) := telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; ring)\n\ntheorem recurrence_add_succ_mul_factorial (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) * Nat.factorial (n + 1)) : ∀ n, a n + 1 = Nat.factorial (n + 1) := telescope_eq _ _ (by simp [h0]) (fun n => by rw [h, Nat.factorial_succ (n + 1)]; ring)\n\ntheorem recurrence_add_cube_increment (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 3 * n ^ 2 + 3 * n + 1) : ∀ n, a n = n ^ 3 := telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; ring)\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; push_cast; field_simp; ring)\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_triangular_numbers": ":= telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; ring)",
+    "FiniteSums.recurrence_add_succ_mul_factorial": ":= telescope_eq _ _ (by simp [h0]) (fun n => by rw [h, Nat.factorial_succ (n + 1)]; ring)",
+    "FiniteSums.recurrence_add_cube_increment": ":= telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; ring)",
+    "FiniteSums.recurrence_telescoping_inverse": ":= telescope_eq _ _ (by simp [h0]) (fun n => by rw [h]; push_cast; field_simp; ring)"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -104,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -104,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_triangular_numbers (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + n + 1) : ∀ n, 2 * a n = n * (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [h]; nlinarith\n\ntheorem recurrence_add_succ_mul_factorial (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) * Nat.factorial (n + 1)) : ∀ n, a n + 1 = Nat.factorial (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, Nat.factorial_succ (n+1)]\n    linarith\n\ntheorem recurrence_add_cube_increment (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 3 * n ^ 2 + 3 * n + 1) : ∀ n, a n = n ^ 3 := by\n  intro n\n  induction n <;> simp [*] <;> ring\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h n, ih]\n    push_cast\n    field_simp\n    ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 8703,
+  "completion_tokens": 22597,
+  "cost_usd": 0.535427,
+  "llm_seconds": 216.1
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.sum_quartic_consecutive_products",
+   "FiniteSums.sum_odd_squares",
+   "FiniteSums.sum_succ_squares_closed_form",
+   "FiniteSums.gauss_sum_range",
+   "FiniteSums.sum_fib_even_indices",
+   "FiniteSums.geom_sum_alternating_mul",
+   "FiniteSums.sum_Icc_squares_real",
+   "FiniteSums.sum_Icc_geometric_mul_sub_one"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 13947,
+  "completion_tokens": 24972,
+  "cost_usd": 0.610751,
+  "llm_seconds": 238.8,
+  "seconds": 297.0
+ }
+}

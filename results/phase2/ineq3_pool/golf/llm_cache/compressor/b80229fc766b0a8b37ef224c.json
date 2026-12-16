@@ -1,0 +1,44 @@
+{
+ "key": "b80229fc766b0a8b37ef224c",
+ "timestamp": "2026-12-16T03:36:52+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given one theorem of a Lean 4 library\nwith its current proof. Rewrite the proof so that it is as short as possible, measured in\nLean source tokens (identifiers count as one token each; comments and whitespace are free).\n\nRules (violations are rejected automatically):\n- Supply only the new proof. The statement is kept verbatim by the system.\n- Do not add any declaration. Do not use the other theorems of the library unless the\n  current proof already uses them.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= ...\n</proof>\n\nIf you cannot make the proof shorter, answer with nothing but `<decline></decline>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\ntheorem one_sub_sum_le_prod_one_sub (a : ℕ → ℝ) (h : ∀ i, 0 ≤ a i ∧ a i ≤ 1) (n : ℕ) : 1 - ∑ i ∈ Finset.range n, a i ≤ ∏ i ∈ Finset.range n, (1 - a i) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Finset.prod_range_succ]\n    have hS : 0 ≤ ∑ i ∈ Finset.range n, a i := Finset.sum_nonneg (fun i _ => (h i).1)\n    have h1 : 0 ≤ 1 - a n := by linarith [(h n).2]\n    have h2 := mul_le_mul_of_nonneg_right ih h1\n    have h3 := mul_nonneg hS (h n).1\n    nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The new proof drops the `have` steps and passes both facts directly to `nlinarith` as hints. After the `rw`, the goal is `1 - (S + aₙ) ≤ P * (1 - aₙ)`, where `S` is the partial sum and `P` the partial product.\n\n- **First hint:** multiplying the induction hypothesis `1 - S ≤ P` by `1 - aₙ ≥ 0` gives `(1 - S)(1 - aₙ) ≤ P(1 - aₙ)`.\n- **Second hint:** `S * aₙ ≥ 0`.\n\nSince `(1 - S)(1 - aₙ) = 1 - S - aₙ + S·aₙ`, these two hints close the goal. I have not compiled this version.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Finset.prod_range_succ]\n    nlinarith [mul_le_mul_of_nonneg_right ih (sub_nonneg.2 (h n).2), mul_nonneg (Finset.sum_nonneg fun i _ => (h i).1) (h n).1]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile:\n\nInequalities.lean:10:69: error: don't know how to synthesize implicit argument `a`\n  @mul_nonneg ℝ instMulZeroClassOfSemiring (∑ i ∈ ?m.85, a i) (a n) Real.instPreorder\n    Real.instIsOrderedRing.toPosMulMono (Finset.sum_nonneg fun i x => (h i).left) (h n).left\ncontext:\na : ℕ → ℝ\nh : ∀ (i : ℕ), 0 ≤ a i ∧ a i ≤ 1\nn : ℕ\nih : 1 - ∑ i ∈ Finset.range n, a i ≤ ∏ i ∈ Finset.range n, (1 - a i)\n⊢ ℝ\nInequalities.lean:10:81: error: don't know how to synthesize implicit argument `s`\n  @Finset.sum_nonneg ℕ ℝ Real.instAddCommMonoid Real.instPreorder a ?m.85 IsOrderedAddMonoid.toAddLeftMono fun i x =>\n    (h i).left\ncontext:\na : ℕ → ℝ\nh : ∀ (i : ℕ), 0 ≤ a i ∧ a i ≤ 1\nn : ℕ\nih : 1 - ∑ i ∈ Finset.range n, a i ≤ ∏ i ∈ Finset.range n, (1 - a i)\n⊢ Finset ℕ\nInequalities.lean:10:105: error(lean.inferBinderTypeFailed): Failed to infer binder type\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "Fixed: the error was that Lean could not tell which finset `Finset.sum_nonneg` sums over. The proof now names it explicitly with `(s := Finset.range n)`. Otherwise the approach is unchanged: both facts are passed to `nlinarith` as hints. I have not compiled this corrected version.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Finset.prod_range_succ]\n    nlinarith [mul_le_mul_of_nonneg_right ih (sub_nonneg.2 (h n).2), mul_nonneg (Finset.sum_nonneg (s := Finset.range n) fun i _ => (h i).1) (h n).1]\n</proof>",
+  "prompt_tokens": 1609,
+  "completion_tokens": 403,
+  "cost_usd": 0.0159456,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 3.7850937843322754
+ }
+}

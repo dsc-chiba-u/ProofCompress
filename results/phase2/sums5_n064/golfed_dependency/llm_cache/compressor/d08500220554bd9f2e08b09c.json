@@ -1,0 +1,52 @@
+{
+ "key": "d08500220554bd9f2e08b09c",
+ "timestamp": "2026-12-16T17:47:55+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.alternating_sum_odd_length`\n```lean\ntheorem alternating_sum_odd_length (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i) = 1 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2 * (n + 1) + 1 = 2 * n + 1 + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    norm_num [pow_succ, pow_mul]\n```\n\nFull name: `FiniteSums.alternating_sum_range_two_mul_add_one`\n```lean\ntheorem alternating_sum_range_two_mul_add_one (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i * (i : ℤ)) = (n : ℤ) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2*(n+1)+1 = 2*n+1+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    simp [pow_succ, pow_mul] <;> ring\n```\n\nFull name: `FiniteSums.alternating_sum_succ_range_two_mul`\n```lean\ntheorem alternating_sum_succ_range_two_mul (n : ℕ) : ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) = -(n : ℤ) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    simp [pow_succ, pow_mul] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are alternating sums of an affine function of the index. The general theorem G states that for any integers a and b, the sum over `range (2n)` of `(-1)^i * (a*i + b)` equals `-(a*n)`. The reason is that each pair of consecutive terms contributes `-a`.\n\n- Target 3 is the instance a = b = 1.\n- Targets 1 and 2 split off the last term with `sum_range_succ`. They then use G with (a, b) = (0, 1) and (1, 0) respectively.\n</analysis>\n<new_declarations>\ntheorem alt_affine_sum_even (n : ℕ) (a b : ℤ) : ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * (a * (i : ℤ) + b)) = -(a * n) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    simp [pow_succ, pow_mul] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.alternating_sum_odd_length\">\n:= by\n  rw [Finset.sum_range_succ]\n  have := alt_affine_sum_even n 0 1\n  simp at this\n  simp [this, pow_mul]\n</proof>\n<proof name=\"FiniteSums.alternating_sum_range_two_mul_add_one\">\n:= by\n  rw [Finset.sum_range_succ]\n  have := alt_affine_sum_even n 1 0\n  simp at this\n  simp [this, pow_mul] <;> ring\n</proof>\n<proof name=\"FiniteSums.alternating_sum_succ_range_two_mul\">\n:= by\n  have := alt_affine_sum_even n 1 1\n  simpa using this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=293 after=304\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous answer was 304 tokens against 293 before. This version trims tokens in three places; I have not re-run it, so the new count is an estimate.\n\n**Changes to save tokens:**\n- **Statement of G:** the explicit cast `(i : ℤ)` and the outer parentheses are dropped. Lean still inserts the coercion automatically because `a : ℤ`.\n- **Proof of G:** `<;> ring` becomes `; ring`, on the assumption that `simp` leaves exactly one goal there.\n- **Targets 1 and 3:** these now call G directly with `simpa ... using`, without an intermediate `have`.\n- **Target 2:** this proof is unchanged, since it needs `ring` after simplification.\n\n<analysis>\nAll three targets are alternating sums of an affine function of the index. The general theorem G states that for any integers a and b, the sum over `range (2n)` of `(-1)^i * (a*i + b)` equals `-(a*n)`. This holds because each pair of consecutive terms contributes `-a`.\n\n- Target 3 is the instance a = b = 1.\n- Targets 1 and 2 split off the last term with `sum_range_succ`. They then use G with (a, b) = (0, 1) and (1, 0) respectively.\n</analysis>\n<new_declarations>\ntheorem alt_affine_sum_even (n : ℕ) (a b : ℤ) : ∑ i ∈ Finset.range (2 * n), (-1 : ℤ) ^ i * (a * i + b) = -(a * n) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    simp [pow_succ, pow_mul]; ring\n</new_declarations>\n<proof name=\"FiniteSums.alternating_sum_odd_length\">\n:= by\n  rw [Finset.sum_range_succ]\n  simpa [pow_mul] using alt_affine_sum_even n 0 1\n</proof>\n<proof name=\"FiniteSums.alternating_sum_range_two_mul_add_one\">\n:= by\n  rw [Finset.sum_range_succ]\n  have := alt_affine_sum_even n 1 0\n  simp at this\n  simp [this, pow_mul] <;> ring\n</proof>\n<proof name=\"FiniteSums.alternating_sum_succ_range_two_mul\">\n:= by\n  simpa using alt_affine_sum_even n 1 1\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.alternating_sum_odd_length\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The checker failed target 1 because the `simpa ... using` proof most likely closed the goal on its own. The call to `alt_affine_sum_even` was then dropped from the proof term.\n\nTarget 1 now applies G with a = 0, b = 1. It simplifies the result only with fixed basic lemmas, then rewrites the goal with it, so the dependency on G is explicit.\n\nThis adds a few tokens back, so I have not confirmed that the library is still shorter than the original 293. I also have not re-compiled this version. In particular, it assumes `simp only` reduces the hypothesis exactly to `∑ i ∈ range (2n), (-1)^i = 0`.\n\n<analysis>\nAll three targets are alternating sums of an affine function of the index. The general theorem G states that for any integers a and b, the sum over `range (2n)` of `(-1)^i * (a*i + b)` equals `-(a*n)`. This holds because each pair of consecutive terms contributes `-a`.\n\n- Target 3 is the instance a = b = 1.\n- Targets 1 and 2 split off the last term with `sum_range_succ`. They then use G with (a, b) = (0, 1) and (1, 0) respectively.\n</analysis>\n<new_declarations>\ntheorem alt_affine_sum_even (n : ℕ) (a b : ℤ) : ∑ i ∈ Finset.range (2 * n), (-1 : ℤ) ^ i * (a * i + b) = -(a * n) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    simp [pow_succ, pow_mul]; ring\n</new_declarations>\n<proof name=\"FiniteSums.alternating_sum_odd_length\">\n:= by\n  have h := alt_affine_sum_even n 0 1\n  simp only [zero_mul, zero_add, mul_one, neg_zero] at h\n  rw [Finset.sum_range_succ, h]\n  simp [pow_mul]\n</proof>\n<proof name=\"FiniteSums.alternating_sum_range_two_mul_add_one\">\n:= by\n  rw [Finset.sum_range_succ]\n  have := alt_affine_sum_even n 1 0\n  simp at this\n  simp [this, pow_mul] <;> ring\n</proof>\n<proof name=\"FiniteSums.alternating_sum_succ_range_two_mul\">\n:= by\n  simpa using alt_affine_sum_even n 1 1\n</proof>",
+  "prompt_tokens": 3324,
+  "completion_tokens": 1682,
+  "cost_usd": 0.0516296,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 15.308099031448364
+ }
+}

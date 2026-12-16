@@ -1,0 +1,52 @@
+{
+ "key": "f3ce4ffcf1ea122c56674d1e",
+ "timestamp": "2026-12-16T19:27:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.arithmetic_progression_sum`\n```lean\ntheorem arithmetic_progression_sum (a d : ℝ) (n : ℕ) : ∑ i ∈ Finset.range n, (a + d * (i : ℝ)) = (n : ℝ) * a + d * ((n : ℝ) * ((n : ℝ) - 1) / 2) := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_arithmetic_int_two_mul`\n```lean\ntheorem sum_arithmetic_int_two_mul (a d : ℤ) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * (i : ℤ)) = (n : ℤ) * (2 * a + d * ((n : ℤ) - 1)) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_arith_nat_two_mul`\n```lean\ntheorem sum_arith_nat_two_mul (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * i) + d * n = n * (2 * a + d * n) := by\n  induction n <;> simp [Finset.sum_range_succ] <;> nlinarith\n```\n\nFull name: `FiniteSums.sum_five_mul_add_two`\n```lean\ntheorem sum_five_mul_add_two (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (5 * i + 2) + n = 5 * n ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ]; nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one identity for arithmetic progressions. In any commutative semiring R, 2·∑_{i<n}(a + d·i) + d·n = n·(2a + d·n). The general theorem G proves this by induction. Each target then follows from G:\n- the ℕ target is exactly G with R = ℕ;\n- the ℤ and ℝ targets follow by `linear_combination` (in ℝ with coefficient 1/2);\n- the `5i+2` target is G with a = 2, d = 5, after reordering the summand and a linear-arithmetic step.\n</analysis>\n<new_declarations>\ntheorem arith_sum_general {R : Type*} [CommSemiring R] (a d : R) (n : ℕ) :\n    2 * ∑ i ∈ Finset.range n, (a + d * (i : R)) + d * n = n * (2 * a + d * n) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Nat.cast_succ,\n      show ∀ S x : R, 2 * (S + x) + d * ((n : R) + 1) = (2 * S + d * n) + (2 * x + d) from\n        fun S x => by ring, ih]\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_progression_sum\">\n:= by\n  linear_combination (1 / 2 : ℝ) * arith_sum_general a d n\n</proof>\n<proof name=\"FiniteSums.sum_arithmetic_int_two_mul\">\n:= by\n  linear_combination arith_sum_general a d n\n</proof>\n<proof name=\"FiniteSums.sum_arith_nat_two_mul\">\n:= by\n  simpa using arith_sum_general a d n\n</proof>\n<proof name=\"FiniteSums.sum_five_mul_add_two\">\n:= by\n  have h := arith_sum_general (2 : ℕ) 5 n\n  simp only [Nat.cast_id] at h\n  rw [show ∑ i ∈ Finset.range n, (5 * i + 2) = ∑ i ∈ Finset.range n, (2 + 5 * i) from\n    Finset.sum_congr rfl fun _ _ => add_comm _ _]\n  nlinarith [h]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=269 after=450\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous attempt was too long, and this revision probably still does not make the library shorter. The four original proofs are only about 13–25 tokens each, so G's statement alone (about 50 tokens) costs more than the replacement proofs can save. I did not run Lean on this version.\n\n<analysis>\nG is the second target's identity, 2·∑_{i<n}(a + d·i) = n·(2a + d·(n−1)), generalized from ℤ to any commutative ring. G is proved by the same induction-plus-`simp` script as the original ℤ proof. The targets follow from it as below.\n- **ℤ target:** it is G at R = ℤ, so it is closed by `G a d n` directly.\n- **ℝ target:** it is G halved, closed by `linear_combination`.\n- **ℕ target:** after `zify`, it is closed by `linear_combination` with G at R = ℤ. This assumes `zify` pushes the cast inside the sum.\n- **5i+2 target:** it keeps its original proof. Its summand is written `5 * i + 2` rather than `a + d * i`, so a short application of G would not match the sum syntactically.\n</analysis>\n<new_declarations>\ntheorem arith_sum_two_mul_ring {R : Type*} [CommRing R] (a d : R) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * (i : R)) = (n : R) * (2 * a + d * ((n : R) - 1)) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_progression_sum\">\n:= by\n  linear_combination arith_sum_two_mul_ring a d n / 2\n</proof>\n<proof name=\"FiniteSums.sum_arithmetic_int_two_mul\">\n:= arith_sum_two_mul_ring a d n\n</proof>\n<proof name=\"FiniteSums.sum_arith_nat_two_mul\">\n:= by\n  zify\n  linear_combination arith_sum_two_mul_ring (a : ℤ) d n\n</proof>\n<proof name=\"FiniteSums.sum_five_mul_add_two\">\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ]; nlinarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.sum_five_mul_add_two\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is the identity 2·∑_{i<n}(a + d·i) = n·(2a + d·(n−1)), stated in an arbitrary commutative ring and proved by induction. Each target follows from G:\n- **ℤ target:** this is G itself with R = ℤ.\n- **ℝ target:** this is G divided by 2, closed with `linear_combination`.\n- **ℕ target:** after moving to ℤ with `zify`, it is G at ℤ up to linear rearrangement.\n- **`5i+2` target:** first rewrite the summand to `2 + 5 * i` so it matches G's `a + d * i` shape. After `zify`, it is G with a = 2, d = 5, since 4n + 5n(n−1) + n = 5n².\n</analysis>\n<new_declarations>\ntheorem arith_sum_two_mul_ring {R : Type*} [CommRing R] (a d : R) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * (i : R)) = (n : R) * (2 * a + d * ((n : R) - 1)) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_progression_sum\">\n:= by\n  linear_combination arith_sum_two_mul_ring a d n / 2\n</proof>\n<proof name=\"FiniteSums.sum_arithmetic_int_two_mul\">\n:= arith_sum_two_mul_ring a d n\n</proof>\n<proof name=\"FiniteSums.sum_arith_nat_two_mul\">\n:= by\n  zify\n  linear_combination arith_sum_two_mul_ring (a : ℤ) d n\n</proof>\n<proof name=\"FiniteSums.sum_five_mul_add_two\">\n:= by\n  rw [Finset.sum_congr rfl fun i _ => add_comm (5 * i) 2]\n  zify\n  linear_combination arith_sum_two_mul_ring (2 : ℤ) 5 n\n</proof>",
+  "prompt_tokens": 3346,
+  "completion_tokens": 2224,
+  "cost_usd": 0.0636504,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 20.98767590522766
+ }
+}

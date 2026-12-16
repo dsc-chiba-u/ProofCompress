@@ -1,0 +1,52 @@
+{
+ "key": "4a964624819d9fc2ee1e5e66",
+ "timestamp": "2026-12-16T17:19:59+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sum_le_cyclic_sq_div`\n```lean\ntheorem sum_le_cyclic_sq_div (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : a + b + c ≤ a ^ 2 / b + b ^ 2 / c + c ^ 2 / a := by\n  have h1 : ∀ x y : ℝ, 0 < y → 2*x - y ≤ x^2/y := by\n    intro x y hy\n    rw [le_div_iff₀ hy]\n    nlinarith [sq_nonneg (x-y)]\n  linarith [h1 a b hb, h1 b c hc, h1 c a ha]\n```\n\nFull name: `Inequalities.nine_div_sum_le_sum_inv`\n```lean\ntheorem nine_div_sum_le_sum_inv (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 9 / (a + b + c) ≤ 1 / a + 1 / b + 1 / c := by\n  rw [div_add_div _ _ ha.ne' hb.ne', div_add_div _ _ (by positivity) hc.ne', div_le_div_iff₀ (by positivity) (by positivity)]\n  nlinarith [mul_nonneg ha.le (sq_nonneg (b - c)), mul_nonneg hb.le (sq_nonneg (a - c)), mul_nonneg hc.le (sq_nonneg (a - b))]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of Titu's lemma, the Engel form of Cauchy–Schwarz: (x+y+z)²/(a+b+c) ≤ x²/a + y²/b + z²/c for positive a, b, c. The first target takes (x,y,z) = (a,b,c) with denominators (b,c,a), so the left side simplifies to a+b+c. The second takes x = y = z = 1, so the left side is 9/(a+b+c). G is proved from the per-term tangent bound 2tx − t²a ≤ x²/a, with t = (x+y+z)/(a+b+c), summed over the three terms.\n</analysis>\n<new_declarations>\ntheorem titu_three (x y z a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :\n    (x + y + z) ^ 2 / (a + b + c) ≤ x ^ 2 / a + y ^ 2 / b + z ^ 2 / c := by\n  have h : ∀ x a : ℝ, 0 < a → ∀ t : ℝ, 2*t*x - t^2*a ≤ x^2/a := by\n    intro x a ha t\n    rw [le_div_iff₀ ha]\n    nlinarith [sq_nonneg (x - t*a)]\n  have hA : 0 < a + b + c := by positivity\n  have e : (x+y+z)^2/(a+b+c) = 2*((x+y+z)/(a+b+c))*(x+y+z) - ((x+y+z)/(a+b+c))^2*(a+b+c) := by\n    field_simp <;> ring\n  rw [e]\n  linarith [h x a ha ((x+y+z)/(a+b+c)), h y b hb ((x+y+z)/(a+b+c)), h z c hc ((x+y+z)/(a+b+c))]\n</new_declarations>\n<proof name=\"Inequalities.sum_le_cyclic_sq_div\">\n:= by\n  have h := titu_three a b c b c a hb hc ha\n  have hne : a + b + c ≠ 0 := by positivity\n  rw [show b + c + a = a + b + c by ring, sq, mul_div_assoc, div_self hne, mul_one] at h\n  exact h\n</proof>\n<proof name=\"Inequalities.nine_div_sum_le_sum_inv\">\n:= by\n  convert titu_three 1 1 1 a b c ha hb hc using 2 <;> norm_num\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=248 after=503\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is the per-term tangent-line bound behind Cauchy–Schwarz in Engel form: for y > 0 and any real t, 2·t·x − t²·y ≤ x²/y. The proof is to clear the denominator; what remains is (x − t·y)² ≥ 0.\n\n- **First target:** take t = 1 for the three pairs (a,b), (b,c), (c,a). Summing gives 2S − S ≤ RHS, where S = a+b+c.\n- **Second target:** take x = 1 and t = 3/S for each of a, b, c. Summing gives 18/S − t²·S ≤ 1/a + 1/b + 1/c. The identity t²·S = 9/S then makes the conclusion linear, so `linarith` closes it.\n</analysis>\n<new_declarations>\ntheorem tangent_le (x y t : ℝ) (hy : 0 < y) : 2*t*x - t^2*y ≤ x^2/y := by\n  rw [le_div_iff₀ hy]\n  nlinarith [sq_nonneg (x - t*y)]\n</new_declarations>\n<proof name=\"Inequalities.sum_le_cyclic_sq_div\">\n:= by\n  linarith [tangent_le a b 1 hb, tangent_le b c 1 hc, tangent_le c a 1 ha]\n</proof>\n<proof name=\"Inequalities.nine_div_sum_le_sum_inv\">\n:= by\n  have hS : a + b + c ≠ 0 := by positivity\n  have h : (3/(a+b+c))^2*(a+b+c) = 9/(a+b+c) := by field_simp <;> ring\n  linarith [tangent_le 1 a (3/(a+b+c)) ha, tangent_le 1 b (3/(a+b+c)) hb, tangent_le 1 c (3/(a+b+c)) hc]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nInequalities.lean:15:2: error: linarith failed to find a contradiction\na b c : ℝ\nha : 0 < a\nhb : 0 < b\nhc : 0 < c\nhS : a + b + c ≠ 0\nh : (3 / (a + b + c)) ^ 2 * (a + b + c) = 9 / (a + b + c)\na✝ : 1 / a + 1 / b + 1 / c < 9 / (a + b + c)\n⊢ False\nfailed\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 3284,
+  "completion_tokens": 1947,
+  "cost_usd": 0.0572836,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 19.35426378250122
+ }
+}

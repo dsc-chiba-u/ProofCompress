@@ -1,0 +1,288 @@
+import Mathlib
+
+namespace FiniteSums
+
+theorem prod_three_gap_ratio (n : ℕ) : ∏ i ∈ Finset.range n, (((i : ℝ) + 3) / ((i : ℝ) + 1)) = ((n : ℝ) + 1) * ((n : ℝ) + 2) / 2 := by
+  induction n with
+  | zero => norm_num
+  | succ n ih =>
+    rw [Finset.prod_range_succ, ih]
+    push_cast
+    have h : ((n : ℝ) + 1) ≠ 0 := by positivity
+    field_simp
+    ring
+
+theorem arith_recurrence_shift (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n k : ℕ) : a (n + k) = a n + (k : ℝ) * d := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [← Nat.add_assoc, h, ih]
+    push_cast
+    ring
+
+theorem sum_four_pow_nat (n : ℕ) : 3 * ∑ i ∈ Finset.range n, 4 ^ i + 1 = 4 ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, pow_succ]
+    omega
+
+theorem six_dvd_cube_add_five_mul (n : ℤ) : (6 : ℤ) ∣ n ^ 3 + 5 * n := by
+  apply Int.dvd_of_emod_eq_zero
+  have h : n % 6 = 0 ∨ n % 6 = 1 ∨ n % 6 = 2 ∨ n % 6 = 3 ∨ n % 6 = 4 ∨ n % 6 = 5 := by omega
+  rcases h with h | h | h | h | h | h <;>
+    simp [pow_succ, Int.add_emod, Int.mul_emod, h]
+
+theorem sum_three_consecutive_product_int (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, mul_add, ih]
+    push_cast
+    ring
+
+theorem recurrence_add_recip_product (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := by
+  intro n
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [h, ih]
+    push_cast
+    have h1 : ((n : ℝ) + 1) ≠ 0 := by positivity
+    have h2 : ((n : ℝ) + 2) ≠ 0 := by positivity
+    have h3 : ((n : ℝ) + 1 + 1) ≠ 0 := by positivity
+    field_simp
+    ring
+
+theorem fib_shift_of_rec (k : ℕ) (a : ℕ → ℕ) (h0 : a 0 = Nat.fib k) (h1 : a 1 = Nat.fib (k + 1)) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = Nat.fib (n + k) := by
+  have key : ∀ n, a n = Nat.fib (n + k) ∧ a (n + 1) = Nat.fib (n + 1 + k) := by
+    intro n
+    induction n with
+    | zero =>
+      refine ⟨by simpa using h0, ?_⟩
+      simp only [zero_add]
+      rw [h1, Nat.add_comm]
+    | succ n ih =>
+      refine ⟨ih.2, ?_⟩
+      rw [show a (n + 1 + 1) = a (n + 1) + a n from h n, ih.2, ih.1,
+        show n + 1 + 1 + k = n + k + 2 by omega, Nat.fib_add_two,
+        show n + 1 + k = n + k + 1 by omega]
+      omega
+  exact fun n => (key n).1
+
+theorem recurrence_fib_shift_one_one (a : ℕ → ℕ) (h0 : a 0 = 1) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = Nat.fib (n + 1) := fib_shift_of_rec 1 a (by rw [h0]; rfl) (by rw [h1]; rfl) h
+
+theorem fib_add_three_eq (n : ℕ) : Nat.fib (n + 3) = 2 * Nat.fib (n + 1) + Nat.fib n := by
+  have h1 : Nat.fib (n + 1 + 2) = Nat.fib (n + 1) + Nat.fib (n + 2) := Nat.fib_add_two
+  have h2 : Nat.fib (n + 2) = Nat.fib n + Nat.fib (n + 1) := Nat.fib_add_two
+  have h3 : n + 3 = n + 1 + 2 := by omega
+  rw [h3, h1, h2]
+  omega
+
+theorem geom_sum_lt_inv_one_sub (r : ℝ) (h0 : 0 < r) (h1 : r < 1) (n : ℕ) : ∑ i ∈ Finset.range n, r ^ i < 1 / (1 - r) := by
+  have hr : 0 < 1 - r := by linarith
+  have hp : 0 < r ^ n := pow_pos h0 n
+  rw [geom_sum_eq (ne_of_lt h1)]
+  have h1' : r - 1 ≠ 0 := by linarith
+  have h2' : 1 - r ≠ 0 := by linarith
+  have this : (r ^ n - 1) / (r - 1) = (1 - r ^ n) / (1 - r) := by
+    rw [div_eq_div_iff h1' h2']
+    ring
+  rw [this]
+  have h3 : 1 - r ^ n < 1 := by linarith
+  gcongr
+
+theorem fibonacci_recurrence_eq_fib (a : ℕ → ℕ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = Nat.fib n := fib_shift_of_rec 0 a (by rw [h0]; rfl) (by rw [h1]; rfl) h
+
+theorem sum_Icc_recip_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_Icc_succ_top (by omega), ih]
+    push_cast
+    have h1 : ((n : ℝ) + 1) ≠ 0 := by positivity
+    have h3 : ((n : ℝ) + 1 + 1) ≠ 0 := by positivity
+    field_simp
+    ring
+
+theorem sum_rec_factorial (S : ℕ → ℕ) (h0 : S 0 = 0) (h : ∀ n, S (n + 1) = S n + (n + 1) * (n + 1).factorial) (n : ℕ) : S n + 1 = (n + 1).factorial := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [h, Nat.factorial_succ (n + 1), ← ih]
+    ring
+
+theorem sum_succ_mul_succ_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial + 1 = (n + 1).factorial := sum_rec_factorial (fun n => ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial) (by simp) (fun n => Finset.sum_range_succ _ _) n
+
+theorem sum_sq_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) ^ 2 * 2 ^ i = ((n : ℤ) ^ 2 - 4 * (n : ℤ) + 6) * 2 ^ n - 6 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih]
+    push_cast
+    ring
+
+theorem recurrence_recip_one_add (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n / (1 + a n)) : ∀ n, a n = 1 / ((n : ℝ) + 1) := by
+  intro n
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [h, ih]
+    push_cast
+    have h1 : ((n : ℝ) + 1) ≠ 0 := by positivity
+    have h2 : ((n : ℝ) + 1 + 1) ≠ 0 := by positivity
+    have hq : 1 + 1 / ((n : ℝ) + 1) = ((n : ℝ) + 1 + 1) / ((n : ℝ) + 1) := by
+      field_simp
+    rw [hq]
+    field_simp
+
+theorem recurrence_half_add_one_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = a n / 2 + 1) : ∀ n, a n ≤ 2 := by
+  intro n
+  induction n with
+  | zero => exact h0
+  | succ n ih =>
+    rw [h]
+    linarith
+
+theorem sin_half_mul_sum_cos (x : ℝ) (n : ℕ) : 2 * Real.sin (x / 2) * ∑ i ∈ Finset.range n, Real.cos ((2 * (i : ℝ) + 1) * x / 2) = Real.sin ((n : ℝ) * x) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have h2 : Real.sin ((n : ℝ) * x) = Real.sin ((2 * (n : ℝ) + 1) * x / 2) * Real.cos (x / 2) - Real.cos ((2 * (n : ℝ) + 1) * x / 2) * Real.sin (x / 2) := by
+      rw [← Real.sin_sub]
+      congr 1
+      ring
+    have h3 : Real.sin (((n + 1 : ℕ) : ℝ) * x) = Real.sin ((2 * (n : ℝ) + 1) * x / 2) * Real.cos (x / 2) + Real.cos ((2 * (n : ℝ) + 1) * x / 2) * Real.sin (x / 2) := by
+      rw [← Real.sin_add]
+      congr 1
+      push_cast
+      ring
+    rw [Finset.sum_range_succ, mul_add, ih, h2, h3]
+    ring
+
+theorem prod_one_sub_inv_succ_succ (n : ℕ) : ∏ i ∈ Finset.range n, (1 - 1 / ((i : ℝ) + 2)) = 1 / ((n : ℝ) + 1) := by
+  induction n with
+  | zero => norm_num
+  | succ n ih =>
+    rw [Finset.prod_range_succ, ih]
+    push_cast
+    have h1 : ((n : ℝ) + 1) ≠ 0 := by positivity
+    have h2 : ((n : ℝ) + 2) ≠ 0 := by positivity
+    have h3 : ((n : ℝ) + 1 + 1) ≠ 0 := by positivity
+    field_simp
+    ring
+
+theorem pow_three_halves_le_fib (n : ℕ) : ((3 : ℝ) / 2) ^ n ≤ (Nat.fib (n + 2) : ℝ) := by
+  have key : ∀ n : ℕ, ((3 : ℝ) / 2) ^ n ≤ (Nat.fib (n + 2) : ℝ) ∧ ((3 : ℝ) / 2) ^ (n + 1) ≤ (Nat.fib (n + 3) : ℝ) := by
+    intro n
+    induction n with
+    | zero =>
+      have e2 : Nat.fib 2 = 1 := by decide
+      have e3 : Nat.fib 3 = 2 := by decide
+      refine ⟨?_, ?_⟩
+      · simp [e2]
+      · simp [e3]
+        norm_num
+    | succ n ih =>
+      obtain ⟨ih1, ih2⟩ := ih
+      refine ⟨ih2, ?_⟩
+      have f : Nat.fib (n + 4) = Nat.fib (n + 2) + Nat.fib (n + 3) := Nat.fib_add_two
+      show ((3 : ℝ) / 2) ^ (n + 1 + 1) ≤ (Nat.fib (n + 4) : ℝ)
+      rw [f]
+      push_cast
+      have hx : (0 : ℝ) ≤ ((3 : ℝ) / 2) ^ n := by positivity
+      have e1 : ((3 : ℝ) / 2) ^ (n + 1 + 1) = ((3 : ℝ) / 2) ^ n * (9 / 4) := by ring
+      have e2 : ((3 : ℝ) / 2) ^ (n + 1) = ((3 : ℝ) / 2) ^ n * (3 / 2) := by ring
+      rw [e2] at ih2
+      rw [e1]
+      linarith
+  exact (key n).1
+
+theorem recurrence_add_succ_sq (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) ^ 2) : ∀ n, 6 * a n = n * (n + 1) * (2 * n + 1) := by
+  intro n
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [h, mul_add, ih]
+    push_cast
+    ring
+
+theorem prod_fermat_numbers_add_one (n : ℕ) : (∏ i ∈ Finset.range n, (2 ^ (2 ^ i) + 1)) + 1 = 2 ^ (2 ^ n) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have e : (2 : ℕ) ^ (2 ^ (n + 1)) = ((2 : ℕ) ^ (2 ^ n)) ^ 2 := by
+      rw [pow_succ, pow_mul]
+    rw [Finset.prod_range_succ, e]
+    generalize (∏ i ∈ Finset.range n, (2 ^ (2 ^ i) + 1)) = P at ih ⊢
+    rw [← ih]
+    ring
+
+theorem sum_range_choose_add_one (n : ℕ) : ∑ i ∈ Finset.range n, n.choose i + 1 = 2 ^ n := by
+  have h := Nat.sum_range_choose n
+  rw [Finset.sum_range_succ, Nat.choose_self] at h
+  exact h
+
+theorem fib_sum_offset (k n : ℕ) :
+    ∑ i ∈ Finset.range n, Nat.fib (2 * i + (k + 1)) + Nat.fib k = Nat.fib (2 * n + k) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, add_right_comm, ih, show 2 * (n + 1) + k = 2 * n + k + 2 by ring,
+      Nat.fib_add_two] <;> rfl
+
+theorem sum_fib_odd_index (n : ℕ) : ∑ i ∈ Finset.range n, Nat.fib (2 * i + 1) = Nat.fib (2 * n) := by
+  simpa using fib_sum_offset 0 n
+
+theorem sum_fib_even_index (n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.fib (2 * i) + 1 = Nat.fib (2 * n + 1) := by
+  rw [Finset.sum_range_succ']
+  simpa [mul_add] using fib_sum_offset 1 n
+
+theorem sum_Icc_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, i * i.factorial + 1 = (n + 1).factorial := sum_rec_factorial (fun n => ∑ i ∈ Finset.Icc 1 n, i * i.factorial) (by simp) (fun n => Finset.sum_Icc_succ_top (by omega) _) n
+
+theorem sum_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 2) * 2 ^ n + 2 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, ih]
+    push_cast
+    ring
+
+theorem sum_three_consecutive_product_four_mul (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i + 1) * (i + 2) * (i + 3) = n * (n + 1) * (n + 2) * (n + 3) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, mul_add, ih]
+    ring
+
+theorem geom_sum_succ_eq_one_add_mul (R : Type*) [CommRing R] (x : R) (n : ℕ) : ∑ i ∈ Finset.range (n + 1), x ^ i = 1 + x * ∑ i ∈ Finset.range n, x ^ i := by
+  rw [Finset.sum_range_succ', Finset.mul_sum]
+  simp only [pow_succ', pow_zero]
+  exact add_comm _ _
+
+theorem arith_sum_explicit (a d : ℝ) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + (i : ℝ) * d) = (n : ℝ) * (2 * a + ((n : ℝ) - 1) * d) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ, mul_add, ih]
+    push_cast
+    ring
+
+theorem fib_add_six_eq (n : ℕ) : Nat.fib (n + 6) = 4 * Nat.fib (n + 3) + Nat.fib n := by
+  have e2 : Nat.fib (n + 2) = Nat.fib n + Nat.fib (n + 1) := Nat.fib_add_two
+  have e3 : Nat.fib (n + 3) = Nat.fib (n + 1) + Nat.fib (n + 2) := Nat.fib_add_two (n := n + 1)
+  have e4 : Nat.fib (n + 4) = Nat.fib (n + 2) + Nat.fib (n + 3) := Nat.fib_add_two (n := n + 2)
+  have e5 : Nat.fib (n + 5) = Nat.fib (n + 3) + Nat.fib (n + 4) := Nat.fib_add_two (n := n + 3)
+  have e6 : Nat.fib (n + 6) = Nat.fib (n + 4) + Nat.fib (n + 5) := Nat.fib_add_two (n := n + 4)
+  omega
+
+theorem strictAnti_of_arith_recurrence (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := by
+  apply strictAnti_nat_of_succ_lt
+  intro n
+  rw [h]
+  linarith
+
+theorem sum_Icc_one_hundred : ∑ i ∈ Finset.Icc 1 100, i = 5050 := by
+  decide +kernel
+
+end FiniteSums

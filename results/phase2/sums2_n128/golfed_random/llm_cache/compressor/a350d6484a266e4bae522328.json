@@ -1,0 +1,52 @@
+{
+ "key": "a350d6484a266e4bae522328",
+ "timestamp": "2026-12-16T19:19:35+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_odd_increments_square`\n```lean\ntheorem recurrence_odd_increments_square (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 2 * n + 1) : ∀ n, a n = n ^ 2 := by\n  intro n\n  induction n with\n  | zero => simpa\n  | succ k ih => rw [h, ih]; ring\n```\n\nFull name: `FiniteSums.sum_geom_recurrence_mul`\n```lean\ntheorem sum_geom_recurrence_mul (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have ha : ∀ n, a n = a 0 * r ^ n := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih => rw [h, ih]; ring\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, ha k]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "Both targets are instances of one fact: a sequence is uniquely determined by its initial value and a first-order recurrence.\n\n<analysis>\nThe general theorem `rec_unique` says: if two sequences `a` and `b` have the same initial value and both satisfy `x (n+1) = f n (x n)` for one step function `f`, then they agree everywhere. Each target is an instance once we exhibit the closed form and check it satisfies the recurrence.\n- **Odd increments:** take `f n x = x + 2n + 1` and closed form `n ^ 2`.\n- **Geometric sum:** the auxiliary fact `a n = a 0 * r ^ n` comes from `f _ x = r * x`. The rest of that proof (the induction on the sum) is kept as before.\n</analysis>\n<new_declarations>\ntheorem rec_unique {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ k ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_odd_increments_square\">\n:= rec_unique (fun n x => x + 2 * n + 1) a (fun n => n ^ 2) (by simp [h0]) h\n    (fun n => by show (n + 1) ^ 2 = n ^ 2 + 2 * n + 1; ring)\n</proof>\n<proof name=\"FiniteSums.sum_geom_recurrence_mul\">\n:= by\n  have ha : ∀ n, a n = a 0 * r ^ n := rec_unique (fun _ x => r * x) a (fun n => a 0 * r ^ n)\n    (by simp) h (fun n => by show a 0 * r ^ (n + 1) = r * (a 0 * r ^ n); ring)\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, ha k]\n    ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=209 after=399\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is induction on ℕ proving that two sequences agree. G says: if `a 0 = b 0` and agreement at `n` implies agreement at `n + 1`, then `a n = b n` for all `n`. Here `b` is left implicit and is meant to be inferred by unification from the goal.\n- **Target 1:** `a n = n ^ 2` is an instance with `b n = n ^ 2`.\n- **Target 2:** the auxiliary closed form `a n = a 0 * r ^ n` is an instance with `b n = a 0 * r ^ n`.\n- In both cases the inductive step is `rw [h, e]; ring`.\n\nI could not check the token count. My own rough estimate is that the library still comes out slightly longer, because G costs more tokens than the two inductions it replaces.\n</analysis>\n<new_declarations>\ntheorem rec_eq {α} {a b : ℕ → α} (h0 : a 0 = b 0) (h : ∀ n, a n = b n → a (n + 1) = b (n + 1)) : ∀ n, a n = b n :=\n  fun n => Nat.rec h0 h n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_odd_increments_square\">\n:= rec_eq (by simpa) fun n e => by rw [h, e]; ring\n</proof>\n<proof name=\"FiniteSums.sum_geom_recurrence_mul\">\n:= by\n  have ha : ∀ n, a n = a 0 * r ^ n := rec_eq (by simp) fun n e => by rw [h, e]; ring\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, ha k]\n    ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=209 after=268\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 2897,
+  "completion_tokens": 16000,
+  "cost_usd": 0.3647468,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 157.82558703422546
+ }
+}

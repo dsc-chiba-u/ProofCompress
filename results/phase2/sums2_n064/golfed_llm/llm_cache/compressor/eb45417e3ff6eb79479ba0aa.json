@@ -1,0 +1,52 @@
+{
+ "key": "eb45417e3ff6eb79479ba0aa",
+ "timestamp": "2026-12-16T19:40:25+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.arith_recurrence_shift`\n```lean\ntheorem arith_recurrence_shift (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n k : ℕ) : a (n + k) = a n + (k : ℝ) * d := by induction k <;> simp [← add_assoc, *] <;> ring\n```\n\nFull name: `FiniteSums.arith_recurrence_mean`\n```lean\ntheorem arith_recurrence_mean (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a (n + 2) + a n = 2 * a (n + 1) := by linarith [h n, h (n + 1)]\n```\n\nFull name: `FiniteSums.strictAnti_of_arith_recurrence`\n```lean\ntheorem strictAnti_of_arith_recurrence (a : ℕ → ℝ) (d : ℝ) (hd : d < 0) (h : ∀ n, a (n + 1) = a n + d) : StrictAnti a := strictAnti_nat_of_succ_lt fun n => by linarith [h n]\n```\n\nFull name: `FiniteSums.recurrence_system_linear`\n```lean\ntheorem recurrence_system_linear (a b : ℕ → ℝ) (ha : ∀ n, a (n + 1) = a n + b n) (hb : ∀ n, b (n + 1) = b n) : ∀ n, a n = a 0 + (n : ℝ) * b 0 := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [ha, ih, show b k = b 0 from Nat.rec rfl (fun k ih => (hb k).trans ih) k]\n    push_cast\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is the closed form of an arithmetic recurrence. If a(n+1) = a(n) + d, then a(n+k) = a(n) + k·d. G states this over an arbitrary commutative ring. Each target is a specialization:\n- the shift theorem is G over ℝ;\n- the mean identity follows from G at k = 1 and k = 2;\n- strict antitonicity follows from G at k = 1 together with d < 0;\n- the coupled system first shows that b is constant, equal to b 0, so a is arithmetic with difference b 0; then G is applied at base point 0.\n</analysis>\n<new_declarations>\ntheorem arith_recurrence_closed {R : Type*} [CommRing R] (a : ℕ → R) (d : R) (h : ∀ n, a (n + 1) = a n + d) (n k : ℕ) : a (n + k) = a n + (k : R) * d := by\n  induction k with\n  | zero => simp\n  | succ k ih => rw [← add_assoc, h, ih]; push_cast; ring\n</new_declarations>\n<proof name=\"FiniteSums.arith_recurrence_shift\">\n:= arith_recurrence_closed a d h n k\n</proof>\n<proof name=\"FiniteSums.arith_recurrence_mean\">\n:= by\n  have h1 := arith_recurrence_closed a d h n 2\n  have h2 := arith_recurrence_closed a d h n 1\n  push_cast at h1 h2\n  linarith\n</proof>\n<proof name=\"FiniteSums.strictAnti_of_arith_recurrence\">\n:= strictAnti_nat_of_succ_lt fun n => by\n  have h1 := arith_recurrence_closed a d h n 1\n  push_cast at h1\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_system_linear\">\n:= by\n  intro n\n  have hb' : ∀ k, b k = b 0 := by\n    intro k\n    induction k with\n    | zero => rfl\n    | succ k ih => rw [hb, ih]\n  simpa using arith_recurrence_closed a (b 0) (fun k => by rw [ha, hb']) 0 n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=321 after=438\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "`arith_recurrence_closed` now covers the coupled system, where the step `b n` is itself constant, instead of only a constant step `d`. That way the two longest proofs, the shift theorem and the system theorem, become one-liners. I could not compile this answer or count its tokens, so it is unverified. By my rough estimate it may still not come out shorter than the original 321 tokens: any general statement costs about as much as the proofs it replaces. The mean and strict-antitone theorems keep their original proofs, since they are already shorter than any route through `arith_recurrence_closed`.\n\n<analysis>\nThe general theorem is the closed form of a coupled arithmetic recurrence over ℝ. If a(n+1) = a(n) + b(n) and b is constant step to step (b(n+1) = b(n)), then a(n+k) = a(n) + k·b(n).\n- The shift theorem is the special case b ≡ d: the constancy hypothesis is `fun _ => rfl`.\n- The system theorem is the special case with base point n = 0.\n- The mean and strict-antitone theorems keep their short original proofs.\n</analysis>\n<new_declarations>\ntheorem arith_recurrence_closed (a b : ℕ → ℝ) (ha : ∀ n, a (n + 1) = a n + b n) (hb : ∀ n, b (n + 1) = b n) (n k : ℕ) : a (n + k) = a n + (k : ℝ) * b n := by\n  induction k generalizing n with\n  | zero => simp\n  | succ k ih => rw [add_comm k, ← add_assoc, ih, ha, hb]; push_cast; ring\n</new_declarations>\n<proof name=\"FiniteSums.arith_recurrence_shift\">\n:= arith_recurrence_closed a (fun _ => d) h (fun _ => rfl) n k\n</proof>\n<proof name=\"FiniteSums.arith_recurrence_mean\">\n:= by linarith [h n, h (n + 1)]\n</proof>\n<proof name=\"FiniteSums.strictAnti_of_arith_recurrence\">\n:= strictAnti_nat_of_succ_lt fun n => by linarith [h n]\n</proof>\n<proof name=\"FiniteSums.recurrence_system_linear\">\n:= fun n => by simpa using arith_recurrence_closed a b ha hb 0 n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.arith_recurrence_mean, FiniteSums.strictAnti_of_arith_recurrence\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "Every target now goes through `arith_recurrence_closed`, including the mean and strict-antitone theorems that failed the check before. I have not compiled this version or counted its tokens, so it may still miss the length requirement.\n\n<analysis>\nThe general theorem is the closed form of a coupled arithmetic recurrence over ℝ. If a(n+1) = a(n) + b(n) and b is constant step to step (b(n+1) = b(n)), then a(n+k) = a(n) + k·b(n). Each target is a specialization:\n- **Shift theorem:** take b ≡ d; the constancy hypothesis is `fun _ => rfl`.\n- **Mean identity:** the constant-step case at k = 1 and k = 2, after normalising the casts.\n- **Strict antitonicity:** the constant-step case at k = 1, together with d < 0.\n- **System theorem:** the special case with base point n = 0.\n</analysis>\n<new_declarations>\ntheorem arith_recurrence_closed (a b : ℕ → ℝ) (ha : ∀ n, a (n + 1) = a n + b n) (hb : ∀ n, b (n + 1) = b n) (n k : ℕ) : a (n + k) = a n + (k : ℝ) * b n := by\n  induction k generalizing n with\n  | zero => simp\n  | succ k ih => rw [add_comm k, ← add_assoc, ih, ha, hb]; push_cast; ring\n</new_declarations>\n<proof name=\"FiniteSums.arith_recurrence_shift\">\n:= arith_recurrence_closed a (fun _ => d) h (fun _ => rfl) n k\n</proof>\n<proof name=\"FiniteSums.arith_recurrence_mean\">\n:= by\n  have h1 := arith_recurrence_closed a (fun _ => d) h (fun _ => rfl) n 1\n  have h2 := arith_recurrence_closed a (fun _ => d) h (fun _ => rfl) n 2\n  norm_num at h1 h2\n  linarith\n</proof>\n<proof name=\"FiniteSums.strictAnti_of_arith_recurrence\">\n:= strictAnti_nat_of_succ_lt fun n => by\n  have h1 := arith_recurrence_closed a (fun _ => d) h (fun _ => rfl) n 1\n  norm_num at h1\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_system_linear\">\n:= fun n => by simpa using arith_recurrence_closed a b ha hb 0 n\n</proof>",
+  "prompt_tokens": 3335,
+  "completion_tokens": 1805,
+  "cost_usd": 0.054384,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 15.819279432296753
+ }
+}

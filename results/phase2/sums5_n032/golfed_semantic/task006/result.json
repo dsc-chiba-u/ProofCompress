@@ -1,0 +1,268 @@
+{
+ "targets": [
+  "FiniteSums.geom_sum_mul_one_sub",
+  "FiniteSums.sum_choose_add_diagonal",
+  "FiniteSums.sum_arith_nat_two_mul",
+  "FiniteSums.sum_range_reflect_sub_nat"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:19:16: error: Tactic `rfl` failed: The left-hand side\n  Nat.rec 0 (fun k x => (m + k + 1).choose k) (0 + 1)\nis not definitionally equal to the right-hand side\n  Nat.rec 0 (fun k x => (m + k + 1).choose k) 0 + (m + 0).choose 0\n\ncase zero\nm n : ℕ\n⊢ Nat.rec 0 (fun k x => (m + k + 1).choose k) (0 + 1) = Nat.rec 0 (fun k x => (m + k + 1).choose k) 0 + (m + 0).choose 0\nFiniteSums.lean:30:93: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:30:93: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`",
+   "response": "<analysis>\nAll four targets are instances of one telescoping principle for sums over `Finset.range`. The general theorem G says: if `s 0 = 0` and `s (n+1) = s n + f n` for every `n`, then `∑ i ∈ range n, f i = s n`, in any additive commutative monoid. Each target is obtained by choosing a closed form `s`:\n- **Geometric sum:** distribute the factor `(1 - r)` into the sum, then take `s n = a * (1 - r ^ n)`.\n- **Hockey-stick (choose) identity:** take `s` to be `0` at `0` and `(m+k+1).choose k` at `k+1`. The step condition is Pascal's rule.\n- **Arithmetic sum:** absorb `d * n` as a sum of the constant `d`, so the summand becomes `2*(a+d*i) + d`, and take `s n = n*(2a+dn)`.\n- **Reflected sum:** reflect the sum to `∑ i`, move the factor 2 inside, and take `s k = (k-1)*k`.\n</analysis>\n<new_declarations>\ntheorem sum_range_eq_of_succ {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (hs : ∀ n, s (n+1) = s n + f n) (n : ℕ) : (Finset.range n).sum f = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs]\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_mul_one_sub\">\n:= by\n  rw [Finset.sum_mul]\n  exact sum_range_eq_of_succ _ (fun n => a * (1 - r ^ n)) (by simp) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_choose_add_diagonal\">\n:= by\n  exact sum_range_eq_of_succ _ (fun k => Nat.rec (motive := fun _ => ℕ) 0 (fun k _ => (m+k+1).choose k) k) rfl\n    (fun k => by\n      cases k with\n      | zero => rfl\n      | succ k => exact Nat.choose_succ_succ (m+k+1) k) (n+1)\n</proof>\n<proof name=\"FiniteSums.sum_arith_nat_two_mul\">\n:= by\n  have h : ∑ i ∈ Finset.range n, (2*(a+d*i)+d) = n*(2*a+d*n) :=\n    sum_range_eq_of_succ _ (fun n => n*(2*a+d*n)) (by simp) (fun n => by ring) n\n  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at h\n  linarith [mul_comm d n]\n</proof>\n<proof name=\"FiniteSums.sum_range_reflect_sub_nat\">\n:= by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), Finset.mul_sum,\n    sum_range_eq_of_succ (fun i => 2*i) (fun k => (k-1)*k) rfl (fun k => by cases k <;> simp <;> ring) (n+1), Nat.add_sub_cancel]\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_range_eq_of_succ {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (hs : ∀ n, s (n+1) = s n + f n) (n : ℕ) : (Finset.range n).sum f = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs]\n\ntheorem geom_sum_mul_one_sub (a r : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, a * r ^ i) * (1 - r) = a * (1 - r ^ n) := by\n  rw [Finset.sum_mul]\n  exact sum_range_eq_of_succ _ (fun n => a * (1 - r ^ n)) (by simp) (fun n => by ring) n\n\ntheorem sum_choose_add_diagonal (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.choose (m + i) i = Nat.choose (m + n + 1) n := by\n  exact sum_range_eq_of_succ _ (fun k => Nat.rec (motive := fun _ => ℕ) 0 (fun k _ => (m+k+1).choose k) k) rfl\n    (fun k => by\n      cases k with\n      | zero => rfl\n      | succ k => exact Nat.choose_succ_succ (m+k+1) k) (n+1)\n\ntheorem sum_arith_nat_two_mul (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * i) + d * n = n * (2 * a + d * n) := by\n  have h : ∑ i ∈ Finset.range n, (2*(a+d*i)+d) = n*(2*a+d*n) :=\n    sum_range_eq_of_succ _ (fun n => n*(2*a+d*n)) (by simp) (fun n => by ring) n\n  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at h\n  linarith [mul_comm d n]\n\ntheorem sum_range_reflect_sub_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (n - i) = n * (n + 1) := by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), Finset.mul_sum,\n    sum_range_eq_of_succ (fun i => 2*i) (fun k => (k-1)*k) rfl (fun k => by cases k <;> simp <;> ring) (n+1), Nat.add_sub_cancel]\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:19:16: error: Tactic `rfl` failed: The left-hand side\n  Nat.rec 0 (fun k x => (m + k + 1).choose k) (0 + 1)\nis not definitionally equal to the right-hand side\n  Nat.rec 0 (fun k x => (m + k + 1).choose k) 0 + (m + 0).choose 0\n\ncase zero\nm n : ℕ\n⊢ Nat.rec 0 (fun k x => (m + k + 1).choose k) (0 + 1) = Nat.rec 0 (fun k x => (m + k + 1).choose k) 0 + (m + 0).choose 0\nFiniteSums.lean:30:93: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:30:93: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1654,
+   "completion_tokens": 9292,
+   "cost_usd": 0.21170160000000002,
+   "lean_seconds": 4.624561309814453
+  },
+  {
+   "index": 2,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:22:58: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\nHint: Replace the deprecated name:\n  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲\nFiniteSums.lean:20:6: error: `dsimp` made no progress\nFiniteSums.lean:32:93: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:32:93: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`",
+   "response": "<analysis>\nAll four targets are instances of one telescoping principle for sums over `Finset.range`. The general theorem G says: if `s 0 = 0` and `s (n+1) = s n + f n` for every `n`, then `∑ i ∈ range n, f i = s n`, in any additive commutative monoid. Each target is obtained by choosing a closed form `s`:\n- **Geometric sum:** distribute the factor `(1 - r)` into the sum, then take `s n = a * (1 - r ^ n)`.\n- **Hockey-stick (choose) identity:** take `s k = if k = 0 then 0 else (m+k).choose (k-1)`. The step condition is Pascal's rule. This replaces the earlier `Nat.rec` definition, whose zero case failed to reduce by `rfl`.\n- **Arithmetic sum:** absorb `d * n` as a sum of the constant `d`, so the summand becomes `2*(a+d*i) + d`, and take `s n = n*(2a+dn)`.\n- **Reflected sum:** reflect the sum to `∑ i`, move the factor 2 inside, and take `s k = (k-1)*k`.\n\nI could not compile the revised version here, so the choose proof in particular is unverified.\n</analysis>\n<new_declarations>\ntheorem sum_range_eq_of_succ {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (hs : ∀ n, s (n+1) = s n + f n) (n : ℕ) : (Finset.range n).sum f = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs]\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_mul_one_sub\">\n:= by\n  rw [Finset.sum_mul]\n  exact sum_range_eq_of_succ _ (fun n => a * (1 - r ^ n)) (by simp) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_choose_add_diagonal\">\n:= by\n  exact (sum_range_eq_of_succ (fun i => (m+i).choose i) (fun k => if k = 0 then 0 else (m+k).choose (k-1)) (by simp) (fun k => by\n    cases k with\n    | zero => simp\n    | succ k =>\n      dsimp only\n      rw [if_neg (Nat.add_one_ne_zero (k+1)), if_neg (Nat.add_one_ne_zero k)]\n      exact Nat.choose_succ_succ (m+k+1) k) (n+1)).trans (if_neg (Nat.add_one_ne_zero n))\n</proof>\n<proof name=\"FiniteSums.sum_arith_nat_two_mul\">\n:= by\n  have h : ∑ i ∈ Finset.range n, (2*(a+d*i)+d) = n*(2*a+d*n) :=\n    sum_range_eq_of_succ _ (fun n => n*(2*a+d*n)) (by simp) (fun n => by ring) n\n  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at h\n  linarith [mul_comm d n]\n</proof>\n<proof name=\"FiniteSums.sum_range_reflect_sub_nat\">\n:= by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), Finset.mul_sum,\n    sum_range_eq_of_succ (fun i => 2*i) (fun k => (k-1)*k) rfl (fun k => by cases k <;> simp <;> ring) (n+1), Nat.add_sub_cancel]\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_range_eq_of_succ {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (hs : ∀ n, s (n+1) = s n + f n) (n : ℕ) : (Finset.range n).sum f = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs]\n\ntheorem geom_sum_mul_one_sub (a r : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, a * r ^ i) * (1 - r) = a * (1 - r ^ n) := by\n  rw [Finset.sum_mul]\n  exact sum_range_eq_of_succ _ (fun n => a * (1 - r ^ n)) (by simp) (fun n => by ring) n\n\ntheorem sum_choose_add_diagonal (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.choose (m + i) i = Nat.choose (m + n + 1) n := by\n  exact (sum_range_eq_of_succ (fun i => (m+i).choose i) (fun k => if k = 0 then 0 else (m+k).choose (k-1)) (by simp) (fun k => by\n    cases k with\n    | zero => simp\n    | succ k =>\n      dsimp only\n      rw [if_neg (Nat.add_one_ne_zero (k+1)), if_neg (Nat.add_one_ne_zero k)]\n      exact Nat.choose_succ_succ (m+k+1) k) (n+1)).trans (if_neg (Nat.add_one_ne_zero n))\n\ntheorem sum_arith_nat_two_mul (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * i) + d * n = n * (2 * a + d * n) := by\n  have h : ∑ i ∈ Finset.range n, (2*(a+d*i)+d) = n*(2*a+d*n) :=\n    sum_range_eq_of_succ _ (fun n => n*(2*a+d*n)) (by simp) (fun n => by ring) n\n  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at h\n  linarith [mul_comm d n]\n\ntheorem sum_range_reflect_sub_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (n - i) = n * (n + 1) := by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), Finset.mul_sum,\n    sum_range_eq_of_succ (fun i => 2*i) (fun k => (k-1)*k) rfl (fun k => by cases k <;> simp <;> ring) (n+1), Nat.add_sub_cancel]\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:22:58: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead\n\nHint: Replace the deprecated name:\n  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲\nFiniteSums.lean:20:6: error: `dsimp` made no progress\nFiniteSums.lean:32:93: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:32:93: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 3296,
+   "completion_tokens": 4760,
+   "cost_usd": 0.11922239999999999,
+   "lean_seconds": 3.608628034591675
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=283 after=612",
+   "response": "The only error was the `dsimp only` line in the hockey-stick proof. The goal is already beta-reduced at that point, so `dsimp` made no progress; I removed that line. The general theorem and the other three proofs are unchanged. I have not re-compiled this version, so the corrected hockey-stick proof is still unverified. The remaining output is warnings only: the deprecated `if_neg`, and the `<;>` linter in the reflected-sum proof.\n\n<analysis>\nAll four targets are instances of one telescoping principle for sums over `Finset.range`. The general theorem G says: if `s 0 = 0` and `s (n+1) = s n + f n` for every `n`, then `∑ i ∈ range n, f i = s n`, in any additive commutative monoid. Each target follows by choosing a closed form `s`:\n- **Geometric sum:** distribute the factor `(1 - r)` into the sum, then take `s n = a * (1 - r ^ n)`.\n- **Hockey-stick (choose) identity:** take `s k = if k = 0 then 0 else (m+k).choose (k-1)`. The step condition is Pascal's rule.\n- **Arithmetic sum:** absorb `d * n` as a sum of the constant `d`, so the summand becomes `2*(a+d*i) + d`, and take `s n = n*(2a+dn)`.\n- **Reflected sum:** reflect the sum to `∑ i`, move the factor 2 inside, and take `s k = (k-1)*k`.\n</analysis>\n<new_declarations>\ntheorem sum_range_eq_of_succ {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (hs : ∀ n, s (n+1) = s n + f n) (n : ℕ) : (Finset.range n).sum f = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs]\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_mul_one_sub\">\n:= by\n  rw [Finset.sum_mul]\n  exact sum_range_eq_of_succ _ (fun n => a * (1 - r ^ n)) (by simp) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_choose_add_diagonal\">\n:= by\n  exact (sum_range_eq_of_succ (fun i => (m+i).choose i) (fun k => if k = 0 then 0 else (m+k).choose (k-1)) (by simp) (fun k => by\n    cases k with\n    | zero => simp\n    | succ k =>\n      rw [if_neg (Nat.add_one_ne_zero (k+1)), if_neg (Nat.add_one_ne_zero k)]\n      exact Nat.choose_succ_succ (m+k+1) k) (n+1)).trans (if_neg (Nat.add_one_ne_zero n))\n</proof>\n<proof name=\"FiniteSums.sum_arith_nat_two_mul\">\n:= by\n  have h : ∑ i ∈ Finset.range n, (2*(a+d*i)+d) = n*(2*a+d*n) :=\n    sum_range_eq_of_succ _ (fun n => n*(2*a+d*n)) (by simp) (fun n => by ring) n\n  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at h\n  linarith [mul_comm d n]\n</proof>\n<proof name=\"FiniteSums.sum_range_reflect_sub_nat\">\n:= by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), Finset.mul_sum,\n    sum_range_eq_of_succ (fun i => 2*i) (fun k => (k-1)*k) rfl (fun k => by cases k <;> simp <;> ring) (n+1), Nat.add_sub_cancel]\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_range_eq_of_succ {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (hs : ∀ n, s (n+1) = s n + f n) (n : ℕ) : (Finset.range n).sum f = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs]\n\ntheorem geom_sum_mul_one_sub (a r : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, a * r ^ i) * (1 - r) = a * (1 - r ^ n) := by\n  rw [Finset.sum_mul]\n  exact sum_range_eq_of_succ _ (fun n => a * (1 - r ^ n)) (by simp) (fun n => by ring) n\n\ntheorem sum_choose_add_diagonal (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.choose (m + i) i = Nat.choose (m + n + 1) n := by\n  exact (sum_range_eq_of_succ (fun i => (m+i).choose i) (fun k => if k = 0 then 0 else (m+k).choose (k-1)) (by simp) (fun k => by\n    cases k with\n    | zero => simp\n    | succ k =>\n      rw [if_neg (Nat.add_one_ne_zero (k+1)), if_neg (Nat.add_one_ne_zero k)]\n      exact Nat.choose_succ_succ (m+k+1) k) (n+1)).trans (if_neg (Nat.add_one_ne_zero n))\n\ntheorem sum_arith_nat_two_mul (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * i) + d * n = n * (2 * a + d * n) := by\n  have h : ∑ i ∈ Finset.range n, (2*(a+d*i)+d) = n*(2*a+d*n) :=\n    sum_range_eq_of_succ _ (fun n => n*(2*a+d*n)) (by simp) (fun n => by ring) n\n  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at h\n  linarith [mul_comm d n]\n\ntheorem sum_range_reflect_sub_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (n - i) = n * (n + 1) := by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), Finset.mul_sum,\n    sum_range_eq_of_succ (fun i => 2*i) (fun k => (k-1)*k) rfl (fun k => by cases k <;> simp <;> ring) (n+1), Nat.add_sub_cancel]\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.sum_range_eq_of_succ"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 283,
+     "after": 612,
+     "net": -329,
+     "ratio": -1.1625441696113075
+    },
+    "chars": {
+     "before": 737,
+     "after": 1364,
+     "net": -627,
+     "ratio": -0.8507462686567164
+    },
+    "nodes": {
+     "before": 523,
+     "after": 1135,
+     "net": -612,
+     "ratio": -1.1701720841300192
+    },
+    "term_size": {
+     "before": 4099,
+     "after": 6764,
+     "net": -2665,
+     "ratio": -0.6501585752622591
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.sum_range_eq_of_succ",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (f s : ℕ → M),\n  s 0 = 0 → (∀ (n : ℕ), s (n + 1) = s n + f n) → ∀ (n : ℕ), (Finset.range n).sum f = s n",
+     "tokens": 89
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.geom_sum_mul_one_sub": 85,
+    "FiniteSums.sum_choose_add_diagonal": 160,
+    "FiniteSums.sum_arith_nat_two_mul": 138,
+    "FiniteSums.sum_range_reflect_sub_nat": 136
+   },
+   "prompt_tokens": 4994,
+   "completion_tokens": 2477,
+   "cost_usd": 0.07646760000000001,
+   "lean_seconds": 17.065452575683594
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "FiniteSums.sum_range_eq_of_succ",
+    "kind": "theorem",
+    "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (f s : ℕ → M),\n  s 0 = 0 → (∀ (n : ℕ), s (n + 1) = s n + f n) → ∀ (n : ℕ), (Finset.range n).sum f = s n",
+    "tokens": 89
+   }
+  ],
+  "new_declarations": "theorem sum_range_eq_of_succ {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (hs : ∀ n, s (n+1) = s n + f n) (n : ℕ) : (Finset.range n).sum f = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs]",
+  "analysis": "All four targets are instances of one telescoping principle for sums over `Finset.range`. The general theorem G says: if `s 0 = 0` and `s (n+1) = s n + f n` for every `n`, then `∑ i ∈ range n, f i = s n`, in any additive commutative monoid. Each target follows by choosing a closed form `s`:\n- **Geometric sum:** distribute the factor `(1 - r)` into the sum, then take `s n = a * (1 - r ^ n)`.\n- **Hockey-stick (choose) identity:** take `s k = if k = 0 then 0 else (m+k).choose (k-1)`. The step condition is Pascal's rule.\n- **Arithmetic sum:** absorb `d * n` as a sum of the constant `d`, so the summand becomes `2*(a+d*i) + d`, and take `s n = n*(2a+dn)`.\n- **Reflected sum:** reflect the sum to `∑ i`, move the factor 2 inside, and take `s k = (k-1)*k`.",
+  "intro_cost": 89,
+  "savings": {
+   "FiniteSums.geom_sum_mul_one_sub": -28,
+   "FiniteSums.sum_choose_add_diagonal": -87,
+   "FiniteSums.sum_arith_nat_two_mul": -84,
+   "FiniteSums.sum_range_reflect_sub_nat": -41
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.geom_sum_mul_one_sub",
+    "FiniteSums.sum_choose_add_diagonal",
+    "FiniteSums.sum_arith_nat_two_mul",
+    "FiniteSums.sum_range_reflect_sub_nat"
+   ],
+   "net": -329,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_range_eq_of_succ {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (hs : ∀ n, s (n+1) = s n + f n) (n : ℕ) : (Finset.range n).sum f = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs]\n\ntheorem geom_sum_mul_one_sub (a r : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, a * r ^ i) * (1 - r) = a * (1 - r ^ n) := by\n  rw [Finset.sum_mul]\n  exact sum_range_eq_of_succ _ (fun n => a * (1 - r ^ n)) (by simp) (fun n => by ring) n\n\ntheorem sum_choose_add_diagonal (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.choose (m + i) i = Nat.choose (m + n + 1) n := by\n  exact (sum_range_eq_of_succ (fun i => (m+i).choose i) (fun k => if k = 0 then 0 else (m+k).choose (k-1)) (by simp) (fun k => by\n    cases k with\n    | zero => simp\n    | succ k =>\n      rw [if_neg (Nat.add_one_ne_zero (k+1)), if_neg (Nat.add_one_ne_zero k)]\n      exact Nat.choose_succ_succ (m+k+1) k) (n+1)).trans (if_neg (Nat.add_one_ne_zero n))\n\ntheorem sum_arith_nat_two_mul (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * i) + d * n = n * (2 * a + d * n) := by\n  have h : ∑ i ∈ Finset.range n, (2*(a+d*i)+d) = n*(2*a+d*n) :=\n    sum_range_eq_of_succ _ (fun n => n*(2*a+d*n)) (by simp) (fun n => by ring) n\n  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at h\n  linarith [mul_comm d n]\n\ntheorem sum_range_reflect_sub_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (n - i) = n * (n + 1) := by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), Finset.mul_sum,\n    sum_range_eq_of_succ (fun i => 2*i) (fun k => (k-1)*k) rfl (fun k => by cases k <;> simp <;> ring) (n+1), Nat.add_sub_cancel]\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.geom_sum_mul_one_sub": ":= by\n  rw [Finset.sum_mul]\n  exact sum_range_eq_of_succ _ (fun n => a * (1 - r ^ n)) (by simp) (fun n => by ring) n",
+    "FiniteSums.sum_choose_add_diagonal": ":= by\n  exact (sum_range_eq_of_succ (fun i => (m+i).choose i) (fun k => if k = 0 then 0 else (m+k).choose (k-1)) (by simp) (fun k => by\n    cases k with\n    | zero => simp\n    | succ k =>\n      rw [if_neg (Nat.add_one_ne_zero (k+1)), if_neg (Nat.add_one_ne_zero k)]\n      exact Nat.choose_succ_succ (m+k+1) k) (n+1)).trans (if_neg (Nat.add_one_ne_zero n))",
+    "FiniteSums.sum_arith_nat_two_mul": ":= by\n  have h : ∑ i ∈ Finset.range n, (2*(a+d*i)+d) = n*(2*a+d*n) :=\n    sum_range_eq_of_succ _ (fun n => n*(2*a+d*n)) (by simp) (fun n => by ring) n\n  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at h\n  linarith [mul_comm d n]",
+    "FiniteSums.sum_range_reflect_sub_nat": ":= by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), Finset.mul_sum,\n    sum_range_eq_of_succ (fun i => 2*i) (fun k => (k-1)*k) rfl (fun k => by cases k <;> simp <;> ring) (n+1), Nat.add_sub_cancel]"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -89,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.sum_mod_two_range",
+    "FiniteSums.tendsto_telescoping_inv_sub_inv"
+   ],
+   "net": -84,
+   "verified": true,
+   "savings": {
+    "FiniteSums.sum_mod_two_range": 3,
+    "FiniteSums.tendsto_telescoping_inv_sub_inv": 2
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_mod_two_range (n : ℕ) : ∑ i ∈ Finset.range n, i % 2 = n / 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> omega\n\ntheorem tendsto_telescoping_inv_sub_inv : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2))) Filter.atTop (nhds 1) := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ n ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      ring\n  simp only [h]\n  simpa using tendsto_one_div_add_atTop_nhds_zero_nat.const_sub (1 : ℝ)\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_range_eq_of_succ {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h0 : s 0 = 0)\n    (hs : ∀ n, s (n+1) = s n + f n) (n : ℕ) : (Finset.range n).sum f = s n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs]\n\ntheorem sum_mod_two_range (n : ℕ) : ∑ i ∈ Finset.range n, i % 2 = n / 2 := by apply sum_range_eq_of_succ <;> intros <;> omega\n\ntheorem tendsto_telescoping_inv_sub_inv : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2))) Filter.atTop (nhds 1) := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n    intro n\n    apply sum_range_eq_of_succ <;> intros <;> first | (simp; done) | (push_cast; ring)\n  simp only [h]\n  simpa using tendsto_one_div_add_atTop_nhds_zero_nat.const_sub (1 : ℝ)\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.sum_mod_two_range": ":= by apply sum_range_eq_of_succ <;> intros <;> omega",
+    "FiniteSums.tendsto_telescoping_inv_sub_inv": ":= by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n    intro n\n    apply sum_range_eq_of_succ <;> intros <;> first | (simp; done) | (push_cast; ring)\n  simp only [h]\n  simpa using tendsto_one_div_add_atTop_nhds_zero_nat.const_sub (1 : ℝ)"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem geom_sum_mul_one_sub (a r : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, a * r ^ i) * (1 - r) = a * (1 - r ^ n) := by\n  rw [← Finset.mul_sum, mul_assoc, geom_sum_mul_neg]\n\ntheorem sum_choose_add_diagonal (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.choose (m + i) i = Nat.choose (m + n + 1) n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ih, ← add_assoc, Nat.choose_succ_succ (m+n+1) n]\n\ntheorem sum_arith_nat_two_mul (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * i) + d * n = n * (2 * a + d * n) := by\n  induction n <;> simp [Finset.sum_range_succ] <;> nlinarith\n\ntheorem sum_range_reflect_sub_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (n - i) = n * (n + 1) := by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9944,
+  "completion_tokens": 16529,
+  "cost_usd": 0.407392,
+  "llm_seconds": 142.7
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_harmonic_sum",
+   "FiniteSums.sum_sqrt_telescoping",
+   "FiniteSums.sum_mod_two_range",
+   "FiniteSums.tendsto_telescoping_inv_sub_inv"
+  ],
+  "results": {
+   "FiniteSums.sum_mod_two_range": {
+    "status": "verified",
+    "saving": 3,
+    "body": ":= by apply sum_range_eq_of_succ <;> intros <;> omega",
+    "round": 1
+   },
+   "FiniteSums.tendsto_telescoping_inv_sub_inv": {
+    "status": "verified",
+    "saving": 2,
+    "body": ":= by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1 / ((i : ℝ) + 1) - 1 / ((i : ℝ) + 2)) = 1 - 1 / ((n : ℝ) + 1) := by\n    intro n\n    apply sum_range_eq_of_succ <;> intros <;> first | (simp; done) | (push_cast; ring)\n  simp only [h]\n  simpa using tendsto_one_div_add_atTop_nhds_zero_nat.const_sub (1 : ℝ)",
+    "round": 2
+   }
+  }
+ },
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 16342,
+  "completion_tokens": 20716,
+  "cost_usd": 0.527657,
+  "llm_seconds": 182.7,
+  "seconds": 318.6
+ }
+}

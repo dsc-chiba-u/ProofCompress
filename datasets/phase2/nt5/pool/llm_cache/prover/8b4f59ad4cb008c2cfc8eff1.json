@@ -1,0 +1,44 @@
+{
+ "key": "8b4f59ad4cb008c2cfc8eff1",
+ "timestamp": "2026-12-16T02:37:16+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem gcd_two_pow_sub_one_eq (a b : ℕ) : Nat.gcd (2 ^ a - 1) (2 ^ b - 1) = 2 ^ Nat.gcd a b - 1\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "This proof has not been compiled, so some lemma names may need adjusting. It uses Euclidean-algorithm induction (`Nat.gcd.induction`) on the pair (a, b).\n\n- **Base case:** `gcd 0 n = n` and `2^0 - 1 = 0`, so both sides reduce to `2^n - 1`.\n- **Step:** write `n = (n % m) + m * (n / m)`, which gives `2^n = X * Y` with `X = 2^(n % m)` and `Y = (2^m)^(n / m)`.\n  - Since `2^m - 1` divides `(2^m)^(n/m) - 1`, we get `Y - 1 = (2^m - 1) * c` for some `c`.\n  - Then `2^n - 1 = (2^(n % m) - 1) + (2^m - 1) * (X * c)`.\n  - Adding a multiple of `d` to the second argument does not change `gcd d _`, so `gcd (2^m - 1) (2^n - 1) = gcd (2^m - 1) (2^(n % m) - 1)`.\n  - Combining this with the induction hypothesis and `Nat.gcd_rec` finishes the step.\n\n<proof>\n:= by\n  have hgcd : ∀ d e w : ℕ, Nat.gcd d (e + d * w) = Nat.gcd d e := by\n    intro d e w\n    apply Nat.dvd_antisymm\n    · apply Nat.dvd_gcd (Nat.gcd_dvd_left _ _)\n      have h2 := Nat.gcd_dvd_right d (e + d * w)\n      have h3 : Nat.gcd d (e + d * w) ∣ d * w :=\n        Dvd.dvd.mul_right (Nat.gcd_dvd_left _ _) _\n      have := Nat.dvd_sub' h2 h3\n      rwa [Nat.add_sub_cancel] at this\n    · apply Nat.dvd_gcd (Nat.gcd_dvd_left _ _)\n      exact dvd_add (Nat.gcd_dvd_right _ _) (Dvd.dvd.mul_right (Nat.gcd_dvd_left _ _) _)\n  have key : ∀ X Y : ℕ, 1 ≤ X → 1 ≤ Y → X * Y - 1 = X * (Y - 1) + (X - 1) := by\n    intro X Y hX hY\n    have hXY : 1 ≤ X * Y := Nat.mul_pos hX hY\n    zify [hX, hY, hXY]\n    ring\n  refine Nat.gcd.induction (P := fun a b => Nat.gcd (2 ^ a - 1) (2 ^ b - 1) = 2 ^ Nat.gcd a b - 1) a b ?_ ?_\n  · intro n\n    simp\n  · intro m n hm ih\n    have hmain : Nat.gcd (2 ^ m - 1) (2 ^ n - 1) = Nat.gcd (2 ^ m - 1) (2 ^ (n % m) - 1) := by\n      have hn : 2 ^ n = 2 ^ (n % m) * (2 ^ m) ^ (n / m) := by\n        rw [← pow_mul, ← pow_add, Nat.mod_add_div]\n      have hdvd : 2 ^ m - 1 ∣ (2 ^ m) ^ (n / m) - 1 := by\n        have := nat_sub_dvd_pow_sub_pow (2 ^ m) 1 (n / m)\n        simpa using this\n      obtain ⟨c, hc⟩ := hdvd\n      have hX : 1 ≤ 2 ^ (n % m) := Nat.one_le_two_pow\n      have hY : 1 ≤ (2 ^ m) ^ (n / m) := Nat.one_le_pow _ _ (by positivity)\n      have e1 : 2 ^ n - 1 = (2 ^ (n % m) - 1) + (2 ^ m - 1) * (2 ^ (n % m) * c) := by\n        rw [hn, key _ _ hX hY, hc]\n        ring\n      rw [e1, hgcd]\n      exact Nat.gcd_comm _ _ |>.symm ▸ rfl\n    rw [Nat.gcd_rec m n, ← ih, hmain]\n    exact Nat.gcd_comm _ _\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile your proof:\n\nNumberTheory.lean:13:14: error(lean.unknownIdentifier): Unknown constant `Nat.dvd_sub'`\nNumberTheory.lean:30:16: error(lean.unknownIdentifier): Unknown identifier `nat_sub_dvd_pow_sub_pow`\nNumberTheory.lean:39:6: error: No goals to be solved\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "This proof has not been compiled, so some lemma names may still need adjusting. It fixes the three reported errors:\n\n- **`Nat.dvd_sub'`:** replaced by a `first | ...` block that tries several `dvd_add` cancellation lemmas.\n- **`nat_sub_dvd_pow_sub_pow`:** replaced by a direct induction proving `Y - 1 ∣ Y ^ k - 1`, using the `key` identity.\n- **\"No goals\" at line 39:** removed the extra `exact`, because `rw [e1, hgcd]` already closes the goal by `rfl`.\n\nThe overall argument is unchanged: induction on the Euclidean algorithm via `Nat.gcd.induction`, with `n = (n % m) + m * (n / m)` giving `2^n - 1 = (2^(n % m) - 1) + (2^m - 1) * (2^(n % m) * c)`.\n\n<proof>\n:= by\n  have hgcd : ∀ d e w : ℕ, Nat.gcd d (e + d * w) = Nat.gcd d e := by\n    intro d e w\n    apply Nat.dvd_antisymm\n    · apply Nat.dvd_gcd (Nat.gcd_dvd_left _ _)\n      have h2 := Nat.gcd_dvd_right d (e + d * w)\n      have h3 : Nat.gcd d (e + d * w) ∣ d * w :=\n        Dvd.dvd.mul_right (Nat.gcd_dvd_left _ _) _\n      first\n        | exact (Nat.dvd_add_left h3).mp h2\n        | exact (Nat.dvd_add_right h3).mp h2\n        | exact (Nat.dvd_add_iff_left h3).mpr h2\n        | exact (dvd_add_left h3).mp h2\n        | exact (dvd_add_right h3).mp h2\n    · apply Nat.dvd_gcd (Nat.gcd_dvd_left _ _)\n      exact dvd_add (Nat.gcd_dvd_right _ _) (Dvd.dvd.mul_right (Nat.gcd_dvd_left _ _) _)\n  have key : ∀ X Y : ℕ, 1 ≤ X → 1 ≤ Y → X * Y - 1 = X * (Y - 1) + (X - 1) := by\n    intro X Y hX hY\n    have hXY : 1 ≤ X * Y := Nat.mul_pos hX hY\n    zify [hX, hY, hXY]\n    ring\n  have hpow : ∀ Y : ℕ, 1 ≤ Y → ∀ k : ℕ, Y - 1 ∣ Y ^ k - 1 := by\n    intro Y hY k\n    induction k with\n    | zero => simp\n    | succ k ih =>\n      have hYk : 1 ≤ Y ^ k := Nat.one_le_pow _ _ hY\n      rw [pow_succ, key _ _ hYk hY]\n      exact dvd_add (Dvd.intro_left _ rfl) ih\n  refine Nat.gcd.induction (P := fun a b => Nat.gcd (2 ^ a - 1) (2 ^ b - 1) = 2 ^ Nat.gcd a b - 1) a b ?_ ?_\n  · intro n\n    simp\n  · intro m n hm ih\n    have hmain : Nat.gcd (2 ^ m - 1) (2 ^ n - 1) = Nat.gcd (2 ^ m - 1) (2 ^ (n % m) - 1) := by\n      have hn : 2 ^ n = 2 ^ (n % m) * (2 ^ m) ^ (n / m) := by\n        rw [← pow_mul, ← pow_add, Nat.mod_add_div]\n      have hdvd : 2 ^ m - 1 ∣ (2 ^ m) ^ (n / m) - 1 :=\n        hpow (2 ^ m) Nat.one_le_two_pow (n / m)\n      obtain ⟨c, hc⟩ := hdvd\n      have hX : 1 ≤ 2 ^ (n % m) := Nat.one_le_two_pow\n      have hY : 1 ≤ (2 ^ m) ^ (n / m) := Nat.one_le_pow _ _ (by positivity)\n      have e1 : 2 ^ n - 1 = (2 ^ (n % m) - 1) + (2 ^ m - 1) * (2 ^ (n % m) * c) := by\n        rw [hn, key _ _ hX hY, hc]\n        ring\n      rw [e1, hgcd]\n    rw [Nat.gcd_rec m n, ← ih, hmain]\n    exact Nat.gcd_comm _ _\n</proof>",
+  "prompt_tokens": 2011,
+  "completion_tokens": 3615,
+  "cost_usd": 0.0441892,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 20.8008029460907
+ }
+}

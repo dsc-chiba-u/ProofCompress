@@ -1,0 +1,36 @@
+{
+ "key": "8967ff3e9db3da0a4af6ebc9",
+ "timestamp": "2026-12-16T01:24:52+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem recurrence_mean_two_difference (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, a (n + 1) - a n = (-1 / 2 : ℝ) ^ n * (a 1 - a 0)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Let d n = a(n+1) - a n. Then d(n+1) = a(n+2) - a(n+1) = (a n - a(n+1))/2 = -d n / 2. Induction on n gives the claim.\n\nBase case: n = 0, so (-1/2)^0 * (a 1 - a 0) = a 1 - a 0, which `simp` closes.\n\nStep: assume a(n+1) - a n = (-1/2)^n * (a 1 - a 0). Then a(n+2) - a(n+1) = (a(n+1) + a n)/2 - a(n+1) = -(a(n+1) - a n)/2 = (-1/2) * (-1/2)^n * (a 1 - a 0) = (-1/2)^(n+1) * (a 1 - a 0).\n\nIn Lean, `have h2 := h n` and `rw [pow_succ]`, with the goal `a (n+1+1) - a (n+1) = ...`. Here `n+1+1` and `n+2` are defeq, but `rw` may fail syntactically, so I use `have h2 : a (n+1+1) = (a (n+1) + a n)/2 := h n`, which is accepted by defeq. Then the goal is `a (n+1+1) - a (n+1) = (-1/2)^(n+1) * (a 1 - a 0)`. After `rw [h2, pow_succ]`, I use `linarith` with ih. The goal is `(a(n+1)+a n)/2 - a(n+1) = (-1/2)^n * (-1/2) * (a 1 - a 0)`. This is nonlinear in the term (-1/2)^n * (a 1 - a 0), but linarith's preprocessing runs ring_nf on atoms, so it should treat the products as monomials. The right side expands to (-1/2)^n * a 1 * (-1/2) - ..., and ih expands to monomials (-1/2)^n * a 1 and (-1/2)^n * a 0. This is linear over those monomials, so linarith should work. As a safer option, I could `have : ... = (-1/2) * (a (n+1) - a n)` by linarith and then rewrite with ih. I do that: `calc` is replaced by `rw [h2, pow_succ, mul_comm ((-1/2:ℝ)^n)]`, but simpler is `nlinarith [ih]`, or `linear_combination (-1/2) * ih`. Check: the goal LHS - RHS = (a(n+1)+a n)/2 - a(n+1) - (-1/2)^n(-1/2)(a1-a0), and (-1/2)*(ih.lhs - ih.rhs) = (-1/2)(a(n+1) - a n) + (1/2)(-1/2)^n (a1-a0). Their difference is (a(n+1)+a n)/2 - a(n+1) + (1/2)(a(n+1) - a n) + [(1/2)(-1/2)^n(a1-a0) - (1/2)(-1/2)^n(a1-a0)] = 0. ✓.\n\n<proof>\n:= by\n  intro n\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have h2 : a (n+1+1) = (a (n+1) + a n)/2 := h n\n    rw [h2, pow_succ]\n    linear_combination (-1/2 : ℝ) * ih\n</proof>",
+  "prompt_tokens": 397,
+  "completion_tokens": 1126,
+  "cost_usd": 0.0132594,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.275944709777832
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "3c4c4468b2873ed70848cf06",
+ "timestamp": "2026-12-16T19:04:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sum_sqrt_le_card_mul_sqrt`\n```lean\ntheorem sum_sqrt_le_card_mul_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, Real.sqrt (i : ℝ) ≤ (n : ℝ) * Real.sqrt (n : ℝ) := by\n  simpa [nsmul_eq_mul] using Finset.sum_le_card_nsmul (Finset.range n) (fun i : ℕ => Real.sqrt (i : ℝ)) (Real.sqrt n) fun i hi => Real.sqrt_le_sqrt (Nat.cast_le.2 (Finset.mem_range.1 hi).le)\n```\n\nFull name: `Inequalities.geom_sum_le_card_mul_pow_of_one_le`\n```lean\ntheorem geom_sum_le_card_mul_pow_of_one_le (x : ℝ) (hx : 1 ≤ x) (n : ℕ) : ∑ i ∈ Finset.range n, x ^ i ≤ (n : ℝ) * x ^ n := by\n  simpa using Finset.sum_le_card_nsmul (Finset.range n) (x ^ ·) (x ^ n) fun i hi => pow_le_pow_right₀ hx (Finset.mem_range.mp hi).le\n```\n\nFull name: `Inequalities.abs_sum_le_card_mul`\n```lean\ntheorem abs_sum_le_card_mul (a : ℕ → ℝ) (M : ℝ) (h : ∀ i, |a i| ≤ M) (n : ℕ) : |∑ i ∈ Finset.range n, a i| ≤ (n : ℝ) * M := (Finset.abs_sum_le_sum_abs _ _).trans (by simpa using Finset.sum_le_card_nsmul (Finset.range n) (fun i => |a i|) M (fun i _ => h i))\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets are instances of one bound: if every term of a sum over `Finset.range n` is at most `M`, then the sum is at most `n * M`. The pointwise hypothesis is only needed for indices `i < n`.\n- The square-root target takes `f i = √i` and `M = √n`.\n- The geometric-sum target takes `f i = x ^ i` and `M = x ^ n`.\n- The absolute-value target first applies the triangle inequality, then uses `f i = |a i|`.\n</analysis>\n<new_declarations>\ntheorem sum_range_le_mul_of_le (n : ℕ) (f : ℕ → ℝ) (M : ℝ) (h : ∀ i < n, f i ≤ M) : ∑ i ∈ Finset.range n, f i ≤ (n : ℝ) * M := by\n  simpa [nsmul_eq_mul] using Finset.sum_le_card_nsmul (Finset.range n) f M fun i hi => h i (Finset.mem_range.1 hi)\n</new_declarations>\n<proof name=\"Inequalities.sum_sqrt_le_card_mul_sqrt\">\n:= sum_range_le_mul_of_le n (fun i : ℕ => Real.sqrt (i : ℝ)) _ fun i hi => Real.sqrt_le_sqrt (Nat.cast_le.2 hi.le)\n</proof>\n<proof name=\"Inequalities.geom_sum_le_card_mul_pow_of_one_le\">\n:= sum_range_le_mul_of_le n (x ^ ·) _ fun i hi => pow_le_pow_right₀ hx hi.le\n</proof>\n<proof name=\"Inequalities.abs_sum_le_card_mul\">\n:= (Finset.abs_sum_le_sum_abs _ _).trans (sum_range_le_mul_of_le n (fun i => |a i|) M fun i _ => h i)\n</proof>",
+  "prompt_tokens": 1648,
+  "completion_tokens": 1347,
+  "cost_usd": 0.0368852,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 11.165352821350098
+ }
+}

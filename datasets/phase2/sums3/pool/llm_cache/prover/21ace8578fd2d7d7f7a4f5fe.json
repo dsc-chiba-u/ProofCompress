@@ -1,0 +1,36 @@
+{
+ "key": "21ace8578fd2d7d7f7a4f5fe",
+ "timestamp": "2026-12-16T01:17:33+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem geometric_sequence_sum_squares (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : ∑ i ∈ Finset.range n, a i ^ 2 * (r ^ 2 - 1) = a 0 ^ 2 * (r ^ (2 * n) - 1)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Since a i = a 0 * r^i, we have a i ^ 2 = a 0 ^ 2 * r^(2i). The claim is ∑ a i ^2 (r^2-1) = a0^2 (r^(2n) - 1), which is a telescoping sum, so induction on n works directly.\n\nFirst, a closed form: `ha : ∀ i, a i = a 0 * r^i`, by induction on i. The base case is `simp`. For the step, a (i+1) = r * a i = r * (a 0 * r^i), and this equals a 0 * r^(i+1) by `pow_succ` and `ring`.\n\nMain induction:\n- Base case: the sum over `range 0` is 0, and a0^2 * (r^0 - 1) = 0, so `simp` closes it.\n- Step: `Finset.sum_range_succ` gives sum n + a n ^2 (r^2-1). By the induction hypothesis this is a0^2 (r^(2n) - 1) + (a0 r^n)^2 (r^2-1). We need this to equal a0^2 (r^(2(n+1)) - 1). Rewrite r^(2*(n+1)) = r^(2n) * r^2 via `pow_succ`/`pow_add`, and (r^n)^2 = r^(2n) via `pow_mul`. To make `ring` handle it, state `have : r^(2*(n+1)) = (r^n)^2 * r^2 := by ring` and `have : r^(2*n) = (r^n)^2 := by ring`. Rewriting a n by `ha n` is safe, since `ha n` has `a 0` on the right and rewriting only touches `a n`; for n = 0 the term `a 0` would loop, but `rw` rewrites once, so `a n` is handled by a `have` instead. I use `have h1 : a n ^ 2 = a 0 ^ 2 * (r^n)^2` by `rw [ha n]; ring`. Here `rw [ha n]` rewrites all instances of `a n`; the right side contains `a 0`, which is a different term unless n is literally 0, and n is a variable. After rewriting, the goal is `(a 0 * r^n)^2 = a 0^2 * (r^n)^2`, and `ring` closes it.\n\n<proof>\n:= by\n  have ha : ∀ i, a i = a 0 * r ^ i := by\n    intro i\n    induction i with\n    | zero => simp\n    | succ k ih =>\n      rw [h k, ih]\n      ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h1 : a n ^ 2 = a 0 ^ 2 * (r ^ n) ^ 2 := by\n      rw [ha n]; ring\n    rw [h1]\n    have h2 : r ^ (2 * (n + 1)) = (r ^ n) ^ 2 * r ^ 2 := by ring\n    have h3 : r ^ (2 * n) = (r ^ n) ^ 2 := by ring\n    rw [h2, h3]\n    ring\n</proof>",
+  "prompt_tokens": 421,
+  "completion_tokens": 1041,
+  "cost_usd": 0.012377200000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.431944370269775
+ }
+}

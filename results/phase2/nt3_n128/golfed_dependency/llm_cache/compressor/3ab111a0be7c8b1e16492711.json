@@ -1,0 +1,44 @@
+{
+ "key": "3ab111a0be7c8b1e16492711",
+ "timestamp": "2026-12-16T14:53:20+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.fermat_pseudoprime_341`\n```lean\ntheorem fermat_pseudoprime_341 : ¬ Nat.Prime 341 ∧ 2 ^ 340 % 341 = 1 := ⟨by norm_num, by rw [show (340:ℕ) = 10 * 34 from rfl, pow_mul, Nat.pow_mod]; norm_num⟩\n```\n\nFull name: `NumberTheory.mersenne_eleven_not_prime`\n```lean\ntheorem mersenne_eleven_not_prime : ¬ Nat.Prime (2 ^ 11 - 1) := by norm_num\n```\n\nFull name: `NumberTheory.carmichael_561`\n```lean\ntheorem carmichael_561 : ¬ Nat.Prime 561 ∧ 5 ^ 560 % 561 = 1 := ⟨by norm_num, by rw [show 560 = 35 * 16 by rfl, pow_mul, Nat.pow_mod]; norm_num⟩\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets assert that a specific number is composite. The general theorem says that any product a·b with 1 < a and 1 < b is not prime. Each composite target is then an instance with explicit factors:\n- 341 = 11·31,\n- 2^11 − 1 = 2047 = 23·89,\n- 561 = 3·187.\n\nLean has to identify the literal product (e.g. `11 * 31`) with the stated number (`341`) by definitional reduction of the numerals; I expect this to succeed, but I have not compiled it to confirm. The modular-exponent facts (2^340 % 341 = 1 and 5^560 % 561 = 1) are left to `norm_num`, which can evaluate these powers directly.\n</analysis>\n<new_declarations>\ntheorem not_prime_of_mul_factors (a b : ℕ) (ha : 1 < a) (hb : 1 < b) : ¬ Nat.Prime (a * b) := by\n  intro h\n  rcases h.eq_one_or_self_of_dvd a (dvd_mul_right a b) with h1 | h1 <;> nlinarith\n</new_declarations>\n<proof name=\"NumberTheory.fermat_pseudoprime_341\">\n:= ⟨not_prime_of_mul_factors 11 31 (by norm_num) (by norm_num), by norm_num⟩\n</proof>\n<proof name=\"NumberTheory.mersenne_eleven_not_prime\">\n:= not_prime_of_mul_factors 23 89 (by norm_num) (by norm_num)\n</proof>\n<proof name=\"NumberTheory.carmichael_561\">\n:= ⟨not_prime_of_mul_factors 3 187 (by norm_num) (by norm_num), by norm_num⟩\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nNumberTheory.lean:9:136: warning: exponent 340 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold\nNumberTheory.lean:9:133: error: unsolved goals\n⊢ 2 ^ 340 % 341 = 1\nNumberTheory.lean:13:128: warning: exponent 560 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold\nNumberTheory.lean:13:125: error: unsolved goals\n⊢ 5 ^ 560 % 561 = 1\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous answer failed because `norm_num` will not evaluate `2^340` or `5^560`: both exponents exceed its threshold of 256. This version abandons the factorization lemma. It generalizes the exponent-splitting trick the original proofs used inline.\n\n<analysis>\nBoth modular facts are proved the same way. Split the exponent as m·n, then reduce modulo k after raising to the m-th power: a^(m·n) % k = (a^m % k)^n % k. The general lemma packages this step for arbitrary a, m, n, k. Instantiating it with (2, 10, 34, 341) and (5, 35, 16, 561) leaves goals with small exponents (at most 35), which `norm_num` can evaluate. Lean must also match `340` with `10 * 34` and `560` with `35 * 16`; I expect this to work by reducing the numerals but have not compiled it. The primality parts, including the Mersenne case, keep their original `norm_num` proofs. The library may end up only slightly shorter, if at all, since the lemma costs about as many tokens as it saves.\n</analysis>\n<new_declarations>\ntheorem pow_mul_mod_eq_one (a m n k : ℕ) (h : (a ^ m % k) ^ n % k = 1) : a ^ (m * n) % k = 1 := by\n  rwa [pow_mul, Nat.pow_mod]\n</new_declarations>\n<proof name=\"NumberTheory.fermat_pseudoprime_341\">\n:= ⟨by norm_num, pow_mul_mod_eq_one 2 10 34 341 (by norm_num)⟩\n</proof>\n<proof name=\"NumberTheory.mersenne_eleven_not_prime\">\n:= by norm_num\n</proof>\n<proof name=\"NumberTheory.carmichael_561\">\n:= ⟨by norm_num, pow_mul_mod_eq_one 5 35 16 561 (by norm_num)⟩\n</proof>",
+  "prompt_tokens": 2221,
+  "completion_tokens": 1781,
+  "cost_usd": 0.0489544,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.247663974761963
+ }
+}

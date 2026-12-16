@@ -1,0 +1,36 @@
+{
+ "key": "c5b217e82fa877d7f202e1f8",
+ "timestamp": "2026-12-16T10:37:23+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.abs_chebyshev_three_le_one, Inequalities.mul_sin_add_mul_cos_le_sqrt, Inequalities.abs_sqrt_sub_sqrt_le_sqrt_abs_sub, Inequalities.abs_sub_le_max_of_nonneg\n\n```diff\n--- before\n+++ after\n@@ -3,20 +3,19 @@\n namespace Inequalities\n \n-theorem abs_chebyshev_three_le_one (x : ℝ) (hx : |x| ≤ 1) : |4 * x ^ 3 - 3 * x| ≤ 1 := by\n-  obtain ⟨h1, h2⟩ := abs_le.mp hx\n-  rw [abs_le]\n-  constructor <;> nlinarith [mul_nonneg (by linarith : 0 ≤ 1 + x) (sq_nonneg (1 - 2 * x)), mul_nonneg (by linarith : 0 ≤ 1 - x) (sq_nonneg (1 + 2 * x))]\n+theorem abs_le_iff_sq_le_sq_of_nonneg {x c : ℝ} (h : 0 ≤ c) : |x| ≤ c ↔ x ^ 2 ≤ c ^ 2 := by\n+  rw [sq_le_sq, abs_of_nonneg h]\n \n-theorem mul_sin_add_mul_cos_le_sqrt (a b x : ℝ) : a * Real.sin x + b * Real.cos x ≤ Real.sqrt (a ^ 2 + b ^ 2) := (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq_nonneg (a * Real.cos x - b * Real.sin x), Real.sin_sq_add_cos_sq x, sq_nonneg a, sq_nonneg b]))\n+theorem abs_chebyshev_three_le_one (x : ℝ) (hx : |x| ≤ 1) : |4 * x ^ 3 - 3 * x| ≤ 1 := (abs_le_iff_sq_le_sq_of_nonneg zero_le_one).2 (by nlinarith [mul_nonneg (sub_nonneg.2 ((abs_le_iff_sq_le_sq_of_nonneg zero_le_one).1 hx)) (sq_nonneg (4 * x ^ 2 - 1))])\n+\n+theorem mul_sin_add_mul_cos_le_sqrt (a b x : ℝ) : a * Real.sin x + b * Real.cos x ≤ Real.sqrt (a ^ 2 + b ^ 2) := (le_abs_self _).trans ((abs_le_iff_sq_le_sq_of_nonneg (Real.sqrt_nonneg _)).2 (by rw [Real.sq_sqrt (by positivity)]; nlinarith [sq_nonneg (a * Real.cos x - b * Real.sin x), Real.sin_sq_add_cos_sq x, sq_nonneg a, sq_nonneg b]))\n \n theorem abs_sqrt_sub_sqrt_le_sqrt_abs_sub (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : |Real.sqrt a - Real.sqrt b| ≤ Real.sqrt |a - b| := by\n-  apply Real.abs_le_sqrt\n+  rw [abs_le_iff_sq_le_sq_of_nonneg (Real.sqrt_nonneg _), Real.sq_sqrt (abs_nonneg _)]\n   rcases le_total (Real.sqrt a) (Real.sqrt b) with h | h <;>\n-  nlinarith [Real.sq_sqrt ha, Real.sq_sqrt hb, Real.sqrt_nonneg a, Real.sqrt_nonneg b,\n-    le_abs_self (a - b), neg_le_abs (a - b),\n+  nlinarith [Real.sq_sqrt ha, Real.sq_sqrt hb, le_abs_self (a - b), neg_le_abs (a - b),\n     mul_nonneg (sub_nonneg.2 h) (Real.sqrt_nonneg a),\n     mul_nonneg (sub_nonneg.2 h) (Real.sqrt_nonneg b)]\n \n-theorem abs_sub_le_max_of_nonneg (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : |a - b| ≤ max a b := abs_sub_le_iff.2 ⟨by linarith [le_max_left a b], by linarith [le_max_right a b]⟩\n+theorem abs_sub_le_max_of_nonneg (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : |a - b| ≤ max a b := (abs_le_iff_sq_le_sq_of_nonneg (ha.trans (le_max_left a b))).2 (by nlinarith [le_max_left a b, le_max_right a b])\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `abs_le_iff_sq_le_sq_of_nonneg` is a helper lemma: each target still needs its own further nonlinear reasoning after applying it.\n\n<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>sq_le_sq'</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma reduces an absolute-value bound to a comparison of squares (for a nonnegative bound), and each target uses this reduction followed by its own nlinarith argument.</interpretation>",
+  "prompt_tokens": 2729,
+  "completion_tokens": 213,
+  "cost_usd": 0.020867,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.6000173091888428
+ }
+}

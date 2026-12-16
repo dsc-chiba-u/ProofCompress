@@ -1,0 +1,52 @@
+{
+ "key": "fbdd6781cb26f8753b1b8a9a",
+ "timestamp": "2026-12-16T19:03:46+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.tsum_mul_third_pow`\n```lean\ntheorem tsum_mul_third_pow : ∑' n : ℕ, (n : ℝ) * ((1 : ℝ) / 3) ^ n = 3 / 4 := by\n  rw [tsum_coe_mul_geometric_of_norm_lt_one (r := (1/3:ℝ)) (by norm_num)]\n  norm_num\n```\n\nFull name: `FiniteSums.tsum_succ_mul_half_pow`\n```lean\ntheorem tsum_succ_mul_half_pow : ∑' n : ℕ, ((n : ℝ) + 1) * ((1 : ℝ) / 2) ^ n = 4 := by\n  simp_rw [add_one_mul]\n  rw [((hasSum_coe_mul_geometric_of_norm_lt_one (𝕜 := ℝ) (r := 1/2) (by rw [Real.norm_eq_abs, abs_of_pos] <;> norm_num)).add hasSum_geometric_two).tsum_eq]\n  norm_num\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are sums of an affine function of `n` times a geometric term, ∑ (a·n + b)·rⁿ with |r| < 1. The general theorem gives the closed form a·r/(1−r)² + b/(1−r) by adding the two standard geometric series results. The first target is the case a = 1, b = 0, r = 1/3. The second is the case a = 1, b = 1, r = 1/2.\n</analysis>\n<new_declarations>\ntheorem tsum_affine_mul_geometric {r : ℝ} (hr : |r| < 1) (a b : ℝ) :\n    ∑' n : ℕ, (a * n + b) * r ^ n = a * (r / (1 - r) ^ 2) + b * (1 - r)⁻¹ := by\n  simp_rw [add_mul, mul_assoc]\n  exact (((hasSum_coe_mul_geometric_of_norm_lt_one (by rwa [Real.norm_eq_abs])).mul_left a).add\n    ((hasSum_geometric_of_abs_lt_one hr).mul_left b)).tsum_eq\n</new_declarations>\n<proof name=\"FiniteSums.tsum_mul_third_pow\">\n:= by\n  rw [show (fun n : ℕ => (n : ℝ) * ((1 : ℝ) / 3) ^ n) = fun n : ℕ => (1 * (n : ℝ) + 0) * ((1 : ℝ) / 3) ^ n by simp,\n    tsum_affine_mul_geometric (by norm_num [abs_of_pos])]\n  norm_num\n</proof>\n<proof name=\"FiniteSums.tsum_succ_mul_half_pow\">\n:= by\n  rw [show (fun n : ℕ => ((n : ℝ) + 1) * ((1 : ℝ) / 2) ^ n) = fun n : ℕ => (1 * (n : ℝ) + 1) * ((1 : ℝ) / 2) ^ n by simp,\n    tsum_affine_mul_geometric (by norm_num [abs_of_pos])]\n  norm_num\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=141 after=347\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one closed form: for ‖r‖ < 1, ∑ (n + b)·rⁿ = r/(1−r)² + b·(1−r)⁻¹. The proof adds the series ∑ n·rⁿ to b times the plain geometric series. The first target is the case b = 0, r = 1/3. The second is the case b = 1, r = 1/2. In each target, `convert` reduces the goal to the instance of G, and `norm_num` closes the remaining side goals.\n</analysis>\n<new_declarations>\ntheorem tsum_add_mul_geometric {r : ℝ} (hr : ‖r‖ < 1) (b : ℝ) :\n    ∑' n : ℕ, ((n : ℝ) + b) * r ^ n = r / (1 - r) ^ 2 + b * (1 - r)⁻¹ := by\n  simp_rw [add_mul]\n  exact ((hasSum_coe_mul_geometric_of_norm_lt_one hr).add\n    ((hasSum_geometric_of_norm_lt_one hr).mul_left b)).tsum_eq\n</new_declarations>\n<proof name=\"FiniteSums.tsum_mul_third_pow\">\n:= by\n  convert tsum_add_mul_geometric (r := 1/3) (by norm_num) 0 using 1 <;> norm_num\n</proof>\n<proof name=\"FiniteSums.tsum_succ_mul_half_pow\">\n:= by\n  convert tsum_add_mul_geometric (r := 1/2) (by norm_num) 1 using 1 <;> norm_num\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=141 after=206\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of one HasSum identity: for ‖r‖ < 1, ∑ (n·rⁿ + b·rⁿ) has sum r/(1−r)² + b·(1−r)⁻¹. G is stated as a term proof, adding the series ∑ n·rⁿ to b times the plain geometric series. The first target is the case b = 0, r = 1/3. The second is the case b = 1, r = 1/2; there `add_mul` splits (n+1)·(1/2)ⁿ to match G's summand. In each target, `convert … using 1` reduces the goal to that instance and `norm_num` closes the remaining side goals. I have not checked these proofs in Lean. My own token estimate suggests this version may still come out longer than the original library (141 tokens), because G alone costs roughly as much as the two original proofs together.\n</analysis>\n<new_declarations>\ntheorem G (b r : ℝ) (h : ‖r‖ < 1) :\n    HasSum (fun n : ℕ => n * r ^ n + b * r ^ n) (r / (1 - r) ^ 2 + b * (1 - r)⁻¹) :=\n  (hasSum_coe_mul_geometric_of_norm_lt_one h).add ((hasSum_geometric_of_norm_lt_one h).mul_left b)\n</new_declarations>\n<proof name=\"FiniteSums.tsum_mul_third_pow\">\n:= by\n  convert (G 0 (1/3) (by norm_num)).tsum_eq using 1 <;> norm_num\n</proof>\n<proof name=\"FiniteSums.tsum_succ_mul_half_pow\">\n:= by\n  convert (G 1 (1/2) (by norm_num)).tsum_eq using 1 <;> norm_num [add_mul]\n</proof>",
+  "prompt_tokens": 2760,
+  "completion_tokens": 7904,
+  "cost_usd": 0.186032,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 77.5218460559845
+ }
+}

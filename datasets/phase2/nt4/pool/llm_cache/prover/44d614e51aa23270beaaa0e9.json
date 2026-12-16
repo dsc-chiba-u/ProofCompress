@@ -1,0 +1,36 @@
+{
+ "key": "44d614e51aa23270beaaa0e9",
+ "timestamp": "2026-12-16T00:59:55+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem twenty_four_dvd_sq_sub_one_of_coprime_six (n : ℤ) (h2 : ¬ (2 : ℤ) ∣ n) (h3 : ¬ (3 : ℤ) ∣ n) : (24 : ℤ) ∣ n ^ 2 - 1\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The approach is to reduce n modulo 24 and check every residue directly.\n\nFrom h2 and h3, n % 2 ≠ 0 and n % 3 ≠ 0. Using `Int.emod_emod_of_dvd`, we have n % 24 = r for some r in 0..23. Then n^2 - 1 ≡ r^2 - 1 (mod 24), so for each r we need either a contradiction with the hypotheses or divisibility.\n\nThe proof works with `Int.emod_emod_of_dvd` and `Int.ModEq`, but a simpler route is `omega` after case analysis. Write n = 24q + r. Then n^2 - 1 = 24(24q² + 2qr) + r² - 1, which is nonlinear, so `omega` cannot handle it directly.\n\nInstead use `Int.dvd_iff_emod_eq_zero` and `Int.sub_emod`, `pow_two`, `Int.mul_emod`. Set h : n % 24 = r, and case on r by `interval_cases`. Then:\n\n- `(n^2 - 1) % 24 = 0` is rewritten via `Int.sub_emod`, `pow_two`, `Int.mul_emod`, and h.\n- The hypotheses h2 and h3 become `¬ 2 ∣ n` and `¬ 3 ∣ n`, which `omega` can turn into facts about n % 24, because omega understands divisibility by numerals.\n\nThe plan:\n\n1. Get `hr : n % 24 = r` through `have h : n % 24 = 0 ∨ ... ∨ n % 24 = 23 := by omega`.\n2. `rcases h with h | h | ...`, and in each case either `omega` closes the goal by contradiction with h2 and h3, or we compute.\n\nTo avoid writing 24 cases by hand, use `rcases` with `<;>` and one uniform tactic:\n\n`have : n % 24 = 0 ∨ ... := by omega`, then `rcases this with h|h|... <;> simp [Int.dvd_iff_emod_eq_zero, pow_two, Int.sub_emod, Int.mul_emod, h] at *`.\n\nThis is risky because `simp ... at *` may behave unpredictably. A more robust approach is to first derive `h2' : n % 2 ≠ 0` and `h3' : n % 3 ≠ 0` by omega, then in each case try `omega` first, otherwise run the computation:\n\n`first | omega | (apply Int.dvd_of_emod_eq_zero; rw [Int.sub_emod, pow_two, Int.mul_emod, h]; norm_num)`.\n\nFor the bad residues, omega closes the goal using h, h2', h3'. For the good residues (1, 5, 7, 11, 13, 17, 19, 23), the second branch runs. After rewriting, the goal is `((r % 24) * (r % 24) % 24 % 24 ... - 1 % 24) % 24 = 0`-like, which `norm_num` evaluates. Note that `rw [Int.mul_emod]` rewrites the first match, `n * n % 24`, into `(n%24)*(n%24) % 24`, and then `rw [h]` rewrites all occurrences of `n % 24`. This should work.\n\n<proof>\n:= by\n  have h2' : n % 2 ≠ 0 := by omega\n  have h3' : n % 3 ≠ 0 := by omega\n  have h : n % 24 = 0 ∨ n % 24 = 1 ∨ n % 24 = 2 ∨ n % 24 = 3 ∨ n % 24 = 4 ∨ n % 24 = 5 ∨ n % 24 = 6 ∨ n % 24 = 7 ∨ n % 24 = 8 ∨ n % 24 = 9 ∨ n % 24 = 10 ∨ n % 24 = 11 ∨ n % 24 = 12 ∨ n % 24 = 13 ∨ n % 24 = 14 ∨ n % 24 = 15 ∨ n % 24 = 16 ∨ n % 24 = 17 ∨ n % 24 = 18 ∨ n % 24 = 19 ∨ n % 24 = 20 ∨ n % 24 = 21 ∨ n % 24 = 22 ∨ n % 24 = 23 := by omega\n  rcases h with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h <;>\n  first\n  | omega\n  | (apply Int.dvd_of_emod_eq_zero\n     rw [Int.sub_emod, pow_two, Int.mul_emod, h]\n     norm_num)\n</proof>",
+  "prompt_tokens": 397,
+  "completion_tokens": 1582,
+  "cost_usd": 0.0182754,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 10.212818384170532
+ }
+}

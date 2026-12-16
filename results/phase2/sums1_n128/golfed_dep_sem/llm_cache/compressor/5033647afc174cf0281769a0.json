@@ -1,0 +1,52 @@
+{
+ "key": "5033647afc174cf0281769a0",
+ "timestamp": "2026-12-16T18:09:20+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.two_pow_le_two_mul_factorial`\n```lean\ntheorem two_pow_le_two_mul_factorial (n : ℕ) : 2 ^ n ≤ 2 * Nat.factorial n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [pow_succ, Nat.factorial_succ]\n    rcases k with _ | k\n    · simp\n    · nlinarith [Nat.mul_le_mul_right (k+1).factorial (show 2 ≤ k + 1 + 1 by omega)]\n```\n\nFull name: `FiniteSums.recurrence_factorial_shift`\n```lean\ntheorem recurrence_factorial_shift (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = (n + 2) * a n) : ∀ n, a n = Nat.factorial (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h, ih, Nat.factorial_succ (n+1)]\n```\n\nFull name: `FiniteSums.two_pow_le_factorial_of_four_le`\n```lean\ntheorem two_pow_le_factorial_of_four_le (n : ℕ) (hn : 4 ≤ n) : 2 ^ n ≤ Nat.factorial n := by\n  induction n, hn using Nat.le_induction with\n  | base => decide\n  | succ n hn ih =>\n    rw [pow_succ, Nat.factorial_succ, mul_comm (n + 1)]\n    exact Nat.mul_le_mul ih (by omega)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets compare two sequences that satisfy multiplicative recurrences, a(n+1) = r n · a n and b(n+1) = s n · b n. The general theorem G says: if a m ≤ c · b m and r n ≤ s n for all n ≥ m, then a n ≤ c · b n for all n ≥ m.\n- `two_pow_le_two_mul_factorial` is G with a = 2^n, b = n!, r = 2, s = n+1, c = 2 and m = 1; the case n = 0 is checked directly.\n- `two_pow_le_factorial_of_four_le` is G with the same sequences, c = 1 and m = 4.\n- `recurrence_factorial_shift` follows from two applications of G (a ≤ (n+1)! and (n+1)! ≤ a, both with ratio n+2, c = 1, m = 0), combined by antisymmetry.\n</analysis>\n<new_declarations>\ntheorem ratio_le_induction (a b r s : ℕ → ℕ) (m c : ℕ) (h0 : a m ≤ c * b m)\n    (ha : ∀ n, a (n + 1) = r n * a n) (hb : ∀ n, b (n + 1) = s n * b n)\n    (hr : ∀ n, m ≤ n → r n ≤ s n) : ∀ n, m ≤ n → a n ≤ c * b n := by\n  intro n hn\n  induction n, hn using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih =>\n    rw [ha, hb, mul_left_comm]\n    exact Nat.mul_le_mul (hr n hn) ih\n</new_declarations>\n<proof name=\"FiniteSums.two_pow_le_two_mul_factorial\">\n:= by\n  rcases n with _ | n\n  · simp\n  · exact ratio_le_induction (fun n => 2 ^ n) Nat.factorial (fun _ => 2) (fun n => n + 1) 1 2\n      (by decide) (fun n => pow_succ' 2 n) Nat.factorial_succ\n      (fun n hn => by dsimp only; omega) (n + 1) (by omega)\n</proof>\n<proof name=\"FiniteSums.recurrence_factorial_shift\">\n:= by\n  intro n\n  have h1 := ratio_le_induction a (fun n => (n + 1).factorial) (fun n => n + 2) (fun n => n + 2) 0 1\n    (by simp [h0]) h (fun n => Nat.factorial_succ (n + 1)) (fun _ _ => le_rfl) n (Nat.zero_le n)\n  have h2 := ratio_le_induction (fun n => (n + 1).factorial) a (fun n => n + 2) (fun n => n + 2) 0 1\n    (by simp [h0]) (fun n => Nat.factorial_succ (n + 1)) h (fun _ _ => le_rfl) n (Nat.zero_le n)\n  simp only [one_mul] at h1 h2\n  exact le_antisymm h1 h2\n</proof>\n<proof name=\"FiniteSums.two_pow_le_factorial_of_four_le\">\n:= by\n  simpa using ratio_le_induction (fun n => 2 ^ n) Nat.factorial (fun _ => 2) (fun n => n + 1) 4 1\n    (by decide) (fun n => pow_succ' 2 n) Nat.factorial_succ\n    (fun n hn => by dsimp only; omega) n hn\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:20:22: error: `dsimp` made no progress\nFiniteSums.lean:34:20: error: `dsimp` made no progress\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The two `dsimp only` calls failed because their goals were already beta-reduced. I replaced `by dsimp only; omega` with `by omega` in both factorial proofs. Nothing else changed, and I have not re-compiled this version.\n\n<analysis>\nAll three targets compare two sequences that satisfy multiplicative recurrences, a(n+1) = r n · a n and b(n+1) = s n · b n. The general theorem G says: if a m ≤ c · b m and r n ≤ s n for all n ≥ m, then a n ≤ c · b n for all n ≥ m.\n- `two_pow_le_two_mul_factorial` is G with a = 2^n, b = n!, r = 2, s = n+1, c = 2 and m = 1; the case n = 0 is checked directly.\n- `two_pow_le_factorial_of_four_le` is G with the same sequences, c = 1 and m = 4.\n- `recurrence_factorial_shift` follows from two applications of G (a ≤ (n+1)! and (n+1)! ≤ a, both with ratio n+2, c = 1, m = 0), combined by antisymmetry.\n</analysis>\n<new_declarations>\ntheorem ratio_le_induction (a b r s : ℕ → ℕ) (m c : ℕ) (h0 : a m ≤ c * b m)\n    (ha : ∀ n, a (n + 1) = r n * a n) (hb : ∀ n, b (n + 1) = s n * b n)\n    (hr : ∀ n, m ≤ n → r n ≤ s n) : ∀ n, m ≤ n → a n ≤ c * b n := by\n  intro n hn\n  induction n, hn using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih =>\n    rw [ha, hb, mul_left_comm]\n    exact Nat.mul_le_mul (hr n hn) ih\n</new_declarations>\n<proof name=\"FiniteSums.two_pow_le_two_mul_factorial\">\n:= by\n  rcases n with _ | n\n  · simp\n  · exact ratio_le_induction (fun n => 2 ^ n) Nat.factorial (fun _ => 2) (fun n => n + 1) 1 2\n      (by decide) (fun n => pow_succ' 2 n) Nat.factorial_succ\n      (fun n hn => by omega) (n + 1) (by omega)\n</proof>\n<proof name=\"FiniteSums.recurrence_factorial_shift\">\n:= by\n  intro n\n  have h1 := ratio_le_induction a (fun n => (n + 1).factorial) (fun n => n + 2) (fun n => n + 2) 0 1\n    (by simp [h0]) h (fun n => Nat.factorial_succ (n + 1)) (fun _ _ => le_rfl) n (Nat.zero_le n)\n  have h2 := ratio_le_induction (fun n => (n + 1).factorial) a (fun n => n + 2) (fun n => n + 2) 0 1\n    (by simp [h0]) (fun n => Nat.factorial_succ (n + 1)) h (fun _ _ => le_rfl) n (Nat.zero_le n)\n  simp only [one_mul] at h1 h2\n  exact le_antisymm h1 h2\n</proof>\n<proof name=\"FiniteSums.two_pow_le_factorial_of_four_le\">\n:= by\n  simpa using ratio_le_induction (fun n => 2 ^ n) Nat.factorial (fun _ => 2) (fun n => n + 1) 4 1\n    (by decide) (fun n => pow_succ' 2 n) Nat.factorial_succ\n    (fun n hn => by omega) n hn\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=224 after=537\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 4186,
+  "completion_tokens": 16000,
+  "cost_usd": 0.37041840000000004,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 156.14533066749573
+ }
+}

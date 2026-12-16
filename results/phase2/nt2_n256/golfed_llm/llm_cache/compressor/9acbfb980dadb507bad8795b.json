@@ -1,0 +1,36 @@
+{
+ "key": "9acbfb980dadb507bad8795b",
+ "timestamp": "2026-12-16T15:01:26+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_sum_two_cubes_emod_nine_ne_four`\n```lean\ntheorem int_sum_two_cubes_emod_nine_ne_four (x y : ℤ) : (x ^ 3 + y ^ 3) % 9 ≠ 4 := by\n  intro h\n  have h2 := ZMod.intCast_mod (x^3+y^3) 9\n  rw [show ((9:ℕ):ℤ) = 9 from rfl, h] at h2\n  push_cast at h2\n  exact (by decide : ∀ a b : ZMod 9, a^3 + b^3 ≠ 4) _ _ h2.symm\n```\n\nFull name: `NumberTheory.int_sum_three_cubes_emod_nine_ne_four_five`\n```lean\ntheorem int_sum_three_cubes_emod_nine_ne_four_five (x y z : ℤ) : (x ^ 3 + y ^ 3 + z ^ 3) % 9 ≠ 4 ∧ (x ^ 3 + y ^ 3 + z ^ 3) % 9 ≠ 5 := by\n  have h : ∀ a : ℤ, a^3 % 9 = 0 ∨ a^3 % 9 = 1 ∨ a^3 % 9 = 8 := by\n    intro a\n    have h : a % 9 = 0 ∨ a % 9 = 1 ∨ a % 9 = 2 ∨ a % 9 = 3 ∨ a % 9 = 4 ∨ a % 9 = 5 ∨ a % 9 = 6 ∨ a % 9 = 7 ∨ a % 9 = 8 := by omega\n    rcases h with h|h|h|h|h|h|h|h|h <;> simp [pow_succ, Int.mul_emod, h]\n  have := h x\n  have := h y\n  have := h z\n  omega\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets claim that an integer expression has no given residue mod n. The general lemma G reduces this to a non-equality in `ZMod n`: if `(x : ZMod n) ≠ (k : ZMod n)`, then `x % n ≠ k`. It holds because `((x % n : ℤ) : ZMod n) = x`. Each target is then the instance n = 9, with `x` the sum of cubes, finished by a finite check in `ZMod 9`. For the three-cube case, the check first uses the fact that cubes in `ZMod 9` are 0, 1 or 8, to avoid enumerating 729 triples.\n</analysis>\n<new_declarations>\ntheorem int_emod_ne_of_zmod_ne (n : ℕ) (x k : ℤ) (H : (x : ZMod n) ≠ (k : ZMod n)) :\n    x % (n : ℤ) ≠ k := by\n  intro h\n  exact H (by rw [← h, ZMod.intCast_mod])\n</new_declarations>\n<proof name=\"NumberTheory.int_sum_two_cubes_emod_nine_ne_four\">\n:= by\n  refine int_emod_ne_of_zmod_ne 9 _ _ ?_\n  push_cast\n  exact (by decide : ∀ a b : ZMod 9, a^3 + b^3 ≠ 4) _ _\n</proof>\n<proof name=\"NumberTheory.int_sum_three_cubes_emod_nine_ne_four_five\">\n:= by\n  have h : ∀ a : ZMod 9, a^3 = 0 ∨ a^3 = 1 ∨ a^3 = 8 := by decide\n  constructor <;> refine int_emod_ne_of_zmod_ne 9 _ _ ?_ <;> push_cast <;>\n    rcases h x with h1|h1|h1 <;> rcases h y with h2|h2|h2 <;> rcases h z with h3|h3|h3 <;>\n    rw [h1, h2, h3] <;> decide\n</proof>",
+  "prompt_tokens": 1616,
+  "completion_tokens": 2335,
+  "cost_usd": 0.0584804,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.695141792297363
+ }
+}

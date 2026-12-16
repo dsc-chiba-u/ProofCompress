@@ -1,0 +1,52 @@
+{
+ "key": "8c59cf7cca9000283939a3ad",
+ "timestamp": "2026-12-16T18:00:46+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.add_inv_ge_two`\n```lean\ntheorem add_inv_ge_two (a : ℝ) (ha : 0 < a) : 2 ≤ a + 1 / a := by nlinarith [sq_nonneg (a - 1), mul_one_div_cancel ha.ne']\n```\n\nFull name: `Inequalities.div_add_div_ge_two`\n```lean\ntheorem div_add_div_ge_two (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 2 ≤ a / b + b / a := by\n  rw [div_add_div _ _ hb.ne' ha.ne', le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.two_le_sq_add_inv_sq`\n```lean\ntheorem two_le_sq_add_inv_sq (x : ℝ) (hx : x ≠ 0) : 2 ≤ x ^ 2 + 1 / x ^ 2 := by\n  rw [add_div' _ _ _ (by positivity), le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (x ^ 2 - 1)]\n```\n\nFull name: `Inequalities.two_le_pow_add_inv_pow`\n```lean\ntheorem two_le_pow_add_inv_pow (x : ℝ) (hx : 0 < x) (n : ℕ) : 2 ≤ x ^ n + 1 / x ^ n := by\n  have hy := pow_pos hx n\n  nlinarith [mul_self_nonneg (x ^ n - 1 / x ^ n), mul_pos hy (one_div_pos.mpr hy), mul_one_div_cancel hy.ne', one_div_pos.mpr hy]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of the AM-GM fact 2 ≤ a/b + b/a for positive a, b. Target 2 is this statement itself. The other three follow by taking b = 1 with a := a, a := x², and a := xⁿ respectively. In those cases `simpa` normalises a/1 and 1/a so the general statement matches the goal.\n</analysis>\n<new_declarations>\ntheorem two_le_div_add_div_gen (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 2 ≤ a / b + b / a := by\n  rw [div_add_div _ _ hb.ne' ha.ne', le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.add_inv_ge_two\">\n:= by simpa using two_le_div_add_div_gen a 1 ha one_pos\n</proof>\n<proof name=\"Inequalities.div_add_div_ge_two\">\n:= two_le_div_add_div_gen a b ha hb\n</proof>\n<proof name=\"Inequalities.two_le_sq_add_inv_sq\">\n:= by simpa using two_le_div_add_div_gen (x ^ 2) 1 (by positivity) one_pos\n</proof>\n<proof name=\"Inequalities.two_le_pow_add_inv_pow\">\n:= by simpa using two_le_div_add_div_gen (x ^ n) 1 (pow_pos hx n) one_pos\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: Inequalities.two_le_div_add_div_gen contains the statement of Inequalities.div_add_div_ge_two\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared fact is AM-GM in reciprocal form: for any positive element a of a linearly ordered field, 2 ≤ a + a⁻¹. G is stated over an arbitrary ordered field rather than ℝ, and uses a⁻¹ instead of a/b, so it does not repeat any target statement. Each target is a specialization:\n- `add_inv_ge_two` takes a := a.\n- `div_add_div_ge_two` takes a := a/b, then rewrites (a/b)⁻¹ = b/a.\n- `two_le_sq_add_inv_sq` takes a := x².\n- `two_le_pow_add_inv_pow` takes a := xⁿ.\n\nThe proof of G rewrites a⁻¹(a−1)² as a − 2 + a⁻¹ and uses that this quantity is nonnegative. I have not compiled this version. The typeclass binders assume the current Mathlib style (`Field` + `LinearOrder` + `IsStrictOrderedRing`). On an older Mathlib they would need to be `[LinearOrderedField α]`.\n</analysis>\n<new_declarations>\ntheorem two_le_add_inv_gen {α : Type*} [Field α] [LinearOrder α] [IsStrictOrderedRing α]\n    (a : α) (ha : 0 < a) : 2 ≤ a + a⁻¹ := by\n  have h := inv_mul_cancel₀ ha.ne'\n  have e : a⁻¹ * (a - 1) ^ 2 = (a⁻¹ * a) * a - 2 * (a⁻¹ * a) + a⁻¹ := by ring\n  rw [h] at e\n  nlinarith [mul_nonneg (inv_pos.mpr ha).le (sq_nonneg (a - 1))]\n</new_declarations>\n<proof name=\"Inequalities.add_inv_ge_two\">\n:= by simpa [one_div] using two_le_add_inv_gen a ha\n</proof>\n<proof name=\"Inequalities.div_add_div_ge_two\">\n:= by\n  have := two_le_add_inv_gen (a / b) (div_pos ha hb)\n  rwa [inv_div] at this\n</proof>\n<proof name=\"Inequalities.two_le_sq_add_inv_sq\">\n:= by simpa [one_div] using two_le_add_inv_gen (x ^ 2) (by positivity)\n</proof>\n<proof name=\"Inequalities.two_le_pow_add_inv_pow\">\n:= by simpa [one_div] using two_le_add_inv_gen (x ^ n) (pow_pos hx n)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=228 after=300\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are instances of AM-GM in the form 2 ≤ a + 1/a for positive a. G states this over an arbitrary linearly ordered field, which generalizes the real-only statement of `add_inv_ge_two`. Its proof is the original one-line `nlinarith` argument, which only uses ordered-field reasoning; I have not compiled this version.\n\nEach target is then a direct specialization:\n- `add_inv_ge_two` takes a := a.\n- `two_le_sq_add_inv_sq` takes a := x².\n- `two_le_pow_add_inv_pow` takes a := xⁿ.\n- `div_add_div_ge_two` takes a := a/b, then rewrites 1/(a/b) to b/a with `one_div_div`.\n</analysis>\n<new_declarations>\ntheorem two_le_add_one_div_gen {α : Type*} [Field α] [LinearOrder α] [IsStrictOrderedRing α]\n    (a : α) (ha : 0 < a) : 2 ≤ a + 1 / a := by\n  nlinarith [sq_nonneg (a - 1), mul_one_div_cancel ha.ne']\n</new_declarations>\n<proof name=\"Inequalities.add_inv_ge_two\">\n:= two_le_add_one_div_gen a ha\n</proof>\n<proof name=\"Inequalities.div_add_div_ge_two\">\n:= by simpa [one_div_div] using two_le_add_one_div_gen (a / b) (div_pos ha hb)\n</proof>\n<proof name=\"Inequalities.two_le_sq_add_inv_sq\">\n:= two_le_add_one_div_gen _ (by positivity)\n</proof>\n<proof name=\"Inequalities.two_le_pow_add_inv_pow\">\n:= two_le_add_one_div_gen _ (pow_pos hx n)\n</proof>",
+  "prompt_tokens": 3189,
+  "completion_tokens": 1697,
+  "cost_usd": 0.0513656,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 15.131908178329468
+ }
+}

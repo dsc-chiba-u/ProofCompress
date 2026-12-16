@@ -1,0 +1,44 @@
+{
+ "key": "72dfb36bee58ad9ba074b1d0",
+ "timestamp": "2026-12-16T18:32:42+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.lcm_eq_mul_of_coprime_nat`\n```lean\ntheorem lcm_eq_mul_of_coprime_nat (a b : ℕ) (h : Nat.Coprime a b) : Nat.lcm a b = a * b := h.lcm_eq_mul\n```\n\nFull name: `NumberTheory.lcm_self_succ_nat`\n```lean\ntheorem lcm_self_succ_nat (n : ℕ) : Nat.lcm n (n + 1) = n * (n + 1) := Nat.Coprime.lcm_eq_mul (by\n    first\n      | exact Nat.coprime_self_add_right.mpr (Nat.coprime_one_right n)\n      | simp [Nat.Coprime]\n      | exact (Nat.coprime_succ_self n).symm)\n```\n\nFull name: `NumberTheory.coprime_add_mul_self_of_coprime`\n```lean\ntheorem coprime_add_mul_self_of_coprime (a b k : ℕ) (h : Nat.Coprime a b) : Nat.Coprime a (b + k * a) := by simpa using h\n```\n\nFull name: `NumberTheory.lcm_distinct_primes`\n```lean\ntheorem lcm_distinct_primes (p q : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime q) (hne : p ≠ q) : Nat.lcm p q = p * q := ((Nat.coprime_primes hp hq).2 hne).lcm_eq_mul\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is coprimality being preserved under shifting by multiples, `Nat.Coprime a b → Nat.Coprime a (b + k * a)`. This is exactly target 3. The lcm targets are instances of it combined with `Nat.Coprime.lcm_eq_mul`:\n- Distinct primes and the general coprime case use `k = 0`.\n- The `n, n+1` case uses `b = 1, k = 1`, starting from `Nat.Coprime n 1`.\n</analysis>\n<new_declarations>\ntheorem coprime_shift_general (a b k : ℕ) (h : Nat.Coprime a b) : Nat.Coprime a (b + k * a) := by\n  simpa using h\n</new_declarations>\n<proof name=\"NumberTheory.lcm_eq_mul_of_coprime_nat\">\n:= by simpa using (coprime_shift_general a b 0 h).lcm_eq_mul\n</proof>\n<proof name=\"NumberTheory.lcm_self_succ_nat\">\n:= by simpa [add_comm] using (coprime_shift_general n 1 1 (Nat.coprime_one_right n)).lcm_eq_mul\n</proof>\n<proof name=\"NumberTheory.coprime_add_mul_self_of_coprime\">\n:= coprime_shift_general a b k h\n</proof>\n<proof name=\"NumberTheory.lcm_distinct_primes\">\n:= by simpa using (coprime_shift_general p q 0 ((Nat.coprime_primes hp hq).2 hne)).lcm_eq_mul\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: NumberTheory.coprime_shift_general contains the statement of NumberTheory.coprime_add_mul_self_of_coprime\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe previous G was rejected because its statement was identical to target 3. The new G is strictly more general: if `Nat.Coprime a b` and `a ∣ c`, then `Nat.Coprime a (b + c)`, for any multiple `c` of `a` rather than only `k * a`. Each target is an instance:\n- **Target 3** takes `c = k * a`, justified by `dvd_mul_left`.\n- **Coprime lcm and distinct-primes lcm** take `c = 0` and then apply `Nat.Coprime.lcm_eq_mul`.\n- **`n, n+1` lcm** starts from `Nat.Coprime n 1` with `c = n`, then applies `Nat.Coprime.lcm_eq_mul`.\n</analysis>\n<new_declarations>\ntheorem coprime_add_dvd_general (a b c : ℕ) (h : Nat.Coprime a b) (hc : a ∣ c) : Nat.Coprime a (b + c) := by\n  rcases hc with ⟨d, rfl⟩\n  simpa using h\n</new_declarations>\n<proof name=\"NumberTheory.lcm_eq_mul_of_coprime_nat\">\n:= by simpa using (coprime_add_dvd_general a b 0 h (dvd_zero a)).lcm_eq_mul\n</proof>\n<proof name=\"NumberTheory.lcm_self_succ_nat\">\n:= by simpa [add_comm] using (coprime_add_dvd_general n 1 n (Nat.coprime_one_right n) (dvd_refl n)).lcm_eq_mul\n</proof>\n<proof name=\"NumberTheory.coprime_add_mul_self_of_coprime\">\n:= coprime_add_dvd_general a b (k * a) h (dvd_mul_left a k)\n</proof>\n<proof name=\"NumberTheory.lcm_distinct_primes\">\n:= by simpa using (coprime_add_dvd_general p q 0 ((Nat.coprime_primes hp hq).2 hne) (dvd_zero p)).lcm_eq_mul\n</proof>",
+  "prompt_tokens": 2146,
+  "completion_tokens": 1292,
+  "cost_usd": 0.0378664,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 11.63758397102356
+ }
+}

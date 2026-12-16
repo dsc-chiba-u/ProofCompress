@@ -1,0 +1,36 @@
+{
+ "key": "527825f5386c6789521780d9",
+ "timestamp": "2026-12-16T10:27:55+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.fib_lt_two_pow, Inequalities.two_mul_factorial_le_factorial_succ, Inequalities.two_pow_pred_le_factorial\n\n```diff\n--- before\n+++ after\n@@ -3,26 +3,53 @@\n namespace Inequalities\n \n+theorem ratio_compare (f g c : ℕ → ℕ) (h0 : f 0 ≤ g 0)\n+    (hf : ∀ n, f (n + 1) ≤ c n * f n) (hg : ∀ n, c n * g n ≤ g (n + 1)) :\n+    ∀ n, f n ≤ g n := by\n+  intro n\n+  induction n with\n+  | zero => exact h0\n+  | succ n ih => exact (hf n).trans ((Nat.mul_le_mul_left (c n) ih).trans (hg n))\n+\n theorem fib_lt_two_pow (n : ℕ) : Nat.fib n < 2 ^ n := by\n-  have key : ∀ n : ℕ, Nat.fib n < 2 ^ n ∧ Nat.fib (n + 1) < 2 ^ (n + 1) := by\n-    intro n\n-    induction n with\n-    | zero => norm_num\n-    | succ n ih =>\n-      refine ⟨ih.2, ?_⟩\n-      rw [Nat.fib_add_two, pow_succ 2 (n + 1)]\n-      have := pow_succ 2 n\n-      omega\n-  exact (key n).1\n+  rcases n with _ | n\n+  · simp\n+  · have h : Nat.fib (n + 1) ≤ 2 ^ n :=\n+      ratio_compare (fun n => Nat.fib (n + 1)) (fun n => 2 ^ n) (fun _ => 2) (by simp)\n+      (fun n => by\n+        show Nat.fib (n + 2) ≤ 2 * Nat.fib (n + 1)\n+        rw [Nat.fib_add_two]\n+        have := Nat.fib_le_fib_succ (n := n)\n+        omega)\n+      (fun n => by\n+        show 2 * 2 ^ n ≤ 2 ^ (n + 1)\n+        rw [pow_succ]\n+        omega) n\n+    have := Nat.two_pow_pos n\n+    rw [pow_succ]\n+    omega\n \n-theorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := Nat.mul_le_mul (by omega) le_rfl\n+theorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := by\n+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n+  exact ratio_compare (fun k => 2 * (k + 1).factorial) (fun k => (k + 2).factorial)\n+    (fun k => k + 2) (by simp [Nat.factorial])\n+    (fun k => by\n+      show 2 * (k + 2).factorial ≤ (k + 2) * (2 * (k + 1).factorial)\n+      rw [Nat.factorial_succ (k + 1)]\n+      exact le_of_eq (by ring))\n+    (fun k => by\n+      show (k + 2) * (k + 2).factorial ≤ (k + 2 + 1).factorial\n+      rw [Nat.factorial_succ (k + 2)]\n+      exact Nat.mul_le_mul (by omega) le_rfl) m\n \n theorem two_pow_pred_le_factorial (n : ℕ) (hn : 1 ≤ n) : 2 ^ (n - 1) ≤ n.factorial := by\n-  induction n, hn using Nat.le_induction with\n-  | base => simp\n-  | succ n hn ih =>\n-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n-    have h := two_mul_factorial_le_factorial_succ (m + 1) hn\n-    simp only [Nat.add_sub_cancel, pow_succ] at ih ⊢\n-    omega\n+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n+  have h : 2 ^ m ≤ (m + 1).factorial :=\n+    ratio_compare (fun n => 2 ^ n) (fun n => (n + 1).factorial) (fun _ => 2) (by simp)\n+    (fun n => by\n+      show 2 ^ (n + 1) ≤ 2 * 2 ^ n\n+      rw [pow_succ]\n+      omega)\n+    (fun n => two_mul_factorial_le_factorial_succ (n + 1) (by omega)) m\n+  simpa using h\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `ratio_compare` is a general induction principle: if one sequence grows at most by a multiplicative factor c n per step and another grows at least by that same factor, then the first stays below the second given the base case. Each target is proved by applying it to a suitable pair of sequences, but each target still needs extra work afterwards (index shifting, a `pow_succ` rewrite, `omega`), so the targets are not literal special cases of the helper.</interpretation>",
+  "prompt_tokens": 2697,
+  "completion_tokens": 506,
+  "cost_usd": 0.0005749700000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 2.5020253658294678
+ }
+}

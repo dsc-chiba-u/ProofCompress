@@ -1,0 +1,36 @@
+{
+ "key": "3fead03f6d7cb5e99062ef06",
+ "timestamp": "2026-12-16T19:32:15+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_period_two`\n```lean\ntheorem recurrence_period_two (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = 1 - a n) : ∀ n, a (n + 2) = a n := by\n  intro n\n  rw [h (n + 1), h]\n  ring\n```\n\nFull name: `FiniteSums.recurrence_averaging_invariant`\n```lean\ntheorem recurrence_averaging_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := by\n  intro n\n  induction n with\n  | zero => rfl\n  | succ n ih => linarith [(h n : a (n+1+1) = _)]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets describe a quantity built from consecutive terms of a recurrence that stays constant along the sequence. G says: if f(n+1) = f n for all n, then f n = f 0.\n\n- For the averaging recurrence, take f n = 2a(n+1) + a n. The recurrence gives the step condition, and G gives the invariant.\n- For a(n+1) = 1 − a n, take f n = a(n+1) + a n. G shows f n = f 0, and f 0 = 1 by h 0. Combining this with h (n+1) gives a(n+2) = a n.\n\nPossible risks, not checked by compiling: `linarith` might treat `a (n+1+1)` and `a (n+2)` as different atoms, so the proofs use type ascriptions to pin the intended form. `beta_reduce` is used to unfold the lambda before calling `linarith`.\n</analysis>\n<new_declarations>\ntheorem const_of_step (f : ℕ → ℝ) (h : ∀ n, f (n + 1) = f n) : ∀ n, f n = f 0 := fun n => by\n  induction n <;> simp_all\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_period_two\">\n:= by\n  intro n\n  have := const_of_step (fun n => a (n + 1) + a n) (fun n => by beta_reduce; linarith [h n, h (n + 1)]) n\n  beta_reduce at this\n  linarith [h 0, (h (n + 1) : a (n + 2) = _)]\n</proof>\n<proof name=\"FiniteSums.recurrence_averaging_invariant\">\n:= const_of_step (fun n => 2 * a (n + 1) + a n) fun n => by\n  beta_reduce\n  linarith [(h n : a (n+1+1) = _)]\n</proof>",
+  "prompt_tokens": 1270,
+  "completion_tokens": 3067,
+  "cost_usd": 0.073062,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 28.676913499832153
+ }
+}

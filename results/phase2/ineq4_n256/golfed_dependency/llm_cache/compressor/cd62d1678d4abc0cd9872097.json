@@ -1,0 +1,44 @@
+{
+ "key": "cd62d1678d4abc0cd9872097",
+ "timestamp": "2026-12-16T18:24:59+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_le_exp_add_exp_neg`\n```lean\ntheorem two_le_exp_add_exp_neg (x : ℝ) : 2 ≤ Real.exp x + Real.exp (-x) := by linarith [Real.add_one_le_exp x, Real.add_one_le_exp (-x)]\n```\n\nFull name: `Inequalities.mul_exp_neg_le_exp_neg_one`\n```lean\ntheorem mul_exp_neg_le_exp_neg_one (x : ℝ) : x * Real.exp (-x) ≤ Real.exp (-1) := by\n  rw [show (-1:ℝ) = (x-1) + -x by ring, Real.exp_add]\n  gcongr\n  linarith [Real.add_one_le_exp (x-1)]\n```\n\nFull name: `Inequalities.mul_one_add_le_exp_add`\n```lean\ntheorem mul_one_add_le_exp_add (x y : ℝ) (hx : -1 ≤ x) (hy : -1 ≤ y) : (1 + x) * (1 + y) ≤ Real.exp (x + y) := by\n  rw [Real.exp_add]\n  exact mul_le_mul (by linarith [Real.add_one_le_exp x]) (by linarith [Real.add_one_le_exp y]) (by linarith) (Real.exp_pos x).le\n```\n\nFull name: `Inequalities.log_one_add_le_self_of_neg_one_lt`\n```lean\ntheorem log_one_add_le_self_of_neg_one_lt (x : ℝ) (hx : -1 < x) : Real.log (1 + x) ≤ x := (Real.log_le_sub_one_of_pos (by linarith)).trans (by linarith)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared fact behind all four targets is the tangent-line bound for `exp`. Here it is generalized from the point 0 (`x + 1 ≤ exp x`) to an arbitrary point `a`: `exp a * (x - a + 1) ≤ exp x`. The targets are instances of it:\n- **Targets 1 and 3** use it at `a = 0` (for `x`, `-x`, and `y`).\n- **Target 2** uses it at `a = -x` and the point `-1`.\n- **Target 4** uses it at `a = 0` and the point `log (1 + x)`, combined with `exp_log`.\n</analysis>\n<new_declarations>\ntheorem exp_tangent_le (a x : ℝ) : Real.exp a * (x - a + 1) ≤ Real.exp x := by\n  have h := Real.add_one_le_exp (x - a)\n  calc Real.exp a * (x - a + 1) ≤ Real.exp a * Real.exp (x - a) := by gcongr; linarith\n    _ = Real.exp x := by rw [← Real.exp_add]; congr 1; ring\n</new_declarations>\n<proof name=\"Inequalities.two_le_exp_add_exp_neg\">\n:= by\n  have h1 := exp_tangent_le 0 x\n  have h2 := exp_tangent_le 0 (-x)\n  rw [Real.exp_zero] at h1 h2\n  linarith\n</proof>\n<proof name=\"Inequalities.mul_exp_neg_le_exp_neg_one\">\n:= by\n  have h := exp_tangent_le (-x) (-1)\n  linarith\n</proof>\n<proof name=\"Inequalities.mul_one_add_le_exp_add\">\n:= by\n  have h1 := exp_tangent_le 0 x\n  have h2 := exp_tangent_le 0 y\n  rw [Real.exp_zero] at h1 h2\n  rw [Real.exp_add]\n  exact mul_le_mul (by linarith) (by linarith) (by linarith) (Real.exp_pos x).le\n</proof>\n<proof name=\"Inequalities.log_one_add_le_self_of_neg_one_lt\">\n:= by\n  have h := exp_tangent_le 0 (Real.log (1 + x))\n  rw [Real.exp_log (by linarith), Real.exp_zero] at h\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nInequalities.lean:7:78: error: No goals to be solved\nInequalities.lean:20:42: warning: Variable name `hx` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _hx\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version failed because `gcongr` already closed the goal using `h`, so the trailing `linarith` had nothing left to prove. This version replaces that step with an explicit `mul_le_mul_of_nonneg_left h (Real.exp_pos a).le`. The `hx` unused-variable message in the third target is only a linter warning, not an error.\n\n<analysis>\nThe shared fact behind all four targets is the tangent-line bound for `exp`. Here it is generalized from the point 0 (`x + 1 ≤ exp x`) to an arbitrary point `a`: `exp a * (x - a + 1) ≤ exp x`. The targets are instances of it:\n- **Targets 1 and 3** use it at `a = 0` (for `x`, `-x`, and `y`).\n- **Target 2** uses it at `a = -x` and the point `-1`.\n- **Target 4** uses it at `a = 0` and the point `log (1 + x)`, combined with `exp_log`.\n</analysis>\n<new_declarations>\ntheorem exp_tangent_le (a x : ℝ) : Real.exp a * (x - a + 1) ≤ Real.exp x := by\n  have h := Real.add_one_le_exp (x - a)\n  calc Real.exp a * (x - a + 1) ≤ Real.exp a * Real.exp (x - a) :=\n        mul_le_mul_of_nonneg_left h (Real.exp_pos a).le\n    _ = Real.exp x := by rw [← Real.exp_add]; congr 1; ring\n</new_declarations>\n<proof name=\"Inequalities.two_le_exp_add_exp_neg\">\n:= by\n  have h1 := exp_tangent_le 0 x\n  have h2 := exp_tangent_le 0 (-x)\n  rw [Real.exp_zero] at h1 h2\n  linarith\n</proof>\n<proof name=\"Inequalities.mul_exp_neg_le_exp_neg_one\">\n:= by\n  have h := exp_tangent_le (-x) (-1)\n  linarith\n</proof>\n<proof name=\"Inequalities.mul_one_add_le_exp_add\">\n:= by\n  have h1 := exp_tangent_le 0 x\n  have h2 := exp_tangent_le 0 y\n  rw [Real.exp_zero] at h1 h2\n  rw [Real.exp_add]\n  exact mul_le_mul (by linarith) (by linarith) (by linarith) (Real.exp_pos x).le\n</proof>\n<proof name=\"Inequalities.log_one_add_le_self_of_neg_one_lt\">\n:= by\n  have h := exp_tangent_le 0 (Real.log (1 + x))\n  rw [Real.exp_log (by linarith), Real.exp_zero] at h\n  linarith\n</proof>",
+  "prompt_tokens": 2584,
+  "completion_tokens": 1226,
+  "cost_usd": 0.038341599999999997,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 9.917591094970703
+ }
+}

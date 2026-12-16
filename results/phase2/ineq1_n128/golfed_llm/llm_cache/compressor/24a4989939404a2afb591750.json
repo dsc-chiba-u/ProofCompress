@@ -1,0 +1,44 @@
+{
+ "key": "24a4989939404a2afb591750",
+ "timestamp": "2026-12-16T17:05:48+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.choose_le_two_pow_self`\n```lean\ntheorem choose_le_two_pow_self (n k : ℕ) : n.choose k ≤ 2 ^ n := Nat.choose_le_two_pow n k\n```\n\nFull name: `Inequalities.central_binom_le_four_pow`\n```lean\ntheorem central_binom_le_four_pow (n : ℕ) : Nat.choose (2 * n) n ≤ 4 ^ n := (Nat.choose_le_two_pow _ _).trans (by rw [pow_mul]; norm_num)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is \"a binomial coefficient is bounded by any power that dominates 2^n\". G generalizes the bound 2^n to an arbitrary b^m, under the hypothesis 2^n ≤ b^m.\n- The first target is the instance b = 2, m = n, where the hypothesis holds by reflexivity.\n- The second target is the instance with row 2n, b = 4, m = n. There 2^(2n) = (2^2)^n = 4^n, so the hypothesis follows from `pow_mul` and `norm_num`.\n</analysis>\n<new_declarations>\ntheorem choose_le_pow_of_two_pow_le (n k b m : ℕ) (h : 2 ^ n ≤ b ^ m) : n.choose k ≤ b ^ m :=\n  (Nat.choose_le_two_pow n k).trans h\n</new_declarations>\n<proof name=\"Inequalities.choose_le_two_pow_self\">\n:= choose_le_pow_of_two_pow_le n k 2 n le_rfl\n</proof>\n<proof name=\"Inequalities.central_binom_le_four_pow\">\n:= choose_le_pow_of_two_pow_le _ _ 4 n (by rw [pow_mul]; norm_num)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=62 after=100\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous answer spent about 38 tokens on the general theorem and saved almost nothing in the two proofs. This version is about as short as I can make it, but I expect it is still longer than the 62-token original. The original proofs are already close to minimal, so a separate general theorem can barely pay for itself.\n\nThe change is to give G a default proof of its hypothesis, so each target proof becomes a bare application. I have not compiled this version. It depends on two things:\n- The default tactic `by norm_num [pow_mul]` must close `2 ^ n ≤ 2 ^ n` and `2 ^ (2 * n) ≤ 4 ^ n`.\n- `m` must already be fixed from the expected type when that tactic runs.\n\n<analysis>\nG generalizes the binomial bound from 2^n to any upper bound m with 2^n ≤ m. That hypothesis has a default proof by `norm_num [pow_mul]`, so each target is a bare application of G.\n- In the first target, m = 2^n and the hypothesis 2^n ≤ 2^n is closed by reflexivity.\n- In the second target, the row is 2n and m = 4^n. Rewriting with `pow_mul` turns 2^(2n) into (2^2)^n, and `norm_num` evaluates this to 4^n.\n</analysis>\n<new_declarations>\ntheorem choose_le_of_two_pow_le (n k : ℕ) {m : ℕ} (h : 2 ^ n ≤ m := by norm_num [pow_mul]) : n.choose k ≤ m :=\n  (n.choose_le_two_pow k).trans h\n</new_declarations>\n<proof name=\"Inequalities.choose_le_two_pow_self\">\n:= choose_le_of_two_pow_le n k\n</proof>\n<proof name=\"Inequalities.central_binom_le_four_pow\">\n:= choose_le_of_two_pow_le _ _\n</proof>",
+  "prompt_tokens": 1673,
+  "completion_tokens": 2036,
+  "cost_usd": 0.0521532,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 19.073960781097412
+ }
+}

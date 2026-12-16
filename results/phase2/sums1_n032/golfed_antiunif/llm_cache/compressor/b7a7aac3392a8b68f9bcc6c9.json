@@ -1,0 +1,44 @@
+{
+ "key": "b7a7aac3392a8b68f9bcc6c9",
+ "timestamp": "2026-12-16T06:51:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.six_dvd_triple_product`\n```lean\ntheorem six_dvd_triple_product (n : ℕ) : 6 ∣ n * (n + 1) * (n + 2) := by\n  apply Nat.dvd_of_mod_eq_zero\n  have := n.mod_lt (by norm_num : 6 > 0)\n  interval_cases hr : n % 6 <;> simp [Nat.mul_mod, Nat.add_mod, hr]\n```\n\nFull name: `FiniteSums.twentyfour_dvd_four_consecutive_product`\n```lean\ntheorem twentyfour_dvd_four_consecutive_product (n : ℕ) : 24 ∣ n * (n + 1) * (n + 2) * (n + 3) := by\n  have h1 := (Nat.mod_modEq n 24).symm\n  exact Nat.dvd_of_mod_eq_zero (Eq.trans (((h1.mul (h1.add_right 1)).mul (h1.add_right 2)).mul (h1.add_right 3)) ((by decide : ∀ r < 24, r * (r+1) * (r+2) * (r+3) % 24 = 0) _ (Nat.mod_lt _ (by norm_num))))\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets have the same shape: m ∣ f n, where f is compatible with congruence mod m and f r ≡ 0 (mod m) for every residue r < m. The general theorem G states this for an arbitrary modulus m and an arbitrary congruence-respecting f. Each target is then an instance: supply f, show it respects congruences using `ModEq.mul`/`add_right`, and check the finitely many residues with `decide`.\n</analysis>\n<new_declarations>\ntheorem mod_residue_dvd (m : ℕ) (f : ℕ → ℕ) (hf : ∀ a b, a ≡ b [MOD m] → f a ≡ f b [MOD m])\n    (h : ∀ r < m, f r % m = 0) (hm : 0 < m) (n : ℕ) : m ∣ f n :=\n  Nat.dvd_of_mod_eq_zero ((hf _ _ (Nat.mod_modEq n m).symm).trans (h _ (Nat.mod_lt _ hm)))\n</new_declarations>\n<proof name=\"FiniteSums.six_dvd_triple_product\">\n:= mod_residue_dvd 6 (fun n => n * (n + 1) * (n + 2))\n    (fun _ _ h => (h.mul (h.add_right 1)).mul (h.add_right 2)) (by decide) (by norm_num) n\n</proof>\n<proof name=\"FiniteSums.twentyfour_dvd_four_consecutive_product\">\n:= mod_residue_dvd 24 (fun n => n * (n + 1) * (n + 2) * (n + 3))\n    (fun _ _ h => ((h.mul (h.add_right 1)).mul (h.add_right 2)).mul (h.add_right 3))\n    (by decide) (by norm_num) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:7:66: error: Application type mismatch: The argument\n  h (?m.31 % m) (Nat.mod_lt ?m.31 hm)\nhas type\n  f (?m.31 % m) % m = 0\nbut is expected to have type\n  f (n % m) ≡ ?m.29 [MOD m]\nin the application\n  Nat.ModEq.trans (hf n (n % m) (Nat.ModEq.symm (Nat.mod_modEq n m))) (h (?m.31 % m) (Nat.mod_lt ?m.31 hm))\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets have the form m ∣ f n. Here f respects congruence mod m, and f r % m = 0 for every residue r < m. G proves this for an arbitrary modulus m and any congruence-respecting f. Each target follows by supplying f. The congruence-compatibility comes from `ModEq.mul`/`add_right`, and `decide` checks the finitely many residues. The compile error came from using `.trans` on `ModEq` where `Eq.trans` was needed. `ModEq` unfolds to an equality of remainders, so `Eq.trans` chains it with `f r % m = 0`.\n</analysis>\n<new_declarations>\ntheorem mod_residue_dvd (m : ℕ) (f : ℕ → ℕ) (hf : ∀ a b, Nat.ModEq m a b → Nat.ModEq m (f a) (f b))\n    (h : ∀ r < m, f r % m = 0) (hm : 0 < m) (n : ℕ) : m ∣ f n :=\n  Nat.dvd_of_mod_eq_zero (Eq.trans (hf _ _ (Nat.mod_modEq n m).symm) (h _ (Nat.mod_lt _ hm)))\n</new_declarations>\n<proof name=\"FiniteSums.six_dvd_triple_product\">\n:= mod_residue_dvd 6 (fun n => n * (n + 1) * (n + 2))\n    (fun _ _ h => (h.mul (h.add_right 1)).mul (h.add_right 2)) (by decide) (by norm_num) n\n</proof>\n<proof name=\"FiniteSums.twentyfour_dvd_four_consecutive_product\">\n:= mod_residue_dvd 24 (fun n => n * (n + 1) * (n + 2) * (n + 3))\n    (fun _ _ h => ((h.mul (h.add_right 1)).mul (h.add_right 2)).mul (h.add_right 3))\n    (by decide) (by norm_num) n\n</proof>",
+  "prompt_tokens": 2273,
+  "completion_tokens": 960,
+  "cost_usd": 0.0311212,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 8.411457300186157
+ }
+}

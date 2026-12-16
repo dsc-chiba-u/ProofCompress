@@ -1,0 +1,36 @@
+{
+ "key": "c1983f2ef2f7a4c73f6bea51",
+ "timestamp": "2026-12-16T01:05:10+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem recurrence_second_order_arithmetic (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = 2 * a (n + 1) - a n) : ∀ n, a n = a 0 + (n : ℝ) * (a 1 - a 0)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We prove the statement by strong induction, showing the claim for n and n+1 together.\n\nDefine P(n) as: a n = a 0 + n(a 1 - a 0) and a (n+1) = a 0 + (n+1)(a 1 - a 0).\n\n- **Base case n = 0:** a 0 = a 0 + 0 holds by simplification. For a 1, we need a 1 = a 0 + (0+1)(a 1 - a 0), which is ring-true after the cast simplifies.\n- **Step:** assume P(n). The first component of P(n+1) is the second component of P(n). For the second, a (n+2) = 2a(n+1) - a n. Substituting the two hypotheses and applying `push_cast; ring` closes it.\n\nIn Lean, I use `have key : ∀ n, a n = ... ∧ a (n+1) = ...` by `induction n`. In the base case, `simp` may leave goals in awkward shape, so I use `constructor` with `simp` and `ring` explicitly. In the step, `obtain ⟨h1, h2⟩ := ih`, then `refine ⟨h2, ?_⟩`, then `rw [h n, h1, h2]`, then `push_cast; ring`.\n\nCaution on the rewrite: `h n : a (n+2) = ...`, but the goal has `a (n+1+1)`. These are syntactically different but defeq, and `rw` may fail to match them. So I use `have h3 := h n` and then `calc` or `linarith` instead. The goal is `a (n+1+1) = a 0 + ((n+1:ℕ):ℝ) * (a 1 - a 0)`. I do `have h3 : a (n+1+1) = 2 * a (n+1) - a n := h n`, which is accepted by defeq. Then `rw [h3, h1, h2]` rewrites a(n+1) and a n; but after rewriting h1, the term `a n` is replaced, while `a 0` stays untouched, which is fine. A caveat is that when n = 0 is a variable there is no problem. Using `rw [h1]` would rewrite `a n` everywhere, which is fine, but h2 mentions `a (n+1)`, and rewriting h1 first doesn't affect that. To be safe I use `push_cast` then `linarith`, since the goal after substitution is linear in the atoms a 0, a 1 and the products with n. Because n * (a 1 - a 0) is nonlinear, `linarith` would need ring normalization, which it does in preprocessing, treating monomials as atoms. I use `nlinarith` as a fallback with `first`.\n\n<proof>\n:= by\n  have key : ∀ n : ℕ, a n = a 0 + (n : ℝ) * (a 1 - a 0) ∧ a (n+1) = a 0 + ((n+1 : ℕ) : ℝ) * (a 1 - a 0) := by\n    intro n\n    induction n with\n    | zero =>\n      constructor\n      · simp\n      · simp\n    | succ n ih =>\n      obtain ⟨h1, h2⟩ := ih\n      refine ⟨?_, ?_⟩\n      · push_cast at h2 ⊢\n        exact h2\n      · have h3 : a (n+1+1) = 2 * a (n+1) - a n := h n\n        rw [h3]\n        push_cast at h1 h2 ⊢\n        rw [h2, h1]\n        ring\n  intro n\n  exact (key n).1\n</proof>",
+  "prompt_tokens": 385,
+  "completion_tokens": 1157,
+  "cost_usd": 0.013574,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 8.325923919677734
+ }
+}

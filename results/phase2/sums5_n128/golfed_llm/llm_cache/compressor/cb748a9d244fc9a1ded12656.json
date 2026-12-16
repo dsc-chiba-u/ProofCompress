@@ -1,0 +1,36 @@
+{
+ "key": "cb748a9d244fc9a1ded12656",
+ "timestamp": "2026-12-16T19:33:00+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. A new general theorem (with its helper\ndeclarations, if any) has been added to a Lean 4 library and is already verified. You are\nshown the new declarations and some theorems of the library with their current proofs.\n\nFor each of these theorems, give a new proof that uses the new general theorem, but only\nif that proof is SHORTER than the current one (Lean source tokens; identifiers count as\none token each). Omit the theorems for which no shorter proof from the general theorem\nexists.\n\nRules (violations are rejected automatically):\n- You cannot change statements or the new declarations. You only supply proof bodies.\n- Every new proof must actually use the new general theorem.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports. Do not add declarations.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer with one block per theorem you rewrite, and nothing else:\n\n<proof name=\"FULL.NAME.OF.THEOREM\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nIf no theorem can be shortened, answer with nothing but `<none></none>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "New declarations (verified):\n```lean\ntheorem sqrt_telescope {g : ℕ → ℝ} {n : ℕ} (h : ∀ i : ℕ, g i = Real.sqrt (i + 1) - Real.sqrt i) :\n    ∑ i ∈ Finset.range n, g i = Real.sqrt n := by\n  simpa [h] using Finset.sum_range_sub (fun i : ℕ => Real.sqrt i) n\n```\n\nTheorems:\n\nFull name: `FiniteSums.sum_inv_sqrt_le_two_sqrt`\n```lean\ntheorem sum_inv_sqrt_le_two_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, 1 / Real.sqrt ((i : ℝ) + 1) ≤ 2 * Real.sqrt (n : ℝ) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    have ha : 0 < Real.sqrt ((k:ℝ)+1) := by positivity\n    have ha2 : Real.sqrt ((k:ℝ)+1)^2 = (k:ℝ)+1 := Real.sq_sqrt (by positivity)\n    have hb2 : Real.sqrt (k:ℝ)^2 = (k:ℝ) := Real.sq_sqrt (by positivity)\n    push_cast\n    have key : 1 / Real.sqrt ((k:ℝ)+1) ≤ 2 * Real.sqrt ((k:ℝ)+1) - 2 * Real.sqrt (k:ℝ) := by\n      rw [div_le_iff₀ ha]\n      nlinarith [sq_nonneg (Real.sqrt ((k:ℝ)+1) - Real.sqrt (k:ℝ))]\n    linarith\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The bound follows by comparing the sum term by term with `∑ 2 * (√(i+1) - √i)`. That comparison sum is `2 * √n` by `sqrt_telescope`. This replaces the induction with a two-step `calc`, which should come out shorter than the current proof. I have not compiled it.\n\n- **Per-term bound:** for each `i`, `1/√(i+1) ≤ 2(√(i+1) - √i)`. After `div_le_iff₀` this becomes `1 ≤ 2(a - b)·a` with `a = √(i+1)` and `b = √i`. Using `a² = i+1` and `b² = i`, we get `2a² - 2ab = 1 + (a - b)²`, so `nlinarith` closes it from the hint `sq_nonneg (a - b)`.\n- **Telescoping step:** pull the constant `2` out with `Finset.mul_sum`, then rewrite the remaining sum with `sqrt_telescope`.\n- **Risk:** `fun _ => rfl` relies on Lean inferring `g` as `fun i => √(i+1) - √i` by unification. If that fails, `g` would need to be given explicitly.\n\n<proof name=\"FiniteSums.sum_inv_sqrt_le_two_sqrt\">\n:= by\n  calc _ ≤ ∑ i ∈ Finset.range n, 2 * (Real.sqrt ((i:ℝ) + 1) - Real.sqrt i) := Finset.sum_le_sum fun i _ => by\n        have ha : 0 < Real.sqrt ((i:ℝ)+1) := by positivity\n        have ha2 := Real.sq_sqrt (by positivity : (0:ℝ) ≤ i+1)\n        have hb2 := Real.sq_sqrt (Nat.cast_nonneg (α := ℝ) i)\n        rw [div_le_iff₀ ha]\n        nlinarith [sq_nonneg (Real.sqrt ((i:ℝ)+1) - Real.sqrt (i:ℝ))]\n    _ = 2 * Real.sqrt n := by rw [← Finset.mul_sum, sqrt_telescope fun _ => rfl]\n</proof>",
+  "prompt_tokens": 1089,
+  "completion_tokens": 2426,
+  "cost_usd": 0.058163599999999996,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.321549892425537
+ }
+}

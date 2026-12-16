@@ -1,0 +1,44 @@
+{
+ "key": "fa446b31460d604e85999605",
+ "timestamp": "2026-12-16T17:47:10+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_two_pow_mul_choose`\n```lean\ntheorem sum_two_pow_mul_choose (n : ℕ) : ∑ i ∈ Finset.range (n + 1), 2 ^ i * n.choose i = 3 ^ n := by simpa using (add_pow (2:ℕ) 1 n).symm\n```\n\nFull name: `FiniteSums.sum_choose_mul_pow_real`\n```lean\ntheorem sum_choose_mul_pow_real (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.range (n + 1), (n.choose i : ℝ) * x ^ i = (1 + x) ^ n := by\n  rw [add_comm 1 x, add_pow]\n  simp [mul_comm]\n```\n\nFull name: `FiniteSums.sum_choose_mul_neg_one_pow_mul_pow_real`\n```lean\ntheorem sum_choose_mul_neg_one_pow_mul_pow_real (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.range (n + 1), (n.choose i : ℝ) * (-1) ^ i * x ^ i = (1 - x) ^ n := by\n  rw [sub_eq_neg_add, add_pow]\n  exact Finset.sum_congr rfl fun i _ => by rw [neg_pow x, one_pow]; ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of the binomial identity ∑ C(n,i)·x^i = (1+x)^n over an arbitrary commutative semiring. The first target uses ℕ with x = 2, where 1+2 = 3 holds by `rfl`. The second target is the identity over ℝ. The third target is the ℝ case with x replaced by −x, using `neg_pow` to split (−x)^i into (−1)^i·x^i.\n</analysis>\n<new_declarations>\ntheorem sum_choose_mul_pow_general {R : Type*} [CommSemiring R] (x : R) (n : ℕ) :\n    ∑ i ∈ Finset.range (n + 1), (n.choose i : R) * x ^ i = (1 + x) ^ n := by\n  rw [add_comm 1 x, add_pow]\n  simp [mul_comm]\n</new_declarations>\n<proof name=\"FiniteSums.sum_two_pow_mul_choose\">\n:= by\n  rw [← show (1 + 2 : ℕ) = 3 from rfl, ← sum_choose_mul_pow_general]\n  exact Finset.sum_congr rfl fun i _ => mul_comm _ _\n</proof>\n<proof name=\"FiniteSums.sum_choose_mul_pow_real\">\n:= sum_choose_mul_pow_general x n\n</proof>\n<proof name=\"FiniteSums.sum_choose_mul_neg_one_pow_mul_pow_real\">\n:= by\n  rw [sub_eq_add_neg, ← sum_choose_mul_pow_general]\n  exact Finset.sum_congr rfl fun i _ => by rw [neg_pow]; ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=186 after=255\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets are instances of the binomial identity ∑ C(n,i)·x^i = (1+x)^n over an arbitrary commutative semiring.\n- The real case is exactly G at x.\n- The ℕ case with x = 2 follows from G after commuting the factors; simp also reduces 1+2 to 3.\n- The (1−x)^n case is G at −x, after regrouping C·(−1)^i·x^i as C·(−x)^i.\n\nThis version is shorter than the previous attempt, but by my rough count it is probably still longer than the original 186 tokens. The original proofs are already very short, so G's statement alone uses up most of the available budget. I have not compiled this version; the `simpa` steps in the first and third proofs are the parts most likely to fail.\n</analysis>\n<new_declarations>\ntheorem sum_choose_mul_pow_gen {R} [CommSemiring R] (x : R) (n : ℕ) :\n    ∑ i ∈ .range (n + 1), n.choose i * x ^ i = (1 + x) ^ n := by\n  rw [add_comm 1 x, add_pow]; simp [mul_comm]\n</new_declarations>\n<proof name=\"FiniteSums.sum_two_pow_mul_choose\">\n:= by simpa [mul_comm] using sum_choose_mul_pow_gen 2 n\n</proof>\n<proof name=\"FiniteSums.sum_choose_mul_pow_real\">\n:= sum_choose_mul_pow_gen x n\n</proof>\n<proof name=\"FiniteSums.sum_choose_mul_neg_one_pow_mul_pow_real\">\n:= by simpa [mul_assoc, ← mul_pow, ← sub_eq_add_neg] using sum_choose_mul_pow_gen (-x) n\n</proof>",
+  "prompt_tokens": 2101,
+  "completion_tokens": 9363,
+  "cost_usd": 0.2152304,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 91.05091381072998
+ }
+}

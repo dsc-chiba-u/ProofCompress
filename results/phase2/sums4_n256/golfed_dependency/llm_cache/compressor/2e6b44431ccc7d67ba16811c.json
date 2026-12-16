@@ -1,0 +1,44 @@
+{
+ "key": "2e6b44431ccc7d67ba16811c",
+ "timestamp": "2026-12-16T17:40:56+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_three_mul_add_two_pow`\n```lean\ntheorem recurrence_three_mul_add_two_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 3 * a n + 2 ^ n) (n : ℕ) : a n = 3 ^ n - 2 ^ n := by\n  induction n <;> simp [*] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_double_minus_one`\n```lean\ntheorem recurrence_double_minus_one (a : ℕ → ℤ) (h0 : a 0 = 3) (h : ∀ n, a (n + 1) = 2 * a n - 1) (n : ℕ) : a n = 2 ^ (n + 1) + 1 := by\n  induction n <;> simp [*] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_double_add_three`\n```lean\ntheorem recurrence_double_add_three (a : ℕ → ℤ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n + 3) (n : ℕ) : a n = 2 ^ (n + 2) - 3 := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [h, ih]; ring\n```\n\nFull name: `FiniteSums.recurrence_triple_sub_two`\n```lean\ntheorem recurrence_triple_sub_two (a : ℕ → ℤ) (h0 : a 0 = 2) (h : ∀ n, a (n + 1) = 3 * a n - 2) (n : ℕ) : a n = 3 ^ n + 1 := by\n  induction n <;> simp [*] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The four targets are all instances of one fact: a solution of a first-order recurrence is unique. The general theorem `rec_unique` states this. Suppose `a` and `f` share the same initial value, and both satisfy `x (n+1) = g n (x n)` for an arbitrary step function `g : ℕ → ℤ → ℤ`. Then `a n = f n` for every `n`.\n\nEach target is obtained by specialising:\n- `f` is the claimed closed form (e.g. `3^n - 2^n`);\n- `g` is the step of the recurrence (e.g. `fun n x => 3 * x + 2^n`).\n\nTwo side goals remain:\n- **Initial value:** `a 0 = f 0`, closed by `norm_num [h0]`.\n- **Recurrence for the closed form:** checked by `ring` after a `beta_reduce`.\n\nI have not compiled this, so there is a small risk in the side goals, mainly whether `norm_num` closes the base cases.\n\n<analysis>\nAll targets assert that a recurrence a(n+1) = g n (a n) with a given initial value has a specific closed form. G is the uniqueness principle: if a and f agree at 0 and satisfy the same recurrence a(n+1) = g n (a n), f(n+1) = g n (f n), then a = f pointwise. Each target is G with f the closed form and g the recurrence step. The remaining side conditions are the initial value (`norm_num`) and the closed form satisfying the recurrence (`ring`).\n</analysis>\n<new_declarations>\ntheorem rec_unique (a f : ℕ → ℤ) (g : ℕ → ℤ → ℤ) (h0 : a 0 = f 0) (h : ∀ n, a (n + 1) = g n (a n)) (hf : ∀ n, f (n + 1) = g n (f n)) (n : ℕ) : a n = f n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => rw [h, hf, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_three_mul_add_two_pow\">\n:= rec_unique a (fun n => 3 ^ n - 2 ^ n) (fun n x => 3 * x + 2 ^ n) (by norm_num [h0]) h (fun n => by beta_reduce; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_double_minus_one\">\n:= rec_unique a (fun n => 2 ^ (n + 1) + 1) (fun _ x => 2 * x - 1) (by norm_num [h0]) h (fun n => by beta_reduce; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_three\">\n:= rec_unique a (fun n => 2 ^ (n + 2) - 3) (fun _ x => 2 * x + 3) (by norm_num [h0]) h (fun n => by beta_reduce; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_sub_two\">\n:= rec_unique a (fun n => 3 ^ n + 1) (fun _ x => 3 * x - 2) (by norm_num [h0]) h (fun n => by beta_reduce; ring) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=284 after=530\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous attempt was too long because every use of `rec_unique` had to spell out the closed form, the step function and both side goals. This version moves those side goals into default tactic arguments, so each target proof is just `G n`. I have not compiled it. The main risk is that the default tactics (`simp [*]` and `simp [*] <;> ring`) fail in one of the four contexts. Even if it compiles, my own rough count suggests it is still about 30 tokens longer than the original. The original proofs are already very short, so a strictly shorter library may not be reachable this way.\n\n<analysis>\nAll four targets say that a sequence `a` defined by a first-order recurrence with a given initial value equals a stated closed form. G is the uniqueness principle: if `a` and `f` agree at 0, and `a k = f k` implies `a (k+1) = f (k+1)`, then `a n = f n` for every `n`.\n\nTo keep the target proofs short, `a` and `f` are implicit and the two hypotheses are default tactic arguments:\n- **`a` and `f`:** Lean recovers them by matching `?a n = ?f n` against the goal.\n- **Initial value:** proved by `simp [*]`, which can see `h0` in the target's context.\n- **Inductive step:** proved by `simp [*] <;> ring`, which can see `h` and the step hypothesis.\n\nSo each target is just `G n`.\n</analysis>\n<new_declarations>\ntheorem G {a f : ℕ → ℤ} (n : ℕ) (h0 : a 0 = f 0 := by simp [*]) (s : ∀ k, a k = f k → a (k + 1) = f (k + 1) := by intros; simp [*] <;> ring) : a n = f n := Nat.rec h0 s n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_three_mul_add_two_pow\">\n:= G n\n</proof>\n<proof name=\"FiniteSums.recurrence_double_minus_one\">\n:= G n\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_three\">\n:= G n\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_sub_two\">\n:= G n\n</proof>",
+  "prompt_tokens": 2755,
+  "completion_tokens": 7757,
+  "cost_usd": 0.182776,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 76.72065877914429
+ }
+}

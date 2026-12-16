@@ -1,0 +1,566 @@
+import Mathlib
+
+namespace NumberTheory
+
+theorem gcd_add_mul_self (a b k : ℕ) : Nat.gcd a (b + k * a) = Nat.gcd a b := by simp
+
+theorem G (m k : ℕ) [NeZero m] (l : List ℤ)
+    (h : ∀ r : Fin m, ((r : ℕ) : ℤ) ^ k % m ∈ l) (n : ℤ) : n ^ k % m ∈ l := by
+  have e := (Int.mod_modEq n m).pow k
+  unfold Int.ModEq at e
+  rw [← e]
+  have := NeZero.pos m
+  have h0 := Int.emod_nonneg n (by omega : (m:ℤ) ≠ 0)
+  have h1 := Int.emod_lt_of_pos n (by omega : (0:ℤ) < m)
+  simpa [Int.toNat_of_nonneg h0] using h ⟨(n % m).toNat, by omega⟩
+
+theorem int_cube_mod_nine (n : ℤ) : n ^ 3 % 9 = 0 ∨ n ^ 3 % 9 = 1 ∨ n ^ 3 % 9 = 8 := by simpa using G 9 3 [0, 1, 8] (by decide) n
+
+theorem six_dvd_three_consecutive_product (n : ℕ) : 6 ∣ n * (n + 1) * (n + 2) := by
+  apply Nat.dvd_of_mod_eq_zero
+  have := Nat.mod_lt n (show 6 > 0 by norm_num)
+  interval_cases h : n % 6 <;> simp [Nat.mul_mod, Nat.add_mod, h]
+
+theorem pow_modEq_self_of_zmod (m e : ℕ) (h : ∀ x : ZMod m, x ^ e = x) (n : ℤ) :
+    n ^ e % m = n % m :=
+  (ZMod.intCast_eq_intCast_iff _ _ _).1 (by simp [h])
+
+theorem five_dvd_fifth_pow_sub_self (n : ℤ) : (5 : ℤ) ∣ n ^ 5 - n := by
+  exact_mod_cast Int.ModEq.dvd (pow_modEq_self_of_zmod 5 5 (by decide) n).symm
+
+theorem gcd_eq_one_of_mul_eq_mul_add_one {a b c d : ℕ} (h : c * a = d * b + 1) : Nat.gcd a b = 1 :=
+  Nat.dvd_one.mp ((Nat.dvd_add_right ((Nat.gcd_dvd_right a b).mul_left d)).mp
+    (by rw [← h]; exact (Nat.gcd_dvd_left a b).mul_left c))
+
+theorem gcd_two_mul_add_one_succ_eq_one (n : ℕ) : Nat.gcd (2 * n + 1) (n + 1) = 1 := by
+  rw [Nat.gcd_comm]
+  exact gcd_eq_one_of_mul_eq_mul_add_one (c := 2) (d := 1) (by ring)
+
+theorem coprime_add_mul_of_coprime (a b : ℕ) (h : Nat.Coprime a b) : Nat.Coprime (a + b) (a * b) := Nat.Coprime.mul_right (Nat.coprime_self_add_left.2 h.symm) (Nat.coprime_add_self_left.2 h)
+
+theorem pmod {R} [CommSemiring R] {m x y a b : R} (c : R) {n : ℕ} (h1 : m ∣ x + y) (h2 : a = b + m * c) : m ∣ a ^ n * x + b ^ n * y := by
+  subst h2
+  induction n with
+  | zero => simpa using h1
+  | succ n ih => convert dvd_add (ih.mul_left b) (dvd_mul_right m (c * (b + m * c) ^ n * x)) using 1; ring
+
+theorem dvd_133_eleven_twelve_pow (n : ℕ) : 133 ∣ 11 ^ (n + 2) + 12 ^ (2 * n + 1) := by
+  rw [pow_add (11:ℕ), pow_succ (12:ℕ), pow_mul (12:ℕ), add_comm]
+  exact pmod 1 (by norm_num) rfl
+
+theorem odd_pow_two_mul_mod_eight (n k : ℕ) (h : n % 2 = 1) : n ^ (2 * k) % 8 = 1 := by
+  have h2 : n ^ 2 % 8 = 1 := by
+    rcases (by omega : n % 8 = 1 ∨ n % 8 = 3 ∨ n % 8 = 5 ∨ n % 8 = 7) with h | h | h | h <;> simp [pow_two, Nat.mul_mod, h]
+  rw [pow_mul, Nat.pow_mod, h2]
+  norm_num
+
+theorem odd_sq_mod_eight (n : ℕ) (h : Odd n) : n ^ 2 % 8 = 1 := by
+  simpa using odd_pow_two_mul_mod_eight n 1 (Nat.odd_iff.mp h)
+
+theorem prime_mod_six_of_gt_three (p : ℕ) (hp : Nat.Prime p) (h : 3 < p) : p % 6 = 1 ∨ p % 6 = 5 := by
+  have := hp.eq_one_or_self_of_dvd 2
+  have := hp.eq_one_or_self_of_dvd 3
+  omega
+
+theorem not_prime_of_eq_mul (a b N : ℕ) (e : N = a * b) (ha : 2 ≤ a) (hb : 2 ≤ b) : ¬ N.Prime :=
+  e ▸ Nat.not_prime_mul (by omega) (by omega)
+
+theorem not_prime_pow_four_add_four (n : ℕ) (h : 2 ≤ n) : ¬ Nat.Prime (n ^ 4 + 4) := by
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+  exact not_prime_of_eq_mul (m ^ 2 + 2 * m + 2) (m ^ 2 + 6 * m + 10) _ (by ring) (by omega) (by omega)
+
+theorem prime_triple_p_add_two_add_four (p : ℕ) (hp : Nat.Prime p) (h2 : Nat.Prime (p + 2)) (h4 : Nat.Prime (p + 4)) : p = 3 := by
+  have := Nat.prime_dvd_prime_iff_eq Nat.prime_three hp
+  have := Nat.prime_dvd_prime_iff_eq Nat.prime_three h2
+  have := Nat.prime_dvd_prime_iff_eq Nat.prime_three h4
+  have := hp.two_le
+  omega
+
+theorem exists_simultaneous_congruence (m n a b : ℕ) (h : Nat.Coprime m n) : ∃ x : ℕ, x ≡ a [MOD m] ∧ x ≡ b [MOD n] := ⟨_, (Nat.chineseRemainder h a b).2⟩
+
+theorem exists_modular_inverse_of_coprime (a n : ℕ) (h : Nat.Coprime a n) : ∃ x : ℕ, a * x ≡ 1 [MOD n] := by
+  rcases n.eq_zero_or_pos with rfl | hn
+  · exact ⟨1, by simp_all [Nat.ModEq]⟩
+  · exact ⟨a ^ (n.totient - 1), by
+      rw [← pow_succ', Nat.sub_add_cancel (Nat.totient_pos.2 hn)]
+      exact Nat.ModEq.pow_totient h⟩
+
+theorem totient_mul_distinct_primes (p q : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime q) (h : p ≠ q) : Nat.totient (p * q) = (p - 1) * (q - 1) := by
+  rw [Nat.totient_mul ((Nat.coprime_primes hp hq).mpr h), Nat.totient_prime hp, Nat.totient_prime hq]
+
+theorem gcd_add_sub_dvd_two (a b : ℤ) (h : Int.gcd a b = 1) : Int.gcd (a + b) (a - b) ∣ 2 := by
+  have hl : ((Int.gcd (a+b) (a-b) : ℕ) : ℤ) ∣ a + b := Int.gcd_dvd_left ..
+  have hr : ((Int.gcd (a+b) (a-b) : ℕ) : ℤ) ∣ a - b := Int.gcd_dvd_right ..
+  have h3 : Int.gcd (a+b) (a-b) ∣ Int.gcd (2*a) (2*b) :=
+    Int.dvd_gcd (by convert dvd_add hl hr using 1; ring) (by convert dvd_sub hl hr using 1; ring)
+  rw [Int.gcd_mul_left, h] at h3
+  simpa using h3
+
+theorem pow_add_modEq_of_pow_modEq_one {a k m : ℕ} (h : a ^ k ≡ 1 [MOD m]) (n : ℕ) :
+    a ^ (n + k) ≡ a ^ n [MOD m] := by
+  rw [pow_add]
+  simpa using Nat.ModEq.mul_left (a ^ n) h
+
+theorem two_pow_add_three_modEq_seven (n : ℕ) : 2 ^ (n + 3) ≡ 2 ^ n [MOD 7] := pow_add_modEq_of_pow_modEq_one (by decide) n
+
+theorem pythagorean_three_dvd_product (a b c : ℤ) (h : a ^ 2 + b ^ 2 = c ^ 2) : (3 : ℤ) ∣ a * b := by
+  apply Int.dvd_of_emod_eq_zero
+  have h1 : (a^2 + b^2) % 3 = c^2 % 3 := by rw [h]
+  have ha : a % 3 = 0 ∨ a % 3 = 1 ∨ a % 3 = 2 := by omega
+  have hb : b % 3 = 0 ∨ b % 3 = 1 ∨ b % 3 = 2 := by omega
+  have hc : c % 3 = 0 ∨ c % 3 = 1 ∨ c % 3 = 2 := by omega
+  rcases ha with ha | ha | ha <;> rcases hb with hb | hb | hb <;> rcases hc with hc | hc | hc <;>
+    simp [pow_two, Int.add_emod, Int.mul_emod, ha, hb, hc] at h1 ⊢
+
+theorem card_multiples_in_Icc (n d : ℕ) (hd : 0 < d) : ((Finset.Icc 1 n).filter (fun k => d ∣ k)).card = n / d := Nat.Ioc_filter_dvd_card_eq_div n d
+
+theorem prime_not_perfect_square (p : ℕ) (hp : Nat.Prime p) : ¬ ∃ r : ℕ, r ^ 2 = p := by
+  rintro ⟨_|_|r, rfl⟩
+  · norm_num at hp
+  · norm_num at hp
+  · exact not_prime_of_eq_mul _ _ _ (sq _) (by omega) (by omega) hp
+
+theorem fifth_pow_mod_ten (n : ℕ) : n ^ 5 % 10 = n % 10 := by
+  exact_mod_cast pow_modEq_self_of_zmod 10 5 (by decide) n
+
+theorem exists_run_of_composites (n : ℕ) : ∃ m : ℕ, ∀ k : ℕ, 2 ≤ k → k ≤ n + 1 → ¬ Nat.Prime (m + k) := ⟨Nat.factorial (n+1), fun k hk1 hk2 hp => by
+  have := (Nat.dvd_prime hp).1 (dvd_add (Nat.dvd_factorial (by omega) hk2) dvd_rfl)
+  have := Nat.factorial_pos (n+1)
+  omega⟩
+
+theorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := by simpa using G 7 3 [0, 1, 6] (by decide) n
+
+theorem int_sq_mod_ten (n : ℤ) : n ^ 2 % 10 = 0 ∨ n ^ 2 % 10 = 1 ∨ n ^ 2 % 10 = 4 ∨ n ^ 2 % 10 = 5 ∨ n ^ 2 % 10 = 6 ∨ n ^ 2 % 10 = 9 := by simpa using G 10 2 [0,1,4,5,6,9] (by decide) n
+
+theorem sum_three_squares_mod_eight_ne_seven (x y z : ℤ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by
+  have h := G 8 2 [0,1,4] (by decide)
+  simp at h
+  have := h x
+  have := h y
+  have := h z
+  omega
+
+theorem sum_three_cubes_mod_nine_ne_four (x y z : ℤ) : (x ^ 3 + y ^ 3 + z ^ 3) % 9 ≠ 4 := by
+  have h := G 9 3 [0,1,8] (by decide)
+  simp at h
+  have := h x
+  have := h y
+  have := h z
+  omega
+
+theorem G43 (p : ℕ) (a b : ℤ) (hp : p.Prime) (h4 : p % 4 = 3)
+    (h : (p : ℤ) ∣ a ^ 2 + b ^ 2) : (p : ℤ) ∣ a ∧ (p : ℤ) ∣ b := by
+  haveI := Fact.mk hp
+  have key : ∀ x y : ℤ, (p : ℤ) ∣ x^2 + y^2 → (p : ℤ) ∣ x := by
+    intro x y hxy
+    by_contra hx
+    rw [← ZMod.intCast_zmod_eq_zero_iff_dvd] at hx hxy
+    push_cast at hxy
+    have hsq : IsSquare (-1 : ZMod p) := by
+      refine ⟨(y : ZMod p) / x, ?_⟩
+      field_simp
+      first
+        | linear_combination (-1 : ZMod p) * hxy
+        | linear_combination hxy
+    exact (ZMod.exists_sq_eq_neg_one_iff.mp hsq) h4
+  exact ⟨key a b h, key b a (by rwa [add_comm])⟩
+
+theorem three_dvd_both_of_dvd_sum_two_squares (a b : ℤ) (h : (3 : ℤ) ∣ a ^ 2 + b ^ 2) : (3 : ℤ) ∣ a ∧ (3 : ℤ) ∣ b := by
+  exact_mod_cast G43 3 a b Nat.prime_three rfl (by exact_mod_cast h)
+
+theorem thirteen_dvd_pow_twenty_seven_sub_one (n : ℕ) : (13 : ℤ) ∣ 27 ^ n - 1 := by simpa using (by norm_num : (13 : ℤ) ∣ 27 - 1).trans (sub_dvd_pow_sub_pow (27 : ℤ) 1 n)
+
+theorem two_pow_mod_seven_mem (n : ℕ) : 2 ^ n % 7 = 1 ∨ 2 ^ n % 7 = 2 ∨ 2 ^ n % 7 = 4 := by
+  induction n with
+  | zero => decide
+  | succ k ih => rw [pow_succ]; omega
+
+theorem seven_dvd_iff_seven_dvd_truncated (n : ℕ) : (7 : ℤ) ∣ (n : ℤ) ↔ (7 : ℤ) ∣ ((n / 10 : ℕ) : ℤ) - 2 * ((n % 10 : ℕ) : ℤ) := by omega
+
+theorem prime_sq_add_mod_three_eq_two (p k : ℕ) (hk : k % 3 = 2) (hp : Nat.Prime p) (h : Nat.Prime (p ^ 2 + k)) : p = 3 := by
+  by_contra hne
+  have h3 : ¬ 3 ∣ p := fun hd => hne ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp hd).symm
+  have hc : p % 3 = 1 ∨ p % 3 = 2 := by omega
+  have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h).mp
+    (Nat.dvd_of_mod_eq_zero (by rcases hc with h1 | h1 <;> simp [Nat.add_mod, Nat.pow_mod, h1, hk]))
+  have := hp.two_le
+  nlinarith
+
+theorem prime_sq_add_two_prime_eq_three (p : ℕ) (hp : Nat.Prime p) (h : Nat.Prime (p ^ 2 + 2)) : p = 3 := prime_sq_add_mod_three_eq_two p 2 rfl hp h
+
+theorem prime_dvd_sq_add_one_imp (p n : ℕ) (hp : Nat.Prime p) (h : p ∣ n ^ 2 + 1) : p = 2 ∨ p % 4 = 1 := by
+  rcases hp.eq_two_or_odd with h2 | h2
+  · exact Or.inl h2
+  · right
+    by_contra h3
+    have := (G43 p n 1 hp (by omega) (by norm_num; exact_mod_cast h)).2
+    exact hp.ne_one (by exact_mod_cast Int.eq_one_of_dvd_one (by positivity) this)
+
+theorem exists_prime_between_and_factorial_succ (n : ℕ) : ∃ p : ℕ, Nat.Prime p ∧ n < p ∧ p ≤ Nat.factorial n + 1 := by
+  have hp : (Nat.factorial n + 1).minFac.Prime :=
+    Nat.minFac_prime (by have := n.factorial_pos; omega)
+  refine ⟨_, hp, ?_, Nat.minFac_le (by omega)⟩
+  by_contra h
+  exact hp.one_lt.ne' (Nat.dvd_one.mp ((Nat.dvd_add_right (Nat.dvd_factorial hp.pos (not_lt.mp h))).mp (Nat.minFac_dvd _)))
+
+theorem coprime_factorial_succ_of_le (n k : ℕ) (hk1 : 1 ≤ k) (hk : k ≤ n) : Nat.Coprime (Nat.factorial n + 1) k := gcd_eq_one_of_mul_eq_mul_add_one (c := 1) (d := n.factorial / k) (by rw [one_mul, Nat.div_mul_cancel (Nat.dvd_factorial (by omega) hk)])
+
+theorem gcd_sq_succ_sq_eq_one (n : ℕ) : Nat.gcd (n ^ 2) ((n + 1) ^ 2) = 1 := Nat.Coprime.pow 2 2 (Nat.coprime_self_add_right.mpr (Nat.coprime_one_right n))
+
+theorem gcd_two_mul_add_one_nine_mul_add_four (n : ℕ) : Nat.gcd (2 * n + 1) (9 * n + 4) = 1 := gcd_eq_one_of_mul_eq_mul_add_one (c := 9) (d := 2) (by ring)
+
+theorem gcd_even_consecutive_eq_two (n : ℕ) : Nat.gcd (2 * n) (2 * n + 2) = 2 := by
+  simpa [mul_add] using Nat.gcd_mul_left 2 n (n+1)
+
+theorem coprime_iff_exists_bezout (a b : ℕ) : Nat.Coprime a b ↔ ∃ x y : ℤ, (a : ℤ) * x + (b : ℤ) * y = 1 := ⟨fun h => let ⟨x, y, e⟩ := Nat.isCoprime_iff_coprime.2 h; ⟨x, y, by linarith⟩,
+  fun ⟨x, y, e⟩ => Nat.isCoprime_iff_coprime.1 ⟨x, y, by linarith⟩⟩
+
+theorem exists_inverse_iff_gcd_eq_one (a n : ℤ) : (∃ x : ℤ, a * x ≡ 1 [ZMOD n]) ↔ Int.gcd a n = 1 := by
+  rw [← Int.isCoprime_iff_gcd_eq_one]
+  constructor
+  · rintro ⟨x, hx⟩
+    obtain ⟨k, hk⟩ := Int.modEq_iff_dvd.mp hx
+    exact ⟨x, k, by linarith⟩
+  · rintro ⟨u, v, huv⟩
+    exact ⟨u, Int.modEq_iff_dvd.2 ⟨v, by linarith⟩⟩
+
+theorem linear_congruence_solvable_iff (a b n : ℤ) : (∃ x : ℤ, a * x ≡ b [ZMOD n]) ↔ (Int.gcd a n : ℤ) ∣ b := by
+  constructor
+  · rintro ⟨x, hx⟩
+    simpa using (dvd_add ((Int.gcd_dvd_right ..).trans (Int.modEq_iff_dvd.mp hx)) ((Int.gcd_dvd_left ..).mul_right x) : (Int.gcd a n : ℤ) ∣ b - a * x + a * x)
+  · rintro ⟨k, hk⟩
+    exact ⟨Int.gcdA a n * k, Int.modEq_iff_dvd.mpr ⟨Int.gcdB a n * k, by linear_combination hk + k * Int.gcd_eq_gcd_ab a n⟩⟩
+
+theorem int_pow_prime_sub_one_modEq_one (p : ℕ) (hp : Nat.Prime p) (a : ℤ) (h : ¬ (p : ℤ) ∣ a) : a ^ (p - 1) ≡ 1 [ZMOD (p : ℤ)] := Int.ModEq.pow_card_sub_one_eq_one hp ((Irreducible.coprime_iff_not_dvd (Nat.prime_iff_prime_int.mp hp).irreducible).2 h).symm
+
+theorem totient_two_mul_of_odd (n : ℕ) (h : Odd n) : Nat.totient (2 * n) = Nat.totient n := by
+  rw [Nat.totient_mul (Nat.coprime_two_left.2 h), Nat.totient_two, one_mul]
+
+theorem gcd_two_pow_sub_one_eq (a b : ℕ) : Nat.gcd (2 ^ a - 1) (2 ^ b - 1) = 2 ^ Nat.gcd a b - 1 := Nat.pow_sub_one_gcd_pow_sub_one 2 a b
+
+theorem sixtyfour_dvd_nine_pow_sub_eight_mul_sub_one (n : ℕ) : (64 : ℤ) ∣ 9 ^ n - 8 * (n : ℤ) - 1 := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    obtain ⟨c, hc⟩ := ih
+    exact ⟨9*c + k, by push_cast; rw [pow_succ]; linarith⟩
+
+theorem fourteen_dvd_three_pow_add_five_pow (n : ℕ) : (14 : ℤ) ∣ 3 ^ (4 * n + 2) + 5 ^ (2 * n + 1) := by
+  rw [pow_add (3:ℤ), pow_mul (3:ℤ), pow_succ (5:ℤ), pow_mul (5:ℤ)]
+  exact pmod 4 (by norm_num) (by norm_num)
+
+theorem no_int_solution_sq_eq_three_mul_sq_add_two : ¬ ∃ x y : ℤ, y ^ 2 = 3 * x ^ 2 + 2 := by
+  rintro ⟨x, y, h⟩
+  have := G 3 2 [0,1] (by decide) y
+  simp at this
+  omega
+
+theorem no_int_solution_sq_sub_seven_sq_eq_three : ¬ ∃ x y : ℤ, x ^ 2 - 7 * y ^ 2 = 3 := by
+  rintro ⟨x, y, h⟩
+  have := G 7 2 [0,1,2,4] (by decide) x
+  simp at this
+  omega
+
+theorem exists_prime_gt_modEq_one (n k : ℕ) (hk : k ≠ 0) : ∃ p : ℕ, Nat.Prime p ∧ n < p ∧ p ≡ 1 [MOD k] := Nat.exists_prime_gt_modEq_one n hk
+
+theorem prime_iff_wilson_zmod (n : ℕ) (h : n ≠ 1) : Nat.Prime n ↔ (((n - 1).factorial : ℕ) : ZMod n) = -1 := Nat.prime_iff_fac_equiv_neg_one h
+
+theorem nine_dvd_iff_nine_dvd_digit_sum (n : ℕ) : 9 ∣ n ↔ 9 ∣ (Nat.digits 10 n).sum := Nat.nine_dvd_iff n
+
+theorem totient_prime_sq (p : ℕ) (hp : Nat.Prime p) : Nat.totient (p ^ 2) = p * (p - 1) := by simpa using Nat.totient_prime_pow_succ hp 1
+
+theorem totient_two_pow (n : ℕ) (h : 0 < n) : Nat.totient (2 ^ n) = 2 ^ (n - 1) := by simp [Nat.totient_prime_pow Nat.prime_two h]
+
+theorem zmod_isUnit_iff_coprime (a n : ℕ) : IsUnit (a : ZMod n) ↔ Nat.Coprime a n := ZMod.isUnit_iff_coprime a n
+
+theorem two_pow_hundred_mod_seven : 2 ^ 100 % 7 = 2 := rfl
+
+theorem prime_cube_sub_one_eq_two (n : ℕ) (h : Nat.Prime (n ^ 3 - 1)) : n = 2 := by
+  rcases n with _|_|m
+  · norm_num at h
+  · norm_num at h
+  · by_contra hm
+    have : (m+1+1)^3 = (m+1)*((m+1+1)^2+(m+1+1)+1) + 1 := by ring
+    exact not_prime_of_eq_mul (m+1) ((m+1+1)^2+(m+1+1)+1) _
+      (by rw [this, Nat.add_sub_cancel]) (by omega) (by omega) h
+
+theorem prime_two_mul_add_one_four_mul_add_one_eq_three (p : ℕ) (hp : Nat.Prime p) (h1 : Nat.Prime (2 * p + 1)) (h2 : Nat.Prime (4 * p + 1)) : p = 3 := by
+  have h2le := hp.two_le
+  have : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2 := by omega
+  rcases this with h | h | h
+  · have := hp.eq_one_or_self_of_dvd 3 (by omega)
+    omega
+  · have := h1.eq_one_or_self_of_dvd 3 (by omega)
+    omega
+  · have := h2.eq_one_or_self_of_dvd 3 (by omega)
+    omega
+
+theorem not_prime_pow_four_add_sq_add_one (n : ℕ) (h : 2 ≤ n) : ¬ Nat.Prime (n ^ 4 + n ^ 2 + 1) := by
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+  exact not_prime_of_eq_mul (m ^ 2 + 3 * m + 3) (m ^ 2 + 5 * m + 7) _ (by ring) (by omega) (by omega)
+
+theorem pow_twelve_modEq_one_mod_ninety_one (n : ℕ) (h : Nat.Coprime n 91) : n ^ 12 ≡ 1 [MOD 91] := (Nat.pow_mod n 12 91).trans ((by decide +kernel : ∀ r < 91, Nat.Coprime r 91 → r ^ 12 % 91 = 1) _ (Nat.mod_lt _ (by norm_num)) ((Nat.gcd_rec 91 n).symm.trans ((Nat.gcd_comm _ _).trans h)))
+
+theorem prime_dvd_both_of_dvd_sum_two_squares_mod_four_three (p a b : ℕ) (hp : Nat.Prime p) (h4 : p % 4 = 3) (h : p ∣ a ^ 2 + b ^ 2) : p ∣ a ∧ p ∣ b := by
+  exact_mod_cast G43 p a b hp h4 (by exact_mod_cast h)
+
+theorem not_sum_two_squares_of_mod_four_eq_three (n : ℕ) (h : n % 4 = 3) : ¬ ∃ a b : ℕ, a ^ 2 + b ^ 2 = n := by
+  rintro ⟨a, b, rfl⟩
+  rw [Nat.add_mod, Nat.pow_mod a, Nat.pow_mod b] at h
+  rcases (by omega : a % 4 = 0 ∨ a % 4 = 1 ∨ a % 4 = 2 ∨ a % 4 = 3) with ha | ha | ha | ha <;>
+  rcases (by omega : b % 4 = 0 ∨ b % 4 = 1 ∨ b % 4 = 2 ∨ b % 4 = 3) with hb | hb | hb | hb <;>
+    norm_num [ha, hb] at h
+
+theorem exists_dvd_sq_add_one_of_prime_mod_four_one (p : ℕ) (hp : Nat.Prime p) (h : p % 4 = 1) : ∃ x : ℤ, (p : ℤ) ∣ x ^ 2 + 1 := by
+  haveI := Fact.mk hp
+  obtain ⟨y, hy⟩ := ZMod.exists_sq_eq_neg_one_iff.mpr (by omega : p % 4 ≠ 3)
+  refine ⟨(y.val : ℤ), ?_⟩
+  rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
+  push_cast [ZMod.natCast_zmod_val]
+  linear_combination -hy
+
+theorem int_fourth_pow_mod_three (n : ℤ) : n ^ 4 % 3 = 0 ∨ n ^ 4 % 3 = 1 := by simpa using G 3 4 [0, 1] (by decide) n
+
+theorem prime_mod_four_of_ne_two (p : ℕ) (hp : Nat.Prime p) (h : p ≠ 2) : p % 4 = 1 ∨ p % 4 = 3 := by have := hp.eq_two_or_odd; omega
+
+theorem eq_two_of_prime_pow_sub_one (a n : ℕ) (hn : 2 ≤ n) (h : Nat.Prime (a ^ n - 1)) : a = 2 := by
+  have ha : 0 < a := Nat.pos_of_ne_zero (by
+    rintro rfl
+    simp [zero_pow (by omega : n ≠ 0), Nat.not_prime_zero] at h)
+  have h1 : a - 1 ∣ a ^ n - 1 := by
+    have e : 1 ≡ a [MOD a - 1] := (Nat.modEq_iff_dvd' (by omega)).mpr dvd_rfl
+    have hle : 1 ^ n ≤ a ^ n := Nat.pow_le_pow_left (by omega) n
+    have := (Nat.modEq_iff_dvd' hle).mp (e.pow n)
+    rwa [one_pow] at this
+  rcases (Nat.dvd_prime h).mp h1 with h2 | h2
+  · omega
+  · have := h.two_le
+    have : a ^ 2 ≤ a ^ n := Nat.pow_le_pow_right (by omega) hn
+    have : a ^ n = a := by omega
+    have : 3 ≤ a := by omega
+    nlinarith
+
+theorem coprime_iff_forall_prime_dvd_not_dvd (a b : ℕ) : Nat.Coprime a b ↔ ∀ p : ℕ, Nat.Prime p → p ∣ a → ¬ p ∣ b := ⟨fun h p hp ha hb => hp.not_dvd_one (Nat.Coprime.gcd_eq_one h ▸ Nat.dvd_gcd ha hb), Nat.coprime_of_dvd⟩
+
+theorem gcd_three_mul_add_two_five_mul_add_three (n : ℕ) : Nat.gcd (3 * n + 2) (5 * n + 3) = 1 := gcd_eq_one_of_mul_eq_mul_add_one (c := 5) (d := 3) (by ring)
+
+theorem gcd_two_pow_add_one_two_pow_add_three (n : ℕ) (h : 1 ≤ n) : Nat.gcd (2 ^ n + 1) (2 ^ n + 3) = 1 := by
+  rcases n with _ | k
+  · omega
+  · exact gcd_eq_one_of_mul_eq_mul_add_one (c := 2 ^ k + 1) (d := 2 ^ k) (by ring)
+
+theorem pow_modEq_pow_mod_totient (a n k : ℕ) (h : Nat.Coprime a n) : a ^ k ≡ a ^ (k % Nat.totient n) [MOD n] := by
+  conv_lhs => rw [← Nat.div_add_mod k (Nat.totient n), pow_add, pow_mul]
+  simpa using ((Nat.ModEq.pow_totient h).pow (k / Nat.totient n)).mul_right (a ^ (k % Nat.totient n))
+
+theorem sum_divisors_prime_pow_eq_sum_range (p k : ℕ) (hp : Nat.Prime p) : ∑ d ∈ Nat.divisors (p ^ k), d = ∑ i ∈ Finset.range (k + 1), p ^ i := Nat.sum_divisors_prime_pow hp
+
+theorem card_divisors_mul_of_coprime (m n : ℕ) (h : Nat.Coprime m n) : (Nat.divisors (m * n)).card = (Nat.divisors m).card * (Nat.divisors n).card := h.card_divisors_mul
+
+theorem sum_properDivisors_prime (p : ℕ) (hp : Nat.Prime p) : ∑ i ∈ Nat.properDivisors p, i = 1 := by simp [hp.properDivisors]
+
+theorem totient_two_mul_of_two_dvd (n : ℕ) (h : 2 ∣ n) : Nat.totient (2 * n) = 2 * Nat.totient n := Nat.totient_mul_of_dvd h
+
+theorem two_dvd_totient_of_two_lt (n : ℕ) (h : 2 < n) : 2 ∣ Nat.totient n := (Nat.totient_even h).two_dvd
+
+theorem two_dvd_iff_last_digit_even (n : ℕ) : 2 ∣ n ↔ (n % 10 = 0 ∨ n % 10 = 2 ∨ n % 10 = 4 ∨ n % 10 = 6 ∨ n % 10 = 8) := by omega
+
+theorem modEq_three_digit_sum (n : ℕ) : n ≡ (Nat.digits 10 n).sum [MOD 3] := Nat.modEq_three_digits_sum n
+
+theorem factorial_dvd_prod_consecutive (n k : ℕ) : Nat.factorial k ∣ ∏ i ∈ Finset.range k, (n + 1 + i) := Nat.ascFactorial_eq_prod_range (n+1) k ▸ Nat.factorial_dvd_ascFactorial (n+1) k
+
+theorem sq_dvd_succ_pow_sub_one (n : ℕ) : (n : ℤ) ^ 2 ∣ ((n : ℤ) + 1) ^ n - 1 := by
+  have key : ∀ k : ℕ, (n:ℤ)^2 ∣ ((n:ℤ)+1)^k - 1 - (k:ℤ)*n := by
+    intro k
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      convert dvd_add (dvd_mul_of_dvd_right ih ((n:ℤ)+1)) (dvd_mul_left ((n:ℤ)^2) (k:ℤ)) using 1
+      push_cast; ring
+  convert dvd_add (key n) (dvd_refl ((n:ℤ)^2)) using 1
+  ring
+
+theorem no_int_sq_add_sq_eq_twentyone : ¬ ∃ x y : ℤ, x ^ 2 + y ^ 2 = 21 := by
+  rintro ⟨x, y, h⟩
+  have h9 := G 9 2 [0,1,4,7] (by decide)
+  simp at h9
+  have := h9 x
+  have := h9 y
+  omega
+
+theorem zmod_sq_eq_one_iff (p : ℕ) [Fact p.Prime] (x : ZMod p) : x ^ 2 = 1 ↔ x = 1 ∨ x = -1 := by rw [sq, mul_self_eq_one_iff]
+
+theorem modEq_of_mul_modEq_mul_coprime (a b c n : ℕ) (h : Nat.Coprime c n) (hab : c * a ≡ c * b [MOD n]) : a ≡ b [MOD n] := hab.cancel_left_of_coprime h.symm
+
+theorem two_pow_mod_nine_mem (n : ℕ) : 2 ^ n % 9 = 1 ∨ 2 ^ n % 9 = 2 ∨ 2 ^ n % 9 = 4 ∨ 2 ^ n % 9 = 5 ∨ 2 ^ n % 9 = 7 ∨ 2 ^ n % 9 = 8 := by
+  induction n <;> simp [pow_succ] at * <;> omega
+
+theorem coprime_fib_succ (n : ℕ) : Nat.Coprime (Nat.fib n) (Nat.fib (n + 1)) := Nat.fib_coprime_fib_succ n
+
+theorem prime_dvd_factorial_iff_le (p n : ℕ) (hp : Nat.Prime p) : p ∣ Nat.factorial n ↔ p ≤ n := hp.dvd_factorial
+
+theorem thirteen_dvd_four_pow_add_three_pow (n : ℕ) : 13 ∣ 4 ^ (2 * n + 1) + 3 ^ (n + 2) := by
+  rw [pow_succ (4:ℕ), pow_mul (4:ℕ), pow_add (3:ℕ)]
+  exact pmod 1 (by norm_num) rfl
+
+theorem five_dvd_two_pow_four_mul_add_two_add_one (n : ℕ) : 5 ∣ 2 ^ (4 * n + 2) + 1 := by
+  induction n with
+  | zero => norm_num
+  | succ n ih =>
+    rw [show 4*(n+1)+2 = 4*n+2+4 by ring, pow_add]
+    omega
+
+theorem prime_dvd_pow_imp_pow_dvd_pow (p a n : ℕ) (hp : Nat.Prime p) (h : p ∣ a ^ n) : p ^ n ∣ a ^ n := pow_dvd_pow_of_dvd (hp.dvd_of_dvd_pow h) n
+
+theorem coprime_of_mul_modEq_one (a b n : ℕ) (h : a * b ≡ 1 [MOD n]) : Nat.Coprime a n := Nat.coprime_of_mul_modEq_one b h
+
+theorem prime_dvd_central_binom_of_lt_le (p n : ℕ) (hp : Nat.Prime p) (h1 : n < p) (h2 : p ≤ 2 * n) : p ∣ Nat.choose (2 * n) n := hp.dvd_choose h1 (by omega) h2
+
+theorem perfect_six : Nat.Perfect 6 := ⟨by decide, by norm_num⟩
+
+theorem totient_thirty_six : Nat.totient 36 = 12 := by
+  rw [show 36 = 2^2*3^2 by rfl, Nat.totient_mul (by norm_num), Nat.totient_prime_pow Nat.prime_two two_pos, Nat.totient_prime_pow Nat.prime_three two_pos]
+  norm_num
+
+theorem not_prime_one_thousand_one : ¬ Nat.Prime 1001 := by
+  norm_num
+
+theorem crt_mod_four_seven (x : ℕ) (h4 : x % 4 = 3) (h7 : x % 7 = 4) : x % 28 = 11 := by
+  omega
+
+theorem no_int_solution_sq_sub_five_sq_eq_two : ¬ ∃ x y : ℤ, x ^ 2 - 5 * y ^ 2 = 2 := by
+  rintro ⟨x, y, h⟩
+  have := G 5 2 [0,1,4] (by decide) x
+  simp at this
+  omega
+
+theorem prime_triple_p_add_four_add_eight (p : ℕ) (hp : Nat.Prime p) (h4 : Nat.Prime (p + 4)) (h8 : Nat.Prime (p + 8)) : p = 3 := by
+  have := hp.eq_one_or_self_of_dvd 3
+  have := h4.eq_one_or_self_of_dvd 3
+  have := h8.eq_one_or_self_of_dvd 3
+  omega
+
+theorem prime_fourth_pow_sub_one_dvd_240 (p : ℕ) (hp : Nat.Prime p) (h : 7 ≤ p) : 240 ∣ p ^ 4 - 1 := by
+  have h2 : p % 2 ≠ 0 := fun h0 => by
+    have := hp.eq_one_or_self_of_dvd 2 (by omega); omega
+  have h3 : p % 3 ≠ 0 := fun h0 => by
+    have := hp.eq_one_or_self_of_dvd 3 (by omega); omega
+  have h5 : p % 5 ≠ 0 := fun h0 => by
+    have := hp.eq_one_or_self_of_dvd 5 (by omega); omega
+  have aux : ∀ r : ℕ, r < 240 → r % 2 ≠ 0 → r % 3 ≠ 0 → r % 5 ≠ 0 → r ^ 4 % 240 = 1 := by
+    intro r hr a b c
+    interval_cases r <;> omega
+  have key : p ^ 4 % 240 = 1 := by
+    rw [Nat.pow_mod]
+    apply aux <;> omega
+  have := Nat.one_le_pow 4 p hp.pos
+  omega
+
+theorem nine_dvd_two_digit_reverse_sub (a b : ℤ) : (9 : ℤ) ∣ (10 * a + b) - (10 * b + a) := by omega
+
+theorem ninety_nine_dvd_three_digit_reverse_sub (a b c : ℤ) : (99 : ℤ) ∣ (100 * a + 10 * b + c) - (100 * c + 10 * b + a) := ⟨a - c, by ring⟩
+
+theorem gcd_sq_add_one_succ_dvd_two (n : ℕ) : Nat.gcd (n ^ 2 + 1) (n + 1) ∣ 2 := by
+  have h1 := Nat.gcd_dvd_left (n ^ 2 + 1) (n + 1)
+  have h2 := Nat.gcd_dvd_right (n ^ 2 + 1) (n + 1)
+  refine (Nat.dvd_add_right (h2.mul_right (n + 1))).mp ?_
+  have e : (n + 1) * (n + 1) + 2 = n ^ 2 + 1 + 2 * (n + 1) := by ring
+  rw [e]
+  exact dvd_add h1 (h2.mul_left 2)
+
+theorem prime_mod_eight_of_ne_two (p : ℕ) (hp : Nat.Prime p) (h : p ≠ 2) : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by
+  have := hp.eq_two_or_odd
+  omega
+
+theorem int_modEq_of_mul_modEq_mul_gcd_one (a b c n : ℤ) (h : Int.gcd c n = 1) (hab : a * c ≡ b * c [ZMOD n]) : a ≡ b [ZMOD n] := Int.modEq_iff_dvd.mpr ((Int.isCoprime_iff_gcd_eq_one.mpr h).symm.dvd_of_dvd_mul_right (by rw [sub_mul]; exact hab.dvd))
+
+theorem sixteen_dvd_iff_sixteen_dvd_mod_ten_thousand (n : ℕ) : 16 ∣ n ↔ 16 ∣ n % 10000 := by
+  omega
+
+theorem eight_dvd_prime_sq_sub_one (p : ℕ) (hp : Nat.Prime p) (h : 3 ≤ p) : 8 ∣ p ^ 2 - 1 := by
+  have := odd_pow_two_mul_mod_eight p 1 (Nat.odd_iff.mp (hp.odd_of_ne_two (by omega)))
+  simp at this
+  omega
+
+theorem int_sq_mod_thirteen (n : ℤ) : n ^ 2 % 13 = 0 ∨ n ^ 2 % 13 = 1 ∨ n ^ 2 % 13 = 3 ∨ n ^ 2 % 13 = 4 ∨ n ^ 2 % 13 = 9 ∨ n ^ 2 % 13 = 10 ∨ n ^ 2 % 13 = 12 := by simpa using G 13 2 [0,1,3,4,9,10,12] (by decide) n
+
+theorem int_fourth_pow_mod_eight (n : ℤ) : n ^ 4 % 8 = 0 ∨ n ^ 4 % 8 = 1 := by simpa using G 8 4 [0, 1] (by decide) n
+
+theorem gcd_self_add_two_dvd_two (n : ℕ) : Nat.gcd n (n + 2) ∣ 2 := (Nat.dvd_add_right (Nat.gcd_dvd_left _ _)).mp (Nat.gcd_dvd_right _ _)
+
+theorem card_divisors_eq_two_iff_prime (n : ℕ) : (Nat.divisors n).card = 2 ↔ Nat.Prime n := by
+  constructor
+  · intro h
+    obtain ⟨x, y, hxy, hs⟩ := Finset.card_eq_two.mp h
+    have hn0 : n ≠ 0 := by
+      rintro rfl
+      simp at h
+    have hn1 : n ≠ 1 := by
+      rintro rfl
+      simp at h
+    have h1 : 1 ∈ Nat.divisors n := by simp [hn0]
+    have hn : n ∈ Nat.divisors n := by simp [hn0]
+    rw [hs] at h1 hn
+    simp at h1 hn
+    rw [Nat.prime_def]
+    refine ⟨by omega, ?_⟩
+    intro m hmd
+    have hm : m ∈ Nat.divisors n := by simp [hn0, hmd]
+    rw [hs] at hm
+    simp at hm
+    omega
+  · intro hp
+    rw [Nat.Prime.divisors hp]
+    exact Finset.card_pair hp.one_lt.ne
+
+theorem sum_divisors_eq_succ_iff_prime (n : ℕ) (h : 2 ≤ n) : ∑ d ∈ Nat.divisors n, d = n + 1 ↔ Nat.Prime n := by
+  rw [Nat.sum_divisors_eq_sum_properDivisors_add_self, ← Nat.sum_properDivisors_eq_one_iff_prime]
+  constructor <;> intro <;> omega
+
+theorem pythagorean_parametrization_identity (m n : ℤ) : (m ^ 2 - n ^ 2) ^ 2 + (2 * m * n) ^ 2 = (m ^ 2 + n ^ 2) ^ 2 := by
+  ring
+
+theorem not_prime_sq_sub_sq (a b : ℕ) (h : b + 2 ≤ a) : ¬ Nat.Prime (a ^ 2 - b ^ 2) := by
+  rw [Nat.sq_sub_sq, Nat.prime_mul_iff]
+  omega
+
+theorem not_prime_two_pow_odd_add_one (n : ℕ) (h : 1 ≤ n) : ¬ Nat.Prime (2 ^ (2 * n + 1) + 1) := by
+  intro hp
+  have := hp.eq_one_or_self_of_dvd 3 (by simpa using Odd.nat_add_dvd_pow_add_pow 2 1 (odd_two_mul_add_one n))
+  have : 8 ≤ 2^(2*n+1) := by
+    calc 8 = 2^3 := by norm_num
+      _ ≤ 2^(2*n+1) := Nat.pow_le_pow_right (by norm_num) (by omega)
+  omega
+
+theorem prime_sq_add_eight_eq_three (p : ℕ) (hp : Nat.Prime p) (h : Nat.Prime (p ^ 2 + 8)) : p = 3 := prime_sq_add_mod_three_eq_two p 8 rfl hp h
+
+theorem prime_succ_prime_eq_two (p q : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime q) (h : q = p + 1) : p = 2 := by
+  have := hp.two_le
+  rcases hp.eq_two_or_odd with h1 | h1 <;> rcases hq.eq_two_or_odd with h2 | h2 <;> omega
+
+theorem two_pow_add_twelve_modEq_mod_thirteen (n : ℕ) : 2 ^ (n + 12) ≡ 2 ^ n [MOD 13] := pow_add_modEq_of_pow_modEq_one (by decide) n
+
+theorem ten_pow_add_six_modEq_mod_seven (n : ℕ) : 10 ^ (n + 6) ≡ 10 ^ n [MOD 7] := pow_add_modEq_of_pow_modEq_one (by decide) n
+
+theorem sum_divisors_twenty : ∑ d ∈ Nat.divisors 20, d = 42 := by decide
+
+theorem lcm_eighty_four_ninety : Nat.lcm 84 90 = 1260 := rfl
+
+theorem orderOf_unit_zmod_dvd_totient (n : ℕ) [NeZero n] (u : (ZMod n)ˣ) : orderOf u ∣ Nat.totient n := ZMod.card_units_eq_totient n ▸ orderOf_dvd_card
+
+theorem zmod_mul_pow_sub_two_eq_one (p : ℕ) [Fact p.Prime] (a : ZMod p) (ha : a ≠ 0) : a * a ^ (p - 2) = 1 := by
+  have := (Fact.out : p.Prime).two_le
+  rw [← pow_succ', show p - 2 + 1 = p - 1 by omega, ZMod.pow_card_sub_one_eq_one ha]
+
+theorem modEq_lcm_of_modEq_of_modEq (a b m n : ℕ) (hm : a ≡ b [MOD m]) (hn : a ≡ b [MOD n]) : a ≡ b [MOD Nat.lcm m n] := Nat.modEq_and_modEq_iff_modEq_lcm.1 ⟨hm, hn⟩
+
+theorem exists_dvd_among_consecutive (n a : ℕ) (hn : 0 < n) : ∃ k : ℕ, a ≤ k ∧ k < a + n ∧ n ∣ k := by
+  have := Nat.div_add_mod (a + n - 1) n
+  have := Nat.mod_lt (a + n - 1) hn
+  exact ⟨n * ((a + n - 1) / n), by omega, by omega, Dvd.intro _ rfl⟩
+
+theorem coprime_self_mul_add_one (n k : ℕ) : Nat.Coprime n (n * k + 1) := by simp
+
+theorem five_pow_modEq_one_mod_four (n : ℕ) : 5 ^ n ≡ 1 [MOD 4] := by simpa using Nat.ModEq.pow n (by decide : 5 ≡ 1 [MOD 4])
+
+end NumberTheory

@@ -1,0 +1,44 @@
+{
+ "key": "6f6e70753ea3aeb776931b34",
+ "timestamp": "2026-12-16T18:37:13+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.primeFactors_threehundred_sixty`\n```lean\ntheorem primeFactors_threehundred_sixty : Nat.primeFactors 360 = {2, 3, 5} := by\n  rw [show 360 = 2^3*3^2*5 by norm_num, Nat.primeFactors_mul (by norm_num) (by norm_num),\n    Nat.primeFactors_mul (by norm_num) (by norm_num),\n    Nat.primeFactors_prime_pow (by norm_num) Nat.prime_two,\n    Nat.primeFactors_prime_pow (by norm_num) Nat.prime_three, Nat.prime_five.primeFactors] <;> decide\n```\n\nFull name: `NumberTheory.primeFactors_mul_of_primes`\n```lean\ntheorem primeFactors_mul_of_primes (p q : ℕ) (hp : p.Prime) (hq : q.Prime) : (p * q).primeFactors = {p, q} := by\n  rw [Nat.primeFactors_mul hp.ne_zero hq.ne_zero, hp.primeFactors, hq.primeFactors, ← Finset.insert_eq]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is how `primeFactors` behaves on a product with a prime power. The general lemma G says that for `m ≠ 0`, a prime `p` and `k ≠ 0`, the prime factors of `m * p^k` are `m.primeFactors ∪ {p}`.\n\n- **`primeFactors_mul_of_primes`**: this is the case `m = p`, `k = 1`, after rewriting `q` as `q^1`.\n- **`primeFactors_threehundred_sixty`**: write `360 = (2^3 * 3^2) * 5^1` and apply G twice. The remaining `2^3` is handled by `Nat.primeFactors_prime_pow`.\n</analysis>\n<new_declarations>\ntheorem primeFactors_mul_prime_pow (m p k : ℕ) (hm : m ≠ 0) (hp : p.Prime) (hk : k ≠ 0) :\n    (m * p ^ k).primeFactors = m.primeFactors ∪ {p} := by\n  rw [Nat.primeFactors_mul hm (pow_ne_zero _ hp.ne_zero), Nat.primeFactors_prime_pow hk hp]\n</new_declarations>\n<proof name=\"NumberTheory.primeFactors_threehundred_sixty\">\n:= by\n  rw [show 360 = (2^3*3^2)*5^1 by norm_num,\n    primeFactors_mul_prime_pow (2^3*3^2) 5 1 (by norm_num) Nat.prime_five one_ne_zero,\n    primeFactors_mul_prime_pow (2^3) 3 2 (by norm_num) Nat.prime_three two_ne_zero,\n    Nat.primeFactors_prime_pow (by norm_num) Nat.prime_two]\n  decide\n</proof>\n<proof name=\"NumberTheory.primeFactors_mul_of_primes\">\n:= by\n  rw [← pow_one q, primeFactors_mul_prime_pow p q 1 hp.ne_zero hq one_ne_zero, hp.primeFactors,\n    pow_one, ← Finset.insert_eq]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=140 after=221\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous lemma used a prime power and was too long. The new lemma G is a single-prime step: for a prime `p` and `n ≠ 0`, `(p * n).primeFactors = insert p n.primeFactors`.\n\n- **`primeFactors_mul_of_primes`**: one application of G, then `hq.primeFactors`. The goal `{p, q}` is `insert p {q}`, so it closes after the rewrite.\n- **`primeFactors_threehundred_sixty`**: write `360 = 2*(2*(2*(3*(3*5))))` and rewrite with G five times, then use `Nat.prime_five.primeFactors`. The finset equality and the side goals (`Nat.Prime 2`, `Nat.Prime 3`, `n ≠ 0`) are closed by `decide` or `norm_num`.\n\nI have not checked this version in Lean. The step I am least sure of is the `decide`/`norm_num` fallback on the side goals.\n\n<analysis>\nG says that multiplying a nonzero `n` by a prime `p` inserts `p` into the prime factors. The product of two primes is one application of G. For 360, write it as a product of primes `2*(2*(2*(3*(3*5))))` and rewrite with G repeatedly; the remaining finset equality and side conditions are closed by `decide` or `norm_num`.\n</analysis>\n<new_declarations>\ntheorem primeFactors_prime_mul {p n : ℕ} (hp : p.Prime) (hn : n ≠ 0) :\n    (p * n).primeFactors = insert p n.primeFactors := by\n  rw [Nat.primeFactors_mul hp.ne_zero hn, hp.primeFactors, ← Finset.insert_eq]\n</new_declarations>\n<proof name=\"NumberTheory.primeFactors_threehundred_sixty\">\n:= by\n  rw [show 360 = 2*(2*(2*(3*(3*5)))) by norm_num, primeFactors_prime_mul, primeFactors_prime_mul,\n    primeFactors_prime_mul, primeFactors_prime_mul, primeFactors_prime_mul,\n    Nat.prime_five.primeFactors] <;> first | decide | norm_num\n</proof>\n<proof name=\"NumberTheory.primeFactors_mul_of_primes\">\n:= by\n  rw [primeFactors_prime_mul hp hq.ne_zero, hq.primeFactors]\n</proof>",
+  "prompt_tokens": 2176,
+  "completion_tokens": 2390,
+  "cost_usd": 0.0621544,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 22.230034589767456
+ }
+}

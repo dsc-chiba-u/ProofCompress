@@ -1,0 +1,259 @@
+import Mathlib
+
+namespace Inequalities
+
+theorem am_gm_two_sqrt (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt (a * b) ≤ (a + b) / 2 := by
+  rw [Real.sqrt_le_iff]
+  constructor
+  · positivity
+  · nlinarith [sq_nonneg (a - b)]
+
+theorem abs_add_three_le (a b c : ℝ) : |a + b + c| ≤ |a| + |b| + |c| := abs_add_three a b c
+
+theorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Nat.factorial_succ (n+1), pow_succ']
+    exact Nat.mul_le_mul (by omega) ih
+
+theorem add_mul_inv_add_inv_ge_four (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 4 ≤ (a + b) * (1 / a + 1 / b) := by
+  rw [div_add_div _ _ ha.ne' hb.ne', mul_div_assoc', le_div_iff₀ (mul_pos ha hb)]
+  nlinarith [sq_nonneg (a - b)]
+
+theorem sqrt_le_half_add_one (x : ℝ) (hx : 0 ≤ x) : Real.sqrt x ≤ (x + 1) / 2 := by nlinarith [sq_nonneg (Real.sqrt x - 1), Real.sq_sqrt hx]
+
+theorem one_sub_inv_le_log (x : ℝ) (hx : 0 < x) : 1 - 1 / x ≤ Real.log x := by simpa [one_div] using Real.one_sub_inv_le_log_of_pos hx
+
+theorem choose_le_two_pow_self (n k : ℕ) : n.choose k ≤ 2 ^ n := Nat.choose_le_two_pow n k
+
+theorem sum_range_sq_le_cube_nat (n : ℕ) : ∑ i ∈ Finset.range n, i ^ 2 ≤ n ^ 3 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ]
+    nlinarith [Nat.zero_le n, Nat.zero_le (n^2)]
+
+theorem exp_le_inv_one_sub (x : ℝ) (hx : x < 1) : Real.exp x ≤ 1 / (1 - x) := by
+  rw [le_div_iff₀ (by linarith)]
+  have h : Real.exp x * Real.exp (-x) = 1 := by
+    rw [← Real.exp_add]; simp
+  nlinarith [mul_le_mul_of_nonneg_left (Real.add_one_le_exp (-x)) (Real.exp_pos x).le]
+
+theorem weighted_avg_between_min_max (x y w v z : ℝ) (hw : 0 < w) (hv : 0 < v) (h : (w + v) * z = w * x + v * y) : min x y ≤ z ∧ z ≤ max x y := by
+  constructor <;> nlinarith [min_le_left x y, min_le_right x y, le_max_left x y, le_max_right x y]
+
+theorem min_le_avg_and_avg_le_max (a b : ℝ) : min a b ≤ (a + b) / 2 ∧ (a + b) / 2 ≤ max a b := weighted_avg_between_min_max a b 1 1 _ one_pos one_pos (by ring)
+
+theorem quartic_minus_linear_nonneg (x : ℝ) : 0 ≤ x ^ 4 - 4 * x + 3 := by nlinarith [sq_nonneg (x^2-1), sq_nonneg (x-1)]
+
+theorem am_gm_three (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) : a * b * c ≤ ((a + b + c) / 3) ^ 3 := by
+  nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (c - a), mul_nonneg ha hb, mul_nonneg hb hc, mul_nonneg ha hc]
+
+theorem abs_div_one_add_sq_le_half (x : ℝ) : |x / (1 + x ^ 2)| ≤ 1 / 2 := by
+  rw [abs_div, div_le_iff₀ (by positivity)]
+  nlinarith [sq_nonneg (|x| - 1), sq_abs x, le_abs_self (1 + x ^ 2)]
+
+theorem add_div_one_add_le_sum_div (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : (a + b) / (1 + a + b) ≤ a / (1 + a) + b / (1 + b) := by
+  rw [add_div]
+  exact add_le_add (div_le_div_of_nonneg_left ha (by linarith) (by linarith)) (div_le_div_of_nonneg_left hb (by linarith) (by linarith))
+
+theorem three_mul_pairwise_le_sq_sum (a b c : ℝ) : 3 * (a * b + b * c + c * a) ≤ (a + b + c) ^ 2 := by
+  nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (c - a)]
+
+theorem central_binom_le_four_pow (n : ℕ) : Nat.choose (2 * n) n ≤ 4 ^ n := (Nat.choose_le_two_pow _ _).trans (by rw [pow_mul]; norm_num)
+
+theorem one_sub_pow_mul_one_add_mul_le_one (x : ℝ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (n : ℕ) : (1 - x) ^ n * (1 + (n : ℝ) * x) ≤ 1 := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    push_cast
+    rw [pow_succ]
+    nlinarith [mul_nonneg (pow_nonneg (sub_nonneg.2 h1) k) (mul_nonneg (by positivity : (0:ℝ) ≤ k+1) (sq_nonneg x))]
+
+theorem two_mul_sub_le_sq_div (a b : ℝ) (hb : 0 < b) : 2 * a - b ≤ a ^ 2 / b := by
+  rw [le_div_iff₀ hb]
+  nlinarith [sq_nonneg (a - b)]
+
+theorem sq_mul_one_sub_le_four_div_27 (x : ℝ) (hx : 0 ≤ x) : x ^ 2 * (1 - x) ≤ 4 / 27 := by
+  nlinarith [mul_nonneg hx (sq_nonneg (x-2/3)), sq_nonneg (x-2/3)]
+
+theorem abs_chebyshev_three_le_one (x : ℝ) (hx : |x| ≤ 1) : |4 * x ^ 3 - 3 * x| ≤ 1 := by
+  obtain ⟨h1, h2⟩ := abs_le.mp hx
+  exact abs_le.mpr ⟨by nlinarith [mul_nonneg (by linarith : (0:ℝ) ≤ x + 1) (sq_nonneg (2*x-1))], by nlinarith [mul_nonneg (sub_nonneg.2 h2) (sq_nonneg (2*x+1))]⟩
+
+theorem log_le_two_mul_sqrt_sub_one (x : ℝ) (hx : 0 < x) : Real.log x ≤ 2 * (Real.sqrt x - 1) := by linarith [Real.log_sqrt hx.le, Real.log_le_sub_one_of_pos (Real.sqrt_pos.mpr hx)]
+
+theorem one_sub_sq_le_inv_one_add_sq (x : ℝ) : 1 - x ^ 2 ≤ 1 / (1 + x ^ 2) := by
+  rw [le_div_iff₀ (by positivity)]
+  nlinarith [sq_nonneg (x^2)]
+
+theorem sum_two_pow_lt_two_pow (n : ℕ) : ∑ i ∈ Finset.range n, 2 ^ i < 2 ^ n := by
+  induction n <;> simp [Finset.sum_range_succ, pow_succ] at * <;> omega
+
+theorem le_sqrt_self_of_le_one (x : ℝ) (h0 : 0 ≤ x) (h1 : x ≤ 1) : x ≤ Real.sqrt x := (Real.le_sqrt h0 h0).2 (by nlinarith)
+
+theorem two_mul_sum_range_le_sq_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range n, i ≤ n ^ 2 := by
+  induction n <;> simp_all [Finset.sum_range_succ] <;> nlinarith
+
+theorem abs_sub_le_max_of_nonneg (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : |a - b| ≤ max a b := by
+  rw [abs_le]
+  constructor <;> linarith [le_max_left a b, le_max_right a b]
+
+theorem exp_tangent_le (a x : ℝ) : Real.exp a * (x - a + 1) ≤ Real.exp x := by
+  have h := mul_le_mul_of_nonneg_left (Real.add_one_le_exp (x - a)) (Real.exp_pos a).le
+  rwa [← Real.exp_add, add_sub_cancel] at h
+
+theorem exp_one_mul_le_exp (x : ℝ) : Real.exp 1 * x ≤ Real.exp x := by
+  convert exp_tangent_le 1 x using 1; ring
+
+theorem cube_sum_le_nine_sum_cubes (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) : (a + b + c) ^ 3 ≤ 9 * (a ^ 3 + b ^ 3 + c ^ 3) := by
+  nlinarith [sq_nonneg (a-b), sq_nonneg (b-c), sq_nonneg (a-c)]
+
+theorem two_mul_sum_le_sum_sq_add_three (a b c : ℝ) : 2 * (a + b + c) ≤ a ^ 2 + b ^ 2 + c ^ 2 + 3 := by
+  nlinarith [sq_nonneg (a - 1), sq_nonneg (b - 1), sq_nonneg (c - 1)]
+
+theorem log_add_log_le_two_log_avg (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : Real.log a + Real.log b ≤ 2 * Real.log ((a + b) / 2) := by
+  rw [← Real.log_mul ha.ne' hb.ne', ← Real.log_rpow (by positivity : (0:ℝ) < (a+b)/2), Real.rpow_two]
+  exact Real.log_le_log (by positivity) (by nlinarith [sq_nonneg (a-b)])
+
+theorem sq_div_two_le_sum_range_succ (n : ℕ) : (n : ℝ) ^ 2 / 2 ≤ ∑ i ∈ Finset.range n, ((i : ℝ) + 1) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Finset.sum_range_succ]
+    push_cast
+    nlinarith [ih]
+
+theorem fib_lt_two_pow (n : ℕ) : Nat.fib n < 2 ^ n := by
+  refine Nat.twoStepInduction (by simp) (by simp) (fun n h1 h2 => ?_) n
+  rw [Nat.fib_add_two, pow_succ, pow_succ]
+  rw [pow_succ] at h2
+  omega
+
+theorem div_lt_add_div_add_of_lt (a b c : ℝ) (ha : 0 ≤ a) (hab : a < b) (hc : 0 < c) : a / b < (a + c) / (b + c) := by
+  rw [div_lt_div_iff₀ (by linarith) (by linarith)]
+  nlinarith [mul_lt_mul_of_pos_right hab hc]
+
+theorem sum_inv_succ_le_card (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / ((i : ℝ) + 1) ≤ (n : ℝ) := by
+  simpa using Finset.sum_le_card_nsmul (Finset.range n) (fun i : ℕ => (1:ℝ)/((i:ℝ)+1)) 1 fun i _ => by
+    rw [div_le_one (by positivity)]; simp
+
+theorem convex_comb_sq_le (a b t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1) : (t * a + (1 - t) * b) ^ 2 ≤ t * a ^ 2 + (1 - t) * b ^ 2 := by nlinarith [mul_nonneg (mul_nonneg h0 (sub_nonneg.2 h1)) (sq_nonneg (a - b))]
+
+theorem sq_div_one_add_pow_four_le_half (x : ℝ) : x ^ 2 / (1 + x ^ 4) ≤ 1 / 2 := by
+  rw [div_le_iff₀ (by positivity)]
+  nlinarith [sq_nonneg (x ^ 2 - 1)]
+
+theorem two_pow_le_central_binom (n : ℕ) : 2 ^ n ≤ Nat.choose (2 * n) n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    simp only [← Nat.centralBinom_eq_two_mul_choose] at *
+    have h := Nat.succ_mul_centralBinom_succ n
+    rw [pow_succ]
+    nlinarith [Nat.zero_le n, ih]
+
+theorem quarter_le_sin_pow_six_add_cos_pow_six (x : ℝ) : 1 / 4 ≤ Real.sin x ^ 6 + Real.cos x ^ 6 := by
+  rw [show Real.cos x ^ 6 = (1 - Real.sin x ^ 2) ^ 3 by rw [← Real.sin_sq_add_cos_sq x]; ring]
+  nlinarith [sq_nonneg (Real.sin x ^ 2 - 1 / 2)]
+
+theorem min_le_harmonic_le_max (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : min a b ≤ 2 * a * b / (a + b) ∧ 2 * a * b / (a + b) ≤ max a b := weighted_avg_between_min_max a b b a _ hb ha (by rw [add_comm b a, mul_div_assoc', mul_div_cancel_left₀ _ (add_pos ha hb).ne']; ring)
+
+theorem pairwise_sum_le_third_of_sum_one (a b c : ℝ) (h : a + b + c = 1) : a * b + b * c + c * a ≤ 1 / 3 := by nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (c - a)]
+
+theorem prod_sub_le_mul_of_nonneg (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) : (a + b - c) * (b + c - a) * (c + a - b) ≤ a * b * c := by
+  rcases le_total a b with h1 | h1 <;> rcases le_total b c with h2 | h2 <;> rcases le_total a c with h3 | h3 <;>
+  nlinarith [mul_nonneg (sub_nonneg.2 h1) (sub_nonneg.2 h2),
+    mul_nonneg (sub_nonneg.2 h1) (sub_nonneg.2 h3),
+    mul_nonneg (sub_nonneg.2 h2) (sub_nonneg.2 h3),
+    sq_nonneg (a-b), sq_nonneg (b-c), sq_nonneg (a-c)]
+
+theorem inv_succ_le_log_one_add_inv (n : ℕ) (hn : 0 < n) : 1 / ((n : ℝ) + 1) ≤ Real.log (1 + 1 / (n : ℝ)) := by
+  have hn' : (0:ℝ) < n := by exact_mod_cast hn
+  have h := Real.one_sub_inv_le_log_of_pos (x := 1 + 1/(n:ℝ)) (by positivity)
+  have : 1 - (1 + 1/(n:ℝ))⁻¹ = 1/((n:ℝ)+1) := by
+    have := hn'.ne'
+    have : (n:ℝ) + 1 ≠ 0 := by positivity
+    field_simp <;> ring
+  linarith
+
+theorem abs_sqrt_sub_sqrt_le_sqrt_abs_sub (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : |Real.sqrt a - Real.sqrt b| ≤ Real.sqrt |a - b| := by
+  apply Real.abs_le_sqrt
+  have := Real.sq_sqrt ha
+  have := Real.sq_sqrt hb
+  rcases le_total (Real.sqrt a) (Real.sqrt b) with h | h <;>
+    nlinarith [Real.sqrt_nonneg a, Real.sqrt_nonneg b, le_abs_self (a - b), neg_abs_le (a - b)]
+
+theorem sum_range_succ_le_sq_nat (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) ≤ n ^ 2 := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    rw [Finset.sum_range_succ]
+    nlinarith
+
+theorem pow_three_halves_le_fib (n : ℕ) : (3 / 2 : ℝ) ^ n ≤ (Nat.fib (n + 2) : ℝ) := by
+  have h : ∀ n : ℕ, (3/2:ℝ)^n ≤ Nat.fib (n+2) ∧ (3/2:ℝ)^(n+1) ≤ Nat.fib (n+3) := by
+    intro n
+    induction n with
+    | zero => norm_num [show Nat.fib 2 = 1 by decide, show Nat.fib 3 = 2 by decide]
+    | succ k ih =>
+      refine ⟨ih.2, ?_⟩
+      rw [show Nat.fib (k+1+3) = _ from Nat.fib_add_two (n := k+2)]
+      push_cast
+      have := ih.1
+      have := ih.2
+      have := pow_nonneg (by norm_num : (0:ℝ) ≤ 3/2) k
+      simp only [pow_succ] at *
+      linarith
+  exact (h n).1
+
+theorem two_mul_factorial_le_factorial_succ (n : ℕ) (hn : 1 ≤ n) : 2 * n.factorial ≤ (n + 1).factorial := Nat.mul_le_mul_right _ (by omega)
+
+theorem succ_sq_le_two_mul_sq (n : ℕ) (hn : 3 ≤ n) : (n + 1) ^ 2 ≤ 2 * n ^ 2 := by nlinarith
+
+theorem half_lt_log_two_lt_one : 1 / 2 < Real.log 2 ∧ Real.log 2 < 1 := ⟨lt_trans (by norm_num) Real.log_two_gt_d9, Real.log_two_lt_d9.trans (by norm_num)⟩
+
+theorem pow_two_mul_pow_three_add_le_pow_five (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a ^ 2 * b ^ 3 + a ^ 3 * b ^ 2 ≤ a ^ 5 + b ^ 5 := by
+  nlinarith [show 0 ≤ (a-b)^2*(a+b)*(a^2+a*b+b^2) by positivity]
+
+theorem eight_le_prod_one_add_div (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 8 ≤ (1 + a / b) * (1 + b / c) * (1 + c / a) := by
+  rw [show (1 + a / b) * (1 + b / c) * (1 + c / a) = (b+a)*(c+b)*(a+c)/(a*b*c) by field_simp <;> ring, le_div_iff₀ (by positivity)]
+  nlinarith [mul_nonneg ha.le (sq_nonneg (b-c)), mul_nonneg hb.le (sq_nonneg (c-a)), mul_nonneg hc.le (sq_nonneg (a-b))]
+
+theorem abs_pow_sub_pow_le_mul_abs_sub (x y : ℝ) (hx : |x| ≤ 1) (hy : |y| ≤ 1) (n : ℕ) : |x ^ n - y ^ n| ≤ (n : ℝ) * |x - y| := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    have h1 : |x| * |x^k-y^k| ≤ 1 * ((k:ℝ) * |x-y|) :=
+      mul_le_mul hx ih (abs_nonneg _) zero_le_one
+    have h3 : |y|^k * |x-y| ≤ 1 * |x-y| :=
+      mul_le_mul_of_nonneg_right (pow_le_one₀ (abs_nonneg _) hy) (abs_nonneg _)
+    have h0 := abs_add_le (x*(x^k-y^k)) (y^k*(x-y))
+    rw [abs_mul, abs_mul, abs_pow] at h0
+    rw [show x^(k+1) - y^(k+1) = x*(x^k - y^k) + y^k*(x-y) by ring]
+    push_cast
+    linarith
+
+theorem abs_mul_sub_mul_le (x y a b : ℝ) : |x * y - a * b| ≤ |x| * |y - b| + |b| * |x - a| := by
+  rw [← abs_mul, ← abs_mul, show x * y - a * b = x * (y - b) + b * (x - a) by ring]
+  exact abs_add_le _ _
+
+theorem mediant_between_min_max (a b c d : ℝ) (hb : 0 < b) (hd : 0 < d) : min (a / b) (c / d) ≤ (a + c) / (b + d) ∧ (a + c) / (b + d) ≤ max (a / b) (c / d) := weighted_avg_between_min_max (a / b) (c / d) b d _ hb hd (by rw [mul_div_assoc', mul_div_cancel_left₀ _ (add_pos hb hd).ne', mul_div_assoc', mul_div_assoc', mul_div_cancel_left₀ _ hb.ne', mul_div_cancel_left₀ _ hd.ne'])
+
+theorem exp_neg_le_inv_one_add (x : ℝ) (hx : -1 < x) : Real.exp (-x) ≤ 1 / (1 + x) := by
+  rw [Real.exp_neg, inv_eq_one_div]; exact one_div_le_one_div_of_le (by linarith) (by linarith [Real.add_one_le_exp x])
+
+theorem mul_div_sq_add_sq_le_half (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : a * b / (a ^ 2 + b ^ 2) ≤ 1 / 2 := by
+  rw [div_le_iff₀ (by positivity)]
+  nlinarith [sq_nonneg (a - b)]
+
+theorem sum_range_pow_le_pow_succ_nat (n k : ℕ) : ∑ i ∈ Finset.range n, i ^ k ≤ n ^ (k + 1) := (Finset.sum_le_card_nsmul _ _ _ fun i hi => Nat.pow_le_pow_left (Finset.mem_range.mp hi).le k).trans_eq (by rw [Finset.card_range, smul_eq_mul, pow_succ, mul_comm])
+
+theorem mul_exp_neg_le_exp_neg_one (x : ℝ) : x * Real.exp (-x) ≤ Real.exp (-1) := by
+  convert exp_tangent_le (-x) (-1) using 1; ring
+
+theorem sqrt_six_bounds : 12 / 5 < Real.sqrt 6 ∧ Real.sqrt 6 < 5 / 2 := by
+  constructor <;> nlinarith [Real.sqrt_nonneg 6, Real.sq_sqrt (show (0:ℝ) ≤ 6 by norm_num)]
+
+end Inequalities

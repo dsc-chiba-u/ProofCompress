@@ -1,0 +1,36 @@
+{
+ "key": "2bf74b896a9f228d1ee44441",
+ "timestamp": "2026-12-16T00:59:19+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sum_cubes_le_pow_four (n : ℕ) : ∑ i ∈ Finset.range n, i ^ 3 ≤ n ^ 4\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n. The step needs ∑_{i<n+1} i^3 = ∑_{i<n} i^3 + n^3 ≤ n^4 + n^3 ≤ (n+1)^4.\n\nHere (n+1)^4 = n^4 + 4n^3 + 6n^2 + 4n + 1 ≥ n^4 + n^3, which `nlinarith` or `ring_nf` plus positivity can handle.\n\nIn Lean:\n```lean\ninduction n with\n| zero => simp\n| succ k ih =>\n  rw [Finset.sum_range_succ]\n  have h : k ^ 4 + k ^ 3 ≤ (k+1)^4 := by nlinarith [...]\n  omega\n```\nUsing `omega` here is risky because the terms are nonlinear. omega fails on nonlinear terms, though it might abstract them as atoms; it does not, since it fails on `^` with a variable base. I use `calc` or `le_trans` instead:\n\n`calc _ ≤ k^4 + k^3 := Nat.add_le_add_right ih _` and then `_ ≤ (k+1)^4`.\n\nTo prove k^4 + k^3 ≤ (k+1)^4, expand with `ring_nf` and then use `nlinarith [Nat.zero_le (k^3), Nat.zero_le (k^2), Nat.zero_le k]`. Better: `have : (k+1)^4 = k^4 + k^3 + (3*k^3 + 6*k^2 + 4*k + 1) := by ring`, then `rw [this]; exact Nat.le_add_right _ _`. This is robust.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    have e : (k+1)^4 = k^4 + k^3 + (3*k^3 + 6*k^2 + 4*k + 1) := by ring\n    rw [e]\n    have h1 : ∑ i ∈ Finset.range k, i ^ 3 + k ^ 3 ≤ k ^ 4 + k ^ 3 := Nat.add_le_add_right ih _\n    exact le_trans h1 (Nat.le_add_right _ _)\n</proof>",
+  "prompt_tokens": 347,
+  "completion_tokens": 755,
+  "cost_usd": 0.009068399999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 4.803829669952393
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "67e5df73d648cc80fe287a15",
+ "timestamp": "2026-12-16T06:11:46+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.euler_theorem_modEq_nat`\n```lean\ntheorem euler_theorem_modEq_nat (a n : ℕ) (h : Nat.Coprime a n) : a ^ Nat.totient n ≡ 1 [MOD n] := Nat.ModEq.pow_totient h\n```\n\nFull name: `NumberTheory.prime_sq_mod_eight`\n```lean\ntheorem prime_sq_mod_eight (p : ℕ) (hp : Nat.Prime p) (h : p ≠ 2) : p ^ 2 % 8 = 1 := by\n  rw [Nat.pow_mod]\n  obtain h | h | h | h : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by\n    have := hp.eq_two_or_odd\n    omega\n  all_goals simp [h]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is an \"exponent of the unit group\" principle. Suppose every unit of `ZMod n` satisfies `x ^ k = 1`; here a unit is phrased as an `x` having some `y` with `x * y = 1`. Then `a ^ k ≡ 1 [MOD n]` for every `a` coprime to `n`. Euler's theorem is the case `k = φ n`, where the unit fact comes from `ZMod.pow_totient`. The prime statement is the case `n = 8, k = 2`: an odd prime is coprime to 8, and the unit fact is a finite check (`decide`) over `ZMod 8`. I have not compiled this; the `decide` step over `ZMod 8` is the part most likely to need adjustment.\n</analysis>\n<new_declarations>\ntheorem pow_modEq_one_of_units (a n k : ℕ) (hk : ∀ x y : ZMod n, x * y = 1 → x ^ k = 1)\n    (h : Nat.Coprime a n) : a ^ k ≡ 1 [MOD n] := by\n  rw [← ZMod.natCast_eq_natCast_iff]\n  simpa using hk _ _ (ZMod.unitOfCoprime a h).mul_inv\n</new_declarations>\n<proof name=\"NumberTheory.euler_theorem_modEq_nat\">\n:= pow_modEq_one_of_units a n _ (fun x y hxy => by\n    simpa using congrArg Units.val (ZMod.pow_totient (Units.mkOfMulEqOne x y hxy))) h\n</proof>\n<proof name=\"NumberTheory.prime_sq_mod_eight\">\n:= by\n  have hc : Nat.Coprime p 8 := hp.coprime_iff_not_dvd.2 fun hd =>\n    h ((Nat.prime_dvd_prime_iff_eq hp Nat.prime_two).1 (hp.dvd_of_dvd_pow (n := 3) hd))\n  exact pow_modEq_one_of_units p 8 2 (by decide) hc\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nNumberTheory.lean:11:4: error: Type mismatch: After simplification, term\n  congrArg Units.val (ZMod.pow_totient (Units.mkOfMulEqOne x y hxy))\n has type\n  True\nbut is expected to have type\n  x ^ n.totient = 1\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is an \"exponent of the unit group\" principle. Suppose every unit of `ZMod n` satisfies `x ^ k = 1`, where a unit is phrased as an `x` having some `y` with `x * y = 1`. Then `a ^ k ≡ 1 [MOD n]` for every `a` coprime to `n`. Euler's theorem is the case `k = φ n`, where the unit fact comes from `ZMod.pow_totient`. The prime statement is the case `n = 8, k = 2`: an odd prime is coprime to 8, and the unit fact is a finite check (`decide`) over `ZMod 8`.\n\nThe reported error came from `simpa` rewriting the `ZMod.pow_totient` fact all the way to `True`. That step now uses explicit `rw` with the `Units` coercion lemmas instead. I have not compiled this revision. The `decide` check over `ZMod 8` and the `simpa` in the general theorem were not flagged in the last error, but that error output may not show every failure.\n</analysis>\n<new_declarations>\ntheorem pow_modEq_one_of_units (a n k : ℕ) (hk : ∀ x y : ZMod n, x * y = 1 → x ^ k = 1)\n    (h : Nat.Coprime a n) : a ^ k ≡ 1 [MOD n] := by\n  rw [← ZMod.natCast_eq_natCast_iff]\n  simpa using hk _ _ (ZMod.unitOfCoprime a h).mul_inv\n</new_declarations>\n<proof name=\"NumberTheory.euler_theorem_modEq_nat\">\n:= pow_modEq_one_of_units a n _ (fun x y hxy => by\n    have := congrArg Units.val (ZMod.pow_totient (Units.mkOfMulEqOne x y hxy))\n    rwa [Units.val_pow_eq_pow_val, Units.val_mkOfMulEqOne, Units.val_one] at this) h\n</proof>\n<proof name=\"NumberTheory.prime_sq_mod_eight\">\n:= by\n  have hc : Nat.Coprime p 8 := hp.coprime_iff_not_dvd.2 fun hd =>\n    h ((Nat.prime_dvd_prime_iff_eq hp Nat.prime_two).1 (hp.dvd_of_dvd_pow (n := 3) hd))\n  exact pow_modEq_one_of_units p 8 2 (by decide) hc\n</proof>",
+  "prompt_tokens": 2162,
+  "completion_tokens": 1296,
+  "cost_usd": 0.038024800000000004,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 11.051598310470581
+ }
+}

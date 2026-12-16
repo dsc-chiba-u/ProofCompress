@@ -1,0 +1,44 @@
+{
+ "key": "e5c9086281de548b08193efb",
+ "timestamp": "2026-12-16T09:24:30+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.nine_dvd_four_pow_add_fifteen_mul_sub_one`\n```lean\ntheorem nine_dvd_four_pow_add_fifteen_mul_sub_one (n : ℕ) : (9 : ℤ) ∣ 4 ^ n + 15 * (n : ℤ) - 1 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    obtain ⟨k, hk⟩ := ih\n    refine ⟨4 * k - 5 * (n : ℤ) + 2, ?_⟩\n    push_cast\n    rw [pow_succ]\n    linarith\n```\n\nFull name: `FiniteSums.sixty_four_dvd_nine_pow_sub_linear`\n```lean\ntheorem sixty_four_dvd_nine_pow_sub_linear (n : ℕ) : (64 : ℤ) ∣ 9 ^ n - 8 * (n : ℤ) - 1 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    obtain ⟨k, hk⟩ := ih\n    refine ⟨9 * k + (n : ℤ), ?_⟩\n    push_cast\n    rw [pow_succ]\n    linarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets have the form m ∣ a^n + b·n + c over ℤ. The general theorem fixes no constants. It proves this by induction from three divisibility conditions:\n- m ∣ 1 + c (the base case n = 0);\n- m ∣ b(1−a);\n- m ∣ b + c(1−a).\n\nThe last two drive the step, via the identity a^{n+1} + b(n+1) + c = a(a^n + bn + c) + n·b(1−a) + (b + c(1−a)).\n\nThe first target is the instance (m,a,b,c) = (9,4,15,−1). The second is (64,9,−8,−1). In each case the three side conditions are numeric checks closed by `norm_num`. The remaining step only rewrites subtraction as addition of a negative, which `convert … using 1; ring` handles.\n</analysis>\n<new_declarations>\ntheorem dvd_pow_add_linear_general (m a b c : ℤ) (h0 : m ∣ 1 + c) (h1 : m ∣ b * (1 - a))\n    (h2 : m ∣ b + c * (1 - a)) : ∀ n : ℕ, m ∣ a ^ n + b * (n : ℤ) + c := by\n  intro n\n  induction n with\n  | zero => simpa using h0\n  | succ n ih =>\n    have e : a ^ (n + 1) + b * ((n + 1 : ℕ) : ℤ) + c\n        = a * (a ^ n + b * n + c) + n * (b * (1 - a)) + (b + c * (1 - a)) := by\n      push_cast; ring\n    rw [e]\n    exact dvd_add (dvd_add (dvd_mul_of_dvd_right ih _) (dvd_mul_of_dvd_right h1 _)) h2\n</new_declarations>\n<proof name=\"FiniteSums.nine_dvd_four_pow_add_fifteen_mul_sub_one\">\n:= by\n  convert dvd_pow_add_linear_general 9 4 15 (-1) (by norm_num) (by norm_num) (by norm_num) n using 1\n  ring\n</proof>\n<proof name=\"FiniteSums.sixty_four_dvd_nine_pow_sub_linear\">\n:= by\n  convert dvd_pow_add_linear_general 64 9 (-8) (-1) (by norm_num) (by norm_num) (by norm_num) n using 1\n  ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=154 after=317\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets have the form m ∣ a^n + b·n − c over ℤ, so one theorem with m, a, b, c as parameters covers them. It is proved by induction from three divisibility side conditions:\n- m ∣ 1 − c (the base case);\n- m ∣ b(1−a);\n- m ∣ b − c(1−a).\n\nThe step uses the identity a^{n+1} + b(n+1) − c = a(a^n + bn − c) + n·b(1−a) + (b − c(1−a)).\n\nThe side conditions are auto-parameters discharged by `norm_num`, so each target is a one-line instance. The first target is (m,a,b,c) = (9,4,15,1), with checks 9 ∣ 0, 9 ∣ −45 and 9 ∣ 18. The second is (64,9,−8,1), with checks 64 ∣ 0, 64 ∣ 64 and 64 ∣ 0. The second target also needs a `convert`/`ring` step to turn −8·n into + (−8)·n.\n</analysis>\n<new_declarations>\ntheorem dvd_pow_add_linear_general (m a b c : ℤ) (n : ℕ) (h0 : m ∣ 1 - c := by norm_num)\n    (h1 : m ∣ b * (1 - a) := by norm_num) (h2 : m ∣ b - c * (1 - a) := by norm_num) :\n    m ∣ a ^ n + b * (n : ℤ) - c := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih =>\n    convert dvd_add (dvd_add (Dvd.dvd.mul_left ih a) (Dvd.dvd.mul_left h1 n)) h2 using 1\n    push_cast; ring\n</new_declarations>\n<proof name=\"FiniteSums.nine_dvd_four_pow_add_fifteen_mul_sub_one\">\n:= dvd_pow_add_linear_general 9 4 15 1 n\n</proof>\n<proof name=\"FiniteSums.sixty_four_dvd_nine_pow_sub_linear\">\n:= by\n  convert dvd_pow_add_linear_general 64 9 (-8) 1 n using 1\n  ring\n</proof>",
+  "prompt_tokens": 2294,
+  "completion_tokens": 2785,
+  "cost_usd": 0.0713636,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 25.49812960624695
+ }
+}

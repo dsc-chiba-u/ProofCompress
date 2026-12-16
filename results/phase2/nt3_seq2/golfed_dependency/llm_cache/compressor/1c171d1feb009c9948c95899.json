@@ -1,0 +1,44 @@
+{
+ "key": "1c171d1feb009c9948c95899",
+ "timestamp": "2026-12-16T09:16:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.sq_mod_three_zero_or_one`\n```lean\ntheorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h|h|h <;> simp [pow_two, Int.mul_emod, h]\n```\n\nFull name: `NumberTheory.sq_mod_five_aux_qq`\n```lean\nlemma sq_mod_five_aux_qq (n : ℤ) : n ^ 2 % 5 = 0 ∨ n ^ 2 % 5 = 1 ∨ n ^ 2 % 5 = 4 := by\n  rcases (by omega : n % 5 = 0 ∨ n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4) with h|h|h|h|h <;> simp [pow_two, Int.mul_emod, h]\n```\n\nFull name: `NumberTheory.not_three_dvd_sq_add_self_add_two`\n```lean\ntheorem not_three_dvd_sq_add_self_add_two (n : ℤ) : ¬ (3 : ℤ) ∣ n ^ 2 + n + 2 := by\n  obtain h|h|h : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2 := by omega\n  all_goals intro hd; rw [Int.dvd_iff_emod_eq_zero] at hd; simp [pow_two, Int.add_emod, Int.mul_emod, h] at hd\n```\n\nFull name: `NumberTheory.cube_mod_nine_aux_qq`\n```lean\nlemma cube_mod_nine_aux_qq (a : ℤ) : a^3 % 9 = 0 ∨ a^3 % 9 = 1 ∨ a^3 % 9 = 8 := by\n  rcases (by omega : a % 9 = 0 ∨ a % 9 = 1 ∨ a % 9 = 2 ∨ a % 9 = 3 ∨ a % 9 = 4 ∨ a % 9 = 5 ∨ a % 9 = 6 ∨ a % 9 = 7 ∨ a % 9 = 8) with h|h|h|h|h|h|h|h|h <;> simp [pow_succ, Int.mul_emod, h]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets have the same shape: some expression f(n) taken mod m (n² mod 3, n² mod 5, n²+n+2 mod 3, a³ mod 9) satisfies a property P. Since f respects congruence mod m, f(n) % m = f(n % m) % m. So it suffices to check P on the finitely many residues 0 ≤ r < m.\n\nThe general theorem G captures exactly this reduction. Each target supplies:\n- the compatibility proof, built from `Int.mod_modEq` with `.pow` and `.add`;\n- the finite check, done by `decide`.\n</analysis>\n<new_declarations>\ntheorem residue_check_general (m : ℤ) (f : ℤ → ℤ) (P : ℤ → Prop) (hm : 0 < m)\n    (hf : ∀ n, f n % m = f (n % m) % m)\n    (h : ∀ r : ℕ, r < m.toNat → P (f r % m)) (n : ℤ) : P (f n % m) := by\n  have h1 := Int.emod_nonneg n hm.ne'\n  have h2 := Int.emod_lt_of_pos n hm\n  rw [hf, ← Int.toNat_of_nonneg h1]\n  exact h _ (by omega)\n</new_declarations>\n<proof name=\"NumberTheory.sq_mod_three_zero_or_one\">\n:= residue_check_general 3 (fun n => n ^ 2) (fun x => x = 0 ∨ x = 1) (by norm_num)\n    (fun n => ((Int.mod_modEq n 3).pow 2).symm) (by decide) n\n</proof>\n<proof name=\"NumberTheory.sq_mod_five_aux_qq\">\n:= residue_check_general 5 (fun n => n ^ 2) (fun x => x = 0 ∨ x = 1 ∨ x = 4) (by norm_num)\n    (fun n => ((Int.mod_modEq n 5).pow 2).symm) (by decide) n\n</proof>\n<proof name=\"NumberTheory.not_three_dvd_sq_add_self_add_two\">\n:= by\n  rw [Int.dvd_iff_emod_eq_zero]\n  exact residue_check_general 3 (fun n => n ^ 2 + n + 2) (fun x => ¬ x = 0) (by norm_num)\n    (fun n => ((((Int.mod_modEq n 3).pow 2).add (Int.mod_modEq n 3)).add_right 2).symm)\n    (by decide) n\n</proof>\n<proof name=\"NumberTheory.cube_mod_nine_aux_qq\">\n:= residue_check_general 9 (fun n => n ^ 3) (fun x => x = 0 ∨ x = 1 ∨ x = 8) (by norm_num)\n    (fun n => ((Int.mod_modEq n 9).pow 3).symm) (by decide) a\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=351 after=482\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous G needed long compatibility proofs (`Int.mod_modEq ...`) in every target, which made the library longer. The new G is smaller: it only reduces a property of `n % m` to a finite check over residues, and the targets use `simpa` to rewrite into that form.\n\n<analysis>\nThe shared structure is that each statement is a property of an expression in `n` reduced mod `m`, and that expression depends only on `n % m`. G says: if a predicate P holds at every natural `r < m`, then it holds at `n % m`. Each target picks a P on residues, checked by `decide`. It then uses `simpa` with the same `Int.mul_emod`/`Int.add_emod` normalisation as the original proofs. This turns the target expression into P applied to `n % m`.\n</analysis>\n<new_declarations>\ntheorem residue_check_general (m : ℕ) (P : ℤ → Prop) (h : ∀ r : ℕ, r < m → P r) (n : ℤ)\n    (hm : 0 < m) : P (n % m) := by\n  have h1 := Int.emod_nonneg n (by omega : (m:ℤ) ≠ 0)\n  have h2 := Int.emod_lt_of_pos n (by omega : (0:ℤ) < m)\n  rw [← Int.toNat_of_nonneg h1]\n  exact h _ (by omega)\n</new_declarations>\n<proof name=\"NumberTheory.sq_mod_three_zero_or_one\">\n:= by\n  simpa [pow_two, Int.mul_emod] using\n    residue_check_general 3 (fun r => r ^ 2 % 3 = 0 ∨ r ^ 2 % 3 = 1) (by decide) n (by decide)\n</proof>\n<proof name=\"NumberTheory.sq_mod_five_aux_qq\">\n:= by\n  simpa [pow_two, Int.mul_emod] using\n    residue_check_general 5 (fun r => r ^ 2 % 5 = 0 ∨ r ^ 2 % 5 = 1 ∨ r ^ 2 % 5 = 4)\n      (by decide) n (by decide)\n</proof>\n<proof name=\"NumberTheory.not_three_dvd_sq_add_self_add_two\">\n:= by\n  rw [Int.dvd_iff_emod_eq_zero]\n  simpa [pow_two, Int.add_emod, Int.mul_emod] using\n    residue_check_general 3 (fun r => (r ^ 2 + r + 2) % 3 ≠ 0) (by decide) n (by decide)\n</proof>\n<proof name=\"NumberTheory.cube_mod_nine_aux_qq\">\n:= by\n  simpa [pow_succ, Int.mul_emod] using\n    residue_check_general 9 (fun r => r ^ 3 % 9 = 0 ∨ r ^ 3 % 9 = 1 ∨ r ^ 3 % 9 = 8)\n      (by decide) a (by decide)\n</proof>",
+  "prompt_tokens": 2905,
+  "completion_tokens": 3607,
+  "cost_usd": 0.092136,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 33.06300067901611
+ }
+}

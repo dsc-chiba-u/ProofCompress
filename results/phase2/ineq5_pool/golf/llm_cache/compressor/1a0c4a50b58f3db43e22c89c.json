@@ -1,0 +1,44 @@
+{
+ "key": "1a0c4a50b58f3db43e22c89c",
+ "timestamp": "2026-12-16T02:45:48+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given one theorem of a Lean 4 library\nwith its current proof. Rewrite the proof so that it is as short as possible, measured in\nLean source tokens (identifiers count as one token each; comments and whitespace are free).\n\nRules (violations are rejected automatically):\n- Supply only the new proof. The statement is kept verbatim by the system.\n- Do not add any declaration. Do not use the other theorems of the library unless the\n  current proof already uses them.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= ...\n</proof>\n\nIf you cannot make the proof shorter, answer with nothing but `<decline></decline>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\ntheorem prod_one_sub_le_exp_neg_sum (n : ℕ) (x : ℕ → ℝ) (hx : ∀ i, 0 ≤ x i ∧ x i ≤ 1) : ∏ i ∈ Finset.range n, (1 - x i) ≤ Real.exp (-∑ i ∈ Finset.range n, x i) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, Finset.sum_range_succ, neg_add, Real.exp_add]\n    have h1 : 1 - x n ≤ Real.exp (-x n) := by\n      have := Real.add_one_le_exp (-x n)\n      linarith\n    have h2 : 0 ≤ 1 - x n := by\n      have := (hx n).2\n      linarith\n    exact mul_le_mul ih h1 h2 (Real.exp_pos _).le\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "This version avoids induction. It rewrites `exp (-∑ x i)` as the product `∏ exp (-x i)`. Then it compares the two products factor by factor with `Finset.prod_le_prod`:\n- each factor `1 - x i` is nonnegative because `x i ≤ 1`;\n- each factor satisfies `1 - x i ≤ exp (-x i)` by `Real.add_one_le_exp`.\n\nI have not compiled it.\n\n<proof>\n:= by\n  rw [← Finset.sum_neg_distrib, Real.exp_sum]\n  exact Finset.prod_le_prod (fun i _ => by linarith [(hx i).2]) (fun i _ => by linarith [Real.add_one_le_exp (-x i)])\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile:\n\nInequalities.lean:7:8: error: Function expected at\n  Finset.prod_le_prod fun i x => ?m.52\nbut this term has type\n  ∏ i ∈ ?m.48, ?m.46 i ≤ ∏ i ∈ ?m.48, ?m.47 i\n\nNote: Expected a function because this term is being applied to the argument\n  (fun i _ => by linarith [Real.add_one_le_exp (-x i)])\nInequalities.lean:7:43: error: linarith failed to find a contradiction\nn : ℕ\nx : ℕ → ℝ\nhx : ∀ (i : ℕ), 0 ≤ x i ∧ x i ≤ 1\ni : ℕ\nx✝ : i ∈ ?m.48\n⊢ False\nfailed\n\nAnswer again in the required format."
+   }
+  ]
+ },
+ "response": {
+  "text": "This version keeps the same idea: rewrite `exp (-∑ x i)` as `∏ exp (-x i)`, then compare the products factor by factor. The earlier error came from `Finset.prod_le_prod` not taking two explicit hypotheses in this Mathlib version. So I use `gcongr` instead.\n\nEach remaining goal is closed by `linarith`, using `x i ≤ 1` and `Real.add_one_le_exp (-x i)`. I have not compiled this version.\n\n<proof>\n:= by\n  rw [← Finset.sum_neg_distrib, Real.exp_sum]\n  gcongr with i hi\n  all_goals linarith [(hx i).2, Real.add_one_le_exp (-x i)]\n</proof>",
+  "prompt_tokens": 1190,
+  "completion_tokens": 803,
+  "cost_usd": 0.022902,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 7.665579557418823
+ }
+}

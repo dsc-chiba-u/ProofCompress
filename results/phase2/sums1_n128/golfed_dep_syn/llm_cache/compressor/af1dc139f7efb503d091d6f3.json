@@ -1,0 +1,36 @@
+{
+ "key": "af1dc139f7efb503d091d6f3",
+ "timestamp": "2026-12-16T18:45:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_fib_squares`\n```lean\ntheorem sum_fib_squares (n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.fib i ^ 2 = Nat.fib n * Nat.fib (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, Nat.fib_add_two]\n    ring\n```\n\nFull name: `FiniteSums.sum_triple_product_closed_form`\n```lean\ntheorem sum_triple_product_closed_form (n : ℕ) : 4 * ∑ i ∈ Finset.range (n + 1), i * (i + 1) * (i + 2) = n * (n + 1) * (n + 2) * (n + 3) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_choose_mul_three_pow`\n```lean\ntheorem sum_choose_mul_three_pow (n : ℕ) : ∑ i ∈ Finset.range (n + 1), n.choose i * 3 ^ i = 4 ^ n := by simpa [mul_comm] using (add_pow (3:ℕ) 1 n).symm\n```\n\nFull name: `FiniteSums.recurrence_sum_of_previous`\n```lean\ntheorem recurrence_sum_of_previous (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = ∑ i ∈ Finset.range (n + 1), a i) : ∀ n, a (n + 1) = 2 ^ n := by\n  intro n\n  induction n\n  · simp [h 0, h0]\n  next k ih => rw [h, Finset.sum_range_succ, ← h, ih]; ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThree of the targets are \"telescoping\" identities ∑_{i<n+1} f i = g n. G proves such an identity for any additive commutative monoid from two facts: the base case g 0 = f 0, and the step g (n+1) = g n + f (n+1). The step may assume the identity already holds at n, which is what the recurrence target needs. The Fibonacci-squares, triple-product (after pulling the 4 inside with `mul_sum`) and recurrence theorems are direct instances. The binomial target is not a telescoping sum, because n also appears inside the summand, so it keeps its original one-line proof via `add_pow`.\n</analysis>\n<new_declarations>\ntheorem sum_range_succ_telescope {M : Type*} [AddCommMonoid M] (f g : ℕ → M) (h0 : g 0 = f 0)\n    (hs : ∀ n, ∑ i ∈ Finset.range (n + 1), f i = g n → g (n + 1) = g n + f (n + 1)) (n : ℕ) :\n    ∑ i ∈ Finset.range (n + 1), f i = g n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, hs n ih]\n</new_declarations>\n<proof name=\"FiniteSums.sum_fib_squares\">\n:= sum_range_succ_telescope (fun i => Nat.fib i ^ 2) (fun n => Nat.fib n * Nat.fib (n + 1)) (by simp)\n    (fun n _ => by simp only [Nat.fib_add_two]; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_triple_product_closed_form\">\n:= by\n  rw [Finset.mul_sum]\n  exact sum_range_succ_telescope (fun i => 4 * (i * (i + 1) * (i + 2)))\n    (fun n => n * (n + 1) * (n + 2) * (n + 3)) (by simp) (fun n _ => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_choose_mul_three_pow\">\n:= by simpa [mul_comm] using (add_pow (3:ℕ) 1 n).symm\n</proof>\n<proof name=\"FiniteSums.recurrence_sum_of_previous\">\n:= by\n  intro n\n  rw [h]\n  exact sum_range_succ_telescope a (fun n => 2 ^ n) (by simp [h0])\n    (fun n ih => by rw [h n, ih]; ring) n\n</proof>",
+  "prompt_tokens": 1637,
+  "completion_tokens": 2477,
+  "cost_usd": 0.0616968,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 22.656776428222656
+ }
+}

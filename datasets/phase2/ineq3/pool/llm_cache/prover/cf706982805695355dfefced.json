@@ -1,0 +1,36 @@
+{
+ "key": "cf706982805695355dfefced",
+ "timestamp": "2026-12-16T02:37:44+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem four_div_sq_le_inv_mul (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 4 / (a + b) ^ 2 ≤ 1 / (a * b)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We need 4/(a+b)^2 ≤ 1/(a*b). Using `div_le_div_iff` (positivity of both denominators): 4 * (a*b) ≤ 1 * (a+b)^2, which follows from nlinarith [sq_nonneg (a-b)].\n\nThe name `div_le_div_iff` may be deprecated in favor of `div_le_div_iff_of_pos`, so to be robust I use `rw [div_le_div_iff (by positivity) (by positivity)]`; if the name is missing this fails. A safer alternative avoids the name: prove via `div_le_iff₀` and the like. Another route: 1/(ab) - 4/(a+b)^2 = ((a+b)^2 - 4ab)/(ab(a+b)^2) = (a-b)^2/(...) ≥ 0. That is:\n\nhave h : 1/(a*b) - 4/(a+b)^2 = (a-b)^2/(a*b*(a+b)^2) := by field_simp; ring\n\nThen the right side is nonneg by positivity, and linarith finishes. The `field_simp; ring` step may close the goal already after `field_simp`, and then `ring` would error with \"no goals\". To handle that, use `field_simp` followed by `ring_nf` inside `try`... If field_simp leaves a goal that ring_nf can't close, it fails. I'll use `by field_simp; ring`, which is the standard pattern: the normal form after field_simp typically needs ring, since (a+b)^2 - 4ab versus (a-b)^2 are not syntactically equal.\n\n<proof>\n:= by\n  have hab : 0 < a * b := mul_pos ha hb\n  have hs : 0 < (a + b) ^ 2 := by positivity\n  have h : 1 / (a * b) - 4 / (a + b) ^ 2 = (a - b) ^ 2 / (a * b * (a + b) ^ 2) := by\n    field_simp\n    ring\n  have h2 : 0 ≤ (a - b) ^ 2 / (a * b * (a + b) ^ 2) := by positivity\n  linarith\n</proof>",
+  "prompt_tokens": 364,
+  "completion_tokens": 712,
+  "cost_usd": 0.0086328,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.066256046295166
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "4819a3d418ec06b8880d29f6",
+ "timestamp": "2026-12-16T14:19:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_cube_mod_seven`\n```lean\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := by\n  have h3 : (n % 7) ^ 3 % 7 = n ^ 3 % 7 := ((Int.mod_modEq n 7).pow 3)\n  rw [← h3]\n  have : n % 7 < 7 := by omega\n  have : 0 ≤ n % 7 := by omega\n  interval_cases n % 7 <;> norm_num\n```\n\nFull name: `NumberTheory.int_pow_six_mod_seven_of_not_dvd`\n```lean\ntheorem int_pow_six_mod_seven_of_not_dvd (n : ℤ) (h : ¬ (7 : ℤ) ∣ n) : n ^ 6 % 7 = 1 := by\n  have h1 : n ^ 6 % 7 = (n % 7) ^ 6 % 7 := (Int.mod_modEq n 7).symm.pow 6\n  have h2 : 0 < n % 7 := by omega\n  have h3 : n % 7 < 7 := by omega\n  rw [h1]\n  generalize n % 7 = r at *\n  interval_cases r <;> simp_all\n```\n\nFull name: `NumberTheory.int_sq_mod_nine`\n```lean\ntheorem int_sq_mod_nine (n : ℤ) : n ^ 2 % 9 = 0 ∨ n ^ 2 % 9 = 1 ∨ n ^ 2 % 9 = 4 ∨ n ^ 2 % 9 = 7 := by\n  rw [pow_two, Int.mul_emod]\n  have : 0 ≤ n % 9 := by omega\n  have : n % 9 < 9 := by omega\n  interval_cases n % 9 <;> omega\n```\n\nFull name: `NumberTheory.int_pow_six_mod_nine_of_not_dvd_three`\n```lean\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  rw [show n ^ 6 % 9 = (n % 9) ^ 6 % 9 from (Int.mod_modEq n 9).symm.pow 6]\n  rcases (by omega : n % 9 = 1 ∨ n % 9 = 2 ∨ n % 9 = 4 ∨ n % 9 = 5 ∨ n % 9 = 7 ∨ n % 9 = 8) with h | h | h | h | h | h <;> rw [h] <;> norm_num\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The shared pattern is \"a power of `n` modulo `m` depends only on `n % m`, so the claim reduces to finitely many residues\".\n\n<analysis>\nAll four targets have the same structure. The value `n ^ k % m` is determined by `n % m`. So any property `P (n % m) (n ^ k % m)` follows from checking `P r (r ^ k % m)` for each residue `r < m`.\n\nThe general theorem G takes as parameters:\n- the modulus `m`,\n- the exponent `k`,\n- a predicate `P` relating the residue to the power's residue.\n\nEach target is an instance of G:\n- For the two unconditional targets (cube mod 7, square mod 9), `P` ignores the residue and lists the allowed values of the power's residue.\n- For the two divisibility-conditioned targets, `P r x` is \"`r` is nonzero (resp. `r % 3` is nonzero) implies `x = 1`\".\n\nIn each case the finite check is discharged by `interval_cases` followed by `norm_num`. The divisibility side condition on `n` is then turned into the needed fact about `n % m` by `omega`.\n</analysis>\n<new_declarations>\ntheorem pow_mod_cases (m k : ℕ) (P : ℤ → ℤ → Prop) (n : ℤ) (hm : 0 < m)\n    (h : ∀ r : ℕ, r < m → P r ((r : ℤ) ^ k % m)) : P (n % m) (n ^ k % m) := by\n  have h1 := Int.emod_nonneg n (by omega : (m : ℤ) ≠ 0)\n  have h2 := Int.emod_lt_of_pos n (by omega : (0 : ℤ) < m)\n  have := h (n % m).toNat (by omega)\n  rw [Int.toNat_of_nonneg h1] at this\n  have e : (n % m) ^ k % m = n ^ k % m := (Int.mod_modEq n m).pow k\n  rwa [e] at this\n</new_declarations>\n<proof name=\"NumberTheory.int_cube_mod_seven\">\n:= by\n  have := pow_mod_cases 7 3 (fun _ x => x = 0 ∨ x = 1 ∨ x = 6) n (by norm_num)\n    (by intro r hr; interval_cases r <;> norm_num)\n  push_cast at this\n  exact this\n</proof>\n<proof name=\"NumberTheory.int_pow_six_mod_seven_of_not_dvd\">\n:= by\n  have := pow_mod_cases 7 6 (fun r x => r ≠ 0 → x = 1) n (by norm_num)\n    (by intro r hr; interval_cases r <;> norm_num)\n  push_cast at this\n  exact this (by omega)\n</proof>\n<proof name=\"NumberTheory.int_sq_mod_nine\">\n:= by\n  have := pow_mod_cases 9 2 (fun _ x => x = 0 ∨ x = 1 ∨ x = 4 ∨ x = 7) n (by norm_num)\n    (by intro r hr; interval_cases r <;> norm_num)\n  push_cast at this\n  exact this\n</proof>\n<proof name=\"NumberTheory.int_pow_six_mod_nine_of_not_dvd_three\">\n:= by\n  have := pow_mod_cases 9 6 (fun r x => r % 3 ≠ 0 → x = 1) n (by norm_num)\n    (by intro r hr; interval_cases r <;> norm_num)\n  push_cast at this\n  exact this (by omega)\n</proof>",
+  "prompt_tokens": 1930,
+  "completion_tokens": 3551,
+  "cost_usd": 0.086614,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 31.910837411880493
+ }
+}

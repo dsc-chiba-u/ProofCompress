@@ -1,0 +1,36 @@
+{
+ "key": "e5f751610a7d80c84eead623",
+ "timestamp": "2026-12-16T02:47:48+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given one theorem of a Lean 4 library\nwith its current proof. Rewrite the proof so that it is as short as possible, measured in\nLean source tokens (identifiers count as one token each; comments and whitespace are free).\n\nRules (violations are rejected automatically):\n- Supply only the new proof. The statement is kept verbatim by the system.\n- Do not add any declaration. Do not use the other theorems of the library unless the\n  current proof already uses them.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= ...\n</proof>\n\nIf you cannot make the proof shorter, answer with nothing but `<decline></decline>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\ntheorem pow_succ_sub_pow_succ_le (n : ℕ) (x y : ℝ) (hy : 0 ≤ y) (hxy : y ≤ x) : x ^ (n + 1) - y ^ (n + 1) ≤ ((n : ℝ) + 1) * x ^ n * (x - y) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    have h1 : y^(k+1) ≤ x^(k+1) := pow_le_pow_left₀ hy hxy (k+1)\n    have hx : 0 ≤ x := le_trans hy hxy\n    have h2 : 0 ≤ x - y := sub_nonneg.mpr hxy\n    have h3 := mul_le_mul_of_nonneg_left ih hx\n    have h4 := mul_le_mul_of_nonneg_right h1 h2\n    push_cast\n    have e : x^(k+1+1) - y^(k+1+1) = x*(x^(k+1)-y^(k+1)) + y^(k+1)*(x-y) := by ring\n    have e2 : ((k:ℝ)+1+1) * x^(k+1)*(x-y) = x*(((k:ℝ)+1)*x^k*(x-y)) + x^(k+1)*(x-y) := by ring\n    rw [e, e2]\n    linarith\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The proof keeps the induction but replaces the explicit rewriting and `linarith` with one `linear_combination` over the two key inequalities.\n\n- The induction hypothesis multiplied by `x ≥ 0` gives `x*(x^(k+1) - y^(k+1)) ≤ x*((k+1)*x^k*(x-y))`.\n- `y^(k+1) ≤ x^(k+1)` multiplied by `x - y ≥ 0` gives `y^(k+1)*(x-y) ≤ x^(k+1)*(x-y)`.\n- Adding these matches the goal up to a ring identity, which `linear_combination` checks with `ring`.\n\nThis needs a Mathlib recent enough for `linear_combination` to accept `≤` goals. I have not compiled this version.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    push_cast\n    linear_combination mul_le_mul_of_nonneg_left ih (hy.trans hxy) + mul_le_mul_of_nonneg_right (pow_le_pow_left₀ hy hxy (k+1)) (sub_nonneg.mpr hxy)\n</proof>",
+  "prompt_tokens": 785,
+  "completion_tokens": 1710,
+  "cost_usd": 0.041074,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 16.256741523742676
+ }
+}

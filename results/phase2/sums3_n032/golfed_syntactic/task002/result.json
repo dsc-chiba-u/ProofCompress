@@ -1,0 +1,451 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_telescoping_inverse",
+  "FiniteSums.recurrence_ratio_linear",
+  "FiniteSums.tsum_inv_gap_two_products",
+  "FiniteSums.recurrence_continued_fraction_two"
+ ],
+ "stop_reason": "accepted",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "no_gain",
+   "detail": "tokens: before=706 after=983",
+   "response": "<analysis>\nAll four targets are instances of one principle. If a sequence `a` satisfies a first-order recurrence `a (n+1) = g n (a n)`, and a closed form `f` satisfies the same recurrence with the same initial value, then `a = f`. The general theorem `rec_eq` proves this by induction once. Each target then only supplies `f` and `g`, the base case, and the algebraic check `f (n+1) = g n (f n)`. In the tsum target, the identity for the partial sums is obtained the same way, taking `a n` to be the partial sum and `g n x = x + term n` (via `Finset.sum_range_succ`). The rest of that proof (the limit argument) is unchanged. I have not compiled this, so the tactic steps after each specialization are untested.\n</analysis>\n<new_declarations>\ntheorem rec_eq (a f : ℕ → ℝ) (g : ℕ → ℝ → ℝ) (h0 : a 0 = f 0) (h : ∀ n, a (n+1) = g n (a n)) (hf : ∀ n, f (n+1) = g n (f n)) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, ih, hf]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_telescoping_inverse\">\n:= rec_eq a (fun n => 1 - 1/((n:ℝ)+1)) (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (by simp [h0]) h (fun n => by\n    push_cast\n    field_simp\n    ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_ratio_linear\">\n:= rec_eq a (fun n => (n:ℝ) + 1) (fun n x => x * ((n : ℝ) + 2) / ((n : ℝ) + 1)) (by simp [h0]) h (fun n => by\n    push_cast\n    field_simp <;> ring)\n</proof>\n<proof name=\"FiniteSums.tsum_inv_gap_two_products\">\n:= by\n  have h := rec_eq (fun n => ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+3))) (fun n => 3/4 - (1/2)*(1/((n:ℝ)+1) + 1/((n:ℝ)+2))) (fun n x => x + 1/(((n:ℝ)+1)*((n:ℝ)+3))) (by norm_num) (fun n => Finset.sum_range_succ _ _) (fun n => by\n    push_cast\n    field_simp\n    ring)\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [show (3/4:ℝ) - 1/2*(0+0) = 3/4 by norm_num] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n</proof>\n<proof name=\"FiniteSums.recurrence_continued_fraction_two\">\n:= rec_eq a (fun n => (n : ℝ) / ((n : ℝ) + 1)) (fun _ x => 1 / (2 - x)) (by simp [h0]) h (fun n => by\n    have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n    beta_reduce\n    rw [show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n    push_cast\n    ring)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_eq (a f : ℕ → ℝ) (g : ℕ → ℝ → ℝ) (h0 : a 0 = f 0) (h : ∀ n, a (n+1) = g n (a n)) (hf : ∀ n, f (n+1) = g n (f n)) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, ih, hf]\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := rec_eq a (fun n => 1 - 1/((n:ℝ)+1)) (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (by simp [h0]) h (fun n => by\n    push_cast\n    field_simp\n    ring)\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := rec_eq a (fun n => (n:ℝ) + 1) (fun n x => x * ((n : ℝ) + 2) / ((n : ℝ) + 1)) (by simp [h0]) h (fun n => by\n    push_cast\n    field_simp <;> ring)\n\ntheorem tsum_inv_gap_two_products : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3)) = 3 / 4 := by\n  have h := rec_eq (fun n => ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+3))) (fun n => 3/4 - (1/2)*(1/((n:ℝ)+1) + 1/((n:ℝ)+2))) (fun n x => x + 1/(((n:ℝ)+1)*((n:ℝ)+3))) (by norm_num) (fun n => Finset.sum_range_succ _ _) (fun n => by\n    push_cast\n    field_simp\n    ring)\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [show (3/4:ℝ) - 1/2*(0+0) = 3/4 by norm_num] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := rec_eq a (fun n => (n : ℝ) / ((n : ℝ) + 1)) (fun _ x => 1 / (2 - x)) (by simp [h0]) h (fun n => by\n    have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n    beta_reduce\n    rw [show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n    push_cast\n    ring)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.rec_eq"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 706,
+     "after": 983,
+     "net": -277,
+     "ratio": -0.3923512747875354
+    },
+    "chars": {
+     "before": 1341,
+     "after": 1595,
+     "net": -254,
+     "ratio": -0.1894108873974646
+    },
+    "nodes": {
+     "before": 1349,
+     "after": 1841,
+     "net": -492,
+     "ratio": -0.3647146034099333
+    },
+    "term_size": {
+     "before": 15104,
+     "after": 15066,
+     "net": 38,
+     "ratio": 0.0025158898305084744
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.rec_eq",
+     "kind": "theorem",
+     "type": "∀ (a f : ℕ → ℝ) (g : ℕ → ℝ → ℝ),\n  a 0 = f 0 →\n    (∀ (n : ℕ), a (n + 1) = g n (a n)) → (∀ (n : ℕ), f (n + 1) = g n (f n)) → ∀ (n : ℕ), a n = f n",
+     "tokens": 106
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_telescoping_inverse": 165,
+    "FiniteSums.recurrence_ratio_linear": 142,
+    "FiniteSums.tsum_inv_gap_two_products": 369,
+    "FiniteSums.recurrence_continued_fraction_two": 197
+   },
+   "prompt_tokens": 2291,
+   "completion_tokens": 3377,
+   "cost_usd": 0.08437439999999999,
+   "lean_seconds": 22.97226881980896
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=706 after=716",
+   "response": "<analysis>\nAll four targets prove a closed form for a recursively defined sequence by induction. The tsum target does this for its partial sums. The general theorem `G` is the induction step factored out once: if `a 0 = f 0` and `a n = f n` implies `a (n+1) = f (n+1)`, then `a n = f n` for all `n`. The sequences `a` and `f` are implicit and are inferred from each target's goal. Each target now only supplies the base case and the algebraic step.\n\nTo make the library shorter overall, I also made two small cuts in the target proofs:\n- In the tsum proof, the `show … by norm_num` rewrite is replaced by `rw [add_zero, mul_zero, sub_zero] at t`.\n- In the continued-fraction proof, the `have h1 : … ≠ 0` is dropped. This assumes `field_simp` can prove `(n:ℝ) + 1 ≠ 0` by itself, as it already does in the first target.\n\nI have not compiled this version. My rough token count is about 40 tokens for `G` against about 44 saved in the targets, so the net gain is small.\n</analysis>\n<new_declarations>\ntheorem G {a f : ℕ → ℝ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n+1) = f (n+1)) (n : ℕ) : a n = f n := Nat.rec h0 h n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_telescoping_inverse\">\n:= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n</proof>\n<proof name=\"FiniteSums.recurrence_ratio_linear\">\n:= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n</proof>\n<proof name=\"FiniteSums.tsum_inv_gap_two_products\">\n:= by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+3)) = 3/4 - (1/2)*(1/((n:ℝ)+1) + 1/((n:ℝ)+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n</proof>\n<proof name=\"FiniteSums.recurrence_continued_fraction_two\">\n:= G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {a f : ℕ → ℝ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n+1) = f (n+1)) (n : ℕ) : a n = f n := Nat.rec h0 h n\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem tsum_inv_gap_two_products : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3)) = 3 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+3)) = 3/4 - (1/2)*(1/((n:ℝ)+1) + 1/((n:ℝ)+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.G"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 706,
+     "after": 716,
+     "net": -10,
+     "ratio": -0.014164305949008499
+    },
+    "chars": {
+     "before": 1341,
+     "after": 1282,
+     "net": 59,
+     "ratio": 0.04399701715137957
+    },
+    "nodes": {
+     "before": 1349,
+     "after": 1338,
+     "net": 11,
+     "ratio": 0.00815418828762046
+    },
+    "term_size": {
+     "before": 15104,
+     "after": 15191,
+     "net": -87,
+     "ratio": -0.005760063559322034
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.G",
+     "kind": "theorem",
+     "type": "∀ {a f : ℕ → ℝ}, a 0 = f 0 → (∀ (n : ℕ), a n = f n → a (n + 1) = f (n + 1)) → ∀ (n : ℕ), a n = f n",
+     "tokens": 63
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_telescoping_inverse": 109,
+    "FiniteSums.recurrence_ratio_linear": 98,
+    "FiniteSums.tsum_inv_gap_two_products": 301,
+    "FiniteSums.recurrence_continued_fraction_two": 141
+   },
+   "prompt_tokens": 3839,
+   "completion_tokens": 11881,
+   "cost_usd": 0.27827359999999995,
+   "lean_seconds": 24.87963080406189
+  },
+  {
+   "index": 3,
+   "status": "accepted",
+   "detail": "",
+   "response": "<analysis>\nAll four targets prove a closed form for a recursively defined sequence by induction; the tsum target does this for its partial sums. The general theorem `G` factors out the induction once. If `a 0 = f 0` and `a n = f n` implies `a (n+1) = f (n+1)`, then `a n = f n` for every `n`. The sequences `a` and `f` are implicit, so each target only supplies its base case and its algebraic step.\n\nTo save the remaining tokens, I also shortened two long numeric expressions by dropping explicit `(n:ℝ)` casts:\n- the stated partial-sum identity in the tsum proof;\n- the `show` rewrite in the continued-fraction proof.\n\nThese rely on Lean inserting the casts to ℝ automatically when it elaborates the equation, which I expect but have not compiled.\n</analysis>\n<new_declarations>\ntheorem G {a f : ℕ → ℝ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n+1) = f (n+1)) (n : ℕ) : a n = f n := Nat.rec h0 h n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_telescoping_inverse\">\n:= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n</proof>\n<proof name=\"FiniteSums.recurrence_ratio_linear\">\n:= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n</proof>\n<proof name=\"FiniteSums.tsum_inv_gap_two_products\">\n:= by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/((i+1)*(i+3)) = 3/4 - 1/2*(1/(n+1) + 1/(n+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n</proof>\n<proof name=\"FiniteSums.recurrence_continued_fraction_two\">\n:= G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ)/(n+1) = (n+2)/(n+1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {a f : ℕ → ℝ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n+1) = f (n+1)) (n : ℕ) : a n = f n := Nat.rec h0 h n\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem tsum_inv_gap_two_products : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3)) = 3 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/((i+1)*(i+3)) = 3/4 - 1/2*(1/(n+1) + 1/(n+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ)/(n+1) = (n+2)/(n+1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.G"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 706,
+     "after": 678,
+     "net": 28,
+     "ratio": 0.039660056657223795
+    },
+    "chars": {
+     "before": 1341,
+     "after": 1252,
+     "net": 89,
+     "ratio": 0.06636838180462341
+    },
+    "nodes": {
+     "before": 1349,
+     "after": 1269,
+     "net": 80,
+     "ratio": 0.05930318754633061
+    },
+    "term_size": {
+     "before": 15104,
+     "after": 15191,
+     "net": -87,
+     "ratio": -0.005760063559322034
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.G",
+     "kind": "theorem",
+     "type": "∀ {a f : ℕ → ℝ}, a 0 = f 0 → (∀ (n : ℕ), a n = f n → a (n + 1) = f (n + 1)) → ∀ (n : ℕ), a n = f n",
+     "tokens": 63
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_telescoping_inverse": 109,
+    "FiniteSums.recurrence_ratio_linear": 98,
+    "FiniteSums.tsum_inv_gap_two_products": 278,
+    "FiniteSums.recurrence_continued_fraction_two": 126
+   },
+   "prompt_tokens": 5177,
+   "completion_tokens": 4624,
+   "cost_usd": 0.1245068,
+   "lean_seconds": 30.092720985412598
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "FiniteSums.G",
+    "kind": "theorem",
+    "type": "∀ {a f : ℕ → ℝ}, a 0 = f 0 → (∀ (n : ℕ), a n = f n → a (n + 1) = f (n + 1)) → ∀ (n : ℕ), a n = f n",
+    "tokens": 63
+   }
+  ],
+  "new_declarations": "theorem G {a f : ℕ → ℝ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n+1) = f (n+1)) (n : ℕ) : a n = f n := Nat.rec h0 h n",
+  "analysis": "All four targets prove a closed form for a recursively defined sequence by induction; the tsum target does this for its partial sums. The general theorem `G` factors out the induction once. If `a 0 = f 0` and `a n = f n` implies `a (n+1) = f (n+1)`, then `a n = f n` for every `n`. The sequences `a` and `f` are implicit, so each target only supplies its base case and its algebraic step.\n\nTo save the remaining tokens, I also shortened two long numeric expressions by dropping explicit `(n:ℝ)` casts:\n- the stated partial-sum identity in the tsum proof;\n- the `show` rewrite in the continued-fraction proof.\n\nThese rely on Lean inserting the casts to ℝ automatically when it elaborates the equation, which I expect but have not compiled.",
+  "intro_cost": 63,
+  "savings": {
+   "FiniteSums.recurrence_telescoping_inverse": 4,
+   "FiniteSums.recurrence_ratio_linear": 4,
+   "FiniteSums.tsum_inv_gap_two_products": 48,
+   "FiniteSums.recurrence_continued_fraction_two": 35
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_telescoping_inverse",
+    "FiniteSums.recurrence_ratio_linear",
+    "FiniteSums.tsum_inv_gap_two_products",
+    "FiniteSums.recurrence_continued_fraction_two"
+   ],
+   "net": 28,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {a f : ℕ → ℝ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n+1) = f (n+1)) (n : ℕ) : a n = f n := Nat.rec h0 h n\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem tsum_inv_gap_two_products : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3)) = 3 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/((i+1)*(i+3)) = 3/4 - 1/2*(1/(n+1) + 1/(n+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ)/(n+1) = (n+2)/(n+1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_telescoping_inverse": ":= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring",
+    "FiniteSums.recurrence_ratio_linear": ":= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring",
+    "FiniteSums.tsum_inv_gap_two_products": ":= by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/((i+1)*(i+3)) = 3/4 - 1/2*(1/(n+1) + 1/(n+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq",
+    "FiniteSums.recurrence_continued_fraction_two": ":= G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ)/(n+1) = (n+2)/(n+1) by field_simp; ring, one_div_div]\n    push_cast\n    ring"
+   }
+  },
+  "b": {
+   "targets": [
+    "FiniteSums.recurrence_telescoping_inverse",
+    "FiniteSums.recurrence_ratio_linear",
+    "FiniteSums.tsum_inv_gap_two_products",
+    "FiniteSums.recurrence_continued_fraction_two"
+   ],
+   "net": 28,
+   "verified": true,
+   "savings": {
+    "FiniteSums.recurrence_telescoping_inverse": 4,
+    "FiniteSums.recurrence_ratio_linear": 4,
+    "FiniteSums.tsum_inv_gap_two_products": 48,
+    "FiniteSums.recurrence_continued_fraction_two": 35
+   },
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {a f : ℕ → ℝ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n+1) = f (n+1)) (n : ℕ) : a n = f n := Nat.rec h0 h n\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem tsum_inv_gap_two_products : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3)) = 3 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/((i+1)*(i+3)) = 3/4 - 1/2*(1/(n+1) + 1/(n+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ)/(n+1) = (n+2)/(n+1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_telescoping_inverse": ":= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring",
+    "FiniteSums.recurrence_ratio_linear": ":= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring",
+    "FiniteSums.tsum_inv_gap_two_products": ":= by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/((i+1)*(i+3)) = 3/4 - 1/2*(1/(n+1) + 1/(n+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq",
+    "FiniteSums.recurrence_continued_fraction_two": ":= G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ)/(n+1) = (n+2)/(n+1) by field_simp; ring, one_div_div]\n    push_cast\n    ring"
+   }
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.recurrence_telescoping_inverse",
+    "FiniteSums.recurrence_ratio_linear",
+    "FiniteSums.tsum_inv_gap_two_products",
+    "FiniteSums.recurrence_continued_fraction_two",
+    "FiniteSums.recurrence_affine_closed_form"
+   ],
+   "net": 32,
+   "verified": true,
+   "savings": {
+    "FiniteSums.recurrence_telescoping_inverse": 4,
+    "FiniteSums.recurrence_ratio_linear": 4,
+    "FiniteSums.tsum_inv_gap_two_products": 48,
+    "FiniteSums.recurrence_continued_fraction_two": 35,
+    "FiniteSums.recurrence_affine_closed_form": 4
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) : ∀ n, a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [h, ih]\n    field_simp [sub_ne_zero.2 hr.symm]\n    ring\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem tsum_inv_gap_two_products : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3)) = 3 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+3)) = 3/4 - (1/2)*(1/((n:ℝ)+1) + 1/((n:ℝ)+2)) := by\n    intro n\n    induction n with\n    | zero => norm_num\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [show (3/4:ℝ) - 1/2*(0+0) = 3/4 by norm_num] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n    rw [h, ih, show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {a f : ℕ → ℝ} (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n+1) = f (n+1)) (n : ℕ) : a n = f n := Nat.rec h0 h n\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) : ∀ n, a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := G (by simp) fun n ih => by\n    rw [h, ih]\n    field_simp [sub_ne_zero.2 hr.symm]\n    ring\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem tsum_inv_gap_two_products : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3)) = 3 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/((i+1)*(i+3)) = 3/4 - 1/2*(1/(n+1) + 1/(n+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ)/(n+1) = (n+2)/(n+1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_telescoping_inverse": ":= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring",
+    "FiniteSums.recurrence_ratio_linear": ":= G (by simp [h0]) fun n ih => by\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring",
+    "FiniteSums.tsum_inv_gap_two_products": ":= by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/((i+1)*(i+3)) = 3/4 - 1/2*(1/(n+1) + 1/(n+2)) := G (by norm_num) fun k ih => by\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    field_simp\n    ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [add_zero, mul_zero, sub_zero] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq",
+    "FiniteSums.recurrence_continued_fraction_two": ":= G (by simp [h0]) fun n ih => by\n    rw [h, ih, show 2 - (n:ℝ)/(n+1) = (n+2)/(n+1) by field_simp; ring, one_div_div]\n    push_cast\n    ring",
+    "FiniteSums.recurrence_affine_closed_form": ":= G (by simp) fun n ih => by\n    rw [h, ih]\n    field_simp [sub_ne_zero.2 hr.symm]\n    ring"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_telescoping_inverse (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = 1 - 1 / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem tsum_inv_gap_two_products : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3)) = 3 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+3)) = 3/4 - (1/2)*(1/((n:ℝ)+1) + 1/((n:ℝ)+2)) := by\n    intro n\n    induction n with\n    | zero => norm_num\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [show (3/4:ℝ) - 1/2*(0+0) = 3/4 by norm_num] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n\ntheorem recurrence_continued_fraction_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 1 / (2 - a n)) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    have h1 : (n:ℝ) + 1 ≠ 0 := by positivity\n    rw [h, ih, show 2 - (n:ℝ) / ((n:ℝ) + 1) = ((n:ℝ) + 2) / ((n:ℝ) + 1) by field_simp; ring, one_div_div]\n    push_cast\n    ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 11307,
+  "completion_tokens": 19882,
+  "cost_usd": 0.487155,
+  "llm_seconds": 182.9
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_affine_closed_form",
+   "FiniteSums.geom_sum_alternating_mul",
+   "FiniteSums.sum_Icc_geometric_mul_sub_one",
+   "FiniteSums.geometric_sequence_partial_sum",
+   "FiniteSums.sum_Icc_squares_real",
+   "FiniteSums.arithmetic_sequence_sum_even_indices",
+   "FiniteSums.prod_pow_range_sq",
+   "FiniteSums.arithmetic_sequence_sum_odd_length",
+   "FiniteSums.geometric_sequence_add_index"
+  ],
+  "results": {
+   "FiniteSums.recurrence_affine_closed_form": {
+    "status": "verified",
+    "saving": 4,
+    "body": ":= G (by simp) fun n ih => by\n    rw [h, ih]\n    field_simp [sub_ne_zero.2 hr.symm]\n    ring",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 17128,
+  "completion_tokens": 22359,
+  "cost_usd": 0.567261,
+  "llm_seconds": 206.2,
+  "seconds": 375.1
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "b7abc264df8713d124704d25",
+ "timestamp": "2026-12-16T15:12:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.bezout_int_gcd_exists`\n```lean\ntheorem bezout_int_gcd_exists (a b : ℤ) : ∃ x y : ℤ, a * x + b * y = (Int.gcd a b : ℤ) := ⟨_, _, (Int.gcd_eq_gcd_ab a b).symm⟩\n```\n\nFull name: `NumberTheory.bezout_nat_coprime`\n```lean\ntheorem bezout_nat_coprime (a b : ℕ) (h : Nat.Coprime a b) : ∃ x y : ℤ, (a : ℤ) * x + (b : ℤ) * y = 1 := ⟨_, _, (Nat.gcd_eq_gcd_ab a b).symm.trans (by simp [h.gcd_eq_one])⟩\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general statement is Bézout's identity for any integer target d. If gcd a b divides d, then d is an integer combination a*x + b*y. The first target is the case d = gcd a b, using reflexivity of divisibility. The second target is the case d = 1 for casts of coprime naturals. There the integer gcd equals the natural gcd, which is 1.\n</analysis>\n<new_declarations>\ntheorem bezout_int_dvd_exists (a b d : ℤ) (h : (Int.gcd a b : ℤ) ∣ d) :\n    ∃ x y : ℤ, a * x + b * y = d := by\n  obtain ⟨k, rfl⟩ := h\n  exact ⟨Int.gcdA a b * k, Int.gcdB a b * k, by rw [Int.gcd_eq_gcd_ab]; ring⟩\n</new_declarations>\n<proof name=\"NumberTheory.bezout_int_gcd_exists\">\n:= bezout_int_dvd_exists a b _ dvd_rfl\n</proof>\n<proof name=\"NumberTheory.bezout_nat_coprime\">\n:= bezout_int_dvd_exists a b 1 (by simp [Int.gcd_natCast_natCast, Nat.Coprime.gcd_eq_one h])\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=114 after=169\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nG is Bézout's identity with the right-hand side abstracted to an arbitrary integer d. Any d known to equal gcd a b is an integer combination a*x + b*y, and the proof is a one-line term. The first target is the case d = gcd a b, closed by `rfl`. The second target is the case d = 1 for casts of coprime naturals. There the side condition, that the gcd of the casts is 1, follows by `simp` from the cast lemma and `h.gcd_eq_one`. My rough estimate is about 63 tokens in total, against 114 before.\n</analysis>\n<new_declarations>\ntheorem bezout_int_eq_exists (a b d : ℤ) (h : (Int.gcd a b : ℤ) = d) :\n    ∃ x y : ℤ, a * x + b * y = d := ⟨_, _, (Int.gcd_eq_gcd_ab a b).symm.trans h⟩\n</new_declarations>\n<proof name=\"NumberTheory.bezout_int_gcd_exists\">\n:= bezout_int_eq_exists a b _ rfl\n</proof>\n<proof name=\"NumberTheory.bezout_nat_coprime\">\n:= bezout_int_eq_exists a b 1 (by simp [Int.gcd_natCast_natCast, h.gcd_eq_one])\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=114 after=152\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is Bézout's identity with the right-hand side abstracted to an arbitrary integer `d`. Whenever `d` equals `gcd a b`, `d` is an integer combination `a*x + b*y`. The first target is the case `d = gcd a b`, closed by `rfl`. The second target is the case `d = 1` for casts of coprime naturals. There `simp`, using `h.gcd_eq_one` and the cast-gcd simp lemma `Int.gcd_natCast_natCast` (assumed to fire automatically), discharges `gcd ↑a ↑b = 1`. G now uses implicit binders and a coercion-free statement to keep it as short as possible. Not compiled; by my own count G plus proofs still looks longer than the original 44 proof tokens, so this may still fail the length check.\n</analysis>\n<new_declarations>\ntheorem bezout_eq {a b d : ℤ} (h : a.gcd b = d) : ∃ x y : ℤ, a * x + b * y = d :=\n  h ▸ ⟨_, _, (a.gcd_eq_gcd_ab b).symm⟩\n</new_declarations>\n<proof name=\"NumberTheory.bezout_int_gcd_exists\">\n:= bezout_eq rfl\n</proof>\n<proof name=\"NumberTheory.bezout_nat_coprime\">\n:= bezout_eq (by simp [h.gcd_eq_one])\n</proof>",
+  "prompt_tokens": 2291,
+  "completion_tokens": 2741,
+  "cost_usd": 0.0703824,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 27.228564500808716
+ }
+}

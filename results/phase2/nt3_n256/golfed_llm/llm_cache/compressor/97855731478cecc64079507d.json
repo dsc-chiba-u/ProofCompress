@@ -1,0 +1,44 @@
+{
+ "key": "97855731478cecc64079507d",
+ "timestamp": "2026-12-16T15:13:44+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.prime_sq_mod_twelve`\n```lean\ntheorem prime_sq_mod_twelve (p : ℕ) (hp : p.Prime) (h : 3 < p) : p ^ 2 % 12 = 1 := by\n  have := hp.eq_one_or_self_of_dvd 2\n  have := hp.eq_one_or_self_of_dvd 3\n  have : p % 12 = 1 ∨ p % 12 = 5 ∨ p % 12 = 7 ∨ p % 12 = 11 := by omega\n  rcases this with h | h | h | h <;> simp [Nat.pow_mod, h]\n```\n\nFull name: `NumberTheory.twentyfour_dvd_prime_sq_sub_one`\n```lean\ntheorem twentyfour_dvd_prime_sq_sub_one (p : ℕ) (hp : p.Prime) (h : 3 < p) : 24 ∣ p ^ 2 - 1 := by\n  have h2 : ¬ 2 ∣ p := fun hd => by have := hp.eq_one_or_self_of_dvd 2 hd; omega\n  have h3 : ¬ 3 ∣ p := fun hd => by have := hp.eq_one_or_self_of_dvd 3 hd; omega\n  have h : p % 24 < 24 := Nat.mod_lt _ (by norm_num)\n  have key : p ^ 2 % 24 = 1 := by\n    rw [Nat.pow_mod]\n    interval_cases hr : p % 24 <;> first | omega | norm_num\n  omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets come from one fact: every natural number not divisible by 2 or 3 has square ≡ 1 (mod 24). I state this as G. It drops primality entirely and keeps only the two non-divisibility hypotheses, so it is a genuine weakening of the hypotheses. Each target derives `¬2∣p` and `¬3∣p` from primality and `3 < p`, applies G, and finishes with `omega`. The mod-12 statement holds because 12 divides 24, and the divisibility statement is a restatement of the residue being 1.\n</analysis>\n<new_declarations>\ntheorem sq_mod_24_of_coprime_six (p : ℕ) (h2 : ¬ 2 ∣ p) (h3 : ¬ 3 ∣ p) : p ^ 2 % 24 = 1 := by\n  have h : p % 24 < 24 := Nat.mod_lt _ (by norm_num)\n  rw [Nat.pow_mod]\n  interval_cases hr : p % 24 <;> first | omega | norm_num\n</new_declarations>\n<proof name=\"NumberTheory.prime_sq_mod_twelve\">\n:= by\n  have h2 : ¬ 2 ∣ p := fun hd => by have := hp.eq_one_or_self_of_dvd 2 hd; omega\n  have h3 : ¬ 3 ∣ p := fun hd => by have := hp.eq_one_or_self_of_dvd 3 hd; omega\n  have := sq_mod_24_of_coprime_six p h2 h3\n  omega\n</proof>\n<proof name=\"NumberTheory.twentyfour_dvd_prime_sq_sub_one\">\n:= by\n  have h2 : ¬ 2 ∣ p := fun hd => by have := hp.eq_one_or_self_of_dvd 2 hd; omega\n  have h3 : ¬ 3 ∣ p := fun hd => by have := hp.eq_one_or_self_of_dvd 3 hd; omega\n  have := sq_mod_24_of_coprime_six p h2 h3\n  omega\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=203 after=223\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets follow from one statement: if every divisor of `p` is `1` or `p` and `3 < p`, then `p ^ 2 % 24 = 1`. This weakens primality to its divisor property alone. Inside the proof, the divisor hypotheses at 2 and 3 let `omega` rule out the residues of `p % 24` that share a factor with 6. The residues left all square to 1 mod 24. Each target passes `hp.eq_one_or_self_of_dvd`, applies G and closes with `omega`. This works because 12 divides 24, and the divisibility statement is a restatement of the residue being 1. G's proof now appears once, so the library should get shorter, though I have not re-counted tokens.\n</analysis>\n<new_declarations>\ntheorem sq_mod_24_of_dvd_trivial (p : ℕ) (hd : ∀ q, q ∣ p → q = 1 ∨ q = p) (h : 3 < p) :\n    p ^ 2 % 24 = 1 := by\n  have := hd 2\n  have := hd 3\n  have h : p % 24 < 24 := Nat.mod_lt _ (by norm_num)\n  rw [Nat.pow_mod]\n  interval_cases hr : p % 24 <;> first | omega | norm_num\n</new_declarations>\n<proof name=\"NumberTheory.prime_sq_mod_twelve\">\n:= by\n  have := sq_mod_24_of_dvd_trivial p hp.eq_one_or_self_of_dvd h\n  omega\n</proof>\n<proof name=\"NumberTheory.twentyfour_dvd_prime_sq_sub_one\">\n:= by\n  have := sq_mod_24_of_dvd_trivial p hp.eq_one_or_self_of_dvd h\n  omega\n</proof>",
+  "prompt_tokens": 2299,
+  "completion_tokens": 1758,
+  "cost_usd": 0.0487916,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 16.358554124832153
+ }
+}

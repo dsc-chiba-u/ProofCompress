@@ -1,0 +1,36 @@
+{
+ "key": "cae8f85f36f08f101e653872",
+ "timestamp": "2026-12-16T03:35:32+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_succ_squares_closed_form`\n```lean\ntheorem sum_succ_squares_closed_form (n : ℕ) : 6 * ∑ i ∈ Finset.range n, (i + 1) ^ 2 = n * (n + 1) * (2 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_Icc_squares_real`\n```lean\ntheorem sum_Icc_squares_real (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℝ) ^ 2 = (n : ℝ) * ((n : ℝ) + 1) * (2 * (n : ℝ) + 1) / 6 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_Icc_succ_top (Nat.le_add_left 1 k), ih]\n    push_cast\n    ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The shared structure is the closed form for the sum of squares, so G proves it once in an arbitrary commutative semiring; none of this has been compiled.\n\n<analysis>\nG states the formula with the \"multiply by 6\" form and an arbitrary commutative semiring `R`: 6 · ∑_{i<n} ((i:R)+1)² = n(n+1)(2n+1). It is proved once by induction. Both targets are specialisations:\n- **Target 1 (ℕ):** take `R = ℕ`; the casts become the identity, which `simpa` removes.\n- **Target 2 (ℝ):** take `R = ℝ`. Clear the division by 6 with `eq_div_iff`, then rewrite the right-hand side backwards using G.\n- **Reindexing in Target 2:** turn `Icc 1 n` into `Ico 1 (n+1)` and then into a `range` sum with `Finset.sum_Ico_eq_sum_range`. This step is the riskiest. It relies on `Nat.Ico_succ_right`, which may be deprecated (a warning only), and on the final `simp [add_comm]` matching `1 + k` with `k + 1`.\n</analysis>\n<new_declarations>\ntheorem sum_succ_squares_general {R : Type*} [CommSemiring R] (n : ℕ) :\n    6 * ∑ i ∈ Finset.range n, ((i : R) + 1) ^ 2 = n * (n + 1) * (2 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_squares_closed_form\">\n:= by\n  simpa using sum_succ_squares_general (R := ℕ) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_squares_real\">\n:= by\n  rw [eq_div_iff (by norm_num), ← sum_succ_squares_general (R := ℝ) n, mul_comm _ (6:ℝ),\n    ← Nat.Ico_succ_right, Finset.sum_Ico_eq_sum_range]\n  simp [add_comm]\n</proof>",
+  "prompt_tokens": 1344,
+  "completion_tokens": 3932,
+  "cost_usd": 0.0924176,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 36.452231645584106
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "9f8ce6b22b66e3df3b328a32",
+ "timestamp": "2026-12-16T15:16:58+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.not_prime_factorial_add_of_two_le_le`\n```lean\ntheorem not_prime_factorial_add_of_two_le_le (n k : ℕ) (hk : 2 ≤ k) (hkn : k ≤ n) : ¬ Nat.Prime (Nat.factorial n + k) := fun hp => by\n  rcases hp.eq_one_or_self_of_dvd k (dvd_add (Nat.dvd_factorial (by omega) hkn) dvd_rfl) with h | h <;> have := n.factorial_pos <;> omega\n```\n\nFull name: `NumberTheory.exists_prime_free_interval`\n```lean\ntheorem exists_prime_free_interval (k : ℕ) : ∃ n : ℕ, ∀ i : ℕ, i < k → ¬ Nat.Prime (n + i) := by\n  refine ⟨Nat.factorial (k+1) + 2, fun i hi hp => ?_⟩\n  rcases (Nat.dvd_prime hp).1 (show (i+2) ∣ Nat.factorial (k+1) + 2 + i by\n    rw [add_assoc, add_comm 2]\n    exact dvd_add (Nat.dvd_factorial (by omega) (by omega)) dvd_rfl) with h | h <;>\n  have := Nat.factorial_pos (k+1) <;> omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one fact. If 2 ≤ k, a > 0 and k ∣ a, then a + k is not prime. The reason is that k divides a + k and is neither 1 nor a + k. The first target takes a = n! and uses k ∣ n! for 2 ≤ k ≤ n. The second target takes a = (k+1)! and shifts the divisor to i + 2, which divides (k+1)! because i + 2 ≤ k + 1.\n</analysis>\n<new_declarations>\ntheorem not_prime_add_of_dvd (a k : ℕ) (hk : 2 ≤ k) (ha : 0 < a) (hd : k ∣ a) : ¬ Nat.Prime (a + k) := fun hp => by\n  rcases hp.eq_one_or_self_of_dvd k (dvd_add hd dvd_rfl) with h | h <;> omega\n</new_declarations>\n<proof name=\"NumberTheory.not_prime_factorial_add_of_two_le_le\">\n:= not_prime_add_of_dvd _ _ hk n.factorial_pos (Nat.dvd_factorial (by omega) hkn)\n</proof>\n<proof name=\"NumberTheory.exists_prime_free_interval\">\n:= by\n  refine ⟨Nat.factorial (k+1) + 2, fun i hi => ?_⟩\n  rw [add_assoc, add_comm 2]\n  exact not_prime_add_of_dvd _ _ (by omega) (Nat.factorial_pos _) (Nat.dvd_factorial (by omega) (by omega))\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=194 after=196\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of one fact. If 2 ≤ k, 0 < a and k ∣ a, then any m with a + k = m is not prime, because k divides m and is neither 1 nor m. The first target takes a = n! and m = n! + k, where k ∣ n! since 2 ≤ k ≤ n. The second target takes a = (k+1)!, divisor i + 2 and m = (k+1)! + 2 + i, where i + 2 ∣ (k+1)! since i + 2 ≤ k + 1. Stating the conclusion for a separate m with an equation hypothesis removes the rewriting step from the second proof. Making a and m implicit removes placeholder arguments from both calls. Together these should make the library shorter.\n</analysis>\n<new_declarations>\ntheorem not_prime_add_of_dvd (k : ℕ) {a m : ℕ} (hk : 2 ≤ k) (ha : 0 < a) (hd : k ∣ a) (hm : a + k = m) : ¬ Nat.Prime m := fun hp => by\n  subst hm\n  rcases hp.eq_one_or_self_of_dvd k (dvd_add hd dvd_rfl) with h | h <;> omega\n</new_declarations>\n<proof name=\"NumberTheory.not_prime_factorial_add_of_two_le_le\">\n:= not_prime_add_of_dvd k hk n.factorial_pos (Nat.dvd_factorial (by omega) hkn) rfl\n</proof>\n<proof name=\"NumberTheory.exists_prime_free_interval\">\n:= ⟨Nat.factorial (k+1) + 2, fun i hi => not_prime_add_of_dvd (i+2) (by omega) (Nat.factorial_pos (k+1)) (Nat.dvd_factorial (by omega) (by omega)) (by omega)⟩\n</proof>",
+  "prompt_tokens": 2068,
+  "completion_tokens": 2165,
+  "cost_usd": 0.0567292,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 20.89719533920288
+ }
+}

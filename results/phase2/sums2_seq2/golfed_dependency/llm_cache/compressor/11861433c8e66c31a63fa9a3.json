@@ -1,0 +1,44 @@
+{
+ "key": "11861433c8e66c31a63fa9a3",
+ "timestamp": "2026-12-16T08:18:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.arith_sum_explicit`\n```lean\ntheorem arith_sum_explicit (a d : ℝ) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + (i : ℝ) * d) = (n : ℝ) * (2 * a + ((n : ℝ) - 1) * d) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_sq_mul_two_pow_int`\n```lean\ntheorem sum_sq_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) ^ 2 * 2 ^ i = ((n : ℤ) ^ 2 - 4 * (n : ℤ) + 6) * 2 ^ n - 6 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_three_consecutive_product_int`\n```lean\ntheorem sum_three_consecutive_product_int (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  induction n <;> simp_all [Finset.sum_range_succ, mul_add] <;> ring\n```\n\nFull name: `FiniteSums.sum_mul_two_pow_int`\n```lean\ntheorem sum_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 2) * 2 ^ n + 2 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are telescoping sums. Each has the form c · Σ_{i<n} f i = g n − g 0, with g 0 = 0, whenever c · f i = g (i+1) − g i for every i. The general theorem G states this for any commutative ring. Each target then follows by choosing c, f and g, checking the one-step identity with `push_cast; ring`, and simplifying g 0. For the two sums with no leading coefficient, take c = 1 and first rewrite the sum as `1 * sum`.\n</analysis>\n<new_declarations>\ntheorem telescope_mul_sum {R : Type*} [CommRing R] (c : R) (f g : ℕ → R)\n    (h : ∀ i, c * f i = g (i + 1) - g i) (n : ℕ) :\n    c * ∑ i ∈ Finset.range n, f i = g n - g 0 := by\n  rw [Finset.mul_sum]\n  simp_rw [h]\n  exact Finset.sum_range_sub g n\n</new_declarations>\n<proof name=\"FiniteSums.arith_sum_explicit\">\n:= by\n  rw [telescope_mul_sum 2 (fun i : ℕ => a + (i : ℝ) * d) (fun n : ℕ => (n : ℝ) * (2 * a + ((n : ℝ) - 1) * d)) (fun i => by push_cast; ring) n]\n  simp\n</proof>\n<proof name=\"FiniteSums.sum_sq_mul_two_pow_int\">\n:= by\n  rw [← one_mul (Finset.sum _ _), telescope_mul_sum 1 (fun i : ℕ => (i : ℤ) ^ 2 * 2 ^ i) (fun n : ℕ => ((n : ℤ) ^ 2 - 4 * (n : ℤ) + 6) * 2 ^ n - 6) (fun i => by push_cast; ring) n]\n  simp <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= by\n  rw [telescope_mul_sum 4 (fun i : ℕ => (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2)) (fun n : ℕ => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) (fun i => by push_cast; ring) n]\n  simp\n</proof>\n<proof name=\"FiniteSums.sum_mul_two_pow_int\">\n:= by\n  rw [← one_mul (Finset.sum _ _), telescope_mul_sum 1 (fun i : ℕ => (i : ℤ) * 2 ^ i) (fun n : ℕ => ((n : ℤ) - 2) * 2 ^ n + 2) (fun i => by push_cast; ring) n]\n  simp <;> ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=307 after=673\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version cost more tokens than it saved, mainly because each target spelled out `f` and `g` explicitly. In this version `apply` infers `f` and `g` by unification, so every target proof is a single short line. I have not compiled this version, unlike the previous one.\n\n<analysis>\nAll four targets are telescoping sums: Σ_{i<n} f i = g n whenever g (i+1) = g i + f i and g 0 = 0. The general theorem states this for any additive commutative monoid and all n. Each target is closed by reverting `n` and applying the theorem; `apply` infers `f` and `g` by unification. The remaining step and base goals are then discharged by `push_cast; ring`. The targets with a leading coefficient (2 and 4) first move the coefficient inside the sum with `Finset.mul_sum`.\n</analysis>\n<new_declarations>\ntheorem tele {R : Type*} [AddCommMonoid R] (f g : ℕ → R) (h : ∀ i, g (i + 1) = g i + f i) (h0 : g 0 = 0) : ∀ n, ∑ i ∈ Finset.range n, f i = g n := by\n  intro n; induction n <;> simp [Finset.sum_range_succ, *]\n</new_declarations>\n<proof name=\"FiniteSums.arith_sum_explicit\">\n:= by\n  rw [Finset.mul_sum]; revert n; apply tele <;> intros <;> push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_sq_mul_two_pow_int\">\n:= by\n  revert n; apply tele <;> intros <;> push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= by\n  rw [Finset.mul_sum]; revert n; apply tele <;> intros <;> push_cast <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_mul_two_pow_int\">\n:= by\n  revert n; apply tele <;> intros <;> push_cast <;> ring\n</proof>",
+  "prompt_tokens": 2733,
+  "completion_tokens": 3850,
+  "cost_usd": 0.0967252,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 37.30600595474243
+ }
+}

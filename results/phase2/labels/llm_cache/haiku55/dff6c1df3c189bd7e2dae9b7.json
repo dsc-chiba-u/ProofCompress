@@ -1,0 +1,36 @@
+{
+ "key": "dff6c1df3c189bd7e2dae9b7",
+ "timestamp": "2026-12-16T10:33:47+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.gauss_sum_range, FiniteSums.recurrence_add_succ_mul_factorial, FiniteSums.arithmetic_sequence_reflect, FiniteSums.recurrence_mul_succ_factorial\n\n```diff\n--- before\n+++ after\n@@ -3,17 +3,25 @@\n namespace FiniteSums\n \n-theorem gauss_sum_range (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := by rw [mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n+theorem rec_unique {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n+    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) : ∀ n, a n = b n := by\n+  intro n\n+  induction n with\n+  | zero => exact h0\n+  | succ n ih => rw [ha, hb, ih]\n+\n+theorem gauss_sum_range (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := rec_unique (fun n x => x + 2 * (n + 1)) (fun n => 2 * ∑ i ∈ Finset.range (n + 1), i)\n+    (fun n => n * (n + 1)) (by simp) (fun n => by simp only [Finset.sum_range_succ]; ring)\n+    (fun n => by show (n + 1) * (n + 1 + 1) = n * (n + 1) + 2 * (n + 1); ring) n\n \n theorem recurrence_add_succ_mul_factorial (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1) * Nat.factorial (n + 1)) : ∀ n, a n + 1 = Nat.factorial (n + 1) := by\n   intro n\n-  induction n with\n-  | zero => simp [h0]\n-  | succ n ih =>\n-    rw [h, Nat.factorial_succ (n+1), ← ih]\n-    ring\n+  exact rec_unique (fun n x => x + (n + 1) * Nat.factorial (n + 1)) (fun n => a n + 1)\n+    (fun n => Nat.factorial (n + 1)) (by simp [h0]) (fun n => by simp only [h]; ring)\n+    (fun n => by simp only [Nat.factorial_succ (n + 1)]; ring) n\n \n theorem arithmetic_sequence_reflect (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n i : ℕ) (hi : i ≤ n) : a i + a (n - i) = a 0 + a n := by\n-  have key : ∀ k : ℕ, a k = a 0 + k * d := fun k => by\n-    induction k <;> simp [*, add_mul] <;> ring\n+  have key : ∀ k : ℕ, a k = a 0 + k * d :=\n+    rec_unique (fun _ x => x + d) a (fun k => a 0 + k * d) (by simp) h\n+      (fun n => by push_cast; ring)\n   obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hi\n   rw [Nat.add_sub_cancel_left, key i, key j, key (i + j)]\n@@ -21,7 +29,6 @@\n   ring\n \n-theorem recurrence_mul_succ_factorial (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = (n + 2) * a n) : ∀ n, a n = Nat.factorial (n + 1) := by\n-  intro n\n-  induction n <;> simp_all [Nat.factorial_succ]\n+theorem recurrence_mul_succ_factorial (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = (n + 2) * a n) : ∀ n, a n = Nat.factorial (n + 1) := rec_unique (fun n x => (n + 2) * x) a (fun n => Nat.factorial (n + 1)) (by simp [h0]) h\n+    (fun n => by simp [Nat.factorial_succ])\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma `rec_unique` says that two sequences satisfying the same recurrence `x (n+1) = f n (x n)` with the same starting value agree everywhere. Each target is proved by feeding a specific recurrence into this lemma, but each still needs its own adjusting step (shifting indices, simplifying the hypotheses, or a final ring or arithmetic step), so the lemma acts as a shared induction helper rather than a generalization of the targets.</interpretation>",
+  "prompt_tokens": 2536,
+  "completion_tokens": 810,
+  "cost_usd": 0.00072446,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.7186119556427
+ }
+}

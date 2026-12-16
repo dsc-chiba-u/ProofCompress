@@ -1,0 +1,44 @@
+{
+ "key": "660b42067d8f77ac64ebe81c",
+ "timestamp": "2026-12-16T19:09:26+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.floor_add_le_floor_add_floor_add_one`\n```lean\ntheorem floor_add_le_floor_add_floor_add_one (x y : ℝ) : Int.floor (x + y) ≤ Int.floor x + Int.floor y + 1 := by\n  rw [Int.floor_le_iff]\n  push_cast\n  linarith [Int.lt_floor_add_one x, Int.lt_floor_add_one y]\n```\n\nFull name: `Inequalities.floor_two_mul_le`\n```lean\ntheorem floor_two_mul_le (x : ℝ) : Int.floor (2 * x) ≤ 2 * Int.floor x + 1 := by\n  rw [Int.floor_le_iff]\n  push_cast\n  linarith [Int.lt_floor_add_one x]\n```\n\nFull name: `Inequalities.two_mul_floor_le_floor_two_mul`\n```lean\ntheorem two_mul_floor_le_floor_two_mul (x : ℝ) : 2 * Int.floor x ≤ Int.floor (2 * x) := by simp [Int.le_floor, Int.floor_le]\n```\n\nFull name: `Inequalities.two_mul_floor_half_le_floor`\n```lean\ntheorem two_mul_floor_half_le_floor (x : ℝ) : 2 * Int.floor (x / 2) ≤ Int.floor x := Int.le_floor.2 <| by\n  push_cast\n  linarith [Int.floor_le <| x / 2]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are bounds on the floor of a sum. For reals with x + y = z, the floor satisfies ⌊x⌋ + ⌊y⌋ ≤ ⌊z⌋ ≤ ⌊x⌋ + ⌊y⌋ + 1. Stating this with a free z and the hypothesis x + y = z lets each target be one specialization:\n- The first target is the upper bound with z = x + y.\n- `floor_two_mul_le` and `two_mul_floor_le_floor_two_mul` are the upper and lower bounds with y = x and z = 2x, via `two_mul`.\n- `two_mul_floor_half_le_floor` is the lower bound with x = y = x/2 and z = x, via `add_halves`.\n</analysis>\n<new_declarations>\ntheorem floor_add_bounds_gen (x y z : ℝ) (h : x + y = z) :\n    Int.floor x + Int.floor y ≤ Int.floor z ∧ Int.floor z ≤ Int.floor x + Int.floor y + 1 := by\n  subst h\n  refine ⟨Int.le_floor_add x y, ?_⟩\n  rw [Int.floor_le_iff]\n  push_cast\n  linarith [Int.lt_floor_add_one x, Int.lt_floor_add_one y]\n</new_declarations>\n<proof name=\"Inequalities.floor_add_le_floor_add_floor_add_one\">\n:= (floor_add_bounds_gen x y _ rfl).2\n</proof>\n<proof name=\"Inequalities.floor_two_mul_le\">\n:= by\n  have := (floor_add_bounds_gen x x _ (two_mul x).symm).2\n  linarith\n</proof>\n<proof name=\"Inequalities.two_mul_floor_le_floor_two_mul\">\n:= by\n  have := (floor_add_bounds_gen x x _ (two_mul x).symm).1\n  linarith\n</proof>\n<proof name=\"Inequalities.two_mul_floor_half_le_floor\">\n:= by\n  have := (floor_add_bounds_gen (x / 2) (x / 2) x (add_halves x)).1\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=140 after=239\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared fact is the floor upper bound: for reals with z = x + y, ⌊z⌋ ≤ ⌊x⌋ + ⌊y⌋ + 1. Leaving z free behind the hypothesis z = x + y lets each upper-bound target be one application of G:\n- The first target is `z = x + y` with `rfl`.\n- `floor_two_mul_le` is `y = x`, `z = 2 * x` via `two_mul`.\n\nG itself is proved in one line from Mathlib's `Int.le_floor_add_floor`.\n\nThe two lower-bound targets keep their original proofs, which are already very short. I tried versions of G that also covered the lower bound, and they made the library longer. Even this version may not be shorter than the original: by my rough count it is still about 16 tokens longer, and I see no way to close that gap.\n</analysis>\n<new_declarations>\ntheorem floor_le_floor_add_floor_add_one_gen (x y z : ℝ) (h : z = x + y) :\n    Int.floor z ≤ Int.floor x + Int.floor y + 1 := by\n  subst h; linarith [Int.le_floor_add_floor x y]\n</new_declarations>\n<proof name=\"Inequalities.floor_add_le_floor_add_floor_add_one\">\n:= floor_le_floor_add_floor_add_one_gen x y _ rfl\n</proof>\n<proof name=\"Inequalities.floor_two_mul_le\">\n:= by linarith [floor_le_floor_add_floor_add_one_gen x x _ (two_mul x)]\n</proof>\n<proof name=\"Inequalities.two_mul_floor_le_floor_two_mul\">\n:= by simp [Int.le_floor, Int.floor_le]\n</proof>\n<proof name=\"Inequalities.two_mul_floor_half_le_floor\">\n:= Int.le_floor.2 <| by\n  push_cast\n  linarith [Int.floor_le <| x / 2]\n</proof>",
+  "prompt_tokens": 2298,
+  "completion_tokens": 4958,
+  "cost_usd": 0.1191872,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 46.47347164154053
+ }
+}

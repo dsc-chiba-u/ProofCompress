@@ -1,0 +1,52 @@
+{
+ "key": "ce8725ef1e8cec873e22b72a",
+ "timestamp": "2026-12-16T15:22:09+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.two_dvd_mul_succ`\n```lean\ntheorem two_dvd_mul_succ (n : ℕ) : 2 ∣ n * (n + 1) := (Nat.even_mul_succ_self n).two_dvd\n```\n\nFull name: `NumberTheory.two_mul_sum_range_succ`\n```lean\ntheorem two_mul_sum_range_succ (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := by\n  rw [mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem G is the Gauss sum identity `2 * ∑_{i ≤ n} i = n(n+1)`, stated in an arbitrary commutative semiring R with the summands cast into R. It is proved by induction on n. Taking R = ℕ gives `two_mul_sum_range_succ`. The divisibility `2 ∣ n(n+1)` then follows immediately: the sum itself is the witness, via `Dvd.intro`.\n</analysis>\n<new_declarations>\ntheorem gauss_two_mul_sum_cast {R : Type*} [CommSemiring R] (n : ℕ) :\n    (2 : R) * ∑ i ∈ Finset.range (n + 1), (i : R) = n * (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n</new_declarations>\n<proof name=\"NumberTheory.two_dvd_mul_succ\">\n:= Dvd.intro _ (by simpa using gauss_two_mul_sum_cast (R := ℕ) n)\n</proof>\n<proof name=\"NumberTheory.two_mul_sum_range_succ\">\n:= by simpa using gauss_two_mul_sum_cast (R := ℕ) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=73 after=156\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem G is Gauss's identity over an arbitrary range: `2 * ∑_{i<n} i = (n-1) * n`. It comes straight from Mathlib's `Finset.sum_range_id_mul_two`. Instantiating G at `n + 1` gives `two_mul_sum_range_succ`, since `(n+1-1) * (n+1)` should reduce definitionally to `n * (n+1)`. The same instance, read as `2 * (sum) = n * (n+1)`, supplies the witness for `2 ∣ n * (n+1)` through `Dvd.intro`.\n\nI could not compile this version, and by my own count it is still not shorter than the original library. The new declaration and proofs take roughly 50 tokens. The two original proofs it replaces were only about 25 tokens. A generalization this small cannot beat proofs that are already one-liners. This is the shortest form I could find.\n</analysis>\n<new_declarations>\ntheorem gauss_sum_range n : 2 * ∑ i ∈ Finset.range n, i = (n - 1) * n := by\n  rw [mul_comm, Finset.sum_range_id_mul_two, mul_comm]\n</new_declarations>\n<proof name=\"NumberTheory.two_dvd_mul_succ\">\n:= Dvd.intro _ (gauss_sum_range (n + 1))\n</proof>\n<proof name=\"NumberTheory.two_mul_sum_range_succ\">\n:= gauss_sum_range (n + 1)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=73 after=106\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is Gauss's identity over an arbitrary range, `2 * ∑_{i<n} i = (n-1) * n`, obtained from Mathlib's `Finset.sum_range_id_mul_two`. Taking n := m+1 gives `two_mul_sum_range_succ`, because `(m+1-1)*(m+1)` reduces definitionally to `m*(m+1)`. The same instance supplies the witness for `2 ∣ m*(m+1)` through `Dvd.intro`.\n\nI have not compiled this version. Two changes could break it:\n- **Target 2 uses `G _`:** it relies on Lean inferring `n + 1` for the placeholder.\n- **The final rewrite in `G` is now `rw [← mul_comm]`:** it was `mul_comm` before.\n\nThe library is still unlikely to get shorter, even with the short name `G`. By my estimate the two original proofs total only about 30 tokens. G's statement plus its one-line proof already uses about that many, before counting the two new proof bodies. A shorter version than this does not seem possible.\n</analysis>\n<new_declarations>\ntheorem G n : 2 * ∑ i ∈ Finset.range n, i = (n - 1) * n := by\n  rw [mul_comm, Finset.sum_range_id_mul_two, ← mul_comm]\n</new_declarations>\n<proof name=\"NumberTheory.two_dvd_mul_succ\">\n:= Dvd.intro _ (G (n + 1))\n</proof>\n<proof name=\"NumberTheory.two_mul_sum_range_succ\">\n:= G _\n</proof>",
+  "prompt_tokens": 2309,
+  "completion_tokens": 3065,
+  "cost_usd": 0.07758960000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 30.381141424179077
+ }
+}

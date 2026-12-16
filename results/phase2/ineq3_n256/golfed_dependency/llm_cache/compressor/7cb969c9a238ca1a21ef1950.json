@@ -1,0 +1,52 @@
+{
+ "key": "7cb969c9a238ca1a21ef1950",
+ "timestamp": "2026-12-16T18:53:01+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sq_lt_two_pow_of_five_le`\n```lean\ntheorem sq_lt_two_pow_of_five_le (n : ℕ) (h : 5 ≤ n) : n ^ 2 < 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2]\n    nlinarith [hn, ih, Nat.mul_le_mul_right n hn]\n```\n\nFull name: `Inequalities.two_pow_le_factorial_succ`\n```lean\ntheorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [pow_succ, Nat.factorial_succ]\n    nlinarith [Nat.zero_le (k * (k+1).factorial)]\n```\n\nFull name: `Inequalities.cube_lt_two_pow_of_ten_le`\n```lean\ntheorem cube_lt_two_pow_of_ten_le (n : ℕ) (h : 10 ≤ n) : n ^ 3 < 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    nlinarith [pow_succ 2 n, Nat.mul_le_mul_right (n^2) hn, Nat.mul_le_mul_right n hn]\n```\n\nFull name: `Inequalities.sq_le_two_pow_of_four_le`\n```lean\ntheorem sq_le_two_pow_of_four_le (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2 n]\n    nlinarith [Nat.mul_le_mul_right n hn]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets follow one multiplicative induction scheme. Suppose that from some index m on, f(n+1) ≤ c(n)·f(n) and c(n)·g(n) ≤ g(n+1). If also f(m) ≤ g(m), then f(n) ≤ g(n) for all n ≥ m. Each target uses the constant multiplier c = 2:\n- **Power-vs-polynomial targets:** take g = 2^n.\n- **Strict inequalities:** take f = n^k + 1, since in ℕ the statement n^k < 2^n is definitionally n^k + 1 ≤ 2^n.\n- **Factorial target:** take f = 2^n and g = (n+1)!, where (n+2)! ≥ 2·(n+1)!.\n</analysis>\n<new_declarations>\ntheorem mul_ratio_le_induction (f g c : ℕ → ℕ) (m : ℕ)\n    (hc : ∀ n, m ≤ n → f (n+1) ≤ c n * f n)\n    (hg : ∀ n, m ≤ n → c n * g n ≤ g (n+1))\n    (hm : f m ≤ g m) : ∀ n, m ≤ n → f n ≤ g n := by\n  intro n hn\n  induction n, hn using Nat.le_induction with\n  | base => exact hm\n  | succ n hn ih => exact (hc n hn).trans ((Nat.mul_le_mul_left _ ih).trans (hg n hn))\n</new_declarations>\n<proof name=\"Inequalities.sq_lt_two_pow_of_five_le\">\n:= by\n  exact mul_ratio_le_induction (fun n => n^2+1) (fun n => 2^n) (fun _ => 2) 5\n    (fun n hn => by show (n+1)^2+1 ≤ 2*(n^2+1); nlinarith)\n    (fun n _ => by show 2 * 2^n ≤ 2^(n+1); rw [pow_succ, mul_comm])\n    (by norm_num) n h\n</proof>\n<proof name=\"Inequalities.two_pow_le_factorial_succ\">\n:= by\n  exact mul_ratio_le_induction (fun n => 2^n) (fun n => (n+1).factorial) (fun _ => 2) 0\n    (fun n _ => by show 2^(n+1) ≤ 2 * 2^n; rw [pow_succ, mul_comm])\n    (fun n _ => by\n      show 2 * (n+1).factorial ≤ (n+1+1).factorial\n      rw [Nat.factorial_succ (n+1)]\n      exact Nat.mul_le_mul_right _ (by omega))\n    (by simp) n (Nat.zero_le n)\n</proof>\n<proof name=\"Inequalities.cube_lt_two_pow_of_ten_le\">\n:= by\n  exact mul_ratio_le_induction (fun n => n^3+1) (fun n => 2^n) (fun _ => 2) 10\n    (fun n hn => by\n      show (n+1)^3+1 ≤ 2*(n^3+1)\n      nlinarith [Nat.mul_le_mul_right (n^2) hn, Nat.mul_le_mul_right n hn])\n    (fun n _ => by show 2 * 2^n ≤ 2^(n+1); rw [pow_succ, mul_comm])\n    (by norm_num) n h\n</proof>\n<proof name=\"Inequalities.sq_le_two_pow_of_four_le\">\n:= by\n  exact mul_ratio_le_induction (fun n => n^2) (fun n => 2^n) (fun _ => 2) 4\n    (fun n hn => by show (n+1)^2 ≤ 2*n^2; nlinarith)\n    (fun n _ => by show 2 * 2^n ≤ 2^(n+1); rw [pow_succ, mul_comm])\n    (by norm_num) n h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=230 after=656\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets follow one induction scheme with doubling steps. Suppose that from some index m on, f(k+1) ≤ 2·f(k) and 2·g(k) ≤ g(k+1). If also f(m) ≤ g(m), then f(n) ≤ g(n) for every n ≥ m. The theorem G states this for arbitrary f and g, keeping only the factor 2 fixed so the instances stay short. The targets are instances as follows:\n- **Power-vs-polynomial targets:** take g = 2^n.\n- **Strict inequalities:** take f = n^k + 1, since in ℕ the strict inequality n^k < 2^n means n^k + 1 ≤ 2^n by definition.\n- **Factorial target:** take f = 2^n and g = (n+1)!, using (k+2)! = (k+2)·(k+1)! ≥ 2·(k+1)!.\n</analysis>\n<new_declarations>\ntheorem G (f g : ℕ → ℕ) (m n : ℕ) (hf : ∀ k ≥ m, f (k+1) ≤ 2 * f k)\n    (hg : ∀ k ≥ m, 2 * g k ≤ g (k+1)) (hm : f m ≤ g m) (h : m ≤ n) : f n ≤ g n := by\n  induction n, h using Nat.le_induction with\n  | base => exact hm\n  | succ k hk ih => linarith [hf k hk, hg k hk]\n</new_declarations>\n<proof name=\"Inequalities.sq_lt_two_pow_of_five_le\">\n:= G (fun n => n^2+1) (2^·) 5 n (fun k hk => by beta_reduce; nlinarith)\n    (fun k _ => (pow_succ' 2 k).ge) (by norm_num) h\n</proof>\n<proof name=\"Inequalities.two_pow_le_factorial_succ\">\n:= G (2^·) (fun n => (n+1).factorial) 0 n (fun k _ => (pow_succ' 2 k).le)\n    (fun k _ => by\n      beta_reduce\n      rw [Nat.factorial_succ (k+1)]\n      exact Nat.mul_le_mul_right _ (by omega))\n    (by simp) n.zero_le\n</proof>\n<proof name=\"Inequalities.cube_lt_two_pow_of_ten_le\">\n:= G (fun n => n^3+1) (2^·) 10 n\n    (fun k hk => by\n      beta_reduce\n      nlinarith [Nat.mul_le_mul_right (k^2) hk, Nat.mul_le_mul_right k hk])\n    (fun k _ => (pow_succ' 2 k).ge) (by norm_num) h\n</proof>\n<proof name=\"Inequalities.sq_le_two_pow_of_four_le\">\n:= G (·^2) (2^·) 4 n (fun k hk => by beta_reduce; nlinarith)\n    (fun k _ => (pow_succ' 2 k).ge) (by norm_num) h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=230 after=444\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 4167,
+  "completion_tokens": 16000,
+  "cost_usd": 0.37033479999999996,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 151.07678723335266
+ }
+}

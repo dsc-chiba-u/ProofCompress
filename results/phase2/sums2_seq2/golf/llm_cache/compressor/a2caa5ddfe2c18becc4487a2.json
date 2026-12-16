@@ -1,0 +1,36 @@
+{
+ "key": "a2caa5ddfe2c18becc4487a2",
+ "timestamp": "2026-12-16T06:33:58+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given one theorem of a Lean 4 library\nwith its current proof. Rewrite the proof so that it is as short as possible, measured in\nLean source tokens (identifiers count as one token each; comments and whitespace are free).\n\nRules (violations are rejected automatically):\n- Supply only the new proof. The statement is kept verbatim by the system.\n- Do not add any declaration. Do not use the other theorems of the library unless the\n  current proof already uses them.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= ...\n</proof>\n\nIf you cannot make the proof shorter, answer with nothing but `<decline></decline>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\ntheorem recurrence_fib_general_solution (a : ℕ → ℤ) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a (n + 1) = a 0 * (Nat.fib n : ℤ) + a 1 * (Nat.fib (n + 1) : ℤ) := by\n  intro n\n  induction n using Nat.strong_induction_on with\n  | _ n ih =>\n    rcases n with _ | _ | n\n    · simp\n    · have h0 := h 0\n      norm_num at h0\n      show a 2 = a 0 * (Nat.fib 1 : ℤ) + a 1 * (Nat.fib 2 : ℤ)\n      have f1 : Nat.fib 1 = 1 := rfl\n      have f2 : Nat.fib 2 = 1 := rfl\n      rw [h0, f1, f2]\n      push_cast\n      ring\n    · have A : a (n+2) = a 0 * (Nat.fib (n+1) : ℤ) + a 1 * (Nat.fib (n+2) : ℤ) :=\n        ih (n+1) (by omega)\n      have B : a (n+1) = a 0 * (Nat.fib n : ℤ) + a 1 * (Nat.fib (n+1) : ℤ) :=\n        ih n (by omega)\n      have C : a (n+3) = a (n+2) + a (n+1) := h (n+1)\n      have e1 : (Nat.fib (n+2) : ℤ) = (Nat.fib n : ℤ) + (Nat.fib (n+1) : ℤ) := by\n        exact_mod_cast Nat.fib_add_two\n      have e2 : (Nat.fib (n+3) : ℤ) = (Nat.fib (n+1) : ℤ) + (Nat.fib (n+2) : ℤ) := by\n        exact_mod_cast Nat.fib_add_two\n      show a (n+3) = a 0 * (Nat.fib (n+2) : ℤ) + a 1 * (Nat.fib (n+3) : ℤ)\n      rw [C, A, B, e2, e1]\n      ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "This shortens the proof but has not been compiled, so a few steps may need adjusting.\n\n- **Base case 0:** `simp` closes it, as in the original.\n- **Base case 1:** I specialise `h 0`, simplify everything (this should give `fib 1 = 1` and `fib 2 = 1`), and finish with `linarith`.\n- **Inductive step:** a single `linear_combination` replaces the chain of rewrites. Writing A, B, C for the instances of `ih (n+1)`, `ih n` and `h (n+1)`, the difference between the goal and C + A + B is exactly `-a 0 * e1 - a 1 * e2`.\n\nThe `show` line restates the goal in the `n+1+…` forms that `h (n+1)` and `ih` produce. This matters because `linear_combination` treats `a (n+1+2)` and `a (n+3)` as different atoms. The main risk is whether `simp` simplifies `fib 2` in the second case; if it doesn't, adding `Nat.fib_two` to that `simp` call should fix it.\n\n<proof>\n:= by\n  intro n\n  induction n using Nat.strong_induction_on with\n  | _ n ih =>\n    rcases n with _ | _ | n\n    · simp\n    · have := h 0\n      simp at *\n      linarith\n    · have e1 : (Nat.fib (n+1+1) : ℤ) = Nat.fib n + Nat.fib (n+1) := mod_cast Nat.fib_add_two\n      have e2 : (Nat.fib (n+1+2) : ℤ) = Nat.fib (n+1) + Nat.fib (n+1+1) := mod_cast Nat.fib_add_two\n      show a (n+1+2) = a 0 * Nat.fib (n+1+1) + a 1 * Nat.fib (n+1+2)\n      linear_combination h (n+1) + ih (n+1) (by omega) + ih n (by omega) - a 0 * e1 - a 1 * e2\n</proof>",
+  "prompt_tokens": 1057,
+  "completion_tokens": 4643,
+  "cost_usd": 0.1067968,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 41.85722374916077
+ }
+}

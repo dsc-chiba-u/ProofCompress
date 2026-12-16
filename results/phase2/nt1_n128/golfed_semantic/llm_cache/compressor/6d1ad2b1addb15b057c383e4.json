@@ -1,0 +1,36 @@
+{
+ "key": "6d1ad2b1addb15b057c383e4",
+ "timestamp": "2026-12-16T19:45:27+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_pow_six_mod_seven_of_not_dvd`\n```lean\ntheorem int_pow_six_mod_seven_of_not_dvd (n : ℤ) (h : ¬ (7 : ℤ) ∣ n) : n ^ 6 % 7 = 1 := by\n  have h1 : n ^ 6 % 7 = (n % 7) ^ 6 % 7 := (Int.mod_modEq n 7).symm.pow 6\n  have h2 : 0 < n % 7 := by omega\n  have h3 : n % 7 < 7 := by omega\n  rw [h1]\n  generalize n % 7 = r at *\n  interval_cases r <;> simp_all\n```\n\nFull name: `NumberTheory.forty_two_dvd_pow_seven_sub_self`\n```lean\ntheorem forty_two_dvd_pow_seven_sub_self (n : ℤ) : 42 ∣ n ^ 7 - n := by\n  have h : ∀ x : ZMod 42, x ^ 7 - x = 0 := by decide\n  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd (n ^ (7 : ℕ) - n) 42).mp (by push_cast; exact h n)\n```\n\nFull name: `NumberTheory.three_pow_six_mul_modeq_one_seven`\n```lean\ntheorem three_pow_six_mul_modeq_one_seven (n : ℕ) : 3 ^ (6 * n) ≡ 1 [MOD 7] := by\n  rw [pow_mul]\n  simpa using (show 3 ^ 6 ≡ 1 [MOD 7] by decide).pow n\n```\n\nFull name: `NumberTheory.int_pow_six_mod_nine_of_not_dvd_three`\n```lean\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  rw [show n ^ 6 % 9 = (n % 9) ^ 6 % 9 from (Int.mod_modEq n 9).symm.pow 6]\n  rcases (by omega : n % 9 = 1 ∨ n % 9 = 2 ∨ n % 9 = 4 ∨ n % 9 = 5 ∨ n % 9 = 7 ∨ n % 9 = 8) with h | h | h | h | h | h <;> rw [h] <;> norm_num\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is that an integer power can be computed modulo `m` from residues: `n ^ k % m = (n % m) ^ k % m`. The general lemma `G` states this for arbitrary `n`, `m`, `k`.\n\n- **Targets 1 and 4** reduce to finitely many residues via `G`, then each case is checked.\n- **Target 2** becomes a residue computation modulo 42: unfold divisibility to `% 42 = 0`, split the subtraction mod 42, then apply `G`.\n- **Target 3** is moved to `ℤ` with `zify`. After `pow_mul`, `G` reduces it to `(3^6 % 7)^n % 7`, which is `1`.\n\nI have not compiled these proofs. The `interval_cases` over 42 residues in target 2 is the least certain step. The library may also not end up shorter, since target 2's new proof is longer than its original `decide` proof.\n</analysis>\n<new_declarations>\ntheorem int_pow_mod_eq_mod_pow_mod (n m : ℤ) (k : ℕ) : n ^ k % m = (n % m) ^ k % m :=\n  (Int.mod_modEq n m).symm.pow k\n</new_declarations>\n<proof name=\"NumberTheory.int_pow_six_mod_seven_of_not_dvd\">\n:= by\n  rw [int_pow_mod_eq_mod_pow_mod]\n  have h2 : 0 < n % 7 := by omega\n  have h3 : n % 7 < 7 := by omega\n  generalize n % 7 = r at *\n  interval_cases r <;> simp_all\n</proof>\n<proof name=\"NumberTheory.forty_two_dvd_pow_seven_sub_self\">\n:= by\n  rw [Int.dvd_iff_emod_eq_zero, Int.sub_emod, int_pow_mod_eq_mod_pow_mod]\n  have h2 : 0 ≤ n % 42 := by omega\n  have h3 : n % 42 < 42 := by omega\n  generalize n % 42 = r at *\n  interval_cases r <;> norm_num\n</proof>\n<proof name=\"NumberTheory.three_pow_six_mul_modeq_one_seven\">\n:= by\n  unfold Nat.ModEq\n  zify\n  rw [pow_mul, int_pow_mod_eq_mod_pow_mod]\n  norm_num\n</proof>\n<proof name=\"NumberTheory.int_pow_six_mod_nine_of_not_dvd_three\">\n:= by\n  rw [int_pow_mod_eq_mod_pow_mod]\n  rcases (by omega : n % 9 = 1 ∨ n % 9 = 2 ∨ n % 9 = 4 ∨ n % 9 = 5 ∨ n % 9 = 7 ∨ n % 9 = 8) with h | h | h | h | h | h <;> rw [h] <;> norm_num\n</proof>",
+  "prompt_tokens": 1841,
+  "completion_tokens": 5582,
+  "cost_usd": 0.1309044,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 51.8551287651062
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "734a9be2a5fee30138f42f13",
+ "timestamp": "2026-12-16T17:41:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.strictMono_of_geom_recurrence`\n```lean\ntheorem strictMono_of_geom_recurrence (a : ℕ → ℝ) (r : ℝ) (hr : 1 < r) (h0 : 0 < a 0) (h : ∀ n, a (n + 1) = r * a n) : StrictMono a := by\n  have hpos : ∀ n, 0 < a n := fun n => by\n    induction n with\n    | zero => exact h0\n    | succ k ih => rw [h k]; nlinarith\n  exact strictMono_nat_of_lt_succ fun n => by rw [h n]; nlinarith [hpos n]\n```\n\nFull name: `FiniteSums.strictAnti_of_geom_recurrence`\n```lean\ntheorem strictAnti_of_geom_recurrence (a : ℕ → ℝ) (r : ℝ) (hr0 : 0 < r) (hr1 : r < 1) (h0 : 0 < a 0) (h : ∀ n, a (n + 1) = r * a n) : StrictAnti a := by\n  have hpos : ∀ n, 0 < a n := fun n => by induction n <;> simp_all [mul_pos]\n  exact strictAnti_nat_of_succ_lt fun n => by nlinarith [hpos n, h n]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets need the same fact: every term of a geometric recurrence `a (n+1) = r * a n` with `r > 0` and `a 0 > 0` is positive. I state this once as a general lemma, parametrised by an arbitrary positive ratio `r`. It is the shared structure, not a packaging of the two statements.\n\n- For the increasing case, `1 < r` gives `0 < r`.\n- For the decreasing case, `0 < r` is already a hypothesis.\n\nWith positivity of `a n` available, each target is a single `nlinarith` step comparing `a (n+1) = r * a n` with `a n`.\n</analysis>\n<new_declarations>\ntheorem geom_rec_pos (a : ℕ → ℝ) (r : ℝ) (hr : 0 < r) (h0 : 0 < a 0) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : 0 < a n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => rw [h k]; exact mul_pos hr ih\n</new_declarations>\n<proof name=\"FiniteSums.strictMono_of_geom_recurrence\">\n:= strictMono_nat_of_lt_succ fun n => by nlinarith [geom_rec_pos a r (by linarith) h0 h n, h n]\n</proof>\n<proof name=\"FiniteSums.strictAnti_of_geom_recurrence\">\n:= strictAnti_nat_of_succ_lt fun n => by nlinarith [geom_rec_pos a r hr0 h0 h n, h n]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=205 after=238\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous version was longer because the shared positivity lemma carried a long induction proof and explicit arguments. Nothing has been compiled since this rewrite; my token estimate is roughly 205 before and 190 after. The lemma `G` is the same generalization: positivity of every term for any positive ratio `r`. It is now shorter in three ways:\n- it uses a one-line proof, `induction n <;> simp_all [mul_pos]`, as in the original second target;\n- `a` and `r` are implicit, so Lean infers them from `h`;\n- it has a single-letter name.\n\n<analysis>\nBoth targets rest on one fact: every term of a geometric recurrence `a (n+1) = r * a n` with `r > 0` and `a 0 > 0` is positive. The general lemma proves this for any positive ratio `r`. For the increasing target, `1 < r` gives `0 < r` by `linarith`; the decreasing target already has `0 < r`. With `0 < a n` in hand, each target reduces to one `nlinarith` step comparing `a (n+1) = r * a n` with `a n`.\n</analysis>\n<new_declarations>\ntheorem G {a : ℕ → ℝ} {r : ℝ} (hr : 0 < r) (h0 : 0 < a 0) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : 0 < a n := by\n  induction n <;> simp_all [mul_pos]\n</new_declarations>\n<proof name=\"FiniteSums.strictMono_of_geom_recurrence\">\n:= strictMono_nat_of_lt_succ fun n => by nlinarith [G (by linarith) h0 h n, h n]\n</proof>\n<proof name=\"FiniteSums.strictAnti_of_geom_recurrence\">\n:= strictAnti_nat_of_succ_lt fun n => by nlinarith [G hr0 h0 h n, h n]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=205 after=218\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 2754,
+  "completion_tokens": 16000,
+  "cost_usd": 0.3641176,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 155.96706986427307
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "6465986d9182ffbf084dbe03",
+ "timestamp": "2026-12-16T08:02:01+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sq_div_two_le_sum_range_succ`\n```lean\ntheorem sq_div_two_le_sum_range_succ (n : ℕ) : (n : ℝ) ^ 2 / 2 ≤ ∑ i ∈ Finset.range n, ((i : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    nlinarith [ih, (Nat.cast_nonneg n : (0:ℝ) ≤ n)]\n```\n\nFull name: `Inequalities.two_mul_sum_range_le_sq_nat`\n```lean\ntheorem two_mul_sum_range_le_sq_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range n, i ≤ n ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith [ih]\n```\n\nFull name: `Inequalities.sum_range_succ_le_sq_nat`\n```lean\ntheorem sum_range_succ_le_sq_nat (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) ≤ n ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith [ih, Nat.zero_le n]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The shared structure is the identity that the sum of the first `n` odd numbers is `n²`, i.e. `∑ i < n, (2i+1) = n²`. It holds in any commutative semiring, so `G` is stated for an arbitrary `R`. Each target is then a termwise comparison against this sum, using `Finset.sum_le_sum`:\n- **`two_mul_sum_range_le_sq_nat`** (in ℕ): uses `2i ≤ 2i+1`.\n- **`sum_range_succ_le_sq_nat`** (in ℕ): uses `i+1 ≤ 2i+1`.\n- **`sq_div_two_le_sum_range_succ`** (in ℝ): uses `(2i+1)/2 ≤ i+1`.\n\nI have not compiled this; the step most likely to need adjustment is the `linarith` call on the goal containing `/2` in the real case.\n\n<analysis>\nAll three targets are consequences of the odd-number sum identity ∑_{i<n} (2i+1) = n², valid in any commutative semiring. In ℕ, comparing termwise (2i ≤ 2i+1, and i+1 ≤ 2i+1) gives targets 2 and 3. In ℝ, comparing (2i+1)/2 ≤ i+1 gives target 1.\n</analysis>\n<new_declarations>\ntheorem sum_range_two_mul_add_one_eq_sq {R : Type*} [CommSemiring R] (n : ℕ) :\n    ∑ i ∈ Finset.range n, (2 * (i : R) + 1) = (n : R) ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"Inequalities.sq_div_two_le_sum_range_succ\">\n:= by\n  rw [← sum_range_two_mul_add_one_eq_sq (R := ℝ) n, Finset.sum_div]\n  exact Finset.sum_le_sum fun i _ => by\n    have := (Nat.cast_nonneg i : (0:ℝ) ≤ i)\n    linarith\n</proof>\n<proof name=\"Inequalities.two_mul_sum_range_le_sq_nat\">\n:= by\n  have h := sum_range_two_mul_add_one_eq_sq (R := ℕ) n\n  simp only [Nat.cast_id] at h\n  rw [← h, Finset.mul_sum]\n  exact Finset.sum_le_sum fun i _ => by omega\n</proof>\n<proof name=\"Inequalities.sum_range_succ_le_sq_nat\">\n:= by\n  have h := sum_range_two_mul_add_one_eq_sq (R := ℕ) n\n  simp only [Nat.cast_id] at h\n  rw [← h]\n  exact Finset.sum_le_sum fun i _ => by omega\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=170 after=258\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous identity was too costly to apply. The new G is stated in \"one sum plus `n`\" form: `2 * ∑_{i<n} i + n = n²`, valid in any commutative semiring. With this form, each target becomes a short linear consequence:\n- **`two_mul_sum_range_le_sq_nat`**: `omega` closes it directly from G in ℕ.\n- **`sum_range_succ_le_sq_nat`**: `Finset.sum_add_distrib` rewrites `∑ (i+1)` as `∑ i + n`, then `omega` closes it in ℕ.\n- **`sq_div_two_le_sum_range_succ`**: the same rewrite plus `linarith` with `0 ≤ n` closes it in ℝ.\n\nI have not compiled this version; my estimate is about 120 tokens against 170 before. Two steps might need adjustment:\n- In the ℕ cases, `simp ... at this` might normalise G's hypothesis into a shape `omega` does not accept.\n- In the real case, `simp` might reshape the `n²/2` goal before `linarith` runs.\n\n<analysis>\nAll three targets follow from the identity 2·∑_{i<n} i + n = n², valid in any commutative semiring. In ℕ, `omega` gives target 2 directly. Splitting ∑(i+1) = ∑ i + n then gives target 3 in ℕ by `omega`, and target 1 in ℝ by `linarith` with 0 ≤ n.\n</analysis>\n<new_declarations>\ntheorem two_mul_sum_range_add_eq_sq {R : Type*} [CommSemiring R] (n : ℕ) :\n    2 * ∑ i ∈ Finset.range n, (i : R) + n = (n : R) ^ 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    rw [add_sq, ← ih]\n    ring\n</new_declarations>\n<proof name=\"Inequalities.sq_div_two_le_sum_range_succ\">\n:= by\n  have := two_mul_sum_range_add_eq_sq (R := ℝ) n\n  simp [Finset.sum_add_distrib]\n  linarith [(n.cast_nonneg : (0:ℝ) ≤ n)]\n</proof>\n<proof name=\"Inequalities.two_mul_sum_range_le_sq_nat\">\n:= by\n  have := two_mul_sum_range_add_eq_sq (R := ℕ) n\n  simp at this\n  omega\n</proof>\n<proof name=\"Inequalities.sum_range_succ_le_sq_nat\">\n:= by\n  have := two_mul_sum_range_add_eq_sq (R := ℕ) n\n  simp [Finset.sum_add_distrib] at *\n  omega\n</proof>",
+  "prompt_tokens": 2554,
+  "completion_tokens": 3102,
+  "cost_usd": 0.0794816,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 27.760276556015015
+ }
+}

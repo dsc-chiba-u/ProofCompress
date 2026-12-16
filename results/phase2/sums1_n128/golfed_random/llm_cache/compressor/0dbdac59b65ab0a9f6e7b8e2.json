@@ -1,0 +1,52 @@
+{
+ "key": "0dbdac59b65ab0a9f6e7b8e2",
+ "timestamp": "2026-12-16T19:40:34+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_mul_factorial_add_one`\n```lean\ntheorem sum_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, i * Nat.factorial i + 1 = Nat.factorial n := by\n  induction n <;> simp_all [Finset.sum_range_succ, Nat.factorial_succ] <;> nlinarith\n```\n\nFull name: `FiniteSums.geometric_progression_sum_formula`\n```lean\ntheorem geometric_progression_sum_formula (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have hc : ∀ i, a i = a 0 * r ^ i := fun i => by\n    induction i <;> simp_all [pow_succ', mul_left_comm]\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, hc n]; ring\n```\n\nFull name: `FiniteSums.recurrence_add_three_pow`\n```lean\ntheorem recurrence_add_three_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 3 ^ n) : ∀ n, 2 * a n = 3 ^ n - 1 := fun n => by induction n <;> simp [*, pow_succ] <;> linarith\n```\n\nFull name: `FiniteSums.geometric_sum_le_inv`\n```lean\ntheorem geometric_sum_le_inv (r : ℝ) (h0 : 0 ≤ r) (h1 : r < 1) (n : ℕ) : ∑ i ∈ Finset.range n, r ^ i ≤ 1 / (1 - r) := by\n  rw [le_div_iff₀ (by linarith), geom_sum_mul_neg]\n  linarith [pow_nonneg h0 n]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is telescoping along a recurrence. If `f i + g i = f (i+1)` for every `i` in an additive commutative monoid, then `f 0 + ∑_{i<n} g i = f n`. The four targets are instances:\n- **Factorial:** take `f = factorial` and `g i = i·i!`.\n- **Geometric progression:** take `f = a` and `g i = (r-1)·a i`, combined with the closed form of `a`.\n- **Recurrence with `3^n`:** take `f i = 2·a i − 3^i` and `g = 0`, an invariant that stays constant.\n- **Geometric bound:** take `f i = −r^i/(1−r)` and `g i = r^i`.\n</analysis>\n<new_declarations>\ntheorem telescope_add {M : Type*} [AddCommMonoid M] (f g : ℕ → M) (h : ∀ i, f i + g i = f (i+1)) (n : ℕ) : f 0 + ∑ i ∈ Finset.range n, g i = f n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ← add_assoc, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_factorial_add_one\">\n:= by\n  have := telescope_add Nat.factorial (fun i => i * Nat.factorial i) (fun i => by simp only [Nat.factorial_succ]; ring) n\n  rw [Nat.factorial_zero] at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.geometric_progression_sum_formula\">\n:= by\n  have hc : ∀ i, a i = a 0 * r ^ i := fun i => by\n    induction i <;> simp_all [pow_succ', mul_left_comm]\n  have := telescope_add a (fun i => (r - 1) * a i) (fun i => by simp only [h]; ring) n\n  rw [hc n] at this\n  rw [Finset.mul_sum]\n  linear_combination this\n</proof>\n<proof name=\"FiniteSums.recurrence_add_three_pow\">\n:= fun n => by\n  have := telescope_add (fun i => 2 * a i - 3 ^ i) (fun _ => 0) (fun i => by simp only [h, pow_succ]; ring) n\n  simp [h0] at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.geometric_sum_le_inv\">\n:= by\n  have hr : 1 - r ≠ 0 := (by linarith : (0:ℝ) < 1 - r).ne'\n  have := telescope_add (fun i => -(r ^ i / (1 - r))) (fun i => r ^ i) (fun i => by field_simp; ring) n\n  have h2 : 0 ≤ r ^ n / (1 - r) := div_nonneg (pow_nonneg h0 n) (by linarith)\n  simp only [pow_zero] at this\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=294 after=555\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": ""
+   },
+   {
+    "role": "user",
+    "content": "Your answer did not follow the required output format.\n\nmissing <new_declarations> block\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is telescoping along a recurrence. If `f i + g i = f (i+1)` holds for every `i` in an additive commutative monoid, then `f 0 + ∑_{i<n} g i = f n`.\n\nEach target is an instance:\n- **Factorial sum:** `f = factorial` and `g i = i·i!`.\n- **Geometric progression:** `f = a` and `g i = (r-1)·a i`, combined with the closed form `a i = a 0 * r^i`.\n- **Recurrence with `3^n`:** `f i = 2·a i − 3^i` is invariant, so `g = 0`.\n- **Geometric bound:** `f i = −r^i/(1−r)` and `g i = r^i`.\n\nI have only compressed G and the specializations, and I have not checked the result. The original proofs are already very short (about 140 tokens of proof in total), so this version is most likely still longer than the original library and may be rejected again.\n</analysis>\n<new_declarations>\ntheorem tel {M : Type*} [AddCommMonoid M] (f g : ℕ → M) (h : ∀ i, f i + g i = f (i+1)) : ∀ n, f 0 + ∑ i ∈ Finset.range n, g i = f n\n  | 0 => by simp\n  | n+1 => by rw [Finset.sum_range_succ, ← add_assoc, tel f g h n, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_factorial_add_one\">\n:= by\n  linarith [tel Nat.factorial (fun i => i * Nat.factorial i) (fun i => by simp only [Nat.factorial_succ]; ring) n, Nat.factorial_zero]\n</proof>\n<proof name=\"FiniteSums.geometric_progression_sum_formula\">\n:= by\n  have hc : ∀ i, a i = a 0 * r ^ i := fun i => by\n    induction i <;> simp_all [pow_succ', mul_left_comm]\n  rw [Finset.mul_sum]\n  linear_combination tel a (fun i => (r - 1) * a i) (fun i => by simp only [h]; ring) n + hc n\n</proof>\n<proof name=\"FiniteSums.recurrence_add_three_pow\">\n:= fun n => by\n  have := tel (fun i => 2 * a i - 3 ^ i) 0 (fun i => by simp only [h, pow_succ, Pi.zero_apply]; ring) n\n  simp [h0] at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.geometric_sum_le_inv\">\n:= by\n  have hr : 1 - r ≠ 0 := by linarith\n  have := tel (fun i => -(r ^ i / (1 - r))) (fun i => r ^ i) (fun i => by field_simp; ring) n\n  simp only [pow_zero] at this\n  linarith [div_nonneg (pow_nonneg h0 n) (by linarith : (0:ℝ) ≤ 1 - r)]\n</proof>",
+  "prompt_tokens": 2856,
+  "completion_tokens": 7034,
+  "cost_usd": 0.1673144,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 66.45674586296082
+ }
+}

@@ -1,0 +1,356 @@
+{
+ "targets": [
+  "NumberTheory.int_fourth_pow_mod_five_of_not_dvd",
+  "NumberTheory.euler_theorem_modeq",
+  "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "NumberTheory.lean:9:2: warning: Try this: \n  haveI̵\n\nThe goal is a proposition, so `have` is preferred over `haveI`.\nThe difference between `have` and `haveI` is that `haveI` inlines the value.\nBut this is not relevant for proofs because of proof irrelevance.\n\nNote: This linter can be disabled with `set_option linter.style.haveILetI false`\nNumberTheory.lean:16:20: error(lean.unknownIdentifier): Unknown identifier `isUnit_of_mul_eq_one`\nNumberTheory.lean:16:9: error: Tactic `rcases` failed: `x✝ : ?m.96` is not an inductive datatype",
+   "response": "<analysis>\nThe shared structure is Euler's theorem: if `n` is coprime to `m`, then `n ^ φ(m) ≡ 1 (mod m)`. I state it once over ℤ as `int_pow_totient_modEq`, with the exponent passed as a parameter `k` together with the hypothesis `φ m = k`. The proof works in `ZMod m`: the Bézout identity from `IsCoprime` makes `n` a unit, and then `ZMod.pow_totient` applies. The case `m = 0` is handled separately, because `ZMod.pow_totient` needs `NeZero m`.\n\nThe three targets are instances:\n- **Nat Euler theorem:** cast to ℤ and use `Nat.isCoprime_iff_coprime`, then move the congruence back to ℕ with `exact_mod_cast`.\n- **Fourth power mod 5:** take `m = 5`, `k = 4`; here φ(5) = 4 since 5 is prime, and coprimality comes from the irreducibility of the prime 5.\n- **Sixth power mod 9:** take `m = 9`, `k = 6`; here φ(9) = φ(3²) = 6, and `IsCoprime n 3` is raised to `IsCoprime n (3²)`.\n\nI have not compiled this, and a few Mathlib lemma names and `simp` steps are used from memory, so it may need small fixes.\n</analysis>\n<new_declarations>\ntheorem int_pow_totient_modEq (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k) (h : IsCoprime n m) :\n    n ^ k ≡ 1 [ZMOD m] := by\n  rcases Nat.eq_zero_or_pos m with rfl | hm\n  · simp [← hk, Int.ModEq]\n  haveI : NeZero m := ⟨hm.ne'⟩\n  obtain ⟨a, b, hab⟩ := h\n  have : (n : ZMod m) * a = 1 := by\n    have := congrArg (Int.cast : ℤ → ZMod m) hab\n    push_cast at this\n    simpa [mul_comm] using this\n  rw [← ZMod.intCast_eq_intCast_iff, ← hk]\n  obtain ⟨u, hu⟩ := isUnit_of_mul_eq_one _ _ this\n  push_cast\n  rw [← hu, ← Units.val_pow_eq_pow_val, ZMod.pow_totient, Units.val_one]\n</new_declarations>\n<proof name=\"NumberTheory.int_fourth_pow_mod_five_of_not_dvd\">\n:= by\n  have hp : Prime (5 : ℤ) := Int.prime_iff_natAbs_prime.2 (by norm_num)\n  simpa [Int.ModEq] using int_pow_totient_modEq n 5 4\n    (by simpa using Nat.totient_prime Nat.prime_five)\n    (by simpa using (hp.irreducible.coprime_iff_not_dvd.2 h).symm)\n</proof>\n<proof name=\"NumberTheory.euler_theorem_modeq\">\n:= by\n  have := int_pow_totient_modEq a n _ rfl (Nat.isCoprime_iff_coprime.2 h)\n  unfold Int.ModEq at this\n  unfold Nat.ModEq\n  exact_mod_cast this\n</proof>\n<proof name=\"NumberTheory.int_pow_six_mod_nine_of_not_dvd_three\">\n:= by\n  simpa [Int.ModEq] using int_pow_totient_modEq n 9 6\n    (by simpa using Nat.totient_prime_pow Nat.prime_three two_pos)\n    (by simpa using ((Int.prime_three.irreducible.coprime_iff_not_dvd).2 h).symm.pow_right (n := 2))\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_pow_totient_modEq (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k) (h : IsCoprime n m) :\n    n ^ k ≡ 1 [ZMOD m] := by\n  rcases Nat.eq_zero_or_pos m with rfl | hm\n  · simp [← hk, Int.ModEq]\n  haveI : NeZero m := ⟨hm.ne'⟩\n  obtain ⟨a, b, hab⟩ := h\n  have : (n : ZMod m) * a = 1 := by\n    have := congrArg (Int.cast : ℤ → ZMod m) hab\n    push_cast at this\n    simpa [mul_comm] using this\n  rw [← ZMod.intCast_eq_intCast_iff, ← hk]\n  obtain ⟨u, hu⟩ := isUnit_of_mul_eq_one _ _ this\n  push_cast\n  rw [← hu, ← Units.val_pow_eq_pow_val, ZMod.pow_totient, Units.val_one]\n\ntheorem int_fourth_pow_mod_five_of_not_dvd (n : ℤ) (h : ¬ 5 ∣ n) : n ^ 4 % 5 = 1 := by\n  have hp : Prime (5 : ℤ) := Int.prime_iff_natAbs_prime.2 (by norm_num)\n  simpa [Int.ModEq] using int_pow_totient_modEq n 5 4\n    (by simpa using Nat.totient_prime Nat.prime_five)\n    (by simpa using (hp.irreducible.coprime_iff_not_dvd.2 h).symm)\n\ntheorem euler_theorem_modeq (a n : ℕ) (h : Nat.Coprime a n) : a ^ Nat.totient n ≡ 1 [MOD n] := by\n  have := int_pow_totient_modEq a n _ rfl (Nat.isCoprime_iff_coprime.2 h)\n  unfold Int.ModEq at this\n  unfold Nat.ModEq\n  exact_mod_cast this\n\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  simpa [Int.ModEq] using int_pow_totient_modEq n 9 6\n    (by simpa using Nat.totient_prime_pow Nat.prime_three two_pos)\n    (by simpa using ((Int.prime_three.irreducible.coprime_iff_not_dvd).2 h).symm.pow_right (n := 2))\n\nend NumberTheory\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "NumberTheory.lean:9:2: warning: Try this: \n  haveI̵\n\nThe goal is a proposition, so `have` is preferred over `haveI`.\nThe difference between `have` and `haveI` is that `haveI` inlines the value.\nBut this is not relevant for proofs because of proof irrelevance.\n\nNote: This linter can be disabled with `set_option linter.style.haveILetI false`\nNumberTheory.lean:16:20: error(lean.unknownIdentifier): Unknown identifier `isUnit_of_mul_eq_one`\nNumberTheory.lean:16:9: error: Tactic `rcases` failed: `x✝ : ?m.96` is not an inductive datatype"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1567,
+   "completion_tokens": 9036,
+   "cost_usd": 0.20568679999999998,
+   "lean_seconds": 7.579540967941284
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=225 after=366",
+   "response": "The compile error came from `isUnit_of_mul_eq_one`, which is not a known identifier in this Mathlib. I now build the unit of `ZMod m` directly from its inverse `a`, using `this : n * a = 1` and its commuted form. I also changed `haveI` to `have` to clear the linter warning.\n\nThis version has not been compiled. The target proofs were not reached because of the earlier error, so they are still unverified.\n\n<analysis>\nThe shared structure is Euler's theorem: if `n` is coprime to `m`, then `n ^ φ(m) ≡ 1 (mod m)`. I state it once over ℤ as `int_pow_totient_modEq`, with the exponent passed as a parameter `k` together with the hypothesis `φ m = k`.\n\nThe proof works in `ZMod m`. The Bézout identity from `IsCoprime` gives `n * a = 1`, so `n` is a unit, and then `ZMod.pow_totient` applies. The case `m = 0` is handled separately, because `ZMod.pow_totient` needs `NeZero m`.\n\nThe three targets are instances:\n- **Nat Euler theorem:** cast to ℤ and use `Nat.isCoprime_iff_coprime`, then move the congruence back to ℕ with `exact_mod_cast`.\n- **Fourth power mod 5:** take `m = 5`, `k = 4`; φ(5) = 4 because 5 is prime, and coprimality comes from the irreducibility of the prime 5.\n- **Sixth power mod 9:** take `m = 9`, `k = 6`; φ(9) = φ(3²) = 6, and `IsCoprime n 3` is raised to `IsCoprime n (3²)`.\n</analysis>\n<new_declarations>\ntheorem int_pow_totient_modEq (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k) (h : IsCoprime n m) :\n    n ^ k ≡ 1 [ZMOD m] := by\n  rcases Nat.eq_zero_or_pos m with rfl | hm\n  · simp [← hk, Int.ModEq]\n  have : NeZero m := ⟨hm.ne'⟩\n  obtain ⟨a, b, hab⟩ := h\n  have : (n : ZMod m) * a = 1 := by\n    have := congrArg (Int.cast : ℤ → ZMod m) hab\n    push_cast at this\n    simpa [mul_comm] using this\n  rw [← ZMod.intCast_eq_intCast_iff, ← hk]\n  push_cast\n  exact (Units.val_pow_eq_pow_val (⟨n, a, this, by rw [mul_comm]; exact this⟩ : (ZMod m)ˣ) _).symm.trans\n    (congrArg Units.val (ZMod.pow_totient _))\n</new_declarations>\n<proof name=\"NumberTheory.int_fourth_pow_mod_five_of_not_dvd\">\n:= by\n  have hp : Prime (5 : ℤ) := Int.prime_iff_natAbs_prime.2 (by norm_num)\n  simpa [Int.ModEq] using int_pow_totient_modEq n 5 4\n    (by simpa using Nat.totient_prime Nat.prime_five)\n    (by simpa using (hp.irreducible.coprime_iff_not_dvd.2 h).symm)\n</proof>\n<proof name=\"NumberTheory.euler_theorem_modeq\">\n:= by\n  have := int_pow_totient_modEq a n _ rfl (Nat.isCoprime_iff_coprime.2 h)\n  unfold Int.ModEq at this\n  unfold Nat.ModEq\n  exact_mod_cast this\n</proof>\n<proof name=\"NumberTheory.int_pow_six_mod_nine_of_not_dvd_three\">\n:= by\n  simpa [Int.ModEq] using int_pow_totient_modEq n 9 6\n    (by simpa using Nat.totient_prime_pow Nat.prime_three two_pos)\n    (by simpa using ((Int.prime_three.irreducible.coprime_iff_not_dvd).2 h).symm.pow_right (n := 2))\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_pow_totient_modEq (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k) (h : IsCoprime n m) :\n    n ^ k ≡ 1 [ZMOD m] := by\n  rcases Nat.eq_zero_or_pos m with rfl | hm\n  · simp [← hk, Int.ModEq]\n  have : NeZero m := ⟨hm.ne'⟩\n  obtain ⟨a, b, hab⟩ := h\n  have : (n : ZMod m) * a = 1 := by\n    have := congrArg (Int.cast : ℤ → ZMod m) hab\n    push_cast at this\n    simpa [mul_comm] using this\n  rw [← ZMod.intCast_eq_intCast_iff, ← hk]\n  push_cast\n  exact (Units.val_pow_eq_pow_val (⟨n, a, this, by rw [mul_comm]; exact this⟩ : (ZMod m)ˣ) _).symm.trans\n    (congrArg Units.val (ZMod.pow_totient _))\n\ntheorem int_fourth_pow_mod_five_of_not_dvd (n : ℤ) (h : ¬ 5 ∣ n) : n ^ 4 % 5 = 1 := by\n  have hp : Prime (5 : ℤ) := Int.prime_iff_natAbs_prime.2 (by norm_num)\n  simpa [Int.ModEq] using int_pow_totient_modEq n 5 4\n    (by simpa using Nat.totient_prime Nat.prime_five)\n    (by simpa using (hp.irreducible.coprime_iff_not_dvd.2 h).symm)\n\ntheorem euler_theorem_modeq (a n : ℕ) (h : Nat.Coprime a n) : a ^ Nat.totient n ≡ 1 [MOD n] := by\n  have := int_pow_totient_modEq a n _ rfl (Nat.isCoprime_iff_coprime.2 h)\n  unfold Int.ModEq at this\n  unfold Nat.ModEq\n  exact_mod_cast this\n\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  simpa [Int.ModEq] using int_pow_totient_modEq n 9 6\n    (by simpa using Nat.totient_prime_pow Nat.prime_three two_pos)\n    (by simpa using ((Int.prime_three.irreducible.coprime_iff_not_dvd).2 h).symm.pow_right (n := 2))\n\nend NumberTheory\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "NumberTheory.int_pow_totient_modEq"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 225,
+     "after": 366,
+     "net": -141,
+     "ratio": -0.6266666666666667
+    },
+    "chars": {
+     "before": 497,
+     "after": 1219,
+     "net": -722,
+     "ratio": -1.4527162977867203
+    },
+    "nodes": {
+     "before": 418,
+     "after": 692,
+     "net": -274,
+     "ratio": -0.6555023923444976
+    },
+    "term_size": {
+     "before": 7832,
+     "after": 1938,
+     "net": 5894,
+     "ratio": 0.7525536261491318
+    }
+   },
+   "new_decls": [
+    {
+     "name": "NumberTheory.int_pow_totient_modEq",
+     "kind": "theorem",
+     "type": "∀ (n : ℤ) (m k : ℕ), m.totient = k → IsCoprime n ↑m → n ^ k ≡ 1 [ZMOD ↑m]",
+     "tokens": 165
+    }
+   ],
+   "target_tokens": {
+    "NumberTheory.int_fourth_pow_mod_five_of_not_dvd": 76,
+    "NumberTheory.euler_theorem_modeq": 50,
+    "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three": 71
+   },
+   "prompt_tokens": 3178,
+   "completion_tokens": 2497,
+   "cost_usd": 0.0689172,
+   "lean_seconds": 62.2929892539978
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=225 after=281",
+   "response": "<analysis>\nThe shared structure is Euler's theorem: if `n` is coprime to `m`, then `n ^ φ(m) ≡ 1 (mod m)`. To keep the library short, `G` is stated over ℤ as `n ^ k % m = 1 % m`, with three hypotheses:\n- `φ m = k`;\n- `n.natAbs` is coprime to `m` (in ℕ);\n- `|n| ^ k = n ^ k`.\n\nThe proof is short: rewrite `n ^ k` as `(n.natAbs) ^ k`, then cast the natural-number Euler theorem `Nat.ModEq.pow_totient` up to ℤ.\n\nThe three targets are instances:\n- **Nat Euler theorem:** take `n = (a : ℤ)`. Then `|a| = a` holds by `simp`, and `(a : ℤ).natAbs` reduces to `a`, so the coprimality hypothesis is `h` itself.\n- **Fourth power mod 5:** take `m = 5`, `k = 4`. Here φ(5) = 5 − 1 because 5 is prime, and 4 is even, so `|n|^4 = n^4`.\n- **Sixth power mod 9:** take `m = 9 = 3²`, `k = 6`. Here φ(3²) = 3¹·2 = 6, and 6 is even.\n\nIn both integer cases, coprimality comes from `¬ p ∣ n` via `Nat.Prime.coprime_iff_not_dvd` and `Int.ofNat_dvd_left`. For mod 9 it is then raised from 3 to 3².\n\nI have not compiled this version. Two steps rely on definitional unfolding: `5 - 1 = 4` and `3 ^ 2 = 9` inside `Nat.totient`. These may need adjusting if Lean does not accept them.\n</analysis>\n<new_declarations>\ntheorem int_pow_totient_emod (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k)\n    (h : Nat.Coprime n.natAbs m) (he : |n| ^ k = n ^ k) : n ^ k % m = 1 % m := by\n  have := Nat.ModEq.pow_totient h\n  unfold Nat.ModEq at this\n  rw [hk] at this\n  rw [← he, Int.abs_eq_natAbs]\n  exact_mod_cast this\n</new_declarations>\n<proof name=\"NumberTheory.int_fourth_pow_mod_five_of_not_dvd\">\n:= by\n  simpa using int_pow_totient_emod n 5 4 (Nat.totient_prime Nat.prime_five)\n    (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_five).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h))) (Even.pow_abs ⟨2, rfl⟩ n)\n</proof>\n<proof name=\"NumberTheory.euler_theorem_modeq\">\n:= by\n  unfold Nat.ModEq\n  exact_mod_cast int_pow_totient_emod a n _ rfl h (by simp)\n</proof>\n<proof name=\"NumberTheory.int_pow_six_mod_nine_of_not_dvd_three\">\n:= by\n  simpa using int_pow_totient_emod n 9 6 (Nat.totient_prime_pow Nat.prime_three two_pos)\n    (Nat.Coprime.pow_right 2 (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_three).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h)))) (Even.pow_abs ⟨3, rfl⟩ n)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_pow_totient_emod (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k)\n    (h : Nat.Coprime n.natAbs m) (he : |n| ^ k = n ^ k) : n ^ k % m = 1 % m := by\n  have := Nat.ModEq.pow_totient h\n  unfold Nat.ModEq at this\n  rw [hk] at this\n  rw [← he, Int.abs_eq_natAbs]\n  exact_mod_cast this\n\ntheorem int_fourth_pow_mod_five_of_not_dvd (n : ℤ) (h : ¬ 5 ∣ n) : n ^ 4 % 5 = 1 := by\n  simpa using int_pow_totient_emod n 5 4 (Nat.totient_prime Nat.prime_five)\n    (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_five).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h))) (Even.pow_abs ⟨2, rfl⟩ n)\n\ntheorem euler_theorem_modeq (a n : ℕ) (h : Nat.Coprime a n) : a ^ Nat.totient n ≡ 1 [MOD n] := by\n  unfold Nat.ModEq\n  exact_mod_cast int_pow_totient_emod a n _ rfl h (by simp)\n\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  simpa using int_pow_totient_emod n 9 6 (Nat.totient_prime_pow Nat.prime_three two_pos)\n    (Nat.Coprime.pow_right 2 (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_three).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h)))) (Even.pow_abs ⟨3, rfl⟩ n)\n\nend NumberTheory\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "NumberTheory.int_pow_totient_emod"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 225,
+     "after": 281,
+     "net": -56,
+     "ratio": -0.24888888888888888
+    },
+    "chars": {
+     "before": 497,
+     "after": 965,
+     "net": -468,
+     "ratio": -0.9416498993963782
+    },
+    "nodes": {
+     "before": 418,
+     "after": 509,
+     "net": -91,
+     "ratio": -0.21770334928229665
+    },
+    "term_size": {
+     "before": 7832,
+     "after": 1315,
+     "net": 6517,
+     "ratio": 0.8320990806945863
+    }
+   },
+   "new_decls": [
+    {
+     "name": "NumberTheory.int_pow_totient_emod",
+     "kind": "theorem",
+     "type": "∀ (n : ℤ) (m k : ℕ), m.totient = k → n.natAbs.Coprime m → |n| ^ k = n ^ k → n ^ k % ↑m = 1 % ↑m",
+     "tokens": 77
+    }
+   ],
+   "target_tokens": {
+    "NumberTheory.int_fourth_pow_mod_five_of_not_dvd": 74,
+    "NumberTheory.euler_theorem_modeq": 41,
+    "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three": 85
+   },
+   "prompt_tokens": 4676,
+   "completion_tokens": 8616,
+   "cost_usd": 0.2101264,
+   "lean_seconds": 30.96283769607544
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "NumberTheory.int_pow_totient_emod",
+    "kind": "theorem",
+    "type": "∀ (n : ℤ) (m k : ℕ), m.totient = k → n.natAbs.Coprime m → |n| ^ k = n ^ k → n ^ k % ↑m = 1 % ↑m",
+    "tokens": 77
+   }
+  ],
+  "new_declarations": "theorem int_pow_totient_emod (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k)\n    (h : Nat.Coprime n.natAbs m) (he : |n| ^ k = n ^ k) : n ^ k % m = 1 % m := by\n  have := Nat.ModEq.pow_totient h\n  unfold Nat.ModEq at this\n  rw [hk] at this\n  rw [← he, Int.abs_eq_natAbs]\n  exact_mod_cast this",
+  "analysis": "The shared structure is Euler's theorem: if `n` is coprime to `m`, then `n ^ φ(m) ≡ 1 (mod m)`. To keep the library short, `G` is stated over ℤ as `n ^ k % m = 1 % m`, with three hypotheses:\n- `φ m = k`;\n- `n.natAbs` is coprime to `m` (in ℕ);\n- `|n| ^ k = n ^ k`.\n\nThe proof is short: rewrite `n ^ k` as `(n.natAbs) ^ k`, then cast the natural-number Euler theorem `Nat.ModEq.pow_totient` up to ℤ.\n\nThe three targets are instances:\n- **Nat Euler theorem:** take `n = (a : ℤ)`. Then `|a| = a` holds by `simp`, and `(a : ℤ).natAbs` reduces to `a`, so the coprimality hypothesis is `h` itself.\n- **Fourth power mod 5:** take `m = 5`, `k = 4`. Here φ(5) = 5 − 1 because 5 is prime, and 4 is even, so `|n|^4 = n^4`.\n- **Sixth power mod 9:** take `m = 9 = 3²`, `k = 6`. Here φ(3²) = 3¹·2 = 6, and 6 is even.\n\nIn both integer cases, coprimality comes from `¬ p ∣ n` via `Nat.Prime.coprime_iff_not_dvd` and `Int.ofNat_dvd_left`. For mod 9 it is then raised from 3 to 3².\n\nI have not compiled this version. Two steps rely on definitional unfolding: `5 - 1 = 4` and `3 ^ 2 = 9` inside `Nat.totient`. These may need adjusting if Lean does not accept them.",
+  "intro_cost": 77,
+  "savings": {
+   "NumberTheory.int_fourth_pow_mod_five_of_not_dvd": -2,
+   "NumberTheory.euler_theorem_modeq": -13,
+   "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three": 36
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "NumberTheory.int_fourth_pow_mod_five_of_not_dvd",
+    "NumberTheory.euler_theorem_modeq",
+    "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three"
+   ],
+   "net": -56,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_pow_totient_emod (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k)\n    (h : Nat.Coprime n.natAbs m) (he : |n| ^ k = n ^ k) : n ^ k % m = 1 % m := by\n  have := Nat.ModEq.pow_totient h\n  unfold Nat.ModEq at this\n  rw [hk] at this\n  rw [← he, Int.abs_eq_natAbs]\n  exact_mod_cast this\n\ntheorem int_fourth_pow_mod_five_of_not_dvd (n : ℤ) (h : ¬ 5 ∣ n) : n ^ 4 % 5 = 1 := by\n  simpa using int_pow_totient_emod n 5 4 (Nat.totient_prime Nat.prime_five)\n    (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_five).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h))) (Even.pow_abs ⟨2, rfl⟩ n)\n\ntheorem euler_theorem_modeq (a n : ℕ) (h : Nat.Coprime a n) : a ^ Nat.totient n ≡ 1 [MOD n] := by\n  unfold Nat.ModEq\n  exact_mod_cast int_pow_totient_emod a n _ rfl h (by simp)\n\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  simpa using int_pow_totient_emod n 9 6 (Nat.totient_prime_pow Nat.prime_three two_pos)\n    (Nat.Coprime.pow_right 2 (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_three).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h)))) (Even.pow_abs ⟨3, rfl⟩ n)\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.int_fourth_pow_mod_five_of_not_dvd": ":= by\n  simpa using int_pow_totient_emod n 5 4 (Nat.totient_prime Nat.prime_five)\n    (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_five).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h))) (Even.pow_abs ⟨2, rfl⟩ n)",
+    "NumberTheory.euler_theorem_modeq": ":= by\n  unfold Nat.ModEq\n  exact_mod_cast int_pow_totient_emod a n _ rfl h (by simp)",
+    "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three": ":= by\n  simpa using int_pow_totient_emod n 9 6 (Nat.totient_prime_pow Nat.prime_three two_pos)\n    (Nat.Coprime.pow_right 2 (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_three).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h)))) (Even.pow_abs ⟨3, rfl⟩ n)"
+   }
+  },
+  "b": {
+   "targets": [
+    "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three"
+   ],
+   "net": -41,
+   "verified": false,
+   "savings": {
+    "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three": 36
+   }
+  },
+  "c": {
+   "targets": [
+    "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three",
+    "NumberTheory.int_pow_six_mod_seven_of_not_dvd",
+    "NumberTheory.thirteen_dvd_int_pow_twelve_sub_one",
+    "NumberTheory.prime_dvd_two_pow_pred_sub_one"
+   ],
+   "net": 3,
+   "verified": true,
+   "savings": {
+    "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three": 36,
+    "NumberTheory.int_pow_six_mod_seven_of_not_dvd": 8,
+    "NumberTheory.thirteen_dvd_int_pow_twelve_sub_one": 30,
+    "NumberTheory.prime_dvd_two_pow_pred_sub_one": 6
+   },
+   "before_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_pow_six_mod_seven_of_not_dvd (n : ℤ) (h : ¬ (7 : ℤ) ∣ n) : n ^ 6 % 7 = 1 := by\n  have h1 : n ^ 6 % 7 = (n % 7) ^ 6 % 7 := (Int.mod_modEq n 7).symm.pow 6\n  have h2 : 0 < n % 7 := by omega\n  have h3 : n % 7 < 7 := by omega\n  rw [h1]\n  generalize n % 7 = r at *\n  interval_cases r <;> simp_all\n\ntheorem thirteen_dvd_int_pow_twelve_sub_one (n : ℤ) (h : ¬ (13 : ℤ) ∣ n) : (13 : ℤ) ∣ n ^ 12 - 1 := by\n  have : Fact (Nat.Prime 13) := ⟨by norm_num⟩\n  have h1 : (n : ZMod 13) ≠ 0 := fun h0 => h (by exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd n 13).mp h0)\n  have h2 := ZMod.pow_card_sub_one_eq_one h1\n  exact_mod_cast (ZMod.intCast_zmod_eq_zero_iff_dvd _ 13).mp (by push_cast; simp_all : ((n^12 - 1 : ℤ) : ZMod 13) = 0)\n\ntheorem prime_dvd_two_pow_pred_sub_one (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : (p : ℤ) ∣ 2 ^ (p - 1) - 1 := by\n  have : IsCoprime (2:ℤ) p := by\n    exact_mod_cast Nat.isCoprime_iff_coprime.mpr ((Nat.coprime_primes Nat.prime_two hp).mpr h.symm)\n  exact Int.modEq_iff_dvd.mp (Int.ModEq.pow_card_sub_one_eq_one hp this).symm\n\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  rw [show n ^ 6 % 9 = (n % 9) ^ 6 % 9 from (Int.mod_modEq n 9).symm.pow 6]\n  rcases (by omega : n % 9 = 1 ∨ n % 9 = 2 ∨ n % 9 = 4 ∨ n % 9 = 5 ∨ n % 9 = 7 ∨ n % 9 = 8) with h | h | h | h | h | h <;> rw [h] <;> norm_num\n\nend NumberTheory\n",
+   "after_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_pow_totient_emod (n : ℤ) (m k : ℕ) (hk : Nat.totient m = k)\n    (h : Nat.Coprime n.natAbs m) (he : |n| ^ k = n ^ k) : n ^ k % m = 1 % m := by\n  have := Nat.ModEq.pow_totient h\n  unfold Nat.ModEq at this\n  rw [hk] at this\n  rw [← he, Int.abs_eq_natAbs]\n  exact_mod_cast this\n\ntheorem int_pow_six_mod_seven_of_not_dvd (n : ℤ) (h : ¬ (7 : ℤ) ∣ n) : n ^ 6 % 7 = 1 := (int_pow_totient_emod n 7 6 (Nat.totient_prime (by norm_num)) (Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd (by norm_num)).mpr fun h' => h (Int.ofNat_dvd_left.mpr h'))) (Even.pow_abs ⟨3, rfl⟩ n)).trans (by norm_num)\n\ntheorem thirteen_dvd_int_pow_twelve_sub_one (n : ℤ) (h : ¬ (13 : ℤ) ∣ n) : (13 : ℤ) ∣ n ^ 12 - 1 := Int.ModEq.dvd (int_pow_totient_emod n 13 12 (Nat.totient_prime (by norm_num)) (Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd (by norm_num)).mpr fun h' => h (Int.ofNat_dvd_left.mpr h'))) (Even.pow_abs ⟨6, rfl⟩ n)).symm\n\ntheorem prime_dvd_two_pow_pred_sub_one (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : (p : ℤ) ∣ 2 ^ (p - 1) - 1 := Int.ModEq.dvd (int_pow_totient_emod 2 p _ (Nat.totient_prime hp) ((Nat.coprime_primes Nat.prime_two hp).mpr h.symm) (by norm_num)).symm\n\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  simpa using int_pow_totient_emod n 9 6 (Nat.totient_prime_pow Nat.prime_three two_pos)\n    (Nat.Coprime.pow_right 2 (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_three).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h)))) (Even.pow_abs ⟨3, rfl⟩ n)\n\nend NumberTheory\n",
+   "proofs": {
+    "NumberTheory.int_pow_six_mod_nine_of_not_dvd_three": ":= by\n  simpa using int_pow_totient_emod n 9 6 (Nat.totient_prime_pow Nat.prime_three two_pos)\n    (Nat.Coprime.pow_right 2 (Nat.coprime_comm.1 ((Nat.Prime.coprime_iff_not_dvd Nat.prime_three).2\n      (by rw [← Int.ofNat_dvd_left]; exact_mod_cast h)))) (Even.pow_abs ⟨3, rfl⟩ n)",
+    "NumberTheory.int_pow_six_mod_seven_of_not_dvd": ":= (int_pow_totient_emod n 7 6 (Nat.totient_prime (by norm_num)) (Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd (by norm_num)).mpr fun h' => h (Int.ofNat_dvd_left.mpr h'))) (Even.pow_abs ⟨3, rfl⟩ n)).trans (by norm_num)",
+    "NumberTheory.thirteen_dvd_int_pow_twelve_sub_one": ":= Int.ModEq.dvd (int_pow_totient_emod n 13 12 (Nat.totient_prime (by norm_num)) (Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd (by norm_num)).mpr fun h' => h (Int.ofNat_dvd_left.mpr h'))) (Even.pow_abs ⟨6, rfl⟩ n)).symm",
+    "NumberTheory.prime_dvd_two_pow_pred_sub_one": ":= Int.ModEq.dvd (int_pow_totient_emod 2 p _ (Nat.totient_prime hp) ((Nat.coprime_primes Nat.prime_two hp).mpr h.symm) (by norm_num)).symm"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace NumberTheory\n\ntheorem int_fourth_pow_mod_five_of_not_dvd (n : ℤ) (h : ¬ 5 ∣ n) : n ^ 4 % 5 = 1 := by\n  rcases (by omega : n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4) with hr | hr | hr | hr <;>\n    simp [pow_succ, Int.mul_emod, hr]\n\ntheorem euler_theorem_modeq (a n : ℕ) (h : Nat.Coprime a n) : a ^ Nat.totient n ≡ 1 [MOD n] := Nat.ModEq.pow_totient h\n\ntheorem int_pow_six_mod_nine_of_not_dvd_three (n : ℤ) (h : ¬ (3 : ℤ) ∣ n) : n ^ 6 % 9 = 1 := by\n  rw [show n ^ 6 % 9 = (n % 9) ^ 6 % 9 from (Int.mod_modEq n 9).symm.pow 6]\n  rcases (by omega : n % 9 = 1 ∨ n % 9 = 2 ∨ n % 9 = 4 ∨ n % 9 = 5 ∨ n % 9 = 7 ∨ n % 9 = 8) with h | h | h | h | h | h <;> rw [h] <;> norm_num\n\nend NumberTheory\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9421,
+  "completion_tokens": 20149,
+  "cost_usd": 0.48473,
+  "llm_seconds": 179.2
+ },
+ "extension": {
+  "retrieved": [
+   "NumberTheory.int_pow_six_mod_seven_of_not_dvd",
+   "NumberTheory.thirteen_dvd_int_pow_twelve_sub_one",
+   "NumberTheory.prime_dvd_two_pow_pred_sub_one"
+  ],
+  "results": {
+   "NumberTheory.int_pow_six_mod_seven_of_not_dvd": {
+    "status": "verified",
+    "saving": 8,
+    "body": ":= (int_pow_totient_emod n 7 6 (Nat.totient_prime (by norm_num)) (Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd (by norm_num)).mpr fun h' => h (Int.ofNat_dvd_left.mpr h'))) (Even.pow_abs ⟨3, rfl⟩ n)).trans (by norm_num)",
+    "round": 1
+   },
+   "NumberTheory.thirteen_dvd_int_pow_twelve_sub_one": {
+    "status": "verified",
+    "saving": 30,
+    "body": ":= Int.ModEq.dvd (int_pow_totient_emod n 13 12 (Nat.totient_prime (by norm_num)) (Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd (by norm_num)).mpr fun h' => h (Int.ofNat_dvd_left.mpr h'))) (Even.pow_abs ⟨6, rfl⟩ n)).symm",
+    "round": 1
+   },
+   "NumberTheory.prime_dvd_two_pow_pred_sub_one": {
+    "status": "verified",
+    "saving": 6,
+    "body": ":= Int.ModEq.dvd (int_pow_totient_emod 2 p _ (Nat.totient_prime hp) ((Nat.coprime_primes Nat.prime_two hp).mpr h.symm) (by norm_num)).symm",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 29238,
+  "completion_tokens": 23738,
+  "cost_usd": 0.650883,
+  "llm_seconds": 211.0,
+  "seconds": 475.7
+ }
+}

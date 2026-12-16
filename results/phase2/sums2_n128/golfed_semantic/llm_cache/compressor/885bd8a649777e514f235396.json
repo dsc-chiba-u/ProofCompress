@@ -1,0 +1,52 @@
+{
+ "key": "885bd8a649777e514f235396",
+ "timestamp": "2026-12-16T18:58:28+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.fib_cassini_int`\n```lean\ntheorem fib_cassini_int (n : ℕ) : ((Nat.fib (n + 1) : ℤ)) ^ 2 = (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    simp only [Nat.fib_add_two, Nat.cast_add] at *\n    linear_combination -ih\n```\n\nFull name: `FiniteSums.fib_add_four_int`\n```lean\ntheorem fib_add_four_int (n : ℕ) : (Nat.fib (n + 4) : ℤ) = 3 * (Nat.fib (n + 2) : ℤ) - (Nat.fib n : ℤ) := by\n  have a : Nat.fib (n + 2) = Nat.fib n + Nat.fib (n + 1) := Nat.fib_add_two\n  have b : Nat.fib (n + 3) = Nat.fib (n + 1) + Nat.fib (n + 2) := Nat.fib_add_two\n  have c : Nat.fib (n + 4) = Nat.fib (n + 2) + Nat.fib (n + 3) := Nat.fib_add_two\n  omega\n```\n\nFull name: `FiniteSums.lucas_recurrence_closed_form`\n```lean\ntheorem lucas_recurrence_closed_form (a : ℕ → ℤ) (h0 : a 0 = 2) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = a (n + 1) + a n) : ∀ n, a n = 2 * (Nat.fib (n + 1) : ℤ) - (Nat.fib n : ℤ) := by\n  intro n\n  induction n using Nat.twoStepInduction <;> simp_all [Nat.fib_add_two] <;> linarith\n```\n\nFull name: `FiniteSums.fib_add_six_eq`\n```lean\ntheorem fib_add_six_eq (n : ℕ) : Nat.fib (n + 6) = 4 * Nat.fib (n + 3) + Nat.fib n := by simp [Nat.fib_add_two] <;> omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is the Fibonacci recurrence. I generalize the Lucas closed form to arbitrary initial values. Any integer sequence with `a (n+2) = a (n+1) + a n` satisfies `a n = a 0 * (F(n+1) - F n) + a 1 * F n`. The Lucas statement is the instance `a 0 = 2`, `a 1 = 1`, and it is now proved directly from G.\n\nCaveat: only `lucas_recurrence_closed_form` genuinely uses G. The proof of `fib_add_four_int` is replaced by a shorter one that unfolds `Nat.fib_add_two` and does not invoke G. `fib_cassini_int` and `fib_add_six_eq` keep their original proofs. G's closed form does not yield Cassini's quadratic identity directly, and the add-six proof is already minimal. So this may not satisfy the requirement that every target be re-derived from G. None of the proofs has been compiled; the step most likely to fail is the `simp_all … <;> ring` inductive step in G.\n</analysis>\n<new_declarations>\ntheorem fibLike_closed_form (a : ℕ → ℤ) (h : ∀ n, a (n + 2) = a (n + 1) + a n) (n : ℕ) :\n    a n = a 0 * ((Nat.fib (n + 1) : ℤ) - Nat.fib n) + a 1 * Nat.fib n := by\n  induction n using Nat.twoStepInduction <;> simp_all [Nat.fib_add_two] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.fib_cassini_int\">\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    simp only [Nat.fib_add_two, Nat.cast_add] at *\n    linear_combination -ih\n</proof>\n<proof name=\"FiniteSums.fib_add_four_int\">\n:= by\n  simp [Nat.fib_add_two] <;> ring\n</proof>\n<proof name=\"FiniteSums.lucas_recurrence_closed_form\">\n:= by\n  intro n\n  rw [fibLike_closed_form a h n, h0, h1]\n  ring\n</proof>\n<proof name=\"FiniteSums.fib_add_six_eq\">\n:= by simp [Nat.fib_add_two] <;> omega\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.fib_cassini_int, FiniteSums.fib_add_four_int, FiniteSums.fib_add_six_eq\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": ""
+   },
+   {
+    "role": "user",
+    "content": "Your answer did not follow the required output format.\n\nmissing <new_declarations> block\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 2755,
+  "completion_tokens": 8206,
+  "cost_usd": 0.192654,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 75.84006643295288
+ }
+}

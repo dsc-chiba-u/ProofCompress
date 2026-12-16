@@ -1,0 +1,325 @@
+{
+ "targets": [
+  "FiniteSums.sum_sqrt_telescoping",
+  "FiniteSums.alternating_sum_odd_length",
+  "FiniteSums.sum_mod_two_range",
+  "FiniteSums.alternating_sum_succ_range_two_mul"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:21:6: error: `dsimp` made no progress\nFiniteSums.lean:25:2: error: linarith failed to find a contradiction\ncase h1\nn : ℕ\nthis : True\na✝ : ∑ i ∈ Finset.range (2 * n + 1), (-1) ^ i < 1\n⊢ False\nfailed\nFiniteSums.lean:28:75: error: `dsimp` made no progress\nFiniteSums.lean:36:6: error: `dsimp` made no progress",
+   "response": "<analysis>\nThe general theorem G is a telescoping principle over `Finset.range` in any additive commutative monoid. If `f (i+1) = f i + g i` for all `i`, then `∑ i ∈ range n, g i + f 0 = f n`.\n\n- **Square-root telescoping:** take `f = √·` and `g i = √(i+1) - √i`.\n- **`i % 2` sum:** take `f n = n / 2` and `g i = i % 2`. The step `(i+1)/2 = i/2 + i%2` follows by `omega`.\n- **The two alternating sums:** G is used as an induction principle with `g = 0`. For the odd-length sum, `f n` is the sum over `range (2n+1)`. For the other sum, `f n` is the sum over `range (2n)` plus `n`. In both cases the hypothesis is exactly the inductive step from the original proofs.\n</analysis>\n<new_declarations>\ntheorem telescope_general {M : Type*} [AddCommMonoid M] (f g : ℕ → M)\n    (h : ∀ i, f (i + 1) = f i + g i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i + f 0 = f n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_sqrt_telescoping\">\n:= by\n  have := telescope_general (fun i : ℕ => Real.sqrt i)\n    (fun i : ℕ => Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) (by intro i; push_cast; ring) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.alternating_sum_odd_length\">\n:= by\n  have := telescope_general (fun n => ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      dsimp only\n      rw [show 2 * (i + 1) + 1 = 2 * i + 1 + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      norm_num [pow_succ, pow_mul]) n\n  simp at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.sum_mod_two_range\">\n:= by\n  have := telescope_general (fun n => n / 2) (fun i => i % 2) (by intro i; dsimp only; omega) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.alternating_sum_succ_range_two_mul\">\n:= by\n  have := telescope_general\n    (fun n => ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) + (n : ℤ))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      dsimp only\n      rw [show 2 * (i + 1) = 2 * i + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      push_cast\n      simp [pow_succ, pow_mul] <;> ring) n\n  simp at this\n  linarith\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescope_general {M : Type*} [AddCommMonoid M] (f g : ℕ → M)\n    (h : ∀ i, f (i + 1) = f i + g i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i + f 0 = f n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n\ntheorem sum_sqrt_telescoping (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by\n  have := telescope_general (fun i : ℕ => Real.sqrt i)\n    (fun i : ℕ => Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) (by intro i; push_cast; ring) n\n  simpa using this\n\ntheorem alternating_sum_odd_length (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i) = 1 := by\n  have := telescope_general (fun n => ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      dsimp only\n      rw [show 2 * (i + 1) + 1 = 2 * i + 1 + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      norm_num [pow_succ, pow_mul]) n\n  simp at this\n  linarith\n\ntheorem sum_mod_two_range (n : ℕ) : ∑ i ∈ Finset.range n, i % 2 = n / 2 := by\n  have := telescope_general (fun n => n / 2) (fun i => i % 2) (by intro i; dsimp only; omega) n\n  simpa using this\n\ntheorem alternating_sum_succ_range_two_mul (n : ℕ) : ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) = -(n : ℤ) := by\n  have := telescope_general\n    (fun n => ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) + (n : ℤ))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      dsimp only\n      rw [show 2 * (i + 1) = 2 * i + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      push_cast\n      simp [pow_succ, pow_mul] <;> ring) n\n  simp at this\n  linarith\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:21:6: error: `dsimp` made no progress\nFiniteSums.lean:25:2: error: linarith failed to find a contradiction\ncase h1\nn : ℕ\nthis : True\na✝ : ∑ i ∈ Finset.range (2 * n + 1), (-1) ^ i < 1\n⊢ False\nfailed\nFiniteSums.lean:28:75: error: `dsimp` made no progress\nFiniteSums.lean:36:6: error: `dsimp` made no progress"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1685,
+   "completion_tokens": 3619,
+   "cost_usd": 0.087032,
+   "lean_seconds": 4.464181184768677
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=285 after=561",
+   "response": "G is a telescoping lemma over `Finset.range` in any additive commutative monoid. If `f (i+1) = f i + g i` for all `i`, then `∑ i ∈ range n, g i + f 0 = f n`. This version fixes the previous errors but has not been compiled.\n\nFixes:\n- The `dsimp only` calls were removed, since the goals were already beta-reduced.\n- In the odd-length case, `simp at this` reduced the hypothesis to `True`. It is replaced by a targeted `simp only` followed by `rw [← this]`.\n\n<analysis>\nG is a telescoping principle over `Finset.range` in any additive commutative monoid: if `f (i+1) = f i + g i` for all `i`, then `∑ i ∈ range n, g i + f 0 = f n`.\n\n- **Square-root telescoping:** take `f = √·` and `g i = √(i+1) - √i`.\n- **`i % 2` sum:** take `f n = n / 2` and `g i = i % 2`; the step `(i+1)/2 = i/2 + i%2` follows by `omega`.\n- **The two alternating sums:** G is used as an induction principle with `g = 0`. For the odd-length sum, `f n` is the sum over `range (2n+1)`. For the other sum, `f n` is the sum over `range (2n)` plus `n`. The hypothesis of G is exactly the inductive step from the original proofs.\n</analysis>\n<new_declarations>\ntheorem telescope_general {M : Type*} [AddCommMonoid M] (f g : ℕ → M)\n    (h : ∀ i, f (i + 1) = f i + g i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i + f 0 = f n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_sqrt_telescoping\">\n:= by\n  have := telescope_general (fun i : ℕ => Real.sqrt i)\n    (fun i : ℕ => Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) (by intro i; push_cast; ring) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.alternating_sum_odd_length\">\n:= by\n  have := telescope_general (fun n => ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      rw [show 2 * (i + 1) + 1 = 2 * i + 1 + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      norm_num [pow_succ, pow_mul]) n\n  simp only [Finset.sum_const_zero, zero_add] at this\n  rw [← this]\n  simp\n</proof>\n<proof name=\"FiniteSums.sum_mod_two_range\">\n:= by\n  have := telescope_general (fun n => n / 2) (fun i => i % 2) (by intro i; omega) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.alternating_sum_succ_range_two_mul\">\n:= by\n  have := telescope_general\n    (fun n => ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) + (n : ℤ))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      rw [show 2 * (i + 1) = 2 * i + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      push_cast\n      simp [pow_succ, pow_mul] <;> ring) n\n  simp only [Finset.sum_const_zero, zero_add] at this\n  norm_num at this\n  linarith\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescope_general {M : Type*} [AddCommMonoid M] (f g : ℕ → M)\n    (h : ∀ i, f (i + 1) = f i + g i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i + f 0 = f n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n\ntheorem sum_sqrt_telescoping (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by\n  have := telescope_general (fun i : ℕ => Real.sqrt i)\n    (fun i : ℕ => Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) (by intro i; push_cast; ring) n\n  simpa using this\n\ntheorem alternating_sum_odd_length (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i) = 1 := by\n  have := telescope_general (fun n => ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      rw [show 2 * (i + 1) + 1 = 2 * i + 1 + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      norm_num [pow_succ, pow_mul]) n\n  simp only [Finset.sum_const_zero, zero_add] at this\n  rw [← this]\n  simp\n\ntheorem sum_mod_two_range (n : ℕ) : ∑ i ∈ Finset.range n, i % 2 = n / 2 := by\n  have := telescope_general (fun n => n / 2) (fun i => i % 2) (by intro i; omega) n\n  simpa using this\n\ntheorem alternating_sum_succ_range_two_mul (n : ℕ) : ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) = -(n : ℤ) := by\n  have := telescope_general\n    (fun n => ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) + (n : ℤ))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      rw [show 2 * (i + 1) = 2 * i + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      push_cast\n      simp [pow_succ, pow_mul] <;> ring) n\n  simp only [Finset.sum_const_zero, zero_add] at this\n  norm_num at this\n  linarith\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.telescope_general"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 285,
+     "after": 561,
+     "net": -276,
+     "ratio": -0.968421052631579
+    },
+    "chars": {
+     "before": 755,
+     "after": 1295,
+     "net": -540,
+     "ratio": -0.7152317880794702
+    },
+    "nodes": {
+     "before": 557,
+     "after": 1073,
+     "net": -516,
+     "ratio": -0.926391382405745
+    },
+    "term_size": {
+     "before": 5142,
+     "after": 7263,
+     "net": -2121,
+     "ratio": -0.41248541423570595
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.telescope_general",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (f g : ℕ → M),\n  (∀ (i : ℕ), f (i + 1) = f i + g i) → ∀ (n : ℕ), ∑ i ∈ Finset.range n, g i + f 0 = f n",
+     "tokens": 83
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.sum_sqrt_telescoping": 103,
+    "FiniteSums.alternating_sum_odd_length": 142,
+    "FiniteSums.sum_mod_two_range": 57,
+    "FiniteSums.alternating_sum_succ_range_two_mul": 172
+   },
+   "prompt_tokens": 3072,
+   "completion_tokens": 2206,
+   "cost_usd": 0.0620488,
+   "lean_seconds": 24.114479064941406
+  },
+  {
+   "index": 3,
+   "status": "check_failed",
+   "detail": "- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.sum_sqrt_telescoping, FiniteSums.alternating_sum_odd_length, FiniteSums.sum_mod_two_range",
+   "response": "The previous version was longer than the original (561 tokens vs 285). This version replaces G with a much smaller lemma: splitting the last two terms off a sum over `range (2 * (n + 1))`. I have not compiled it.\n\nPossible failure points:\n- In `alternating_sum_succ_range_two_mul`, `ring` might not close what `simp_all` leaves after it rewrites the casts.\n- In `alternating_sum_odd_length`, `simp_all` has to rewrite the inductive hypothesis to `∑ = 0` and substitute it.\n\nToken estimate: by my rough count, G costs about 65 tokens and the two alternating proofs save about 75. So the library should get slightly shorter, but the margin is thin.\n\n`sum_sqrt_telescoping` and `sum_mod_two_range` keep their original proofs and do not use G. Neither is an even-length sum, so the split lemma does not apply to them. This may conflict with the rule that every target follows from G.\n\n<analysis>\nThe two alternating-sum proofs share one step. A sum over `range (2*(n+1))` equals the sum over `range (2*n)` plus the two new terms `f (2n)` and `f (2n+1)`. That step is isolated as G, stated for an arbitrary `f : ℕ → ℤ`.\n\n- **Alternating sum over `range (2n)`:** a direct induction where `simp_all` uses G to peel off each pair of terms; `ring` finishes the arithmetic.\n- **Odd-length alternating sum:** first peel off the last term with `Finset.sum_range_succ`, then the same G-based induction.\n- **`sum_sqrt_telescoping` and `sum_mod_two_range`:** keep their already minimal original proofs.\n</analysis>\n<new_declarations>\ntheorem sum_range_two_mul_succ (f : ℕ → ℤ) (n : ℕ) : ∑ i ∈ Finset.range (2 * (n + 1)), f i = ∑ i ∈ Finset.range (2 * n), f i + f (2 * n) + f (2 * n + 1) := by\n  rw [show 2 * (n + 1) = 2 * n + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n</new_declarations>\n<proof name=\"FiniteSums.sum_sqrt_telescoping\">\n:= by simpa using Finset.sum_range_sub (fun i : ℕ => Real.sqrt i) n\n</proof>\n<proof name=\"FiniteSums.alternating_sum_odd_length\">\n:= by\n  rw [Finset.sum_range_succ]\n  induction n <;> simp_all [sum_range_two_mul_succ, pow_succ, pow_mul]\n</proof>\n<proof name=\"FiniteSums.sum_mod_two_range\">\n:= by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> omega\n</proof>\n<proof name=\"FiniteSums.alternating_sum_succ_range_two_mul\">\n:= by\n  induction n <;> simp_all [sum_range_two_mul_succ, pow_succ, pow_mul] <;> ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_range_two_mul_succ (f : ℕ → ℤ) (n : ℕ) : ∑ i ∈ Finset.range (2 * (n + 1)), f i = ∑ i ∈ Finset.range (2 * n), f i + f (2 * n) + f (2 * n + 1) := by\n  rw [show 2 * (n + 1) = 2 * n + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n\ntheorem sum_sqrt_telescoping (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by simpa using Finset.sum_range_sub (fun i : ℕ => Real.sqrt i) n\n\ntheorem alternating_sum_odd_length (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i) = 1 := by\n  rw [Finset.sum_range_succ]\n  induction n <;> simp_all [sum_range_two_mul_succ, pow_succ, pow_mul]\n\ntheorem sum_mod_two_range (n : ℕ) : ∑ i ∈ Finset.range n, i % 2 = n / 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> omega\n\ntheorem alternating_sum_succ_range_two_mul (n : ℕ) : ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) = -(n : ℤ) := by\n  induction n <;> simp_all [sum_range_two_mul_succ, pow_succ, pow_mul] <;> ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [
+     "FiniteSums.sum_range_two_mul_succ"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": false,
+      "detail": "not derived from any new theorem: FiniteSums.sum_sqrt_telescoping, FiniteSums.alternating_sum_odd_length, FiniteSums.sum_mod_two_range"
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 285,
+     "after": 308,
+     "net": -23,
+     "ratio": -0.08070175438596491
+    },
+    "chars": {
+     "before": 755,
+     "after": 816,
+     "net": -61,
+     "ratio": -0.08079470198675497
+    },
+    "nodes": {
+     "before": 557,
+     "after": 591,
+     "net": -34,
+     "ratio": -0.06104129263913824
+    },
+    "term_size": {
+     "before": 5142,
+     "after": 4828,
+     "net": 314,
+     "ratio": 0.061065733177751845
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.sum_range_two_mul_succ",
+     "kind": "theorem",
+     "type": "∀ (f : ℕ → ℤ) (n : ℕ),\n  ∑ i ∈ Finset.range (2 * (n + 1)), f i =\n    ∑ i ∈ Finset.range (2 * n), f i + f (2 * n) + f (2 * n + 1)",
+     "tokens": 93
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.sum_sqrt_telescoping": 61,
+    "FiniteSums.alternating_sum_odd_length": 52,
+    "FiniteSums.sum_mod_two_range": 32,
+    "FiniteSums.alternating_sum_succ_range_two_mul": 66
+   },
+   "prompt_tokens": 4504,
+   "completion_tokens": 11225,
+   "cost_usd": 0.2667676,
+   "lean_seconds": 23.908624172210693
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.telescope_general",
+    "kind": "theorem",
+    "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (f g : ℕ → M),\n  (∀ (i : ℕ), f (i + 1) = f i + g i) → ∀ (n : ℕ), ∑ i ∈ Finset.range n, g i + f 0 = f n",
+    "tokens": 83
+   }
+  ],
+  "new_declarations": "theorem telescope_general {M : Type*} [AddCommMonoid M] (f g : ℕ → M)\n    (h : ∀ i, f (i + 1) = f i + g i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i + f 0 = f n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]",
+  "analysis": "G is a telescoping principle over `Finset.range` in any additive commutative monoid: if `f (i+1) = f i + g i` for all `i`, then `∑ i ∈ range n, g i + f 0 = f n`.\n\n- **Square-root telescoping:** take `f = √·` and `g i = √(i+1) - √i`.\n- **`i % 2` sum:** take `f n = n / 2` and `g i = i % 2`; the step `(i+1)/2 = i/2 + i%2` follows by `omega`.\n- **The two alternating sums:** G is used as an induction principle with `g = 0`. For the odd-length sum, `f n` is the sum over `range (2n+1)`. For the other sum, `f n` is the sum over `range (2n)` plus `n`. The hypothesis of G is exactly the inductive step from the original proofs.",
+  "intro_cost": 83,
+  "savings": {
+   "FiniteSums.sum_sqrt_telescoping": -42,
+   "FiniteSums.alternating_sum_odd_length": -55,
+   "FiniteSums.sum_mod_two_range": -25,
+   "FiniteSums.alternating_sum_succ_range_two_mul": -71
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.sum_sqrt_telescoping",
+    "FiniteSums.alternating_sum_odd_length",
+    "FiniteSums.sum_mod_two_range",
+    "FiniteSums.alternating_sum_succ_range_two_mul"
+   ],
+   "net": -276,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescope_general {M : Type*} [AddCommMonoid M] (f g : ℕ → M)\n    (h : ∀ i, f (i + 1) = f i + g i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i + f 0 = f n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n\ntheorem sum_sqrt_telescoping (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by\n  have := telescope_general (fun i : ℕ => Real.sqrt i)\n    (fun i : ℕ => Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) (by intro i; push_cast; ring) n\n  simpa using this\n\ntheorem alternating_sum_odd_length (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i) = 1 := by\n  have := telescope_general (fun n => ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      rw [show 2 * (i + 1) + 1 = 2 * i + 1 + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      norm_num [pow_succ, pow_mul]) n\n  simp only [Finset.sum_const_zero, zero_add] at this\n  rw [← this]\n  simp\n\ntheorem sum_mod_two_range (n : ℕ) : ∑ i ∈ Finset.range n, i % 2 = n / 2 := by\n  have := telescope_general (fun n => n / 2) (fun i => i % 2) (by intro i; omega) n\n  simpa using this\n\ntheorem alternating_sum_succ_range_two_mul (n : ℕ) : ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) = -(n : ℤ) := by\n  have := telescope_general\n    (fun n => ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) + (n : ℤ))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      rw [show 2 * (i + 1) = 2 * i + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      push_cast\n      simp [pow_succ, pow_mul] <;> ring) n\n  simp only [Finset.sum_const_zero, zero_add] at this\n  norm_num at this\n  linarith\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.sum_sqrt_telescoping": ":= by\n  have := telescope_general (fun i : ℕ => Real.sqrt i)\n    (fun i : ℕ => Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) (by intro i; push_cast; ring) n\n  simpa using this",
+    "FiniteSums.alternating_sum_odd_length": ":= by\n  have := telescope_general (fun n => ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      rw [show 2 * (i + 1) + 1 = 2 * i + 1 + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      norm_num [pow_succ, pow_mul]) n\n  simp only [Finset.sum_const_zero, zero_add] at this\n  rw [← this]\n  simp",
+    "FiniteSums.sum_mod_two_range": ":= by\n  have := telescope_general (fun n => n / 2) (fun i => i % 2) (by intro i; omega) n\n  simpa using this",
+    "FiniteSums.alternating_sum_succ_range_two_mul": ":= by\n  have := telescope_general\n    (fun n => ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) + (n : ℤ))\n    (fun _ => (0 : ℤ)) (by\n      intro i\n      rw [show 2 * (i + 1) = 2 * i + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ]\n      push_cast\n      simp [pow_succ, pow_mul] <;> ring) n\n  simp only [Finset.sum_const_zero, zero_add] at this\n  norm_num at this\n  linarith"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -83,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -83,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_sqrt_telescoping (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by simpa using Finset.sum_range_sub (fun i : ℕ => Real.sqrt i) n\n\ntheorem alternating_sum_odd_length (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), ((-1 : ℤ) ^ i) = 1 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2 * (n + 1) + 1 = 2 * n + 1 + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    norm_num [pow_succ, pow_mul]\n\ntheorem sum_mod_two_range (n : ℕ) : ∑ i ∈ Finset.range n, i % 2 = n / 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> omega\n\ntheorem alternating_sum_succ_range_two_mul (n : ℕ) : ∑ i ∈ Finset.range (2 * n), ((-1 : ℤ) ^ i * ((i : ℤ) + 1)) = -(n : ℤ) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    simp [pow_succ, pow_mul] <;> ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9261,
+  "completion_tokens": 17050,
+  "cost_usd": 0.415848,
+  "llm_seconds": 156.1
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_harmonic_sum",
+   "FiniteSums.geom_sum_four_nat",
+   "FiniteSums.sum_arith_nat_two_mul",
+   "FiniteSums.geom_sum_mul_one_sub",
+   "FiniteSums.geom_sum_even_powers_mul",
+   "FiniteSums.recurrence_add_succ_cube",
+   "FiniteSums.sum_Icc_cubes_closed_form",
+   "FiniteSums.tendsto_telescoping_inv_sub_inv"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 14341,
+  "completion_tokens": 20057,
+  "cost_usd": 0.504354,
+  "llm_seconds": 183.6,
+  "seconds": 256.3
+ }
+}

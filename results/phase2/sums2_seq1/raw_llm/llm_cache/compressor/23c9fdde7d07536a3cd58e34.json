@@ -1,0 +1,36 @@
+{
+ "key": "23c9fdde7d07536a3cd58e34",
+ "timestamp": "2026-12-16T07:44:33+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_three_consecutive_product_four_mul`\n```lean\ntheorem sum_three_consecutive_product_four_mul (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i + 1) * (i + 2) * (i + 3) = n * (n + 1) * (n + 2) * (n + 3) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_three_consecutive_product_int`\n```lean\ntheorem sum_three_consecutive_product_int (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of one telescoping principle in a commutative semiring. If `F 0 = 0` and `F (i+1) = F i + c * f i` for every `i`, then `c * ∑_{i<n} f i = F n`. The ℕ statement takes `c = 4`, `f i = (i+1)(i+2)(i+3)` and `F n = n(n+1)(n+2)(n+3)`. The ℤ statement takes `c = 4`, `f i = i(i+1)(i+2)` and `F n = (n-1)n(n+1)(n+2)`. In each case the step hypothesis is a ring identity, after `push_cast` in the ℤ case.\n</analysis>\n<new_declarations>\ntheorem telescope_mul_sum {R : Type*} [CommSemiring R] (f F : ℕ → R) (c : R)\n    (h0 : F 0 = 0) (h : ∀ i, F (i + 1) = F i + c * f i) (n : ℕ) :\n    c * ∑ i ∈ Finset.range n, f i = F n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_three_consecutive_product_four_mul\">\n:= telescope_mul_sum (fun i : ℕ => (i + 1) * (i + 2) * (i + 3))\n    (fun n : ℕ => n * (n + 1) * (n + 2) * (n + 3)) 4 (by simp) (fun i => by ring) n\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= telescope_mul_sum (fun i : ℕ => (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2))\n    (fun n : ℕ => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) 4 (by simp)\n    (fun i => by push_cast; ring) n\n</proof>",
+  "prompt_tokens": 1381,
+  "completion_tokens": 1573,
+  "cost_usd": 0.0406824,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 13.282665252685547
+ }
+}

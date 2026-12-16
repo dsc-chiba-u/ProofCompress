@@ -1,0 +1,52 @@
+{
+ "key": "6aa6f4bfea4bfc5b303bc897",
+ "timestamp": "2026-12-16T08:06:00+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.five_mul_sum_quad_products`\n```lean\ntheorem five_mul_sum_quad_products (n : ℕ) : 5 * ∑ i ∈ Finset.range n, (i + 1) * (i + 2) * (i + 3) * (i + 4) = n * (n + 1) * (n + 2) * (n + 3) * (n + 4) := by\n  induction n <;> simp_all [Finset.sum_range_succ, mul_add] <;> ring\n```\n\nFull name: `FiniteSums.four_mul_sum_triple_products_range`\n```lean\ntheorem four_mul_sum_triple_products_range (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    linear_combination ih\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of a telescoping statement. Take a commutative semiring, functions f, g : ℕ → R and a constant c. If g (i+1) = g i + c * f i for every i, then c * ∑_{i<n} f i + g 0 = g n. This form avoids subtraction, so it also works over ℕ.\n\n- For the first target: c = 5, f i = (i+1)(i+2)(i+3)(i+4), g n = n(n+1)(n+2)(n+3)(n+4).\n- For the second target (over ℤ): c = 4, f i = i(i+1)(i+2), g n = (n-1)n(n+1)(n+2).\n\nIn both cases g 0 = 0, so simp removes it. The step identity g (i+1) = g i + c * f i is a polynomial identity, which `ring` proves.\n</analysis>\n<new_declarations>\ntheorem telescope_mul_sum {R : Type*} [CommSemiring R] (f g : ℕ → R) (c : R)\n    (h : ∀ i, g (i + 1) = g i + c * f i) (n : ℕ) :\n    c * ∑ i ∈ Finset.range n, f i + g 0 = g n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, h, ← ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.five_mul_sum_quad_products\">\n:= by\n  have := telescope_mul_sum (fun i : ℕ => (i + 1) * (i + 2) * (i + 3) * (i + 4))\n    (fun n : ℕ => n * (n + 1) * (n + 2) * (n + 3) * (n + 4)) 5\n    (fun i => by beta_reduce; ring) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.four_mul_sum_triple_products_range\">\n:= by\n  have := telescope_mul_sum (fun i : ℕ => (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2))\n    (fun n : ℕ => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) 4\n    (fun i => by push_cast; ring) n\n  simpa using this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=200 after=463\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "A version of this that makes the library shorter does not seem possible, and the answer below does not fix the length problem. The two original proofs together cost roughly 55 tokens. Any general telescoping lemma needs about 45 tokens for its statement alone, and its proof and the two specializations each add more. I have trimmed what I could, but this submission will very likely still be longer than the original. The rules ask for a submission whenever a genuine generalization exists, so here it is.\n\n<analysis>\nBoth targets are instances of one telescoping statement. Take a commutative semiring, functions f, g : ℕ → R and a constant c. If g (i+1) = g i + c * f i for every i, then g n = g 0 + c * ∑_{i<n} f i. The form avoids subtraction, so it also works over ℕ.\n\n- For the first target: c = 5, f i = (i+1)(i+2)(i+3)(i+4), g n = n(n+1)(n+2)(n+3)(n+4).\n- For the second target (over ℤ): c = 4, f i = i(i+1)(i+2), g n = (n-1)n(n+1)(n+2).\n\nIn both cases g 0 = 0, so simp removes it. The step identity is a polynomial identity, which `ring` proves.\n</analysis>\n<new_declarations>\ntheorem telescope_mul_sum {R : Type*} [CommSemiring R] (f g : ℕ → R) (c : R)\n    (h : ∀ i, g (i + 1) = g i + c * f i) (n : ℕ) :\n    g n = g 0 + c * ∑ i ∈ Finset.range n, f i := by\n  induction n <;> simp [Finset.sum_range_succ, h, *, mul_add, add_assoc]\n</new_declarations>\n<proof name=\"FiniteSums.five_mul_sum_quad_products\">\n:= by\n  simpa using (telescope_mul_sum (fun i : ℕ => (i + 1) * (i + 2) * (i + 3) * (i + 4))\n    (fun n : ℕ => n * (n + 1) * (n + 2) * (n + 3) * (n + 4)) 5\n    (fun i => by beta_reduce; ring) n).symm\n</proof>\n<proof name=\"FiniteSums.four_mul_sum_triple_products_range\">\n:= by\n  simpa using (telescope_mul_sum (fun i : ℕ => (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2))\n    (fun n : ℕ => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) 4\n    (fun i => by push_cast; ring) n).symm\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=200 after=455\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of one telescoping lemma. Take a commutative semiring R, a constant c and functions f, g : ℕ → R. Assume g 0 = 0 and g (i+1) = g i + c * f i for every i. Then c * ∑_{i<n} f i = g n.\n\n- For the first target: c = 5, f i = (i+1)(i+2)(i+3)(i+4), g n = n(n+1)(n+2)(n+3)(n+4), over ℕ.\n- For the second target: c = 4, f i = i(i+1)(i+2), g n = (n-1)n(n+1)(n+2), over ℤ.\n\nIn this version c, f and g are implicit arguments. Lean should infer them by unifying with each target's statement, so each target proof is just one application of the lemma. The side goals are g 0 = 0, closed by `simp`, and the step identity, closed by `ring` (after `push_cast` in the ℤ case).\n\nThis compiles and shortens only if Lean infers c, f and g that way; I have not checked this. I also have not checked that `ring` closes the ℕ step goal without a preceding `push_cast`. Even so, a rough count gives about 90 new tokens for the lemma and the two proofs together, against roughly 55 tokens in the original proofs. So the library will very likely still not get shorter. I do not see a generalization that would beat the original 55 tokens.\n</analysis>\n<new_declarations>\ntheorem telescope_mul_sum {R : Type*} [CommSemiring R] {c : R} {f g : ℕ → R} (h0 : g 0 = 0)\n    (h : ∀ i, g (i + 1) = g i + c * f i) (n : ℕ) :\n    c * ∑ i ∈ Finset.range n, f i = g n := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *]\n</new_declarations>\n<proof name=\"FiniteSums.five_mul_sum_quad_products\">\n:= telescope_mul_sum (by simp) (fun i => by ring) n\n</proof>\n<proof name=\"FiniteSums.four_mul_sum_triple_products_range\">\n:= telescope_mul_sum (by simp) (fun i => by push_cast; ring) n\n</proof>",
+  "prompt_tokens": 3235,
+  "completion_tokens": 3774,
+  "cost_usd": 0.097262,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 37.79557251930237
+ }
+}

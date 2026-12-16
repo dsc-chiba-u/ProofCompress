@@ -1,0 +1,36 @@
+{
+ "key": "7688e64e26ef33ac51b4a506",
+ "timestamp": "2026-12-16T00:56:54+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem hockey_stick_identity (n k : ℕ) : ∑ i ∈ Finset.range (n + 1), i.choose k = (n + 1).choose (k + 1)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Mathlib has `Nat.sum_range_choose` (that's the sum of row n), and also `Nat.sum_Icc_choose`: `∑ i ∈ Finset.Icc k n, i.choose k = (n + 1).choose (k + 1)`. Relying on that name is risky, so I prove the statement by induction on n instead.\n\nInduction on n:\n- Base case n = 0: the left side is `0.choose k` and the right side is `1.choose (k+1) = 0`. For k = 0, `0.choose 0 = 1`, but `1.choose 1 = 1`, so both sides are 1. For k > 0, both sides are 0. Neither case is automatic for `simp` on a general k, so I split on k.\n- Step: `∑ range (n+2) = ∑ range (n+1) + (n+1).choose k`. By the induction hypothesis this is `(n+1).choose (k+1) + (n+1).choose k`. Then `Nat.choose_succ_succ : (n+1).choose (k+1) = n.choose k + n.choose (k+1)` gives `(n+2).choose (k+1) = (n+1).choose k + (n+1).choose (k+1)`. The two sides agree up to `add_comm`.\n\nFor the step I write `rw [Finset.sum_range_succ, ih, Nat.choose_succ_succ (n+1) k, add_comm]`. Here `Nat.choose_succ_succ` is stated as `choose (succ n) (succ k) = choose n k + choose n (succ k)`, and the goal contains `(n+1+1).choose (k+1)`, which should match syntactically up to `succ`. To be safe I use `Nat.succ_sub_one`-free handling: `have := Nat.choose_succ_succ (n+1) k` and then `omega`. After `rw [Finset.sum_range_succ, ih]` the goal is `(n+1).choose (k+1) + (n+1).choose k = (n+1+1).choose (k+1)`. `this` has the form `(n+1).succ.choose k.succ = ...`, which is defeq but possibly not syntactically equal, so I use `simpa [add_comm] using this.symm`. Instead I use `rw [this]; ring`, since `rw` works up to instances and reducible defeq, and `succ n` versus `n+1` should unify. As a fallback I use `omega` after `have`, which treats the choose terms as atoms; it may fail if the atoms differ syntactically. I combine these with `first`.\n\n<proof>\n:= by\n  induction n with\n  | zero =>\n    cases k with\n    | zero => simp\n    | succ k => simp [Nat.choose_succ_succ]\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih]\n    have h := Nat.choose_succ_succ (n+1) k\n    first\n      | omega\n      | (rw [h]; ring)\n      | (simp only [Nat.succ_eq_add_one] at h; omega)\n</proof>",
+  "prompt_tokens": 351,
+  "completion_tokens": 1000,
+  "cost_usd": 0.0117722,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.071913242340088
+ }
+}

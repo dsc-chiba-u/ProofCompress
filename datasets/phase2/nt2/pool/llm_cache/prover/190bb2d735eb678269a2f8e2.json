@@ -1,0 +1,36 @@
+{
+ "key": "190bb2d735eb678269a2f8e2",
+ "timestamp": "2026-12-16T01:12:21+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem six_dvd_three_consecutive_product (n : ℕ) : 6 ∣ n * (n + 1) * (n + 2)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We need 6 ∣ n(n+1)(n+2). The approach is to reduce to n % 6 and check each case.\n\nUsing `Nat.dvd_of_mod_eq_zero`, it suffices to show n*(n+1)*(n+2) % 6 = 0. Rewrite with `Nat.mul_mod` and `Nat.add_mod`, then case on n % 6 < 6.\n\nLet h : n % 6 < 6. Then `interval_cases` on `n % 6` needs a variable, so generalize it first. The simp-based plan is:\n\n```lean\n  apply Nat.dvd_of_mod_eq_zero\n  have h : n % 6 < 6 := Nat.mod_lt _ (by norm_num)\n  have : n * (n + 1) * (n + 2) % 6 = ((n % 6) * ((n % 6 + 1) % 6) % 6 * ((n % 6 + 2) % 6)) % 6 := by\n    simp [Nat.mul_mod, Nat.add_mod]\n  rw [this]\n  generalize n % 6 = r at h ⊢\n  interval_cases r <;> rfl\n```\n\nThe risk is that `simp [Nat.mul_mod, Nat.add_mod]` may not close the equation. A more robust option is to use `Nat.ModEq` or `decide` over ZMod, but I'll go with a different robust route: write n = 6q + r via `Nat.div_add_mod`, with the divisibility witnessed by `omega`-free means. Instead, use the ZMod-free approach by induction-free `Nat.mod_add_div`:\n\nobtain n = 6*q + r, substitute, and the product is a polynomial. That is harder to automate.\n\nI'll go with the first approach but state the equality via `Nat.ModEq` steps for safety, using `Nat.mul_mod` and `Nat.add_mod` rewrites directly:\n\nn*(n+1)*(n+2) % 6 = ((n*(n+1) % 6) * ((n+2) % 6)) % 6 by `Nat.mul_mod`. Simp with these lemmas can loop, so it's safer to do the case split first: `have : n % 6 = 0 ∨ ... ` with `omega`, then in each case `simp [Nat.mul_mod, Nat.add_mod, h]`. This is the common pattern and works in practice.\n\n<proof>\n:= by\n  apply Nat.dvd_of_mod_eq_zero\n  have h : n % 6 = 0 ∨ n % 6 = 1 ∨ n % 6 = 2 ∨ n % 6 = 3 ∨ n % 6 = 4 ∨ n % 6 = 5 := by omega\n  rcases h with h | h | h | h | h | h <;>\n    simp [Nat.mul_mod, Nat.add_mod, h]\n</proof>",
+  "prompt_tokens": 337,
+  "completion_tokens": 953,
+  "cost_usd": 0.011224399999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.739175796508789
+ }
+}

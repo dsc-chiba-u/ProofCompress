@@ -1,0 +1,44 @@
+{
+ "key": "96d37cf0b4d8156aa7376ac8",
+ "timestamp": "2026-12-16T13:39:38+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.exp_one_mul_le_exp`\n```lean\ntheorem exp_one_mul_le_exp (x : ℝ) : Real.exp 1 * x ≤ Real.exp x := by\n  have h := Real.add_one_le_exp (x - 1)\n  rw [Real.exp_sub, sub_add_cancel, le_div_iff₀ (Real.exp_pos 1)] at h\n  linarith\n```\n\nFull name: `Inequalities.two_le_exp_add_exp_neg`\n```lean\ntheorem two_le_exp_add_exp_neg (x : ℝ) : 2 ≤ Real.exp x + Real.exp (-x) := by linarith [Real.add_one_le_exp x, Real.add_one_le_exp (-x)]\n```\n\nFull name: `Inequalities.exp_le_inv_one_sub`\n```lean\ntheorem exp_le_inv_one_sub (x : ℝ) (hx : x < 1) : Real.exp x ≤ 1 / (1 - x) := by\n  rw [le_div_iff₀ (by linarith)]\n  have h := mul_le_mul_of_nonneg_left (Real.add_one_le_exp (-x)) (Real.exp_pos x).le\n  rw [← Real.exp_add, add_neg_cancel, Real.exp_zero] at h\n  nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three inequalities are instances of the tangent-line bound for the convex function exp at an arbitrary point a: exp a * (x - a + 1) ≤ exp x. The first target takes a = 1. The second takes a = 0 and adds the cases x and -x. The third takes the tangent at a = x evaluated at the point 0, which gives exp x * (1 - x) ≤ 1.\n</analysis>\n<new_declarations>\ntheorem exp_tangent_le (a x : ℝ) : Real.exp a * (x - a + 1) ≤ Real.exp x := by\n  have h := mul_le_mul_of_nonneg_left (Real.add_one_le_exp (x - a)) (Real.exp_pos a).le\n  rw [← Real.exp_add] at h\n  convert h using 2 <;> ring\n</new_declarations>\n<proof name=\"Inequalities.exp_one_mul_le_exp\">\n:= by\n  have h := exp_tangent_le 1 x\n  rw [sub_add_cancel] at h\n  exact h\n</proof>\n<proof name=\"Inequalities.two_le_exp_add_exp_neg\">\n:= by\n  have h1 := exp_tangent_le 0 x\n  have h2 := exp_tangent_le 0 (-x)\n  rw [Real.exp_zero, one_mul, sub_zero] at h1 h2\n  linarith\n</proof>\n<proof name=\"Inequalities.exp_le_inv_one_sub\">\n:= by\n  rw [le_div_iff₀ (by linarith)]\n  have h := exp_tangent_le x 0\n  rw [Real.exp_zero] at h\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=149 after=193\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets are instances of the tangent-line bound for exp at an arbitrary base point a: exp a * (y + 1) ≤ exp (a + y). This follows from 1 + y ≤ exp y after multiplying by exp a > 0.\n- **First target:** take a = 1 and y = x - 1.\n- **Second target:** take a = 0 with y = x and y = -x, then add the two bounds.\n- **Third target:** take a = x and y = -x, which gives exp x * (1 - x) ≤ 1.\n</analysis>\n<new_declarations>\ntheorem exp_tangent_le (a y : ℝ) : Real.exp a * (y + 1) ≤ Real.exp (a + y) := by\n  rw [Real.exp_add]\n  nlinarith [Real.add_one_le_exp y, Real.exp_pos a]\n</new_declarations>\n<proof name=\"Inequalities.exp_one_mul_le_exp\">\n:= by\n  simpa using exp_tangent_le 1 (x - 1)\n</proof>\n<proof name=\"Inequalities.two_le_exp_add_exp_neg\">\n:= by\n  have := add_le_add (exp_tangent_le 0 x) (exp_tangent_le 0 (-x))\n  simp at this\n  linarith\n</proof>\n<proof name=\"Inequalities.exp_le_inv_one_sub\">\n:= by\n  rw [le_div_iff₀ (by linarith)]\n  have := exp_tangent_le x (-x)\n  simp at this\n  linarith\n</proof>",
+  "prompt_tokens": 2073,
+  "completion_tokens": 2334,
+  "cost_usd": 0.060469199999999994,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.224241018295288
+ }
+}

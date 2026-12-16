@@ -1,0 +1,36 @@
+{
+ "key": "05fe3d1c14044f13544627d6",
+ "timestamp": "2026-12-16T16:26:25+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.div_one_add_le_log_one_add`\n```lean\ntheorem div_one_add_le_log_one_add (x : ℝ) (hx : -1 < x) : x / (1 + x) ≤ Real.log (1 + x) := by\n  have hpos : 0 < 1 + x := by linarith\n  have := hpos.ne'\n  rw [show x / (1 + x) = 1 - (1 + x)⁻¹ by field_simp <;> ring]\n  exact Real.one_sub_inv_le_log_of_pos hpos\n```\n\nFull name: `Inequalities.exp_le_inv_one_sub`\n```lean\ntheorem exp_le_inv_one_sub (x : ℝ) (hx : x < 1) : Real.exp x ≤ 1 / (1 - x) := by\n  rw [le_div_iff₀ (by linarith)]\n  nlinarith [mul_le_mul_of_nonneg_left (Real.add_one_le_exp (-x)) (Real.exp_pos x).le, Real.exp_pos x, (by simp [← Real.exp_add] : Real.exp x * Real.exp (-x) = 1)]\n```\n\nFull name: `Inequalities.sqrt_succ_sub_sqrt_le`\n```lean\ntheorem sqrt_succ_sub_sqrt_le (x : ℝ) (hx : 0 < x) : Real.sqrt (x + 1) - Real.sqrt x ≤ 1 / (2 * Real.sqrt x) := by\n  rw [le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (√(x + 1) - √x), Real.sq_sqrt hx.le, Real.sq_sqrt (by positivity : 0 ≤ x + 1)]\n```\n\nFull name: `Inequalities.one_sub_le_inv_one_add`\n```lean\ntheorem one_sub_le_inv_one_add (x : ℝ) (hx : -1 < x) : 1 - x ≤ 1 / (1 + x) := by\n  rw [le_div_iff₀ (by linarith)]\n  nlinarith [sq_nonneg x]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThree of the targets (`exp_le_inv_one_sub`, `sqrt_succ_sub_sqrt_le`, `one_sub_le_inv_one_add`) share one pattern. Each is an upper bound `a ≤ 1 / b` with `b > 0`, and each is proved by clearing the denominator to get `a * b ≤ 1`. I factor this out as a general lemma for arbitrary reals `a`, `b`: if `0 < b` and `a * b ≤ 1`, then `a ≤ 1 / b`. Each of those three targets then becomes a one-line application whose side goals are the original positivity and `nlinarith` arguments.\n\nThe remaining target, `div_one_add_le_log_one_add`, does not have the `1 / b` form. It keep its original proof, which already reduces to the Mathlib lemma `Real.one_sub_inv_le_log_of_pos`.\n\nThis is a weak generalization: it is essentially `le_div_iff₀` packaged as a lemma, so the token savings may be small.\n</analysis>\n<new_declarations>\ntheorem le_one_div_of_mul_le' {a b : ℝ} (hb : 0 < b) (h : a * b ≤ 1) : a ≤ 1 / b :=\n  (le_div_iff₀ hb).2 h\n</new_declarations>\n<proof name=\"Inequalities.div_one_add_le_log_one_add\">\n:= by\n  have hpos : 0 < 1 + x := by linarith\n  have := hpos.ne'\n  rw [show x / (1 + x) = 1 - (1 + x)⁻¹ by field_simp <;> ring]\n  exact Real.one_sub_inv_le_log_of_pos hpos\n</proof>\n<proof name=\"Inequalities.exp_le_inv_one_sub\">\n:= le_one_div_of_mul_le' (by linarith) (by nlinarith [mul_le_mul_of_nonneg_left (Real.add_one_le_exp (-x)) (Real.exp_pos x).le, Real.exp_pos x, (by simp [← Real.exp_add] : Real.exp x * Real.exp (-x) = 1)])\n</proof>\n<proof name=\"Inequalities.sqrt_succ_sub_sqrt_le\">\n:= le_one_div_of_mul_le' (by positivity) (by nlinarith [sq_nonneg (√(x + 1) - √x), Real.sq_sqrt hx.le, Real.sq_sqrt (by positivity : 0 ≤ x + 1)])\n</proof>\n<proof name=\"Inequalities.one_sub_le_inv_one_add\">\n:= le_one_div_of_mul_le' (by linarith) (by nlinarith [sq_nonneg x])\n</proof>",
+  "prompt_tokens": 1711,
+  "completion_tokens": 1704,
+  "cost_usd": 0.0450164,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 14.573925256729126
+ }
+}

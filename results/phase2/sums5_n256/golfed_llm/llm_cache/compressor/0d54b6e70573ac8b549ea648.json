@@ -1,0 +1,52 @@
+{
+ "key": "0d54b6e70573ac8b549ea648",
+ "timestamp": "2026-12-16T20:06:15+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geom_sum_one_third_closed_form`\n```lean\ntheorem geom_sum_one_third_closed_form (n : ℕ) : ∑ i ∈ Finset.range n, (1 / 3 : ℝ) ^ i = 3 / 2 * (1 - (1 / 3 : ℝ) ^ n) := by\n  rw [geom_sum_eq (by norm_num)]\n  ring\n```\n\nFull name: `FiniteSums.geom_sum_three_real`\n```lean\ntheorem geom_sum_three_real (n : ℕ) : ∑ i ∈ Finset.range n, (3 : ℝ) ^ i = (3 ^ n - 1) / 2 := by\n  rw [geom_sum_eq] <;> norm_num\n```\n\nFull name: `FiniteSums.geom_sum_half_two_mul`\n```lean\ntheorem geom_sum_half_two_mul (n : ℕ) : ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i = 2 * (1 - (1 / 2 : ℝ) ^ n) := by\n  rw [geom_sum_eq (by norm_num)]\n  ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nEach target is a geometric sum ∑ x^i over range n with a specific ratio x. The general lemma covers any field element x with a chosen constant c satisfying (x-1)·c = 1, which forces x ≠ 1. It states that ∑_{i<n} x^i = c·(x^n − 1). Each target picks a specific x and c (x=1/3, c=−3/2; x=3, c=1/2; x=1/2, c=−2). The required identity (x−1)·c = 1 is then checked by `norm_num`, and `ring` rearranges the result into the stated closed form.\n</analysis>\n<new_declarations>\ntheorem geom_sum_eq_mul_of_inv {K : Type*} [Field K] (x c : K) (h : (x - 1) * c = 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, x ^ i = c * (x ^ n - 1) := by\n  have hx : x ≠ 1 := by rintro rfl; simp at h\n  rw [geom_sum_eq hx, div_eq_iff (sub_ne_zero.2 hx)]\n  linear_combination (1 - x ^ n) * h\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_one_third_closed_form\">\n:= by\n  rw [geom_sum_eq_mul_of_inv _ (-3/2) (by norm_num)]\n  ring\n</proof>\n<proof name=\"FiniteSums.geom_sum_three_real\">\n:= by\n  rw [geom_sum_eq_mul_of_inv _ (1/2) (by norm_num)]\n  ring\n</proof>\n<proof name=\"FiniteSums.geom_sum_half_two_mul\">\n:= by\n  rw [geom_sum_eq_mul_of_inv _ (-2) (by norm_num)]\n  ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=155 after=278\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of the identity (1 − x)·∑_{i<n} x^i = 1 − x^n over ℝ. G is that identity, Mathlib's `mul_neg_geom_sum` specialised to ℝ, with the ratio x and the length n as parameters. Each target picks x = 1/3, 3 or 1/2 (written 3⁻¹ and 2⁻¹ for 1/3 and 1/2). Since (1 − x) is a numeral, the identity is linear in the sum and in xⁿ, so `linarith` gets the stated closed form directly from G.\n\nI have not compiled this version. It also may not make the library shorter: by my own count it may come out a few tokens longer. Two risks:\n- It relies on `linarith`'s normalisation treating 3⁻¹^n and (1/3)^n as the same atom (likewise for 2⁻¹ and 1/2). If that fails, `(1/3)` and `(1/2)` must be written out, which costs more tokens.\n- The original proofs are already very short, so there is very little room to save tokens.\n</analysis>\n<new_declarations>\ntheorem G (x : ℝ) := mul_neg_geom_sum x\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_one_third_closed_form\">\n:= by linarith [G 3⁻¹ n]\n</proof>\n<proof name=\"FiniteSums.geom_sum_three_real\">\n:= by linarith [G 3 n]\n</proof>\n<proof name=\"FiniteSums.geom_sum_half_two_mul\">\n:= by linarith [G 2⁻¹ n]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:5:17: error: unexpected token ':='; expected ':'\nFiniteSums.lean:7:8: warning: declaration uses `sorry`\nFiniteSums.lean:7:125: warning: Unused tactic linter: `linarith [G 3⁻¹ n]` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:9:8: warning: declaration uses `sorry`\nFiniteSums.lean:9:96: warning: Unused tactic linter: `linarith [G 3 n]` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:11:8: warning: declaration uses `sorry`\nFiniteSums.lean:11:112: warning: Unused tactic linter: `linarith [G 2⁻¹ n]` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets are instances of the identity (1 − x)·∑_{i<n} x^i = 1 − x^n over ℝ, i.e. Mathlib's `mul_neg_geom_sum` specialised to ℝ. G is that specialisation, with the ratio x and length n as free parameters. Each target picks x = 1/3, 3 or 1/2. The factor (1 − x) is then a numeral, so the identity is linear in the sum and in xⁿ, and `linarith` derives the stated closed form.\n\nThe previous error came from writing `theorem G (x : ℝ) := …` without a type, which Lean rejects. G is now an `abbrev` of the specialised lemma, which needs no explicit type. I also dropped the 3⁻¹ / 2⁻¹ spelling and wrote 1/3 and 1/2 exactly as in the statements. That way `linarith` sees the same atoms, (1/3)^n and (1/2)^n, in G and in the goal.\n\nI have not compiled this version. It may also still fail the length requirement: by my estimate the new proofs are about as long as the originals, so adding G probably makes the library slightly longer overall.\n</analysis>\n<new_declarations>\nabbrev G := @mul_neg_geom_sum ℝ _\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_one_third_closed_form\">\n:= by linarith [G (1/3) n]\n</proof>\n<proof name=\"FiniteSums.geom_sum_three_real\">\n:= by linarith [G 3 n]\n</proof>\n<proof name=\"FiniteSums.geom_sum_half_two_mul\">\n:= by linarith [G (1/2) n]\n</proof>",
+  "prompt_tokens": 3049,
+  "completion_tokens": 2682,
+  "cost_usd": 0.0724196,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 25.138877630233765
+ }
+}

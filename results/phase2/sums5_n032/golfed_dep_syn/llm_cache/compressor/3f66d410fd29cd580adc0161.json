@@ -1,0 +1,44 @@
+{
+ "key": "3f66d410fd29cd580adc0161",
+ "timestamp": "2026-12-16T07:51:03+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geom_sum_mul_one_sub`\n```lean\ntheorem geom_sum_mul_one_sub (a r : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, a * r ^ i) * (1 - r) = a * (1 - r ^ n) := by\n  rw [← Finset.mul_sum, mul_assoc, geom_sum_mul_neg]\n```\n\nFull name: `FiniteSums.sum_sqrt_telescoping`\n```lean\ntheorem sum_sqrt_telescoping (n : ℕ) : ∑ i ∈ Finset.range n, (Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) = Real.sqrt (n : ℝ) := by simpa using Finset.sum_range_sub (fun i : ℕ => Real.sqrt i) n\n```\n\nFull name: `FiniteSums.geom_sum_even_powers_mul`\n```lean\ntheorem geom_sum_even_powers_mul (x : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, x ^ (2 * i)) * (1 - x ^ 2) = 1 - x ^ (2 * n) := by\n  simp only [pow_mul]\n  exact geom_sum_mul_neg _ n\n```\n\nFull name: `FiniteSums.recurrence_harmonic_sum`\n```lean\ntheorem recurrence_harmonic_sum (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / ((n : ℝ) + 1)) (n : ℕ) : a n = ∑ i ∈ Finset.range n, 1 / ((i : ℝ) + 1) := by\n  induction n <;> simp [*, Finset.sum_range_succ]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nEvery target is an instance of one telescoping principle. If each summand satisfies g i = f (i+1) − f i, then ∑_{i<n} g i = f n − f 0.\n- **Geometric sum:** take f i = −a·rⁱ, after distributing the factor (1−r) into the sum.\n- **Even-power geometric sum:** take f i = −x^(2i).\n- **√ telescoping:** take f i = √i.\n- **Harmonic recurrence:** take f = a, since the recurrence says exactly a(i+1) − a i = 1/(i+1).\n\nThese proofs have not been compiled or checked. The fragile spot is that the remaining goals may contain unreduced lambda applications such as `(fun i => …) n`. The proofs assume `ring`/`simp` handle these by beta-reducing.\n</analysis>\n<new_declarations>\ntheorem tele (f g : ℕ → ℝ) (n : ℕ) (h : ∀ i, g i = f (i+1) - f i) :\n    ∑ i ∈ Finset.range n, g i = f n - f 0 := by\n  rw [Finset.sum_congr rfl fun i _ => h i, Finset.sum_range_sub]\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_mul_one_sub\">\n:= by\n  rw [Finset.sum_mul, tele (fun i => -(a*r^i)) (fun i => a*r^i*(1-r)) n fun i => by ring]\n  ring\n</proof>\n<proof name=\"FiniteSums.sum_sqrt_telescoping\">\n:= by\n  simpa using tele (fun i : ℕ => Real.sqrt (i : ℝ)) (fun i : ℕ => Real.sqrt ((i : ℝ) + 1) - Real.sqrt (i : ℝ)) n (fun i => by simp)\n</proof>\n<proof name=\"FiniteSums.geom_sum_even_powers_mul\">\n:= by\n  rw [Finset.sum_mul, tele (fun i => -x^(2*i)) (fun i => x^(2*i)*(1-x^2)) n fun i => by ring]\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_harmonic_sum\">\n:= by\n  rw [tele a (fun i : ℕ => 1 / ((i : ℝ) + 1)) n fun i => by rw [h]; ring, h0, sub_zero]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=270 after=487\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are instances of one telescoping lemma. If f (i+1) = f i + g i for every i, then ∑_{i<n} g i = f n − f 0.\n- **Geometric sums:** take f i = −a·rⁱ for the first, and f i = −x^(2i) for the even-power version. In both cases the summand is first multiplied by (1−r) (resp. (1−x²)) using `Finset.sum_mul`.\n- **√ telescoping:** take f i = √i.\n- **Harmonic recurrence:** take f = a. The hypothesis `h` is exactly the step condition, so the target follows from `h0` and `zero_add`.\n\nThe lemma is applied with `refine (...).trans ?_` so that g is inferred from the goal before the side goals are closed by `ring` or `simp`. This version has not been compiled or token-counted; I expect it to be shorter than the original, but have not checked.\n</analysis>\n<new_declarations>\ntheorem tele (f g : ℕ → ℝ) (n : ℕ) (h : ∀ i, f (i+1) = f i + g i) :\n    ∑ i ∈ Finset.range n, g i = f n - f 0 := by\n  rw [Finset.sum_congr rfl fun i _ => by simp [h], Finset.sum_range_sub]\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_mul_one_sub\">\n:= by\n  rw [Finset.sum_mul]\n  refine (tele (fun i => -(a*r^i)) _ n ?_).trans ?_ <;> intros <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_sqrt_telescoping\">\n:= by\n  refine (tele (fun i : ℕ => Real.sqrt (i : ℝ)) _ n ?_).trans ?_ <;> intros <;> simp\n</proof>\n<proof name=\"FiniteSums.geom_sum_even_powers_mul\">\n:= by\n  rw [Finset.sum_mul]\n  refine (tele (fun i => -x^(2*i)) _ n ?_).trans ?_ <;> intros <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_harmonic_sum\">\n:= by\n  rw [tele a _ n h, h0, zero_add]\n</proof>",
+  "prompt_tokens": 2526,
+  "completion_tokens": 6305,
+  "cost_usd": 0.1498244,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 58.790788888931274
+ }
+}

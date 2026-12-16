@@ -1,0 +1,36 @@
+{
+ "key": "27213862370bbaf398eaf0f2",
+ "timestamp": "2026-12-16T03:33:37+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem recurrence_second_order_arithmetic (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = 2 * a (n + 1) - a n) (n : ℕ) : a n = a 0 + n * (a 1 - a 0)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The proof is by strong induction, proving the claim for `n` and `n+1` together.\n\nLet P(n) be the statement `a n = a 0 + n * (a 1 - a 0) ∧ a (n+1) = a 0 + (n+1) * (a 1 - a 0)`.\n\n- **Base case.** For `n = 0`, the first part reads `a 0 = a 0 + 0 * (a 1 - a 0)`, and the second reads `a 1 = a 0 + 1 * (a 1 - a 0)`. Both follow by `simp` and `ring`. The cast `((0:ℕ):ℝ)` is handled by `simp`, so I use `constructor <;> simp` and finish with `ring` where needed.\n- **Inductive step.** Assume P(n) with hypotheses `h1` and `h2`. The first part of P(n+1) is exactly `h2`, up to the cast `((n+1:ℕ):ℝ)`. For the second part, `h n` gives `a (n+2) = 2 * a (n+1) - a n`. Substituting `h1` and `h2` and pushing casts, we get `a (n+2) = a 0 + (n+2) * (a 1 - a 0)`.\n\nIn Lean, `induction n with` and then `refine ⟨?_, ?_⟩` produce goals containing `((n+1 : ℕ) : ℝ)`, which `push_cast` turns into `(n:ℝ) + 1`.\n\nFor the step I use `obtain ⟨h1, h2⟩ := ih`. The first goal is `a (n+1) = a 0 + ((n+1:ℕ):ℝ) * (a 1 - a 0)`, which follows from `push_cast; exact h2`. The second goal is `a (n+1+1) = a 0 + ((n+1+1 : ℕ):ℝ) * (a 1 - a 0)`. I `rw [h n]` (since `n+1+1` and `n+2` are syntactically close, I use `show a (n+2) = _` to align them), then `rw [h1, h2]`, `push_cast` and `ring`. Rewriting `h1` after `h n` is fine, since `a n` and `a (n+1)` then appear as separate terms.\n\n<proof>\n:= by\n  have key : ∀ n : ℕ, a n = a 0 + n * (a 1 - a 0) ∧ a (n+1) = a 0 + ((n:ℝ)+1) * (a 1 - a 0) := by\n    intro n\n    induction n with\n    | zero =>\n      constructor\n      · simp\n      · simp\n    | succ n ih =>\n      obtain ⟨h1, h2⟩ := ih\n      constructor\n      · push_cast\n        exact h2\n      · have h3 : a (n+2) = 2 * a (n+1) - a n := h n\n        show a (n+2) = _\n        rw [h3, h1, h2]\n        push_cast\n        ring\n  exact (key n).1\n</proof>",
+  "prompt_tokens": 380,
+  "completion_tokens": 990,
+  "cost_usd": 0.011726,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.084051609039307
+ }
+}

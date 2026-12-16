@@ -79,8 +79,8 @@ def main():
     runs = pd.read_csv(RES / "runs.csv")
     libs = pd.read_csv(RES / "libraries.csv")
     cands = pd.read_csv(RES / "candidates.csv")
-    S = runs[(runs.stage == "search") & (runs.domain != "ctrl")]
-    ind = S[S.mode == "independent"]
+    S = runs[(runs.stage == "search") & ~runs.domain.isin(["ctrl", "dev"])]
+    ind = S[S["mode"] == "independent"]
 
     def series(df, col):
         return df.set_index("set")[col]
@@ -90,7 +90,7 @@ def main():
 
     # ---- descriptive: libraries ------------------------------------------------------------
     md("## Libraries", "")
-    L = libs[(libs.domain != "ctrl") & (libs.kind != "pool") & (libs["mode"] == "independent")]
+    L = libs[~libs.domain.isin(["ctrl", "dev"]) & (libs.kind != "pool") & (libs["mode"] == "independent")]
     t = L.groupby(["domain", "size"]).agg(sets=("set", "count"), theorems=("n_theorems", "mean"),
                                            tokens_raw=("tokens_raw", "mean"), tokens_golfed=("tokens_golfed", "mean"),
                                            golf_ratio=("golf_ratio", "mean"), golf_ratio_sd=("golf_ratio", "std")).reset_index()

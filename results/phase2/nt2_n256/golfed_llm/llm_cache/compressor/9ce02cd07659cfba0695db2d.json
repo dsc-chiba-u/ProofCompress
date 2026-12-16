@@ -1,0 +1,36 @@
+{
+ "key": "9ce02cd07659cfba0695db2d",
+ "timestamp": "2026-12-16T15:04:54+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.prime_dvd_sq_add_one_cases`\n```lean\ntheorem prime_dvd_sq_add_one_cases (p : ℕ) (hp : Nat.Prime p) (n : ℤ) (h : (p : ℤ) ∣ n ^ 2 + 1) : p = 2 ∨ p % 4 = 1 := by\n  rcases hp.eq_two_or_odd with h2 | h2\n  · exact .inl h2\n  haveI := Fact.mk hp\n  have h0 : ((n^2+1 : ℤ) : ZMod p) = 0 := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mpr h\n  push_cast at h0\n  have := ZMod.exists_sq_eq_neg_one_iff.mp ⟨(n : ZMod p), by linear_combination -h0⟩\n  omega\n```\n\nFull name: `NumberTheory.zmod_thirteen_exists_sq_neg_one`\n```lean\ntheorem zmod_thirteen_exists_sq_neg_one : ∃ x : ZMod 13, x ^ 2 = -1 := ⟨5, by decide⟩\n```\n\nFull name: `NumberTheory.zmod_seven_no_sq_neg_one`\n```lean\ntheorem zmod_seven_no_sq_neg_one : ¬ ∃ x : ZMod 7, x ^ 2 = -1 := by decide\n```\n\nFull name: `NumberTheory.zmod_exists_sq_neg_one_iff`\n```lean\ntheorem zmod_exists_sq_neg_one_iff (p : ℕ) [Fact (Nat.Prime p)] : (∃ x : ZMod p, x ^ 2 = -1) ↔ p % 4 ≠ 3 := by rw [← ZMod.exists_sq_eq_neg_one_iff, isSquare_iff_exists_sq]; exact exists_congr fun _ => eq_comm\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "**Approach.** The general theorem `G` is the criterion \"−1 is a square in `ZMod p` iff `p % 4 ≠ 3`\" for an arbitrary prime `p`. The primality is passed as an explicit hypothesis rather than a `Fact` instance, so callers need no instance setup. I have not compiled this; the main points to check are the `decide`/`rfl` arithmetic goals in the specialisations and the `linear_combination` step in the first target.\n\n<analysis>\nThe four targets are instances of `G`:\n- **`zmod_exists_sq_neg_one_iff`** is `G` itself.\n- **`zmod_thirteen_exists_sq_neg_one`** is `G` at `p = 13`, using `13 % 4 ≠ 3`.\n- **`zmod_seven_no_sq_neg_one`** is `G` at `p = 7`, using `7 % 4 = 3`.\n- **`prime_dvd_sq_add_one_cases`**: the divisibility `p ∣ n² + 1` gives `n² = −1` in `ZMod p`. `G` then gives `p % 4 ≠ 3`. For odd `p`, this forces `p % 4 = 1`.\n</analysis>\n<new_declarations>\ntheorem zmod_sq_neg_one_iff_of_prime (p : ℕ) (hp : p.Prime) : (∃ x : ZMod p, x ^ 2 = -1) ↔ p % 4 ≠ 3 := by\n  haveI := Fact.mk hp\n  rw [← ZMod.exists_sq_eq_neg_one_iff, isSquare_iff_exists_sq]\n  exact exists_congr fun _ => eq_comm\n</new_declarations>\n<proof name=\"NumberTheory.prime_dvd_sq_add_one_cases\">\n:= by\n  rcases hp.eq_two_or_odd with h2 | h2\n  · exact .inl h2\n  haveI := Fact.mk hp\n  have h0 : ((n^2+1 : ℤ) : ZMod p) = 0 := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mpr h\n  push_cast at h0\n  have := (zmod_sq_neg_one_iff_of_prime p hp).1 ⟨(n : ZMod p), by linear_combination h0⟩\n  omega\n</proof>\n<proof name=\"NumberTheory.zmod_thirteen_exists_sq_neg_one\">\n:= (zmod_sq_neg_one_iff_of_prime 13 (by norm_num)).2 (by decide)\n</proof>\n<proof name=\"NumberTheory.zmod_seven_no_sq_neg_one\">\n:= fun h => (zmod_sq_neg_one_iff_of_prime 7 (by norm_num)).1 h rfl\n</proof>\n<proof name=\"NumberTheory.zmod_exists_sq_neg_one_iff\">\n:= zmod_sq_neg_one_iff_of_prime p Fact.out\n</proof>",
+  "prompt_tokens": 1654,
+  "completion_tokens": 1909,
+  "cost_usd": 0.049275599999999996,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 15.698976278305054
+ }
+}

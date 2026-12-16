@@ -1,0 +1,36 @@
+{
+ "key": "d0bb6154a50aa4eea116081b",
+ "timestamp": "2026-12-16T06:25:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.prime_triple_p_add_two_add_four`\n```lean\ntheorem prime_triple_p_add_two_add_four (p : ℕ) (hp : Nat.Prime p) (h2 : Nat.Prime (p + 2)) (h4 : Nat.Prime (p + 4)) : p = 3 := by\n  obtain h | h | h : p % 3 = 0 ∨ p % 3 = 1 ∨ p % 3 = 2 := by omega\n  · have h3 : 3 ∣ p := by omega\n    have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp h3\n    omega\n  · have h3 : 3 ∣ p + 2 := by omega\n    have h5 := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h2).mp h3\n    have h1 : p = 1 := by omega\n    subst h1\n    exact absurd hp Nat.not_prime_one\n  · have h3 : 3 ∣ p + 4 := by omega\n    have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three h4).mp h3\n    omega\n```\n\nFull name: `NumberTheory.prime_succ_prime_eq_two`\n```lean\ntheorem prime_succ_prime_eq_two (p q : ℕ) (hp : Nat.Prime p) (hq : Nat.Prime q) (h : q = p + 1) : p = 2 := by\n  rcases hp.eq_two_or_odd' with h2 | ho\n  · exact h2\n  · exfalso\n    obtain ⟨k, hk⟩ := ho\n    have hd : 2 ∣ q := ⟨k+1, by omega⟩\n    rcases hq.eq_one_or_self_of_dvd 2 hd with h1 | h1\n    · omega\n    · have : p = 1 := by omega\n      rw [this] at hp\n      exact Nat.not_prime_one hp\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth results are instances of one covering argument. Let ℓ be a prime and S a set of offsets such that every residue r < ℓ has some d ∈ S with ℓ ∣ r + d, and p + d is prime for every d ∈ S. Then some p + d is divisible by ℓ, and since it is prime it equals ℓ. The first target takes ℓ = 3 and S = {0,2,4}. The second takes ℓ = 2 and S = {0,1}. In each case the conclusion p + d = ℓ, together with p ≥ 2, forces p = ℓ, and omega finishes.\n</analysis>\n<new_declarations>\ntheorem prime_offsets_cover (ℓ p : ℕ) (S : Finset ℕ) (hℓ : ℓ.Prime)\n    (hS : ∀ d ∈ S, (p + d).Prime) (hcov : ∀ r < ℓ, ∃ d ∈ S, (r + d) % ℓ = 0) :\n    ∃ d ∈ S, p + d = ℓ := by\n  obtain ⟨d, hd, h⟩ := hcov (p % ℓ) (Nat.mod_lt _ hℓ.pos)\n  refine ⟨d, hd, ((Nat.prime_dvd_prime_iff_eq hℓ (hS d hd)).mp ?_).symm⟩\n  rw [Nat.mod_add_mod] at h\n  exact Nat.dvd_of_mod_eq_zero h\n</new_declarations>\n<proof name=\"NumberTheory.prime_triple_p_add_two_add_four\">\n:= by\n  obtain ⟨d, hd, h⟩ := prime_offsets_cover 3 p {0, 2, 4} Nat.prime_three\n    (by simp [hp, h2, h4]) (by decide)\n  simp at hd\n  rcases hd with rfl | rfl | rfl <;> have := hp.two_le <;> omega\n</proof>\n<proof name=\"NumberTheory.prime_succ_prime_eq_two\">\n:= by\n  subst h\n  obtain ⟨d, hd, h⟩ := prime_offsets_cover 2 p {0, 1} Nat.prime_two\n    (by simp [hp, hq]) (by decide)\n  simp at hd\n  rcases hd with rfl | rfl <;> have := hp.two_le <;> omega\n</proof>",
+  "prompt_tokens": 1649,
+  "completion_tokens": 3148,
+  "cost_usd": 0.0765116,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 27.302410125732422
+ }
+}

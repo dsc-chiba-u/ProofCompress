@@ -1,0 +1,52 @@
+{
+ "key": "442e248e0c6ef6568da73a04",
+ "timestamp": "2026-12-16T08:31:46+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.cube_mod_nine_aux`\n```lean\nlemma cube_mod_nine_aux (a : ℤ) : a ^ 3 % 9 = 0 ∨ a ^ 3 % 9 = 1 ∨ a ^ 3 % 9 = 8 := by\n  have : 0 ≤ a % 9 := by omega\n  have : a % 9 < 9 := by omega\n  interval_cases h : a % 9 <;> simp [pow_succ, Int.mul_emod, h]\n```\n\nFull name: `NumberTheory.sq_mod_eight_aux`\n```lean\nlemma sq_mod_eight_aux (a : ℤ) : a ^ 2 % 8 = 0 ∨ a ^ 2 % 8 = 1 ∨ a ^ 2 % 8 = 4 := by\n  rw [pow_two, Int.mul_emod]\n  have : 0 ≤ a % 8 := by omega\n  have : a % 8 < 8 := by omega\n  interval_cases a % 8 <;> simp\n```\n\nFull name: `NumberTheory.sq_mod_three_zero_or_one`\n```lean\ntheorem sq_mod_three_zero_or_one (n : ℤ) : n ^ 2 % 3 = 0 ∨ n ^ 2 % 3 = 1 := by\n  rcases (by omega : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2) with h | h | h <;> simp [pow_two, Int.mul_emod, h]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets classify the residues of a power `a^k` modulo a positive integer `m`. The shared fact is that `a^k % m = r^k % m` for some `r` with `0 ≤ r < m`; we can take `r = a % m`. That fact is G. Each target then rewrites with G and checks the finitely many values of `r` with `interval_cases` and `norm_num`.\n</analysis>\n<new_declarations>\ntheorem pow_emod_exists_small (a : ℤ) (k : ℕ) (m : ℤ) (hm : 0 < m) :\n    ∃ r : ℤ, 0 ≤ r ∧ r < m ∧ a ^ k % m = r ^ k % m :=\n  ⟨a % m, Int.emod_nonneg _ (by omega), Int.emod_lt_of_pos _ hm,\n    (Int.mod_modEq a m).symm.pow k⟩\n</new_declarations>\n<proof name=\"NumberTheory.cube_mod_nine_aux\">\n:= by\n  obtain ⟨r, h0, h1, h⟩ := pow_emod_exists_small a 3 9 (by norm_num)\n  rw [h]\n  interval_cases r <;> norm_num\n</proof>\n<proof name=\"NumberTheory.sq_mod_eight_aux\">\n:= by\n  obtain ⟨r, h0, h1, h⟩ := pow_emod_exists_small a 2 8 (by norm_num)\n  rw [h]\n  interval_cases r <;> norm_num\n</proof>\n<proof name=\"NumberTheory.sq_mod_three_zero_or_one\">\n:= by\n  obtain ⟨r, h0, h1, h⟩ := pow_emod_exists_small n 2 3 (by norm_num)\n  rw [h]\n  interval_cases r <;> norm_num\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=205 after=256\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous version was too long because each proof spent tokens on `obtain`, `rw` and `interval_cases`. This version moves the residue check into the general theorem's hypothesis, so each target becomes a one-line specialization. I have not compiled it. The main risk is that `by decide` might fail to evaluate the bounded `∀ r < m.toNat` check over `ℤ` in the kernel.\n\n<analysis>\nAll three targets say that the residue of a power `a ^ k` modulo a positive integer `m` lies in a finite list `S` of allowed values. The general theorem G states this: if every natural `r < m` has `r ^ k % m ∈ S`, then `a ^ k % m ∈ S` for every integer `a`. It holds because `a ≡ a % m` mod `m`, so `a ^ k ≡ (a % m) ^ k`, and `a % m` is one of those `r`. Each target is G with concrete `k`, `m` and `S`: the hypothesis is checked by `decide`, and `simpa` turns list membership into the disjunction in the statement.\n</analysis>\n<new_declarations>\ntheorem pow_emod_mem_of_forall (a m : ℤ) (k : ℕ) (S : List ℤ) (hm : 0 < m)\n    (h : ∀ r < m.toNat, (r : ℤ) ^ k % m ∈ S) : a ^ k % m ∈ S := by\n  have h0 := Int.emod_nonneg a hm.ne'\n  have h1 := Int.emod_lt_of_pos a hm\n  have := h (a % m).toNat (by omega)\n  rwa [Int.toNat_of_nonneg h0, show (a % m) ^ k % m = a ^ k % m from (Int.mod_modEq a m).pow k] at this\n</new_declarations>\n<proof name=\"NumberTheory.cube_mod_nine_aux\">\n:= by simpa using pow_emod_mem_of_forall a 9 3 [0, 1, 8] (by norm_num) (by decide)\n</proof>\n<proof name=\"NumberTheory.sq_mod_eight_aux\">\n:= by simpa using pow_emod_mem_of_forall a 8 2 [0, 1, 4] (by norm_num) (by decide)\n</proof>\n<proof name=\"NumberTheory.sq_mod_three_zero_or_one\">\n:= by simpa using pow_emod_mem_of_forall n 3 2 [0, 1] (by norm_num) (by decide)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=205 after=283\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets say that the residue of `a ^ k` modulo `m` lies in a short list `S` of allowed values. The general theorem works in `ZMod m`. If every `x : ZMod m` has `(x ^ k).val ∈ S`, then for every integer `a` we have `a ^ k % m ∈ S`. This holds because `(((a : ZMod m) ^ k).val : ℤ) = a ^ k % m`, by `Int.cast_pow` and `ZMod.val_intCast`. The finite check over `ZMod m` is an auto-parameter discharged by `decide`. Each target is then `G` applied to concrete `m`, `k` and `S`, with `simpa` turning list membership into the stated disjunction.\n</analysis>\n<new_declarations>\ntheorem pow_emod_mem_zmod (a : ℤ) (m : ℕ) [NeZero m] (k : ℕ) (S : List ℤ)\n    (h : ∀ x : ZMod m, ((x ^ k).val : ℤ) ∈ S := by decide) : a ^ k % m ∈ S := by\n  have := h a\n  rwa [← Int.cast_pow, ZMod.val_intCast] at this\n</new_declarations>\n<proof name=\"NumberTheory.cube_mod_nine_aux\">\n:= by simpa using pow_emod_mem_zmod a 9 3 [0, 1, 8]\n</proof>\n<proof name=\"NumberTheory.sq_mod_eight_aux\">\n:= by simpa using pow_emod_mem_zmod a 8 2 [0, 1, 4]\n</proof>\n<proof name=\"NumberTheory.sq_mod_three_zero_or_one\">\n:= by simpa using pow_emod_mem_zmod n 3 2 [0, 1]\n</proof>",
+  "prompt_tokens": 3117,
+  "completion_tokens": 15593,
+  "cost_usd": 0.3567608,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 144.35501050949097
+ }
+}

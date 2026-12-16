@@ -1,0 +1,44 @@
+{
+ "key": "eee68ef848943e871d29f7af",
+ "timestamp": "2026-12-16T20:02:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sq_le_two_pow_of_four_le`\n```lean\ntheorem sq_le_two_pow_of_four_le (n : ℕ) (h : 4 ≤ n) : n ^ 2 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2 n]\n    nlinarith [Nat.mul_le_mul_right n hn]\n```\n\nFull name: `Inequalities.pow_four_le_two_pow_of_sixteen_le`\n```lean\ntheorem pow_four_le_two_pow_of_sixteen_le (n : ℕ) (h : 16 ≤ n) : n ^ 4 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    nlinarith [pow_succ 2 n, Nat.mul_le_mul_right (n^3) hn, Nat.mul_le_mul_right (n^2) hn, Nat.mul_le_mul_right n hn]\n```\n\nFull name: `Inequalities.succ_sq_le_two_pow_of_six_le`\n```lean\ntheorem succ_sq_le_two_pow_of_six_le (n : ℕ) (h : 6 ≤ n) : (n + 1) ^ 2 ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => norm_num\n  | succ n hn ih =>\n    rw [pow_succ 2 n]\n    nlinarith [ih, hn, Nat.mul_le_mul hn hn]\n```\n\nFull name: `Inequalities.sq_le_two_pow_add_one`\n```lean\ntheorem sq_le_two_pow_add_one (n : ℕ) : n ^ 2 ≤ 2 ^ n + 1 := by\n  rcases lt_or_ge n 4 with h | h\n  · interval_cases n <;> norm_num\n  · induction n, h using Nat.le_induction with\n    | base => norm_num\n    | succ k hk ih => rw [pow_succ 2 k]; nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one doubling-induction principle. If `f n₀ ≤ 2^n₀`, and `f (n+1) ≤ 2 * f n` holds for every `n ≥ n₀`, then `f n ≤ 2^n` for all `n ≥ n₀`. Each target then only needs a base check by `norm_num` and a one-step polynomial inequality by `nlinarith`:\n- `n^2` with `n₀ = 4`;\n- `n^4` with `n₀ = 16`;\n- `(n+1)^2` with `n₀ = 6`.\n\nThe `+1` variant needs no induction of its own: it is the `n^2` instance for `n ≥ 4`, with small `n` handled by case analysis.\n</analysis>\n<new_declarations>\ntheorem le_two_pow_of_step (f : ℕ → ℕ) (n₀ : ℕ) (h0 : f n₀ ≤ 2 ^ n₀)\n    (hs : ∀ n, n₀ ≤ n → f (n + 1) ≤ 2 * f n) (n : ℕ) (h : n₀ ≤ n) : f n ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih => rw [pow_succ]; linarith [hs n hn]\n</new_declarations>\n<proof name=\"Inequalities.sq_le_two_pow_of_four_le\">\n:= le_two_pow_of_step (· ^ 2) 4 (by norm_num)\n    (fun n hn => show (n + 1) ^ 2 ≤ 2 * n ^ 2 by nlinarith) n h\n</proof>\n<proof name=\"Inequalities.pow_four_le_two_pow_of_sixteen_le\">\n:= le_two_pow_of_step (· ^ 4) 16 (by norm_num)\n    (fun n hn => show (n + 1) ^ 4 ≤ 2 * n ^ 4 by\n      nlinarith [Nat.mul_le_mul_right (n^3) hn, Nat.mul_le_mul_right (n^2) hn, Nat.mul_le_mul_right n hn]) n h\n</proof>\n<proof name=\"Inequalities.succ_sq_le_two_pow_of_six_le\">\n:= le_two_pow_of_step (fun n => (n + 1) ^ 2) 6 (by norm_num)\n    (fun n hn => show (n + 1 + 1) ^ 2 ≤ 2 * (n + 1) ^ 2 by nlinarith) n h\n</proof>\n<proof name=\"Inequalities.sq_le_two_pow_add_one\">\n:= by\n  rcases lt_or_ge n 4 with h | h\n  · interval_cases n <;> norm_num\n  · have := sq_le_two_pow_of_four_le n h\n    omega\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=246 after=372\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version was too long because of the `show` restatements and the separate `n₀` argument. This version drops the `show` casts, merges the bound into `a ≤ n`, and keeps nlinarith hints only for the fourth-power case.\n\n<analysis>\nAll the targets come from one doubling-induction principle. If `f a ≤ 2^a` and `f (n+1) ≤ 2 * f n` for every `n ≥ a`, then `f n ≤ 2^n` for all `n ≥ a`. The three induction targets are the cases `f = n^2` with `a = 4`, `f = n^4` with `a = 16`, and `f = (n+1)^2` with `a = 6`. Each needs only a `norm_num` base check and an `nlinarith` step. The `+1` variant follows from the `n^2` instance when `n ≥ 4`, with small `n` checked case by case.\n</analysis>\n<new_declarations>\ntheorem le_two_pow_of_step (f : ℕ → ℕ) (a n : ℕ) (h : a ≤ n) (h0 : f a ≤ 2 ^ a)\n    (hs : ∀ n ≥ a, f (n + 1) ≤ 2 * f n) : f n ≤ 2 ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => exact h0\n  | succ n hn ih => linarith [hs n hn, pow_succ 2 n]\n</new_declarations>\n<proof name=\"Inequalities.sq_le_two_pow_of_four_le\">\n:= le_two_pow_of_step (· ^ 2) 4 n h (by norm_num) fun n hn => by nlinarith\n</proof>\n<proof name=\"Inequalities.pow_four_le_two_pow_of_sixteen_le\">\n:= le_two_pow_of_step (· ^ 4) 16 n h (by norm_num) fun n hn => by\n  nlinarith [Nat.mul_le_mul_right (n^3) hn, Nat.mul_le_mul_right (n^2) hn, Nat.mul_le_mul_right n hn]\n</proof>\n<proof name=\"Inequalities.succ_sq_le_two_pow_of_six_le\">\n:= le_two_pow_of_step (fun n => (n + 1) ^ 2) 6 n h (by norm_num) fun n hn => by nlinarith\n</proof>\n<proof name=\"Inequalities.sq_le_two_pow_add_one\">\n:= by\n  rcases lt_or_ge n 4 with h | h\n  · interval_cases n <;> norm_num\n  · linarith [sq_le_two_pow_of_four_le n h]\n</proof>",
+  "prompt_tokens": 2779,
+  "completion_tokens": 2612,
+  "cost_usd": 0.0696916,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 24.468260288238525
+ }
+}

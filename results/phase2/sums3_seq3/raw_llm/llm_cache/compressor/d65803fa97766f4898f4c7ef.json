@@ -1,0 +1,44 @@
+{
+ "key": "d65803fa97766f4898f4c7ef",
+ "timestamp": "2026-12-16T08:09:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.gauss_sum_range`\n```lean\ntheorem gauss_sum_range (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_quartic_consecutive_products`\n```lean\ntheorem sum_quartic_consecutive_products (n : ℕ) : 5 * ∑ i ∈ Finset.range (n + 1), i * (i + 1) * (i + 2) * (i + 3) = n * (n + 1) * (n + 2) * (n + 3) * (n + 4) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are telescoping sums of the form c · ∑_{i≤n} f i = g n. Each follows by induction once two facts hold: the base case c · f 0 = g 0 and the step g k + c · f (k+1) = g (k+1). The general theorem abstracts the constant c and the functions f and g. Each target is then an instance where the base case is closed by `simp` and the step by `ring`.\n</analysis>\n<new_declarations>\ntheorem tele_sum_general (c : ℕ) (f g : ℕ → ℕ) (h0 : c * f 0 = g 0)\n    (hs : ∀ k, g k + c * f (k + 1) = g (k + 1)) (n : ℕ) :\n    c * ∑ i ∈ Finset.range (n + 1), f i = g n := by\n  induction n with\n  | zero => simpa using h0\n  | succ k ih => rw [Finset.sum_range_succ, mul_add, ih, hs]\n</new_declarations>\n<proof name=\"FiniteSums.gauss_sum_range\">\n:= tele_sum_general 2 (fun i => i) (fun n => n * (n + 1)) (by simp) (fun k => by beta_reduce; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_quartic_consecutive_products\">\n:= tele_sum_general 5 (fun i => i * (i + 1) * (i + 2) * (i + 3))\n    (fun n => n * (n + 1) * (n + 2) * (n + 3) * (n + 4)) (by simp) (fun k => by beta_reduce; ring) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=154 after=333\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets have the shape c · ∑_{i ≤ n} f i = g n. Each is proved by induction from two facts:\n- the base case c · f 0 = g 0;\n- the step g k + c · f (k+1) = g (k+1).\n\nG abstracts the constant c and the functions f and g. To keep the library short, c, f and g are implicit, so Lean can infer them by unifying G's conclusion with each target statement. Each target then needs only `ring` for the step and `simp` for the base case. This version has not been compiled. The proofs rely on Lean inferring g from the target statement, and G's own proof relies on `simp_all` closing both induction cases; either could fail.\n</analysis>\n<new_declarations>\ntheorem tele_sum_general {c} {f g : ℕ → ℕ} (h : ∀ k, g k + c * f (k + 1) = g (k + 1))\n    (h0 : c * f 0 = g 0) n : c * ∑ i ∈ .range (n + 1), f i = g n := by\n  induction n <;> simp_all [Finset.sum_range_succ, mul_add]\n</new_declarations>\n<proof name=\"FiniteSums.gauss_sum_range\">\n:= tele_sum_general (fun _ => by ring) (by simp) n\n</proof>\n<proof name=\"FiniteSums.sum_quartic_consecutive_products\">\n:= tele_sum_general (fun _ => by ring) (by simp) n\n</proof>",
+  "prompt_tokens": 1918,
+  "completion_tokens": 7437,
+  "cost_usd": 0.17205320000000002,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 72.92264986038208
+ }
+}

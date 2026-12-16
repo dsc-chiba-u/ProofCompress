@@ -1,0 +1,44 @@
+{
+ "key": "62e3cc5e3e9eb4d4a2111316",
+ "timestamp": "2026-12-16T17:02:10+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. A new general theorem (with its helper\ndeclarations, if any) has been added to a Lean 4 library and is already verified. You are\nshown the new declarations and some theorems of the library with their current proofs.\n\nFor each of these theorems, give a new proof that uses the new general theorem, but only\nif that proof is SHORTER than the current one (Lean source tokens; identifiers count as\none token each). Omit the theorems for which no shorter proof from the general theorem\nexists.\n\nRules (violations are rejected automatically):\n- You cannot change statements or the new declarations. You only supply proof bodies.\n- Every new proof must actually use the new general theorem.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports. Do not add declarations.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer with one block per theorem you rewrite, and nothing else:\n\n<proof name=\"FULL.NAME.OF.THEOREM\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nIf no theorem can be shortened, answer with nothing but `<none></none>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "New declarations (verified):\n```lean\ntheorem ap_closed_form (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n = a 0 + n * d := by\n  induction n with\n  | zero => simp\n  | succ k ih => rw [h, ih]; push_cast; ring\n\ntheorem seq_le_of_increment_le (u v : ℕ → ℝ) (h0 : u 0 ≤ v 0) (hs : ∀ n, u n ≤ v n → u (n + 1) - u n ≤ v (n + 1) - v n) (n : ℕ) : u n ≤ v n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [hs k ih]\n```\n\nTheorems:\n\nFull name: `FiniteSums.recurrence_arithmetic_progression`\n```lean\ntheorem recurrence_arithmetic_progression (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) : ∀ n, a n = a 0 + (n : ℝ) * d := by\n  intro n\n  induction n <;> simp [*, add_mul, add_assoc]\n```\n\nFull name: `FiniteSums.recurrence_add_three_closed_form`\n```lean\ntheorem recurrence_add_three_closed_form (a : ℕ → ℕ) (h0 : a 0 = 2) (h : ∀ n, a (n + 1) = a n + 3) : ∀ n, a n = 3 * n + 2 := fun n => by induction n <;> simp [*] <;> omega\n```\n\nFull name: `FiniteSums.sqrt_le_sum_inv_sqrt`\n```lean\ntheorem sqrt_le_sum_inv_sqrt (n : ℕ) : Real.sqrt (n : ℝ) ≤ ∑ i ∈ Finset.range n, 1 / Real.sqrt ((i : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    have hs : 0 < √((k:ℝ)+1) := by positivity\n    have h4 := mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt (by linarith) : √(k:ℝ) ≤ √((k:ℝ)+1)) (Real.sqrt_nonneg (k:ℝ))\n    have key : √((k:ℝ)+1) ≤ √k + 1 / √((k:ℝ)+1) := by\n      rw [← sub_le_iff_le_add', le_div_iff₀ hs]\n      nlinarith [Real.mul_self_sqrt (Nat.cast_nonneg k : (0:ℝ) ≤ k), Real.mul_self_sqrt (by positivity : (0:ℝ) ≤ k+1)]\n    linarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The first and third theorems can be shortened; the second cannot. These proofs have not been compiled.\n\n- **`recurrence_arithmetic_progression`**: the statement is exactly `ap_closed_form` with the same arguments, so the proof is a direct application.\n- **`recurrence_add_three_closed_form`**: skipped. The sequence is over `ℕ`, while both new theorems are stated over `ℝ`. Transferring the result through casts would take more tokens than the current one-line proof.\n- **`sqrt_le_sum_inv_sqrt`**: I use `seq_le_of_increment_le`, with `refine` letting Lean infer `u` and `v` from the goal.\n  - The base case is handled by `simp`.\n  - The step reduces to `√(k+1) - √k ≤ 1/√(k+1)`. This is the original `key` inequality without the `sub_le_iff_le_add'` rewrite.\n  - That removes the induction scaffolding, the zero case and the separate `key` statement.\n\n<proof name=\"FiniteSums.recurrence_arithmetic_progression\">\n:= ap_closed_form a d h\n</proof>\n\n<proof name=\"FiniteSums.sqrt_le_sum_inv_sqrt\">\n:= by\n  refine seq_le_of_increment_le _ _ (by simp) (fun k _ => ?_) n\n  simp only [Finset.sum_range_succ, add_sub_cancel_left]\n  push_cast\n  have hs : 0 < √((k:ℝ)+1) := by positivity\n  have h4 := mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt (by linarith) : √(k:ℝ) ≤ √((k:ℝ)+1)) (Real.sqrt_nonneg (k:ℝ))\n  rw [le_div_iff₀ hs]\n  nlinarith [Real.mul_self_sqrt (Nat.cast_nonneg k : (0:ℝ) ≤ k), Real.mul_self_sqrt (by positivity : (0:ℝ) ≤ k+1)]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "These proofs were rejected:\n\n`FiniteSums.recurrence_arithmetic_progression`: check_failed\nnot_packaging: FiniteSums.ap_closed_form contains the statement of FiniteSums.recurrence_arithmetic_progression\n\n`FiniteSums.sqrt_le_sum_inv_sqrt`: compile_error\nFiniteSums.lean:16:40: error: `simp` made no progress\n\nGive corrected <proof> blocks for these theorems only (omit those that cannot be shortened)."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first theorem has no corrected proof. Its statement is the same as `ap_closed_form` and the checker rejected using it directly, so I omitted it.\n\nIn the second proof, `simp` made no progress on the base case. Lean filled in the two sequences badly while `n` was still fixed. With `n` reverted, they are inferred from the `∀ n` statement instead. I have not compiled the corrected proof.\n\n<proof name=\"FiniteSums.sqrt_le_sum_inv_sqrt\">\n:= by\n  revert n\n  refine seq_le_of_increment_le _ _ (by simp) fun k _ => ?_\n  simp only [Finset.sum_range_succ, add_sub_cancel_left]\n  push_cast\n  have hs : 0 < √((k:ℝ)+1) := by positivity\n  have h4 := mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt (by linarith) : √(k:ℝ) ≤ √((k:ℝ)+1)) (Real.sqrt_nonneg (k:ℝ))\n  rw [le_div_iff₀ hs]\n  nlinarith [Real.mul_self_sqrt (Nat.cast_nonneg k : (0:ℝ) ≤ k), Real.mul_self_sqrt (by positivity : (0:ℝ) ≤ k+1)]\n</proof>",
+  "prompt_tokens": 2353,
+  "completion_tokens": 2334,
+  "cost_usd": 0.0617012,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 23.37846279144287
+ }
+}

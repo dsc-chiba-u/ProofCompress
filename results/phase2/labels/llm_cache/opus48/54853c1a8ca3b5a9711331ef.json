@@ -1,0 +1,36 @@
+{
+ "key": "54853c1a8ca3b5a9711331ef",
+ "timestamp": "2026-12-16T10:41:24+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.sum_inv_sqrt_le_two_sqrt, FiniteSums.sum_sq_le_cube, FiniteSums.sum_Icc_geometric_mul_sub_one, FiniteSums.geometric_sequence_partial_sum\n\n```diff\n--- before\n+++ after\n@@ -3,31 +3,36 @@\n namespace FiniteSums\n \n+theorem sum_rel_of_step {M : Type*} [AddCommMonoid M] (R : M → M → Prop) {f : ℕ → M} (g : ℕ → M)\n+    (h0 : R 0 (g 0)) (h : ∀ s i, R s (g i) → R (s + f i) (g (i + 1))) (n : ℕ) :\n+    R (∑ i ∈ Finset.range n, f i) (g n) := by\n+  induction n with\n+  | zero => simpa using h0\n+  | succ n ih => rw [Finset.sum_range_succ]; exact h _ n ih\n+\n theorem sum_inv_sqrt_le_two_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / Real.sqrt ((i : ℝ) + 1) ≤ 2 * Real.sqrt (n : ℝ) := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ]\n-    have key : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n-      rw [div_le_iff₀ (by positivity)]\n-      nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n-    push_cast\n-    linarith\n+  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => 2 * Real.sqrt (n : ℝ)) (by simp) (fun s n hs => ?_) n\n+  push_cast\n+  have key : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n+    rw [div_le_iff₀ (by positivity)]\n+    nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n+  linarith\n \n theorem sum_sq_le_cube (n : ℕ) : ∑ i ∈ Finset.range n, i ^ 2 ≤ n ^ 3 := by\n-  induction n with\n-  | zero => simp\n-  | succ n ih =>\n-    rw [Finset.sum_range_succ]\n-    nlinarith [ih, Nat.zero_le n, Nat.zero_le (n^2)]\n+  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => n ^ 3) (by simp) (fun s i hs => ?_) n\n+  nlinarith [hs, Nat.zero_le i, Nat.zero_le (i ^ 2)]\n \n theorem sum_Icc_geometric_mul_sub_one (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, x ^ i * (x - 1) = x ^ (n + 1) - x := by\n-  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n+  first\n+    | rw [← Nat.Ico_succ_right]\n+    | rw [← Finset.Ico_add_one_right_eq_Icc]\n+  rw [Finset.sum_Ico_eq_sum_range]\n+  simp only [Nat.succ_sub_one, Nat.add_sub_cancel]\n+  exact sum_rel_of_step Eq (fun n => x ^ (n + 1) - x) (by simp) (by rintro s i rfl; ring) n\n \n theorem geometric_sequence_partial_sum (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n   have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n     induction k <;> simp [h, *, pow_succ] <;> ring\n-  induction n with\n-  | zero => simp\n-  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, key n]; ring\n+  exact sum_rel_of_step (fun s t => (r - 1) * s = t) (fun n => a 0 * (r ^ n - 1)) (by simp)\n+    (fun s i hs => by linear_combination hs + (r - 1) * key i) n\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>D</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>A general induction principle for proving a relation between a partial sum over range and a sequence, holding at each step; each target still requires its own step-lemma reasoning after invoking it.</interpretation>",
+  "prompt_tokens": 2758,
+  "completion_tokens": 142,
+  "cost_usd": 0.019074,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.1141932010650635
+ }
+}

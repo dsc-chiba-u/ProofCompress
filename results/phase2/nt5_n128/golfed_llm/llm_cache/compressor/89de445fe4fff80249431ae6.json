@@ -1,0 +1,44 @@
+{
+ "key": "89de445fe4fff80249431ae6",
+ "timestamp": "2026-12-16T14:19:27+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_cube_mod_nine`\n```lean\ntheorem int_cube_mod_nine (n : ℤ) : n ^ 3 % 9 = 0 ∨ n ^ 3 % 9 = 1 ∨ n ^ 3 % 9 = 8 := by\n  have h := (Int.mod_modEq n 9).pow 3\n  unfold Int.ModEq at h\n  rw [← h]\n  have := Int.emod_nonneg n (by norm_num : (9:ℤ) ≠ 0)\n  have := Int.emod_lt_of_pos n (by norm_num : (0:ℤ) < 9)\n  generalize n % 9 = r at *\n  interval_cases r <;> norm_num\n```\n\nFull name: `NumberTheory.int_cube_mod_seven`\n```lean\ntheorem int_cube_mod_seven (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6 := by\n  have : 0 ≤ n % 7 := by omega\n  have : n % 7 < 7 := by omega\n  interval_cases hn : n % 7 <;> simp [pow_succ, Int.mul_emod, hn]\n```\n\nFull name: `NumberTheory.int_fourth_pow_mod_three`\n```lean\ntheorem int_fourth_pow_mod_three (n : ℤ) : n ^ 4 % 3 = 0 ∨ n ^ 4 % 3 = 1 := by\n  have h3 : n % 3 = 0 ∨ n % 3 = 1 ∨ n % 3 = 2 := by omega\n  rcases h3 with h | h | h <;> simp [pow_succ, Int.mul_emod, h]\n```\n\nFull name: `NumberTheory.int_fourth_pow_mod_eight`\n```lean\ntheorem int_fourth_pow_mod_eight (n : ℤ) : n ^ 4 % 8 = 0 ∨ n ^ 4 % 8 = 1 := by\n  rcases (by omega : n % 8 = 0 ∨ n % 8 = 1 ∨ n % 8 = 2 ∨ n % 8 = 3 ∨ n % 8 = 4 ∨ n % 8 = 5 ∨ n % 8 = 6 ∨ n % 8 = 7) with h | h | h | h | h | h | h | h <;>\n    simp [pow_succ, Int.mul_emod, h]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The generalization abstracts the modulus `m`, the exponent `k` and the property `P` to be checked on residues. This turns each target into a finite check over `Fin m`, which `decide` settles.\n\n<analysis>\nAll four targets say the same thing: the residue of `n^k` modulo `m` satisfies some property, and checking every residue class is enough. The general theorem G covers any modulus `m > 0`, exponent `k` and predicate `P`. If `P` holds for `(r^k) % m` for every `r : Fin m`, then `P (n^k % m)` holds for every integer `n`.\n\nThe proof of G has three steps:\n- `(n % m)^k ≡ n^k [ZMOD m]`, so the goal can be rewritten in terms of `n % m`.\n- `n % m` is a natural number below `m`, so it can be packaged as an element of `Fin m`.\n- The hypothesis is applied to that element.\n\nEach target is G with a concrete modulus, exponent and predicate. The finite hypothesis is discharged by `decide`.\n</analysis>\n<new_declarations>\ntheorem int_pow_mod_of_residues (m k : ℕ) (P : ℤ → Prop)\n    (h : ∀ r : Fin m, P (((r : ℕ) : ℤ) ^ k % (m : ℤ))) (n : ℤ) (hm : 0 < m) :\n    P (n ^ k % (m : ℤ)) := by\n  have e := (Int.mod_modEq n m).pow k\n  unfold Int.ModEq at e\n  rw [← e]\n  have h0 := Int.emod_nonneg n (by omega : (m:ℤ) ≠ 0)\n  have h1 := Int.emod_lt_of_pos n (by omega : (0:ℤ) < m)\n  have := h ⟨(n % m).toNat, by omega⟩\n  simpa [Int.toNat_of_nonneg h0] using this\n</new_declarations>\n<proof name=\"NumberTheory.int_cube_mod_nine\">\n:= by\n  exact int_pow_mod_of_residues 9 3 (fun x => x = 0 ∨ x = 1 ∨ x = 8) (by decide) n (by norm_num)\n</proof>\n<proof name=\"NumberTheory.int_cube_mod_seven\">\n:= by\n  exact int_pow_mod_of_residues 7 3 (fun x => x = 0 ∨ x = 1 ∨ x = 6) (by decide) n (by norm_num)\n</proof>\n<proof name=\"NumberTheory.int_fourth_pow_mod_three\">\n:= by\n  exact int_pow_mod_of_residues 3 4 (fun x => x = 0 ∨ x = 1) (by decide) n (by norm_num)\n</proof>\n<proof name=\"NumberTheory.int_fourth_pow_mod_eight\">\n:= by\n  exact int_pow_mod_of_residues 8 4 (fun x => x = 0 ∨ x = 1) (by decide) n (by norm_num)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=347 after=401\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first version was longer than the original because the general theorem took too many tokens. This version shortens it:\n- The general theorem `G` has a short name.\n- Positivity of the modulus is a plain hypothesis.\n- The last two steps are merged into one `simpa`.\n- Each target is now a direct term proof with no `by exact` wrapper.\n\nThe rewritten answer has not been re-checked in Lean yet.\n\n<analysis>\nAll four targets say the same thing: the residue of `n^k` modulo `m` satisfies some property, and checking every residue class is enough. The general theorem G covers any modulus `m > 0`, exponent `k` and predicate `P`. If `P` holds for `(r^k) % m` for every `r : Fin m`, then `P (n^k % m)` holds for every integer `n`. The proof rewrites via `(n % m)^k ≡ n^k [ZMOD m]` and then applies the hypothesis to `n % m`, viewed as an element of `Fin m`. Each target is G with a concrete modulus, exponent and predicate, and `decide` discharges the finite hypothesis.\n</analysis>\n<new_declarations>\ntheorem G (m k : ℕ) (P : ℤ → Prop) (hm : 0 < m)\n    (h : ∀ r : Fin m, P (((r : ℕ) : ℤ) ^ k % (m : ℤ))) (n : ℤ) :\n    P (n ^ k % (m : ℤ)) := by\n  have e := (Int.mod_modEq n m).pow k\n  unfold Int.ModEq at e\n  rw [← e]\n  have h0 := Int.emod_nonneg n (by omega : (m:ℤ) ≠ 0)\n  have h1 := Int.emod_lt_of_pos n (by omega : (0:ℤ) < m)\n  simpa [Int.toNat_of_nonneg h0] using h ⟨(n % m).toNat, by omega⟩\n</new_declarations>\n<proof name=\"NumberTheory.int_cube_mod_nine\">\n:= G 9 3 (fun x => x = 0 ∨ x = 1 ∨ x = 8) (by norm_num) (by decide) n\n</proof>\n<proof name=\"NumberTheory.int_cube_mod_seven\">\n:= G 7 3 (fun x => x = 0 ∨ x = 1 ∨ x = 6) (by norm_num) (by decide) n\n</proof>\n<proof name=\"NumberTheory.int_fourth_pow_mod_three\">\n:= G 3 4 (fun x => x = 0 ∨ x = 1) (by norm_num) (by decide) n\n</proof>\n<proof name=\"NumberTheory.int_fourth_pow_mod_eight\">\n:= G 8 4 (fun x => x = 0 ∨ x = 1) (by norm_num) (by decide) n\n</proof>",
+  "prompt_tokens": 2931,
+  "completion_tokens": 2381,
+  "cost_usd": 0.0652784,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.064056873321533
+ }
+}

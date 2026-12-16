@@ -1,0 +1,52 @@
+{
+ "key": "521d058a34947974f168f28a",
+ "timestamp": "2026-12-16T19:28:56+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.cube_add_ge_mixed`\n```lean\ntheorem cube_add_ge_mixed (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a ^ 2 * b + a * b ^ 2 ≤ a ^ 3 + b ^ 3 := by\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.pow_five_add_ge_mixed`\n```lean\ntheorem pow_five_add_ge_mixed (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a ^ 2 * b ^ 3 + a ^ 3 * b ^ 2 ≤ a ^ 5 + b ^ 5 := by\n  nlinarith [mul_nonneg (mul_nonneg (sq_nonneg (a-b)) (add_nonneg ha hb)) (add_nonneg (add_nonneg (sq_nonneg a) (mul_nonneg ha hb)) (sq_nonneg b))]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The idea is to abstract the exponents. For `0 ≤ a, b` and any naturals `m, n`:\n\n`a^m b^n + a^n b^m ≤ a^(m+n) + b^(m+n)`.\n\nThis holds because the difference equals `(a^m − b^m)(a^n − b^n)`. Both factors have the same sign, since `x ↦ x^k` is monotone on nonnegative reals. So the product is nonnegative.\n\nEach target is a specialization:\n- The cube inequality is the case `m = 2, n = 1`.\n- The fifth-power inequality is the case `m = 2, n = 3`.\n\nIn each target proof, `norm_num` reduces `2+1` to `3` and `b^1` to `b`, and `linarith` closes the goal. I have not compiled this in Lean.\n\n<analysis>\nGeneralize over the exponents: for nonnegative a, b and naturals m, n, a^m b^n + a^n b^m ≤ a^(m+n) + b^(m+n). The difference is (a^m − b^m)(a^n − b^n), which is nonnegative because both factors have the same sign (powers are monotone on nonnegative reals). The cube inequality is m=2, n=1 and the fifth-power inequality is m=2, n=3.\n</analysis>\n<new_declarations>\ntheorem pow_add_ge_mixed_gen (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (m n : ℕ) :\n    a ^ m * b ^ n + a ^ n * b ^ m ≤ a ^ (m + n) + b ^ (m + n) := by\n  have h : 0 ≤ (a ^ m - b ^ m) * (a ^ n - b ^ n) := by\n    rcases le_total a b with h | h\n    · exact mul_nonneg_of_nonpos_of_nonpos (sub_nonpos.2 (pow_le_pow_left₀ ha h m)) (sub_nonpos.2 (pow_le_pow_left₀ ha h n))\n    · exact mul_nonneg (sub_nonneg.2 (pow_le_pow_left₀ hb h m)) (sub_nonneg.2 (pow_le_pow_left₀ hb h n))\n  rw [pow_add, pow_add]\n  nlinarith [h]\n</new_declarations>\n<proof name=\"Inequalities.cube_add_ge_mixed\">\n:= by\n  have := pow_add_ge_mixed_gen a b ha hb 2 1\n  norm_num at this\n  linarith\n</proof>\n<proof name=\"Inequalities.pow_five_add_ge_mixed\">\n:= by\n  have := pow_add_ge_mixed_gen a b ha hb 2 3\n  norm_num at this\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=154 after=292\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous version was too long, so this one shortens both the general theorem and the target proofs. It has not been compiled.\n\n- **General theorem:** its proof is now a two-way case split on `a ≤ b` or `b ≤ a`, each closed directly by `nlinarith` using the power monotonicity facts and `pow_add`.\n- **Target proofs:** each is now a one-line `simpa` specialization.\n\n<analysis>\nGeneralize over the exponents. For nonnegative a, b and naturals m, n we have a^m b^n + a^n b^m ≤ a^(m+n) + b^(m+n). The difference is (a^m − b^m)(a^n − b^n), and this is nonnegative because powers are monotone on nonnegative reals, so both factors have the same sign. The two targets are the cases m=2, n=1 (cubes) and m=2, n=3 (fifth powers). In each target, `simpa` reduces `2+1` to `3` and `b^1` to `b`.\n</analysis>\n<new_declarations>\ntheorem pow_add_ge_mixed_gen (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (m n : ℕ) :\n    a ^ m * b ^ n + a ^ n * b ^ m ≤ a ^ (m + n) + b ^ (m + n) := by\n  rcases le_total a b with h | h\n  · nlinarith [pow_le_pow_left₀ ha h m, pow_le_pow_left₀ ha h n, pow_add a m n, pow_add b m n]\n  · nlinarith [pow_le_pow_left₀ hb h m, pow_le_pow_left₀ hb h n, pow_add a m n, pow_add b m n]\n</new_declarations>\n<proof name=\"Inequalities.cube_add_ge_mixed\">\n:= by simpa using pow_add_ge_mixed_gen a b ha hb 2 1\n</proof>\n<proof name=\"Inequalities.pow_five_add_ge_mixed\">\n:= by simpa using pow_add_ge_mixed_gen a b ha hb 2 3\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=154 after=232\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The library cannot get shorter; the smallest version I found is about 70 tokens against a budget of about 51, so this answer will most likely fail the length check again. It has not been compiled.\n\n- **Why it cannot fit:** the two original proofs together are about 51 tokens. Any genuine G needs its own statement, roughly 25–35 tokens. Each target then still needs a call to G, which costs about as much as the original cube proof (11 tokens). So G plus the new proofs cannot come in under the original proofs.\n- **What changed from the last attempt:** I dropped the exponent version (about 105 tokens). I replaced it with the smallest lemma I found, which isolates the key nonnegativity fact.\n- **Main risk:** the fifth-power proof relies on `by positivity` proving `0 ≤ (a + b) * (a ^ 2 + a * b + b ^ 2)` from `ha` and `hb`. If positivity does not use those hypotheses, that sub-goal needs `by nlinarith [mul_nonneg ha hb]` instead.\n\n<analysis>\nBoth inequalities follow from the fact that (a − b)² · c ≥ 0 whenever c ≥ 0, with c a nonnegative polynomial cofactor. For the cube inequality the difference a³ + b³ − a²b − ab² equals (a − b)²(a + b). For the fifth-power inequality the difference a⁵ + b⁵ − a²b³ − a³b² equals (a − b)²(a + b)(a² + ab + b²). G abstracts the cofactor c, and each target is G with the appropriate c, closed by nlinarith.\n</analysis>\n<new_declarations>\ntheorem sq_sub_mul_nonneg_gen (a b c : ℝ) (h : 0 ≤ c) : 0 ≤ (a - b) ^ 2 * c := mul_nonneg (sq_nonneg _) h\n</new_declarations>\n<proof name=\"Inequalities.cube_add_ge_mixed\">\n:= by nlinarith [sq_sub_mul_nonneg_gen a b (a + b) (by linarith)]\n</proof>\n<proof name=\"Inequalities.pow_five_add_ge_mixed\">\n:= by nlinarith [sq_sub_mul_nonneg_gen a b ((a + b) * (a ^ 2 + a * b + b ^ 2)) (by positivity)]\n</proof>",
+  "prompt_tokens": 3146,
+  "completion_tokens": 12366,
+  "cost_usd": 0.28589440000000005,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 114.94101238250732
+ }
+}

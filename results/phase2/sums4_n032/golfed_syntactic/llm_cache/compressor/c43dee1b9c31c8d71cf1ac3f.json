@@ -1,0 +1,36 @@
+{
+ "key": "c43dee1b9c31c8d71cf1ac3f",
+ "timestamp": "2026-12-16T04:53:54+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.three_mul_sum_odd_squares`\n```lean\ntheorem three_mul_sum_odd_squares (n : ℕ) : 3 * ∑ i ∈ Finset.range n, (2 * (i : ℤ) + 1) ^ 2 = n * (4 * (n : ℤ) ^ 2 - 1) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_cube_increments`\n```lean\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  induction n <;> simp [h, *] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_double_add_three`\n```lean\ntheorem recurrence_double_add_three (a : ℕ → ℤ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n + 3) (n : ℕ) : a n = 2 ^ (n + 2) - 3 := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [h, ih]; ring\n```\n\nFull name: `FiniteSums.four_mul_sum_triple_products_range`\n```lean\ntheorem four_mul_sum_triple_products_range (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The shared structure is a telescoping induction principle, stated as `seq_eq`. Suppose two integer sequences `a` and `b` agree at `0`. Suppose also that, whenever `a k = b k`, their increments from `k` to `k+1` agree. Then `a n = b n` for all `n`.\n\n- The two sum identities are instances with `a` = the scaled partial sum and `b` = the closed form. The increment check is `Finset.sum_range_succ` followed by `ring`.\n- The two recurrences are instances with `a` = the given sequence and `b` = the closed form. The equality hypothesis at `k` is only needed for `recurrence_double_add_three`, whose step involves `a k` itself.\n\nI have not compiled this. The main risk is that the proofs leave the sequence arguments of `seq_eq` as `_`. That relies on Lean's higher-order pattern unification inferring them from the goal; if it fails, they must be written as explicit lambdas.\n\n<analysis>\nThe general theorem `seq_eq` says: two integer sequences that agree at 0, and have equal increments at each step where they already agree, are equal everywhere. The sum identities are instances (partial sum vs. closed form). The recurrences are instances (given sequence vs. closed form); the \"where they agree\" hypothesis supplies the induction step needed for the recurrence that involves `a k` itself.\n</analysis>\n<new_declarations>\ntheorem seq_eq (a b : ℕ → ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a n = b n → a (n + 1) - a n = b (n + 1) - b n) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linarith [h k ih]\n</new_declarations>\n<proof name=\"FiniteSums.three_mul_sum_odd_squares\">\n:= by\n  refine seq_eq _ _ ?_ (fun k _ => ?_) n <;> simp [Finset.sum_range_succ] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= by\n  refine seq_eq _ _ ?_ (fun k _ => ?_) n <;> simp [h] <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_three\">\n:= by\n  refine seq_eq _ _ (by simp [h0]) (fun k hk => ?_) n\n  simp only [h, hk]\n  ring\n</proof>\n<proof name=\"FiniteSums.four_mul_sum_triple_products_range\">\n:= by\n  refine seq_eq _ _ ?_ (fun k _ => ?_) n <;> simp [Finset.sum_range_succ] <;> ring\n</proof>",
+  "prompt_tokens": 1693,
+  "completion_tokens": 3246,
+  "cost_usd": 0.07886119999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 30.466007947921753
+ }
+}

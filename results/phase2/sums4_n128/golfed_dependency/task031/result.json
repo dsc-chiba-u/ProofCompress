@@ -1,0 +1,245 @@
+{
+ "targets": [
+  "FiniteSums.mul_prod_one_add_pow_two_pow",
+  "FiniteSums.arithmetic_sequence_partial_sum_from_start",
+  "FiniteSums.recurrence_odd_shift_square"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:11:4: error: `dsimp` made no progress\nFiniteSums.lean:18:4: error: `dsimp` made no progress\nFiniteSums.lean:16:26: warning: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp [*]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:24:4: error: `dsimp` made no progress",
+   "response": "The targets are all proved by induction on `n`, so I generalize the induction step itself. The general theorem `rec_eq` says that two sequences `f g : ℕ → α` agree everywhere if they agree at `0` and agreement at `n` forces agreement at `n+1`.\n\nEach target is an instance with a specific pair of sequences:\n- **Target 1:** `f n = (1 - x) * ∏_{i<n} (1 + x^(2^i))` and `g n = 1 - x^(2^n)`.\n- **Target 2:** `f n = 2 * ∑_{i<n} a i` and `g n = n * (2 * a 0 + (n - 1) * d)`. This still uses the closed form `h2` for `a n`.\n- **Target 3:** `f = a` and `g n = (n + 1)^2`.\n\nIn each case the step is the same algebraic manipulation as in the original proof. `dsimp only` is used first to beta-reduce the lambda applications.\n\nI have not compiled this. It may also fail the length requirement: the original proofs are already short, and the specialized proofs are not shorter.\n\n<analysis>\n`rec_eq` abstracts the shared induction argument: two sequences into any type that agree at 0, and whose agreement propagates from n to n+1, agree everywhere. Each target instantiates f and g with its own left- and right-hand sides and discharges the step with the original algebra.\n</analysis>\n<new_declarations>\ntheorem rec_eq {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n+1) = g (n+1)) (n : ℕ) : f n = g n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact hs n ih\n</new_declarations>\n<proof name=\"FiniteSums.mul_prod_one_add_pow_two_pow\">\n:= rec_eq (fun n => (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i))) (fun n => 1 - x ^ (2 ^ n)) (by simp) (fun n ih => by\n    dsimp only at ih ⊢\n    rw [Finset.prod_range_succ, ← mul_assoc, ih, pow_succ, pow_mul]; ring) n\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_partial_sum_from_start\">\n:= by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  exact rec_eq (fun n => 2 * ∑ i ∈ Finset.range n, a i) (fun n => (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d)) (by simp) (fun n ih => by\n    dsimp only at ih ⊢\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_odd_shift_square\">\n:= rec_eq a (fun n => (n + 1) ^ 2) (by simp [h0]) (fun n ih => by\n    dsimp only at ih ⊢\n    rw [h, ih]; ring) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_eq {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n+1) = g (n+1)) (n : ℕ) : f n = g n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact hs n ih\n\ntheorem mul_prod_one_add_pow_two_pow (x : ℝ) (n : ℕ) : (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i)) = 1 - x ^ (2 ^ n) := rec_eq (fun n => (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i))) (fun n => 1 - x ^ (2 ^ n)) (by simp) (fun n ih => by\n    dsimp only at ih ⊢\n    rw [Finset.prod_range_succ, ← mul_assoc, ih, pow_succ, pow_mul]; ring) n\n\ntheorem arithmetic_sequence_partial_sum_from_start (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  exact rec_eq (fun n => 2 * ∑ i ∈ Finset.range n, a i) (fun n => (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d)) (by simp) (fun n ih => by\n    dsimp only at ih ⊢\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring) n\n\ntheorem recurrence_odd_shift_square (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 2 * n + 3) (n : ℕ) : a n = (n + 1) ^ 2 := rec_eq a (fun n => (n + 1) ^ 2) (by simp [h0]) (fun n ih => by\n    dsimp only at ih ⊢\n    rw [h, ih]; ring) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:11:4: error: `dsimp` made no progress\nFiniteSums.lean:18:4: error: `dsimp` made no progress\nFiniteSums.lean:16:26: warning: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp [*]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:24:4: error: `dsimp` made no progress"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1617,
+   "completion_tokens": 2720,
+   "cost_usd": 0.06695480000000001,
+   "lean_seconds": 5.235952377319336
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=294 after=529",
+   "response": "The previous attempt failed because Lean had already beta-reduced the lambda applications when instantiating `rec_eq`, so `dsimp only` made no progress. I wrapped it in `try` so it no longer fails when there is nothing to reduce. The remaining `h` simp-argument message in target 2 is only a linter warning, not an error. This revision has not been compiled, so it still needs checking.\n\n<analysis>\n`rec_eq` abstracts the shared induction argument: two sequences into any type that agree at 0, and whose agreement propagates from n to n+1, agree everywhere. Each target sets f and g to its own left- and right-hand sides:\n- Target 1: f n = (1 - x) * ∏_{i<n} (1 + x^(2^i)) and g n = 1 - x^(2^n).\n- Target 2: f n = 2 * ∑_{i<n} a i and g n = n * (2 * a 0 + (n - 1) * d), still using the closed form h2 for a n.\n- Target 3: f = a and g n = (n + 1)^2.\n\nEach step is discharged with the original algebra.\n</analysis>\n<new_declarations>\ntheorem rec_eq {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n+1) = g (n+1)) (n : ℕ) : f n = g n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact hs n ih\n</new_declarations>\n<proof name=\"FiniteSums.mul_prod_one_add_pow_two_pow\">\n:= rec_eq (fun n => (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i))) (fun n => 1 - x ^ (2 ^ n)) (by simp) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [Finset.prod_range_succ, ← mul_assoc, ih, pow_succ, pow_mul]; ring) n\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_partial_sum_from_start\">\n:= by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  exact rec_eq (fun n => 2 * ∑ i ∈ Finset.range n, a i) (fun n => (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d)) (by simp) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_odd_shift_square\">\n:= rec_eq a (fun n => (n + 1) ^ 2) (by simp [h0]) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [h, ih]; ring) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_eq {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n+1) = g (n+1)) (n : ℕ) : f n = g n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact hs n ih\n\ntheorem mul_prod_one_add_pow_two_pow (x : ℝ) (n : ℕ) : (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i)) = 1 - x ^ (2 ^ n) := rec_eq (fun n => (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i))) (fun n => 1 - x ^ (2 ^ n)) (by simp) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [Finset.prod_range_succ, ← mul_assoc, ih, pow_succ, pow_mul]; ring) n\n\ntheorem arithmetic_sequence_partial_sum_from_start (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  exact rec_eq (fun n => 2 * ∑ i ∈ Finset.range n, a i) (fun n => (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d)) (by simp) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring) n\n\ntheorem recurrence_odd_shift_square (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 2 * n + 3) (n : ℕ) : a n = (n + 1) ^ 2 := rec_eq a (fun n => (n + 1) ^ 2) (by simp [h0]) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [h, ih]; ring) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.rec_eq"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 294,
+     "after": 529,
+     "net": -235,
+     "ratio": -0.7993197278911565
+    },
+    "chars": {
+     "before": 629,
+     "after": 948,
+     "net": -319,
+     "ratio": -0.5071542130365659
+    },
+    "nodes": {
+     "before": 541,
+     "after": 976,
+     "net": -435,
+     "ratio": -0.8040665434380776
+    },
+    "term_size": {
+     "before": 4731,
+     "after": 4863,
+     "net": -132,
+     "ratio": -0.027901077996195307
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.rec_eq",
+     "kind": "theorem",
+     "type": "∀ {α : Type u_1} (f g : ℕ → α),\n  f 0 = g 0 → (∀ (n : ℕ), f n = g n → f (n + 1) = g (n + 1)) → ∀ (n : ℕ), f n = g n",
+     "tokens": 82
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.mul_prod_one_add_pow_two_pow": 135,
+    "FiniteSums.arithmetic_sequence_partial_sum_from_start": 203,
+    "FiniteSums.recurrence_odd_shift_square": 105
+   },
+   "prompt_tokens": 2989,
+   "completion_tokens": 1388,
+   "cost_usd": 0.0436876,
+   "lean_seconds": 26.536983251571655
+  },
+  {
+   "index": 3,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:10:15: error: `simp` made no progress\nFiniteSums.lean:16:15: error: `simp` made no progress\nFiniteSums.lean:15:26: warning: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp [*]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:21:136: error: Type mismatch\n  G ?m.52 (fun n ih => ?m.55) n\nhas type\n  ?m.50 n = ?m.51 n\nbut is expected to have type\n  a n = (n + 1) ^ 2",
+   "response": "Rather than add a separate induction lemma, `G` is the recursion principle itself, and the target proofs are rewritten against it. I have not compiled this version, and it will likely still not be shorter than the original. The original proofs are already near-minimal tactic scripts (`induction n <;> simp [*] <;> ring`), and any separate lemma adds roughly 40 tokens that the shortened proofs cannot fully recover.\n\n<analysis>\n`G` abstracts the shared induction argument: two sequences into any type that agree at 0, and whose agreement propagates from n to n+1, agree everywhere. It is stated with implicit `f`, `g` and proved by direct structural recursion. Each target applies it with `refine G ?_ (fun n ih => ?_) n`, so Lean should infer `f` and `g` from the goal. Each step is then discharged with the original algebra:\n- Target 1: f is the product side, g is `1 - x^(2^n)`.\n- Target 2: f is twice the partial sum, g is the closed form; it still uses `h2` for `a n`.\n- Target 3: f is `a`, g is `(n + 1)^2`.\n</analysis>\n<new_declarations>\ntheorem G {α : Type*} {f g : ℕ → α} (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n+1) = g (n+1)) : ∀ n, f n = g n\n  | 0 => h0\n  | n+1 => hs n (G h0 hs n)\n</new_declarations>\n<proof name=\"FiniteSums.mul_prod_one_add_pow_two_pow\">\n:= by\n  refine G (by simp) (fun n ih => ?_) n\n  rw [Finset.prod_range_succ, ← mul_assoc, ih, pow_succ, pow_mul]; ring\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_partial_sum_from_start\">\n:= by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  refine G (by simp) (fun n ih => ?_) n\n  rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n  push_cast\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_odd_shift_square\">\n:= by refine G ?_ (fun n ih => ?_) n <;> simp [*] <;> ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {α : Type*} {f g : ℕ → α} (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n+1) = g (n+1)) : ∀ n, f n = g n\n  | 0 => h0\n  | n+1 => hs n (G h0 hs n)\n\ntheorem mul_prod_one_add_pow_two_pow (x : ℝ) (n : ℕ) : (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i)) = 1 - x ^ (2 ^ n) := by\n  refine G (by simp) (fun n ih => ?_) n\n  rw [Finset.prod_range_succ, ← mul_assoc, ih, pow_succ, pow_mul]; ring\n\ntheorem arithmetic_sequence_partial_sum_from_start (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  refine G (by simp) (fun n ih => ?_) n\n  rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n  push_cast\n  ring\n\ntheorem recurrence_odd_shift_square (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 2 * n + 3) (n : ℕ) : a n = (n + 1) ^ 2 := by refine G ?_ (fun n ih => ?_) n <;> simp [*] <;> ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:10:15: error: `simp` made no progress\nFiniteSums.lean:16:15: error: `simp` made no progress\nFiniteSums.lean:15:26: warning: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp [*]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:21:136: error: Type mismatch\n  G ?m.52 (fun n ih => ?m.55) n\nhas type\n  ?m.50 n = ?m.51 n\nbut is expected to have type\n  a n = (n + 1) ^ 2"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 4106,
+   "completion_tokens": 4220,
+   "cost_usd": 0.11090639999999999,
+   "lean_seconds": 5.146057367324829
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.rec_eq",
+    "kind": "theorem",
+    "type": "∀ {α : Type u_1} (f g : ℕ → α),\n  f 0 = g 0 → (∀ (n : ℕ), f n = g n → f (n + 1) = g (n + 1)) → ∀ (n : ℕ), f n = g n",
+    "tokens": 82
+   }
+  ],
+  "new_declarations": "theorem rec_eq {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n+1) = g (n+1)) (n : ℕ) : f n = g n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact hs n ih",
+  "analysis": "`rec_eq` abstracts the shared induction argument: two sequences into any type that agree at 0, and whose agreement propagates from n to n+1, agree everywhere. Each target sets f and g to its own left- and right-hand sides:\n- Target 1: f n = (1 - x) * ∏_{i<n} (1 + x^(2^i)) and g n = 1 - x^(2^n).\n- Target 2: f n = 2 * ∑_{i<n} a i and g n = n * (2 * a 0 + (n - 1) * d), still using the closed form h2 for a n.\n- Target 3: f = a and g n = (n + 1)^2.\n\nEach step is discharged with the original algebra.",
+  "intro_cost": 82,
+  "savings": {
+   "FiniteSums.mul_prod_one_add_pow_two_pow": -56,
+   "FiniteSums.arithmetic_sequence_partial_sum_from_start": -60,
+   "FiniteSums.recurrence_odd_shift_square": -37
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.mul_prod_one_add_pow_two_pow",
+    "FiniteSums.arithmetic_sequence_partial_sum_from_start",
+    "FiniteSums.recurrence_odd_shift_square"
+   ],
+   "net": -235,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_eq {α : Type*} (f g : ℕ → α) (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n+1) = g (n+1)) (n : ℕ) : f n = g n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => exact hs n ih\n\ntheorem mul_prod_one_add_pow_two_pow (x : ℝ) (n : ℕ) : (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i)) = 1 - x ^ (2 ^ n) := rec_eq (fun n => (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i))) (fun n => 1 - x ^ (2 ^ n)) (by simp) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [Finset.prod_range_succ, ← mul_assoc, ih, pow_succ, pow_mul]; ring) n\n\ntheorem arithmetic_sequence_partial_sum_from_start (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  exact rec_eq (fun n => 2 * ∑ i ∈ Finset.range n, a i) (fun n => (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d)) (by simp) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring) n\n\ntheorem recurrence_odd_shift_square (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 2 * n + 3) (n : ℕ) : a n = (n + 1) ^ 2 := rec_eq a (fun n => (n + 1) ^ 2) (by simp [h0]) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [h, ih]; ring) n\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.mul_prod_one_add_pow_two_pow": ":= rec_eq (fun n => (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i))) (fun n => 1 - x ^ (2 ^ n)) (by simp) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [Finset.prod_range_succ, ← mul_assoc, ih, pow_succ, pow_mul]; ring) n",
+    "FiniteSums.arithmetic_sequence_partial_sum_from_start": ":= by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  exact rec_eq (fun n => 2 * ∑ i ∈ Finset.range n, a i) (fun n => (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d)) (by simp) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring) n",
+    "FiniteSums.recurrence_odd_shift_square": ":= rec_eq a (fun n => (n + 1) ^ 2) (by simp [h0]) (fun n ih => by\n    try dsimp only at ih ⊢\n    rw [h, ih]; ring) n"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -82,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -82,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem mul_prod_one_add_pow_two_pow (x : ℝ) (n : ℕ) : (1 - x) * ∏ i ∈ Finset.range n, (1 + x ^ (2 ^ i)) = 1 - x ^ (2 ^ n) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, ← mul_assoc, ih, pow_succ, pow_mul]; ring\n\ntheorem arithmetic_sequence_partial_sum_from_start (a : ℕ → ℝ) (d : ℝ) (h : ∀ k, a (k + 1) = a k + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  have h2 : ∀ n : ℕ, a n = a 0 + (n : ℝ) * d := fun n => by\n    induction n <;> simp [h, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, h2 n]\n    push_cast\n    ring\n\ntheorem recurrence_odd_shift_square (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 2 * n + 3) (n : ℕ) : a n = (n + 1) ^ 2 := by induction n <;> simp [*] <;> ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 8712,
+  "completion_tokens": 8328,
+  "cost_usd": 0.221549,
+  "llm_seconds": 76.2
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_geometric_closed_form",
+   "FiniteSums.recurrence_halving_closed_form",
+   "FiniteSums.recurrence_alternating_sign",
+   "FiniteSums.recurrence_affine_closed_form",
+   "FiniteSums.recurrence_cube_increments",
+   "FiniteSums.recurrence_even_increments_closed_form",
+   "FiniteSums.recurrence_squaring_double_exponential",
+   "FiniteSums.recurrence_triple_sub_two",
+   "FiniteSums.recurrence_double_add_three",
+   "FiniteSums.recurrence_ratio_succ_closed_form",
+   "FiniteSums.recurrence_add_inv_consecutive_products",
+   "FiniteSums.recurrence_inv_add_one"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 22616,
+  "completion_tokens": 10269,
+  "cost_usd": 0.325428,
+  "llm_seconds": 94.6,
+  "seconds": 158.7
+ }
+}

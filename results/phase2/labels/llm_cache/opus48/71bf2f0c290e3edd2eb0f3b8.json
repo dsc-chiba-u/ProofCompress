@@ -1,0 +1,36 @@
+{
+ "key": "71bf2f0c290e3edd2eb0f3b8",
+ "timestamp": "2026-12-16T10:42:12+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-4-8",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: FiniteSums.tendsto_partial_sums_half_pow_succ, FiniteSums.geometric_sequence_tendsto_partial_sums\n\n```diff\n--- before\n+++ after\n@@ -6,7 +6,9 @@\n   induction n <;> simp_all [Finset.sum_range_succ] <;> ring\n \n+theorem geom_scaled_tendsto {K : Type*} [NormedField K] [CompleteSpace K] (c r : K) (hr : ‖r‖ < 1) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, c * r ^ i) Filter.atTop (nhds (c / (1 - r))) := by\n+  simpa [div_eq_mul_inv] using ((hasSum_geometric_of_norm_lt_one hr).mul_left c).tendsto_sum_nat\n+\n theorem tendsto_partial_sums_half_pow_succ : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, ((1 : ℝ) / 2) ^ (i + 1)) Filter.atTop (nhds 1) := by\n-  rw [funext half_pow_succ_partial_sum_aux]\n-  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num) (by norm_num : (1:ℝ)/2 < 1))\n+  convert geom_scaled_tendsto (1/2 : ℝ) (1/2) (by norm_num [Real.norm_eq_abs, abs_of_pos]) using 3 <;> norm_num [pow_succ']\n \n theorem tendsto_partial_sums_geometric (r : ℝ) (hr : |r| < 1) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, r ^ i) Filter.atTop (nhds (1 / (1 - r))) := by simpa using (hasSum_geometric_of_abs_lt_one hr).tendsto_sum_nat\n@@ -15,11 +17,5 @@\n   induction n <;> simp [*, pow_succ] <;> ring\n \n-theorem geometric_sequence_tendsto_partial_sums (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ k, a (k + 1) = r * a k) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, a i) Filter.atTop (nhds (a 0 / (1 - r))) := by\n-  have := (tendsto_partial_sums_geometric r hr).const_mul (a 0)\n-  rw [mul_one_div] at this\n-  convert this using 1\n-  ext n\n-  rw [Finset.mul_sum]\n-  exact Finset.sum_congr rfl fun i _ => recurrence_geometric_closed_form a r h i\n+theorem geometric_sequence_tendsto_partial_sums (a : ℕ → ℝ) (r : ℝ) (hr : |r| < 1) (h : ∀ k, a (k + 1) = r * a k) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, a i) Filter.atTop (nhds (a 0 / (1 - r))) := by simpa [← recurrence_geometric_closed_form a r h] using geom_scaled_tendsto (a 0) r (by rwa [Real.norm_eq_abs])\n \n end FiniteSums\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The new theorem `geom_scaled_tendsto` generalizes over a normed field with scaling constant c and ratio r. Both targets are instances (choosing c, r, and real field).\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>hasSum_geometric_of_norm_lt_one</mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new theorem states that scaled partial geometric sums ∑ c·rⁱ converge to c/(1-r) over any complete normed field, abstracting the concrete constants and the real field used in the targets.</interpretation>",
+  "prompt_tokens": 2206,
+  "completion_tokens": 232,
+  "cost_usd": 0.018513,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-4-8",
+  "seconds": 2.8113110065460205
+ }
+}

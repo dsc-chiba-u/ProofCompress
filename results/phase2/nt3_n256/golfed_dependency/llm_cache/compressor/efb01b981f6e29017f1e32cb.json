@@ -1,0 +1,52 @@
+{
+ "key": "efb01b981f6e29017f1e32cb",
+ "timestamp": "2026-12-16T14:25:25+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.prime_sq_mod_eight_of_ne_two`\n```lean\ntheorem prime_sq_mod_eight_of_ne_two (p : ℕ) (hp : p.Prime) (h : p ≠ 2) : p ^ 2 % 8 = 1 := by\n  have := Nat.odd_iff.mp (hp.odd_of_ne_two h)\n  have h8 : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by omega\n  rcases h8 with h8 | h8 | h8 | h8 <;> simp [Nat.pow_mod, h8]\n```\n\nFull name: `NumberTheory.two_pow_mod_seven_cases`\n```lean\ntheorem two_pow_mod_seven_cases (n : ℕ) : 2 ^ n % 7 = 1 ∨ 2 ^ n % 7 = 2 ∨ 2 ^ n % 7 = 4 := by\n  induction n <;> simp [pow_succ] at * <;> omega\n```\n\nFull name: `NumberTheory.two_pow_mod_three_cases`\n```lean\ntheorem two_pow_mod_three_cases (n : ℕ) : 2 ^ n % 3 = 1 ∨ 2 ^ n % 3 = 2 := by\n  induction n <;> simp [pow_succ] <;> omega\n```\n\nFull name: `NumberTheory.two_pow_mod_nine_cases`\n```lean\ntheorem two_pow_mod_nine_cases (n : ℕ) : 2 ^ n % 9 = 1 ∨ 2 ^ n % 9 = 2 ∨ 2 ^ n % 9 = 4 ∨ 2 ^ n % 9 = 8 ∨ 2 ^ n % 9 = 7 ∨ 2 ^ n % 9 = 5 := by\n  induction n <;> simp [pow_succ] <;> omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe three `2 ^ n % m` theorems are instances of one invariant principle. Let S be a set of residues mod m. Suppose S contains `1 % m` and is closed under `r ↦ a * r % m`. Then `a ^ n % m ∈ S` for every n. Taking `a = 2` with `m = 3, 7, 9` and S the listed residues gives each target. Both side conditions are bounded Finset checks, so `decide` discharges them. `simpa` then turns the Finset membership into the stated disjunction.\n\nThe prime-square statement is about `p ^ 2` for a varying prime base, not a power of a fixed base, so it is not an instance of this principle. Its existing proof is kept unchanged.\n</analysis>\n<new_declarations>\ntheorem pow_mod_mem_of_closed (m a : ℕ) (S : Finset ℕ) (h1 : 1 % m ∈ S)\n    (h : ∀ r ∈ S, a * r % m ∈ S) (n : ℕ) : a ^ n % m ∈ S := by\n  induction n with\n  | zero => simpa using h1\n  | succ n ih => rw [pow_succ', ← Nat.mul_mod_mod]; exact h _ ih\n</new_declarations>\n<proof name=\"NumberTheory.prime_sq_mod_eight_of_ne_two\">\n:= by\n  have := Nat.odd_iff.mp (hp.odd_of_ne_two h)\n  have h8 : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by omega\n  rcases h8 with h8 | h8 | h8 | h8 <;> simp [Nat.pow_mod, h8]\n</proof>\n<proof name=\"NumberTheory.two_pow_mod_seven_cases\">\n:= by\n  simpa using pow_mod_mem_of_closed 7 2 {1, 2, 4} (by decide) (by decide) n\n</proof>\n<proof name=\"NumberTheory.two_pow_mod_three_cases\">\n:= by\n  simpa using pow_mod_mem_of_closed 3 2 {1, 2} (by decide) (by decide) n\n</proof>\n<proof name=\"NumberTheory.two_pow_mod_nine_cases\">\n:= by\n  simpa using pow_mod_mem_of_closed 9 2 {1, 2, 4, 8, 7, 5} (by decide) (by decide) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: NumberTheory.prime_sq_mod_eight_of_ne_two\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": ""
+   },
+   {
+    "role": "user",
+    "content": "Your answer did not follow the required output format.\n\nmissing <new_declarations> block\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets say that `x ^ n % m` stays in a finite set of residues. The fix lets that set depend on `n % q`, so a period can be imposed on the exponent. In G, the base satisfies `x % m ∈ A`, and `1 % m` lies in `S 0`. The closure hypothesis is that multiplying a residue in `S k` by any `a ∈ A` (mod m) lands in `S ((k+1) % q)`, for every `k < q`. G then concludes `x ^ n % m ∈ S (n % q)`.\n\nThe `2 ^ n` targets use `q = 1`, `A = {2}` and a constant residue set. The prime target uses `x = p`, `m = 8`, `q = 2` and `A = {1,3,5,7}`. Its residue sets are `{1}` at even steps and `{1,3,5,7}` at odd steps, applied with `n = 2`. Every closure condition ranges over `k < q` and finite sets, so `decide` can check it.\n</analysis>\n<new_declarations>\ntheorem pow_mod_mem_periodic (x m q : ℕ) (hq : 0 < q) (A : Finset ℕ) (S : ℕ → Finset ℕ)\n    (hx : x % m ∈ A) (h1 : 1 % m ∈ S 0)\n    (h : ∀ k < q, ∀ a ∈ A, ∀ r ∈ S k, a * r % m ∈ S ((k + 1) % q)) (n : ℕ) :\n    x ^ n % m ∈ S (n % q) := by\n  induction n with\n  | zero => simpa using h1\n  | succ n ih =>\n    rw [pow_succ', Nat.mul_mod, ← Nat.mod_add_mod n q 1]\n    exact h _ (Nat.mod_lt _ hq) _ hx _ ih\n</new_declarations>\n<proof name=\"NumberTheory.prime_sq_mod_eight_of_ne_two\">\n:= by\n  have hx : p % 8 ∈ ({1, 3, 5, 7} : Finset ℕ) := by\n    have := Nat.odd_iff.mp (hp.odd_of_ne_two h)\n    simp\n    omega\n  simpa using pow_mod_mem_periodic p 8 2 (by decide) {1, 3, 5, 7}\n    (fun k => if k = 0 then {1} else {1, 3, 5, 7}) hx (by decide) (by decide) 2\n</proof>\n<proof name=\"NumberTheory.two_pow_mod_seven_cases\">\n:= by\n  simpa using pow_mod_mem_periodic 2 7 1 (by decide) {2} (fun _ => {1, 2, 4})\n    (by decide) (by decide) (by decide) n\n</proof>\n<proof name=\"NumberTheory.two_pow_mod_three_cases\">\n:= by\n  simpa using pow_mod_mem_periodic 2 3 1 (by decide) {2} (fun _ => {1, 2})\n    (by decide) (by decide) (by decide) n\n</proof>\n<proof name=\"NumberTheory.two_pow_mod_nine_cases\">\n:= by\n  simpa using pow_mod_mem_periodic 2 9 1 (by decide) {2} (fun _ => {1, 2, 4, 8, 7, 5})\n    (by decide) (by decide) (by decide) n\n</proof>",
+  "prompt_tokens": 2683,
+  "completion_tokens": 3633,
+  "cost_usd": 0.0917312,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 32.33951210975647
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "f8f4d9f0899e97775dbdcd8d",
+ "timestamp": "2026-12-16T17:38:06+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_Icc_one_to_n`\n```lean\ntheorem sum_Icc_one_to_n (n : ℕ) : 2 * ∑ i ∈ Finset.Icc 1 n, i = n * (n + 1) := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, mul_add, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_Icc_squares_real`\n```lean\ntheorem sum_Icc_squares_real (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℝ) ^ 2 = (n : ℝ) * ((n : ℝ) + 1) * (2 * (n : ℝ) + 1) / 6 := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_Icc_squares_nat`\n```lean\ntheorem sum_Icc_squares_nat (n : ℕ) : 6 * ∑ i ∈ Finset.Icc 1 n, i ^ 2 = n * (n + 1) * (2 * n + 1) := by\n  induction n <;> simp_all [Finset.sum_Icc_succ_top, mul_add] <;> ring\n```\n\nFull name: `FiniteSums.sum_Icc_geometric_mul_sub_one`\n```lean\ntheorem sum_Icc_geometric_mul_sub_one (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, x ^ i * (x - 1) = x ^ (n + 1) - x := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four identities are instances of one telescoping principle on `Finset.Icc 1 n` over a commutative semiring. If `g 0 = 0` and `g (k+1) = g k + c * f (k+1)` for every `k`, then `c * ∑ i ∈ Icc 1 n, f i = g n`. Each target is obtained by choosing the scalar `c` and the closed form `g`, then checking the one-step recurrence with `ring`:\n- sum of integers: `c = 2`;\n- sum of squares over ℕ: `c = 6`;\n- sum of squares over ℝ: `c = 1`;\n- geometric sum: `c = 1`.\n\nIn the two `c = 1` cases, `simpa` removes the factor `1 *`. The `try` steps in each recurrence proof are there to beta-reduce the lambdas and push casts before `ring`, in case the goal is not already in that form.\n</analysis>\n<new_declarations>\ntheorem sum_Icc_telescope {R : Type*} [CommSemiring R] (c : R) (f g : ℕ → R)\n    (h0 : g 0 = 0) (hs : ∀ k, g (k + 1) = g k + c * f (k + 1)) (n : ℕ) :\n    c * ∑ i ∈ Finset.Icc 1 n, f i = g n := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [Finset.sum_Icc_succ_top (by omega), mul_add, ih, hs]\n</new_declarations>\n<proof name=\"FiniteSums.sum_Icc_one_to_n\">\n:= sum_Icc_telescope 2 (fun i => i) (fun n => n * (n + 1)) (by simp)\n    (fun k => by (try dsimp only); (try push_cast); ring) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_squares_real\">\n:= by\n  have := sum_Icc_telescope (1 : ℝ) (fun i => (i : ℝ) ^ 2)\n    (fun n => (n : ℝ) * ((n : ℝ) + 1) * (2 * (n : ℝ) + 1) / 6) (by simp)\n    (fun k => by (try dsimp only); (try push_cast); ring) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.sum_Icc_squares_nat\">\n:= sum_Icc_telescope 6 (fun i => i ^ 2) (fun n => n * (n + 1) * (2 * n + 1)) (by simp)\n    (fun k => by (try dsimp only); (try push_cast); ring) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_geometric_mul_sub_one\">\n:= by\n  have := sum_Icc_telescope (1 : ℝ) (fun i => x ^ i * (x - 1))\n    (fun n => x ^ (n + 1) - x) (by simp)\n    (fun k => by (try dsimp only); (try push_cast); ring) n\n  simpa using this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=222 after=554\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are partial sums over `Finset.Icc 1 n`. Each closed form `g` satisfies `g 0 = 0` and `g (k+1) = g k + f (k+1)`, so `∑ i ∈ Icc 1 n, f i = g n` by telescoping. This is the general theorem G, stated over any additive commutative monoid.\n\nTo keep each use short, `f`, `g` and `n` are implicit and found by unifying with the goal. The two side conditions are autoParams discharged automatically (`by simp` and `by intro; push_cast; ring`). The real-valued targets are then just `T`. The two ℕ targets first push the scalar inside the sum with `Finset.mul_sum`, then apply `T`.\n\nI could not get the library shorter. By my rough count (not compiled), G alone is about 95 tokens, while the four original proofs total about 68. So the result will likely still be rejected on length; this is the most compact version I found. None of it has been checked by Lean, so it may also fail to compile.\n\nThe main risks are:\n- that a bare `T` fills its default arguments when used as a term;\n- that `push_cast` does not fail when there is nothing to change (true for the ℕ goals);\n- that `simp_all` closes the induction steps.\n</analysis>\n<new_declarations>\ntheorem T {R : Type*} [AddCommMonoid R] {f g : ℕ → R} {n : ℕ} (h0 : g 0 = 0 := by simp)\n    (hs : ∀ k, g (k + 1) = g k + f (k + 1) := by intro; push_cast; ring) :\n    ∑ i ∈ Finset.Icc 1 n, f i = g n := by\n  induction n <;> simp_all [Finset.sum_Icc_succ_top]\n</new_declarations>\n<proof name=\"FiniteSums.sum_Icc_one_to_n\">\n:= by rw [Finset.mul_sum]; exact T\n</proof>\n<proof name=\"FiniteSums.sum_Icc_squares_real\">\n:= T\n</proof>\n<proof name=\"FiniteSums.sum_Icc_squares_nat\">\n:= by rw [Finset.mul_sum]; exact T\n</proof>\n<proof name=\"FiniteSums.sum_Icc_geometric_mul_sub_one\">\n:= T\n</proof>",
+  "prompt_tokens": 2691,
+  "completion_tokens": 9511,
+  "cost_usd": 0.22108239999999998,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 92.0509991645813
+ }
+}

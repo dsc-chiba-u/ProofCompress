@@ -1,0 +1,36 @@
+{
+ "key": "279f5d97c01c897badb64c16",
+ "timestamp": "2026-12-16T11:52:16+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sqrt_le_half_add_one`\n```lean\ntheorem sqrt_le_half_add_one (x : ℝ) (hx : 0 ≤ x) : Real.sqrt x ≤ (x + 1) / 2 := by\n  have h := Real.sq_sqrt hx\n  nlinarith [sq_nonneg (Real.sqrt x - 1), h]\n```\n\nFull name: `Inequalities.sqrt_succ_sub_sqrt_le`\n```lean\ntheorem sqrt_succ_sub_sqrt_le (x : ℝ) (hx : 0 < x) : Real.sqrt (x + 1) - Real.sqrt x ≤ 1 / (2 * Real.sqrt x) := by\n  have hs : 0 < Real.sqrt x := Real.sqrt_pos.mpr hx\n  have h1 : Real.sqrt x ^ 2 = x := Real.sq_sqrt hx.le\n  have h2 : Real.sqrt (x + 1) ^ 2 = x + 1 := Real.sq_sqrt (by linarith)\n  rw [le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (Real.sqrt (x + 1) - Real.sqrt x)]\n```\n\nFull name: `Inequalities.sqrt_le_half_sqrt_add_div`\n```lean\ntheorem sqrt_le_half_sqrt_add_div (a b : ℝ) (ha : 0 ≤ a) (hb : 0 < b) : Real.sqrt a ≤ Real.sqrt b / 2 + a / (2 * Real.sqrt b) := by\n  obtain ⟨t, ht0, rfl⟩ : ∃ t, 0 ≤ t ∧ a = t^2 :=\n    ⟨Real.sqrt a, Real.sqrt_nonneg _, (Real.sq_sqrt ha).symm⟩\n  have hs : 0 < Real.sqrt b := Real.sqrt_pos.2 hb\n  rw [Real.sqrt_sq ht0]\n  generalize Real.sqrt b = s at hs ⊢\n  have h : s/2 + t^2/(2*s) - t = (s-t)^2/(2*s) := by\n    field_simp\n    ring\n  have h2 : 0 ≤ (s-t)^2/(2*s) := by positivity\n  linarith\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The tangent-line bound for `√` is the shared structure: `√a ≤ s/2 + a/(2s)` holds for every `a ≥ 0` and every `s > 0`. It follows from `(√a − s)² ≥ 0`. I have not compiled the proofs below.\n\n<analysis>\nThe general theorem G states `√a ≤ s/2 + a/(2s)` for `0 ≤ a` and `0 < s`, with `s` a free positive parameter. Each target is an instance:\n- **Target 3** is G with `s = √b`.\n- **Target 1** is G with `s = 1`.\n- **Target 2** is G with `a = x + 1` and `s = √x`. Since `x/(2√x) = √x/2`, the right-hand side becomes `√x + 1/(2√x)`, which rearranges to the target.\n</analysis>\n<new_declarations>\ntheorem sqrt_le_tangent_general (a s : ℝ) (ha : 0 ≤ a) (hs : 0 < s) :\n    Real.sqrt a ≤ s / 2 + a / (2 * s) := by\n  rw [div_add_div _ _ (by norm_num) (by positivity), le_div_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (Real.sqrt a - s), Real.sq_sqrt ha]\n</new_declarations>\n<proof name=\"Inequalities.sqrt_le_half_add_one\">\n:= by\n  have := sqrt_le_tangent_general x 1 hx one_pos\n  norm_num at this ⊢\n  linarith\n</proof>\n<proof name=\"Inequalities.sqrt_succ_sub_sqrt_le\">\n:= by\n  have hs : 0 < Real.sqrt x := Real.sqrt_pos.mpr hx\n  have h1 : Real.sqrt x ^ 2 = x := Real.sq_sqrt hx.le\n  have h := sqrt_le_tangent_general (x + 1) (Real.sqrt x) (by linarith) hs\n  have e : x / (2 * Real.sqrt x) = Real.sqrt x / 2 := by\n    rw [div_eq_div_iff (by positivity) (by norm_num)]\n    nlinarith [h1]\n  rw [add_div, e] at h\n  linarith\n</proof>\n<proof name=\"Inequalities.sqrt_le_half_sqrt_add_div\">\n:= sqrt_le_tangent_general a (Real.sqrt b) ha (Real.sqrt_pos.2 hb)\n</proof>",
+  "prompt_tokens": 1803,
+  "completion_tokens": 2202,
+  "cost_usd": 0.056377199999999995,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 19.0218243598938
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "ce6cd3310e12f7b682c7d47b",
+ "timestamp": "2026-12-16T20:03:20+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.second_order_recurrence_linear`\n```lean\ntheorem second_order_recurrence_linear (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = 2 * a (n + 1) - a n) : ∀ n, a n = a 0 + (n : ℝ) * (a 1 - a 0) := by\n  intro n\n  induction n using Nat.twoStepInduction with\n  | zero => simp\n  | one => simp\n  | more n h1 h2 => rw [h, h1, h2]; push_cast; ring\n```\n\nFull name: `FiniteSums.recurrence_double_root_closed_form`\n```lean\ntheorem recurrence_double_root_closed_form (a : ℕ → ℤ) (h0 : a 0 = 1) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 4 * a (n + 1) - 4 * a n) : ∀ n, a n = ((n : ℤ) + 1) * 2 ^ n := by\n  have key : ∀ n : ℕ, a n = ((n : ℤ) + 1) * 2 ^ n ∧ a (n+1) = ((n : ℤ) + 2) * 2 ^ (n+1) := by\n    intro n\n    induction n with\n    | zero => simp [h0, h1]\n    | succ k ih =>\n      exact ⟨by rw [ih.2]; push_cast; ring,\n        by rw [show a (k+1+1) = _ from h k, ih.2, ih.1]; push_cast; ring⟩\n  exact fun n => (key n).1\n```\n\nFull name: `FiniteSums.recurrence_triple_root_closed_form`\n```lean\ntheorem recurrence_triple_root_closed_form (a : ℕ → ℤ) (h0 : a 0 = 0) (h1 : a 1 = 3) (h : ∀ n, a (n + 2) = 6 * a (n + 1) - 9 * a n) : ∀ n, a n = (n : ℤ) * 3 ^ n := Nat.twoStepInduction (by simp [h0]) (by simp [h1]) fun k h2 h3 => by rw [h, h2, h3]; push_cast; ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of one fact. Take a second-order linear recurrence whose characteristic polynomial has a double root r, i.e. a(n+2) = 2r·a(n+1) − r²·a(n), over any commutative ring. If a 0 = c and a 1 = (c+d)·r, then a n = (c + d·n)·rⁿ. The targets correspond to:\n- r = 1, c = a 0, d = a 1 − a 0;\n- r = 2, c = 1, d = 1;\n- r = 3, c = 0, d = 1.\n\nEach target follows by instantiating G and closing the remaining algebra with `ring` / `linear_combination`.\n</analysis>\n<new_declarations>\ntheorem double_root_recurrence_general {R : Type*} [CommRing R] (a : ℕ → R) (r c d : R)\n    (h0 : a 0 = c) (h1 : a 1 = (c + d) * r)\n    (h : ∀ n, a (n + 2) = 2 * r * a (n + 1) - r ^ 2 * a n) :\n    ∀ n, a n = (c + d * n) * r ^ n :=\n  Nat.twoStepInduction (by simp [h0]) (by simp [h1]) fun k h2 h3 => by\n    rw [h, h2, h3]; push_cast; ring\n</new_declarations>\n<proof name=\"FiniteSums.second_order_recurrence_linear\">\n:= by\n  intro n\n  linear_combination double_root_recurrence_general a 1 (a 0) (a 1 - a 0) rfl (by ring) (fun n => by rw [h]; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_double_root_closed_form\">\n:= by\n  intro n\n  linear_combination double_root_recurrence_general a 2 1 1 h0 (by rw [h1]; norm_num) (fun n => by rw [h]; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_root_closed_form\">\n:= by\n  intro n\n  linear_combination double_root_recurrence_general a 3 0 1 h0 (by rw [h1]; norm_num) (fun n => by rw [h]; ring) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=418 after=459\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous G was correct but too long. This version uses a shorter general lemma, and the target proofs become short applications of it. It has not been compiled, so I have not re-checked the token count.\n\n<analysis>\nThe shared fact is a uniqueness principle for second-order recurrences. Let `a` and `f` be any two sequences in any type that satisfy the same step rule `x (n+2) = g (x (n+1)) (x n)` and agree at indices 0 and 1. Then they agree everywhere. Each target is an instance:\n- `f` is the claimed closed form.\n- `g` is the target's recurrence written as a binary function, e.g. `(2 * · - ·)`.\n\nFor each target, only small facts remain to check: the initial values (by `simp` or `norm_num`) and that the closed form satisfies the recurrence (`push_cast; ring`). The closed form `f` is inferred by unification with the goal.\n</analysis>\n<new_declarations>\ntheorem rec_eq {α : Type*} (a f : ℕ → α) (g : α → α → α) (h0 : a 0 = f 0) (h1 : a 1 = f 1)\n    (ha : ∀ n, a (n + 2) = g (a (n + 1)) (a n)) (hf : ∀ n, f (n + 2) = g (f (n + 1)) (f n)) :\n    ∀ n, a n = f n :=\n  Nat.twoStepInduction h0 h1 fun k h2 h3 => by rw [ha, hf, h2, h3]\n</new_declarations>\n<proof name=\"FiniteSums.second_order_recurrence_linear\">\n:= rec_eq a _ (2 * · - ·) (by simp) (by simp) h fun n => by push_cast; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_double_root_closed_form\">\n:= rec_eq a _ (4 * · - 4 * ·) (by simp [h0]) (by norm_num [h1]) h fun n => by push_cast; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_root_closed_form\">\n:= rec_eq a _ (6 * · - 9 * ·) (by simp [h0]) (by norm_num [h1]) h fun n => by push_cast; ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=418 after=457\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is two-step induction for equality of two sequences. Take a sequence `a` and a closed form `f`. If they agree at 0 and at 1, and agreement at n and n+1 forces agreement at n+2, then `a n = f n` for every n. This holds for any type and any recurrence.\n\nThe general lemma `G` packages this, with `a` and `f` implicit so they are read off the goal. The two side conditions are auto-parameters, discharged at the call site by tactics that use the local hypotheses `[*]`:\n- The initial values are closed by `norm_num [*]`.\n- The step rewrites with the target's recurrence and the two induction hypotheses, then finishes with `push_cast; ring`.\n\nEach target (linear, double-root and triple-root closed forms) is an instance obtained by `:= G`. The previous attempt was about 39 tokens too long; by my estimate this version is well under the original length, but I have not compiled or counted it. The two points most likely to fail are whether a bare `G` triggers the auto-parameter tactics, and whether `simp only [*]` rewrites as intended.\n</analysis>\n<new_declarations>\ntheorem G {α : Type*} {a f : ℕ → α} (h : a 0 = f 0 ∧ a 1 = f 1 := by norm_num [*])\n    (H : ∀ n, a n = f n → a (n + 1) = f (n + 1) → a (n + 2) = f (n + 2) := by\n      intros; simp only [*]; push_cast; ring) :\n    ∀ n, a n = f n :=\n  Nat.twoStepInduction h.1 h.2 H\n</new_declarations>\n<proof name=\"FiniteSums.second_order_recurrence_linear\">\n:= G\n</proof>\n<proof name=\"FiniteSums.recurrence_double_root_closed_form\">\n:= G\n</proof>\n<proof name=\"FiniteSums.recurrence_triple_root_closed_form\">\n:= G\n</proof>",
+  "prompt_tokens": 3393,
+  "completion_tokens": 8889,
+  "cost_usd": 0.2104872,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 85.66325402259827
+ }
+}

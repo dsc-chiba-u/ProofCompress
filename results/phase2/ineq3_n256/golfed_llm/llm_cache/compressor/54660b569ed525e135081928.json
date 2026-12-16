@@ -1,0 +1,52 @@
+{
+ "key": "54660b569ed525e135081928",
+ "timestamp": "2026-12-16T18:07:40+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.avg_le_sqrt_avg_sq`\n```lean\ntheorem avg_le_sqrt_avg_sq (a b : ℝ) : (a + b) / 2 ≤ Real.sqrt ((a ^ 2 + b ^ 2) / 2) := by\n  apply Real.le_sqrt_of_sq_le\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.avg_three_le_sqrt_avg_sq`\n```lean\ntheorem avg_three_le_sqrt_avg_sq (a b c : ℝ) : (a + b + c) / 3 ≤ Real.sqrt ((a ^ 2 + b ^ 2 + c ^ 2) / 3) := (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (a - c)]))\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The general statement is the root-mean-square inequality for any finite family `f : Fin n → ℝ`:\n\n`(∑ i, f i) / n ≤ √((∑ i, f i ^ 2) / n)`\n\nI have not compiled this, so the proofs may need small adjustments to lemma names or `simp` behaviour.\n\n<analysis>\nBoth targets say that the arithmetic mean is at most the root-mean-square, for 2 and for 3 real numbers. The theorem G above covers every `n`.\n- **Proof of G.** If `n = 0`, both sides are `0` and `simp` closes the goal. Otherwise the Cauchy–Schwarz bound `(∑ f)^2 ≤ n·∑ f^2` (Mathlib's `sq_sum_le_card_mul_sum_sq`) gives the squared inequality. That squared form is what `Real.le_sqrt_of_sq_le` needs.\n- **Targets.** Each is G applied to `![a, b]` or `![a, b, c]`. The sums are then unfolded with `Fin.sum_univ_two` or `Fin.sum_univ_three`, which produce exactly `a + b` and `a + b + c`.\n</analysis>\n<new_declarations>\ntheorem rms_ge_mean_fin {n : ℕ} (f : Fin n → ℝ) :\n    (∑ i, f i) / n ≤ Real.sqrt ((∑ i, f i ^ 2) / n) := by\n  rcases Nat.eq_zero_or_pos n with rfl | hn\n  · simp\n  apply Real.le_sqrt_of_sq_le\n  have h : (∑ i, f i) ^ 2 ≤ n * ∑ i, f i ^ 2 := by\n    simpa using sq_sum_le_card_mul_sum_sq (s := (Finset.univ : Finset (Fin n))) (f := f)\n  have hn' : (0 : ℝ) < n := by exact_mod_cast hn\n  rw [div_pow, div_le_div_iff₀ (by positivity) hn']\n  nlinarith [mul_le_mul_of_nonneg_left h hn'.le]\n</new_declarations>\n<proof name=\"Inequalities.avg_le_sqrt_avg_sq\">\n:= by\n  simpa [Fin.sum_univ_two] using rms_ge_mean_fin ![a, b]\n</proof>\n<proof name=\"Inequalities.avg_three_le_sqrt_avg_sq\">\n:= by\n  simpa [Fin.sum_univ_three] using rms_ge_mean_fin ![a, b, c]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=135 after=244\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": ""
+   },
+   {
+    "role": "user",
+    "content": "Your answer did not follow the required output format.\n\nmissing <new_declarations> block\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets state that the mean of some reals is at most the square root of the mean of their squares, with 2 or 3 values. I abstract the count into a positive real `n`, the sum into `s`, and the sum of squares into `q`. The general fact is: if `s^2 ≤ n * q` with `0 < n`, then `s / n ≤ √(q / n)`. Each target is G with `n = 2` or `n = 3`. The hypothesis `s^2 ≤ n * q` is the elementary Cauchy–Schwarz bound, which `nlinarith` closes from squared differences. This avoids the costly `Fin` sum machinery from the previous attempt, so the library should get shorter.\n</analysis>\n<new_declarations>\ntheorem mean_le_sqrt_of_sq_le (s q n : ℝ) (hn : 0 < n) (h : s ^ 2 ≤ n * q) :\n    s / n ≤ Real.sqrt (q / n) := by\n  apply Real.le_sqrt_of_sq_le\n  rw [div_pow, div_le_div_iff₀ (by positivity) hn]\n  nlinarith [mul_le_mul_of_nonneg_left h hn.le]\n</new_declarations>\n<proof name=\"Inequalities.avg_le_sqrt_avg_sq\">\n:= mean_le_sqrt_of_sq_le _ _ 2 (by norm_num) (by nlinarith [sq_nonneg (a - b)])\n</proof>\n<proof name=\"Inequalities.avg_three_le_sqrt_avg_sq\">\n:= mean_le_sqrt_of_sq_le _ _ 3 (by norm_num) (by nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (a - c)])\n</proof>",
+  "prompt_tokens": 2336,
+  "completion_tokens": 1370,
+  "cost_usd": 0.0404184,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 12.23749589920044
+ }
+}

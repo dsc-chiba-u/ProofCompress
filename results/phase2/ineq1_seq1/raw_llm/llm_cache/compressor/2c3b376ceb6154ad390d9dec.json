@@ -1,0 +1,44 @@
+{
+ "key": "2c3b376ceb6154ad390d9dec",
+ "timestamp": "2026-12-16T06:59:36+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_pow_le_central_binom`\n```lean\ntheorem two_pow_le_central_binom (n : ℕ) : 2 ^ n ≤ Nat.choose (2 * n) n := by\n  rw [← Nat.centralBinom_eq_two_mul_choose]\n  induction n with\n  | zero => simp [Nat.centralBinom]\n  | succ n ih =>\n    have h := Nat.succ_mul_centralBinom_succ n\n    have h2 : (n + 1) * (2 * Nat.centralBinom n) ≤ (n + 1) * Nat.centralBinom (n + 1) := by\n      rw [h]\n      nlinarith [Nat.zero_le (n * Nat.centralBinom n), Nat.zero_le (Nat.centralBinom n)]\n    have h3 := Nat.le_of_mul_le_mul_left h2 (Nat.succ_pos n)\n    rw [pow_succ]\n    omega\n```\n\nFull name: `Inequalities.two_pow_pred_le_factorial`\n```lean\ntheorem two_pow_pred_le_factorial (n : ℕ) (hn : 1 ≤ n) : 2 ^ (n - 1) ≤ n.factorial := by\n  induction n, hn using Nat.le_induction with\n  | base => simp\n  | succ n hn ih =>\n    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n    simp only [Nat.add_sub_cancel] at ih ⊢\n    have h := two_mul_factorial_le_factorial_succ (m + 1) hn\n    have h2 : 2 ^ (m + 1) = 2 ^ m * 2 := pow_succ 2 m\n    rw [h2]\n    omega\n```\n\nOther declarations of the library (context only; statements, no proofs).\nThose appearing before the first target in the file may be used:\n- [after] `Inequalities.two_mul_factorial_le_factorial_succ` : ∀ (n : ℕ), 1 ≤ n → 2 * n.factorial ≤ (n + 1).factorial"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one fact: if a sequence f : ℕ → ℕ at least doubles at each step (2·f n ≤ f (n+1)), then 2^n · f 0 ≤ f n. The central binomial bound uses f = centralBinom, where centralBinom 0 = 1. The factorial bound uses f k = (k+1)! after writing n = m+1, where (0+1)! = 1.\n</analysis>\n<new_declarations>\ntheorem pow_mul_le_of_double (f : ℕ → ℕ) (h : ∀ n, 2 * f n ≤ f (n + 1)) (n : ℕ) :\n    2 ^ n * f 0 ≤ f n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [pow_succ]; linarith [h n]\n</new_declarations>\n<proof name=\"Inequalities.two_pow_le_central_binom\">\n:= by\n  rw [← Nat.centralBinom_eq_two_mul_choose]\n  have := pow_mul_le_of_double Nat.centralBinom (fun n => by\n    have h := Nat.succ_mul_centralBinom_succ n\n    have h2 : (n + 1) * (2 * Nat.centralBinom n) ≤ (n + 1) * Nat.centralBinom (n + 1) := by\n      rw [h]\n      nlinarith [Nat.zero_le (n * Nat.centralBinom n), Nat.zero_le (Nat.centralBinom n)]\n    exact Nat.le_of_mul_le_mul_left h2 (Nat.succ_pos n)) n\n  simpa using this\n</proof>\n<proof name=\"Inequalities.two_pow_pred_le_factorial\">\n:= by\n  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n  have := pow_mul_le_of_double (fun k => (k + 1).factorial) (fun k => by\n    show 2 * (k + 1).factorial ≤ (k + 1 + 1).factorial\n    rw [Nat.factorial_succ (k + 1)]\n    nlinarith [Nat.factorial_pos (k + 1)]) m\n  simpa using this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=276 after=346\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of one fact. If f : ℕ → ℕ at least doubles at every step (2·f n ≤ f (n+1)), then 2^n · f 0 ≤ f n. For the central binomial bound, take f = centralBinom, where centralBinom 0 = 1. For the factorial bound, write n = m+1 and take f k = (k+1)!, where (0+1)! = 1. The previous answer was longer than the original, so this version shortens the step proofs. The central binomial step is now a single nlinarith call. The factorial step is a direct `Nat.mul_le_mul_right` term, relying on (k+2)! unfolding definitionally to (k+2)·(k+1)!.\n</analysis>\n<new_declarations>\ntheorem pow_mul_le_of_double (f : ℕ → ℕ) (h : ∀ n, 2 * f n ≤ f (n + 1)) (n : ℕ) :\n    2 ^ n * f 0 ≤ f n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [pow_succ]; linarith [h n]\n</new_declarations>\n<proof name=\"Inequalities.two_pow_le_central_binom\">\n:= by\n  simpa [Nat.centralBinom_eq_two_mul_choose] using pow_mul_le_of_double Nat.centralBinom\n    (fun n => by nlinarith [Nat.succ_mul_centralBinom_succ n, Nat.zero_le n,\n      Nat.zero_le (n * Nat.centralBinom n)]) n\n</proof>\n<proof name=\"Inequalities.two_pow_pred_le_factorial\">\n:= by\n  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩\n  simpa using pow_mul_le_of_double (fun k => (k + 1).factorial)\n    (fun k => Nat.mul_le_mul_right _ (by omega)) m\n</proof>",
+  "prompt_tokens": 2548,
+  "completion_tokens": 3320,
+  "cost_usd": 0.0842512,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 30.4625244140625
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "12e3d1006fa68a1a53952503",
+ "timestamp": "2026-12-16T04:59:57+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are building a Lean 4 library one theorem\nat a time. You are shown the library so far and the next theorem. Prove the next theorem.\n\nRules (violations are rejected automatically):\n- The statement of the theorem is kept verbatim by the system; you supply its proof.\n- You may use any theorem or lemma that already appears in the library so far.\n- You may add auxiliary lemmas of your own if you find them useful. They are inserted\n  immediately before the theorem and become part of the library. Give them fresh names.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports. Only `theorem` and `lemma` declarations may be added.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format (the <lemmas> block is optional; omit it if you add none):\n\n<lemmas>\nlemma my_auxiliary_lemma ... := by\n  ...\n</lemmas>\n<proof>\n:= by\n  ...\n</proof>\n\nThe <proof> block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\nnamespace Inequalities\n\ntheorem add_div_one_add_le_sum_div (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : (a + b) / (1 + a + b) ≤ a / (1 + a) + b / (1 + b) := by\n  have h1 : a / (1 + a + b) ≤ a / (1 + a) := by\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith [mul_nonneg ha hb]\n  have h2 : b / (1 + a + b) ≤ b / (1 + b) := by\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith [mul_nonneg ha hb]\n  calc (a + b) / (1 + a + b) = a / (1 + a + b) + b / (1 + a + b) := by rw [add_div]\n    _ ≤ a / (1 + a) + b / (1 + b) := add_le_add h1 h2\n\ntheorem sq_div_two_le_sum_range_succ (n : ℕ) : (n : ℝ) ^ 2 / 2 ≤ ∑ i ∈ Finset.range n, ((i : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    nlinarith [ih, (Nat.cast_nonneg n : (0:ℝ) ≤ n)]\n\ntheorem exp_one_mul_le_exp (x : ℝ) : Real.exp 1 * x ≤ Real.exp x := by\n  have h := Real.add_one_le_exp (x - 1)\n  rw [Real.exp_sub] at h\n  have h1 : x ≤ Real.exp x / Real.exp 1 := by linarith\n  rw [le_div_iff₀ (Real.exp_pos 1)] at h1\n  linarith\n\ntheorem three_mul_pairwise_le_sq_sum (a b c : ℝ) : 3 * (a * b + b * c + c * a) ≤ (a + b + c) ^ 2 := by\n  nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (c - a)]\n\nlemma aux_two_pow_le_factorial_succ (m : ℕ) : 2 ^ m ≤ (m + 1).factorial := by\n  induction m with\n  | zero => simp\n  | succ m ih =>\n    have h : (m + 1 + 1).factorial = (m + 1 + 1) * (m + 1).factorial := Nat.factorial_succ (m + 1)\n    rw [h, pow_succ]\n    nlinarith [ih, Nat.zero_le m, Nat.zero_le (m + 1).factorial]\n\ntheorem two_pow_pred_le_factorial (n : ℕ) (hn : 1 ≤ n) : 2 ^ (n - 1) ≤ n.factorial := by\n  obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : n ≠ 0)\n  simpa using aux_two_pow_le_factorial_succ m\n\ntheorem abs_chebyshev_three_le_one (x : ℝ) (hx : |x| ≤ 1) : |4 * x ^ 3 - 3 * x| ≤ 1 := by\n  obtain ⟨h1, h2⟩ := abs_le.mp hx\n  rw [abs_le]\n  have a : 0 ≤ (1 + x) * (1 - 2 * x) ^ 2 := mul_nonneg (by linarith) (sq_nonneg _)\n  have b : 0 ≤ (1 - x) * (1 + 2 * x) ^ 2 := mul_nonneg (by linarith) (sq_nonneg _)\n  constructor\n  · nlinarith [a]\n  · nlinarith [b]\n\ntheorem choose_le_two_pow_self (n k : ℕ) : n.choose k ≤ 2 ^ n := by\n  by_cases h : k ≤ n\n  · have hk : k ∈ Finset.range (n + 1) := Finset.mem_range.mpr (by omega)\n    have h2 : n.choose k ≤ ∑ i ∈ Finset.range (n + 1), n.choose i :=\n      Finset.single_le_sum (f := fun i => n.choose i) (fun i _ => Nat.zero_le _) hk\n    rw [Nat.sum_range_choose] at h2\n    exact h2\n  · rw [Nat.choose_eq_zero_of_lt (by omega)]\n    exact Nat.zero_le _\n\ntheorem succ_sq_le_two_mul_sq (n : ℕ) (hn : 3 ≤ n) : (n + 1) ^ 2 ≤ 2 * n ^ 2 := by\n  have h : 3 * n ≤ n * n := Nat.mul_le_mul_right n hn\n  nlinarith [h]\n\ntheorem sqrt_six_bounds : 12 / 5 < Real.sqrt 6 ∧ Real.sqrt 6 < 5 / 2\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We need 12/5 < √6 < 5/2. Since (12/5)² = 144/25 = 5.76 < 6 and (5/2)² = 6.25 > 6, both bounds hold.\n\nFor the lower bound, `Real.lt_sqrt` states `x < √y ↔ x^2 < y` given `0 ≤ x`; its signature has varied across versions, so I avoid it. Instead I use `Real.sqrt_lt_sqrt` and `Real.sqrt_sq`.\n\nLower bound: `Real.sqrt ((12/5)^2) = 12/5` by `Real.sqrt_sq` (needs `0 ≤ 12/5`), and `Real.sqrt_lt_sqrt (h : 0 ≤ x) (h : x < y) : √x < √y`.\n\nAlternatively, use nlinarith with `Real.sq_sqrt` and `Real.sqrt_nonneg`. Let s = √6, with s² = 6 and s ≥ 0.\n- For the lower bound, suppose s ≤ 12/5. Then s² ≤ (12/5)·s ≤ (12/5)² = 5.76 < 6, a contradiction. This is `by_contra` followed by nlinarith.\n- For the upper bound, suppose s ≥ 5/2. Then s² ≥ 6.25 > 6, a contradiction.\n\nThe proof uses `Real.sq_sqrt : 0 ≤ a → √a ^ 2 = a`.\n\n<proof>\n:= by\n  have h := Real.sq_sqrt (show (0:ℝ) ≤ 6 by norm_num)\n  have h0 := Real.sqrt_nonneg 6\n  constructor\n  · by_contra hc\n    push_neg at hc\n    nlinarith [hc, h, h0]\n  · by_contra hc\n    push_neg at hc\n    nlinarith [hc, h, h0]\n</proof>",
+  "prompt_tokens": 2201,
+  "completion_tokens": 646,
+  "cost_usd": 0.0119482,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 4.368699312210083
+ }
+}

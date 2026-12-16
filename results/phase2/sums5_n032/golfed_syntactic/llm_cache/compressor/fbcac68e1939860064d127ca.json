@@ -1,0 +1,36 @@
+{
+ "key": "fbcac68e1939860064d127ca",
+ "timestamp": "2026-12-16T06:46:53+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_choose_add_diagonal`\n```lean\ntheorem sum_choose_add_diagonal (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.choose (m + i) i = Nat.choose (m + n + 1) n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ih, ← add_assoc, Nat.choose_succ_succ (m+n+1) n]\n```\n\nFull name: `FiniteSums.sum_mod_two_range`\n```lean\ntheorem sum_mod_two_range (n : ℕ) : ∑ i ∈ Finset.range n, i % 2 = n / 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> omega\n```\n\nFull name: `FiniteSums.sum_arith_nat_two_mul`\n```lean\ntheorem sum_arith_nat_two_mul (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + d * i) + d * n = n * (2 * a + d * n) := by\n  induction n <;> simp [Finset.sum_range_succ] <;> nlinarith\n```\n\nFull name: `FiniteSums.sum_range_reflect_sub_nat`\n```lean\ntheorem sum_range_reflect_sub_nat (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (n - i) = n * (n + 1) := by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from Finset.sum_range_reflect (fun i => i) (n+1), mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The four targets are all instances of a discrete Fundamental Theorem of Calculus for finite sums. If a sequence `g` satisfies `g (k+1) = g k + f k`, then `∑_{i<n} f i + g 0 = g n`. This is proved once by induction as `sum_range_add_init`. Each target then picks its own `f` and `g`:\n\n- **Hockey-stick identity:** after `Finset.sum_range_succ'`, take `g k = C(m+k+1, k)`. The step condition is Pascal's rule.\n- **Sum of `i % 2`:** take `g k = k / 2`. The step condition is closed by `omega`.\n- **Arithmetic series:** take `f i = 2(a+di) + d` and `g k = k(2a+dk)`. The step condition is closed by `ring`.\n- **Reflected sum:** after `Finset.sum_range_reflect`, take `f i = 2i` and `g k = k(k-1)`. The step condition is checked by cases on `k`.\n\nThese proofs were written without being compiled. The steps most likely to need adjustment are the final `simpa` / `linarith` calls.\n\n<analysis>\nAll four targets are closed forms for `∑ i ∈ range n, f i`. Each follows from one telescoping lemma: if `g (k+1) = g k + f k` for all `k`, then `∑_{i<n} f i + g 0 = g n`. This is a discrete Fundamental Theorem of Calculus, proved once by induction. Each target is the instance with a suitable antiderivative `g`, as listed above.\n</analysis>\n<new_declarations>\ntheorem sum_range_add_init {M : Type*} [AddCommMonoid M] (f g : ℕ → M)\n    (h : ∀ k, g (k+1) = g k + f k) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i + g 0 = g n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_choose_add_diagonal\">\n:= by\n  have := sum_range_add_init (fun i => Nat.choose (m+(i+1)) (i+1)) (fun k => Nat.choose (m+k+1) k)\n    (fun k => by simp only [show m+(k+1) = m+k+1 by omega]; exact Nat.choose_succ_succ _ _) n\n  rw [Finset.sum_range_succ']\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.sum_mod_two_range\">\n:= by\n  have := sum_range_add_init (fun i => i % 2) (fun k => k / 2) (fun k => by omega) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.sum_arith_nat_two_mul\">\n:= by\n  have := sum_range_add_init (fun i => 2 * (a + d * i) + d) (fun k => k * (2 * a + d * k))\n    (fun k => by ring) n\n  rw [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_range,\n    smul_eq_mul] at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.sum_range_reflect_sub_nat\">\n:= by\n  rw [show ∑ i ∈ Finset.range (n+1), (n - i) = ∑ i ∈ Finset.range (n+1), i from\n    Finset.sum_range_reflect (fun i => i) (n+1), Finset.mul_sum]\n  have := sum_range_add_init (fun i => 2 * i) (fun k => k * (k - 1))\n    (fun k => by rcases k with _ | k <;> simp only [Nat.add_sub_cancel] <;> ring) (n+1)\n  simp only [zero_mul, add_zero, Nat.add_sub_cancel] at this\n  rw [this]\n  ring\n</proof>",
+  "prompt_tokens": 1615,
+  "completion_tokens": 8692,
+  "cost_usd": 0.19833,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 78.77384185791016
+ }
+}

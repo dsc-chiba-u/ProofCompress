@@ -1,0 +1,44 @@
+{
+ "key": "ca8db21355fad71567329af8",
+ "timestamp": "2026-12-16T18:38:43+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.arith_mean_three_le_sqrt_quadratic`\n```lean\ntheorem arith_mean_three_le_sqrt_quadratic (a b c : ℝ) : (a + b + c) / 3 ≤ Real.sqrt ((a ^ 2 + b ^ 2 + c ^ 2) / 3) := (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (a - c)]))\n```\n\nFull name: `Inequalities.nat_sq_sum_three_le`\n```lean\ntheorem nat_sq_sum_three_le (a b c : ℕ) : (a + b + c) ^ 2 ≤ 3 * (a ^ 2 + b ^ 2 + c ^ 2) := by\n  nlinarith [sq_nonneg ((a:ℤ) - b), sq_nonneg ((b:ℤ) - c), sq_nonneg ((c:ℤ) - a)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the inequality (a+b+c)² ≤ 3(a²+b²+c²). The general theorem G states it over any linearly ordered commutative ring. The ℕ target follows by casting G at ℤ back to ℕ. The ℝ target follows by dividing G by 9, which gives ((a+b+c)/3)² ≤ (a²+b²+c²)/3, and then taking square roots.\n</analysis>\n<new_declarations>\ntheorem sq_sum_three_le_general {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R] (a b c : R) : (a + b + c) ^ 2 ≤ 3 * (a ^ 2 + b ^ 2 + c ^ 2) := by\n  nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (c - a)]\n</new_declarations>\n<proof name=\"Inequalities.arith_mean_three_le_sqrt_quadratic\">\n:= (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq_sum_three_le_general a b c]))\n</proof>\n<proof name=\"Inequalities.nat_sq_sum_three_le\">\n:= by\n  exact_mod_cast sq_sum_three_le_general (a:ℤ) b c\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=167 after=199\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are instances of the inequality (a+b+c)² ≤ 3(a²+b²+c²). Here G states it over ℝ only, which removes the typeclass overhead of the previous attempt. The ℕ target follows from G by casting ℕ into ℝ (`exact_mod_cast`). The ℝ target uses G as the single hint for `nlinarith`, giving ((a+b+c)/3)² ≤ (a²+b²+c²)/3, and then takes square roots.\n</analysis>\n<new_declarations>\ntheorem sq3 (a b c : ℝ) : (a + b + c) ^ 2 ≤ 3 * (a ^ 2 + b ^ 2 + c ^ 2) := by\n  nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (c - a)]\n</new_declarations>\n<proof name=\"Inequalities.arith_mean_three_le_sqrt_quadratic\">\n:= (le_abs_self _).trans (Real.abs_le_sqrt (by nlinarith [sq3 a b c]))\n</proof>\n<proof name=\"Inequalities.nat_sq_sum_three_le\">\n:= by exact_mod_cast sq3 a b c\n</proof>",
+  "prompt_tokens": 1879,
+  "completion_tokens": 902,
+  "cost_usd": 0.028111599999999997,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 8.704257726669312
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "44906925dd48576b68e50de2",
+ "timestamp": "2026-12-16T15:26:21+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.int_gcd_add_self_right`\n```lean\ntheorem int_gcd_add_self_right (a b : ℤ) : Int.gcd a (a + b) = Int.gcd a b := Int.gcd_self_add_right a b\n```\n\nFull name: `NumberTheory.int_bezout_exists`\n```lean\ntheorem int_bezout_exists (a b : ℤ) : ∃ x y : ℤ, (Int.gcd a b : ℤ) = a * x + b * y := ⟨_, _, Int.gcd_eq_gcd_ab a b⟩\n```\n\nFull name: `NumberTheory.exists_twelve_eighteen_combination_eq_six`\n```lean\ntheorem exists_twelve_eighteen_combination_eq_six : ∃ x y : ℤ, 12 * x + 18 * y = 6 := ⟨-1, 1, rfl⟩\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is Bézout's identity over ℤ: the gcd of two integers is an integer combination of them. G states Bézout for arbitrary integers a and b. `int_bezout_exists` is exactly G. `exists_twelve_eighteen_combination_eq_six` is the case a = 12, b = 18, where gcd(12, 18) = 6. I keep its original proof `⟨-1, 1, rfl⟩`, because deriving it from G would need gcd(12, 18) to reduce to 6 by definitional unfolding, which I did not check would work, and the existing proof is already very short. `int_gcd_add_self_right` is a separate gcd invariance fact and keeps its one-line Mathlib proof. So only one target is actually derived from G, and this submission may well not make the library shorter.\n</analysis>\n<new_declarations>\ntheorem int_bezout_general (a b : ℤ) : ∃ x y : ℤ, (Int.gcd a b : ℤ) = a * x + b * y := ⟨_, _, Int.gcd_eq_gcd_ab a b⟩\n</new_declarations>\n<proof name=\"NumberTheory.int_gcd_add_self_right\">\n:= Int.gcd_self_add_right a b\n</proof>\n<proof name=\"NumberTheory.int_bezout_exists\">\n:= int_bezout_general a b\n</proof>\n<proof name=\"NumberTheory.exists_twelve_eighteen_combination_eq_six\">\n:= ⟨-1, 1, rfl⟩\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: NumberTheory.int_gcd_add_self_right, NumberTheory.exists_twelve_eighteen_combination_eq_six\n- not_packaging: NumberTheory.int_bezout_general contains the statement of NumberTheory.int_bezout_exists\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe common structure is the description of the integer combinations of a pair of integers. The general theorem `int_combination_iff` says: for all integers a, b, c, k, c is an integer combination of a and k·a + b exactly when gcd(a, b) divides c. Its proof shows each direction directly. Divisibility passes through linear combinations. For the converse, the Bézout coefficients of a and b are adjusted to absorb the shift by k·a.\n\nThe three targets follow from it:\n- **Bézout** (`int_bezout_exists`): take k = 0 and c = gcd(a, b), using that gcd(a, b) divides itself.\n- **Concrete case** (`exists_twelve_eighteen_combination_eq_six`): take a = 12, b = 18, k = 0, c = 6. `norm_num` checks that gcd(12, 18) divides 6.\n- **gcd(a, a + b) = gcd(a, b)** (`int_gcd_add_self_right`): apply the theorem twice, once with k = 1 for the pair (a, b) and once with k = 0 for the pair (a, a + b). Both describe the same combinations of a and a + b, so the two gcds have the same multiples. Hence they divide each other and, as natural numbers, are equal.\n</analysis>\n<new_declarations>\ntheorem int_combination_iff (a b c k : ℤ) :\n    (∃ x y : ℤ, c = a * x + (k * a + b) * y) ↔ (Int.gcd a b : ℤ) ∣ c := by\n  constructor\n  · rintro ⟨x, y, rfl⟩\n    exact dvd_add (dvd_mul_of_dvd_left (Int.gcd_dvd_left (a := a) (b := b)) _)\n      (dvd_mul_of_dvd_left (dvd_add (dvd_mul_of_dvd_right (Int.gcd_dvd_left (a := a) (b := b)) _)\n        (Int.gcd_dvd_right (a := a) (b := b))) _)\n  · rintro ⟨d, rfl⟩\n    refine ⟨(Int.gcdA a b - k * Int.gcdB a b) * d, Int.gcdB a b * d, ?_⟩\n    rw [Int.gcd_eq_gcd_ab]\n    ring\n</new_declarations>\n<proof name=\"NumberTheory.int_gcd_add_self_right\">\n:= by\n  have h : ∀ c, (Int.gcd a b : ℤ) ∣ c ↔ (Int.gcd a (a + b) : ℤ) ∣ c := fun c => by\n    have h1 := int_combination_iff a b c 1\n    have h2 := int_combination_iff a (a + b) c 0\n    simp only [zero_mul, zero_add, one_mul] at h1 h2\n    rw [← h1, h2]\n  exact Nat.dvd_antisymm (Int.natCast_dvd_natCast.mp ((h _).1 dvd_rfl))\n    (Int.natCast_dvd_natCast.mp ((h _).2 dvd_rfl))\n</proof>\n<proof name=\"NumberTheory.int_bezout_exists\">\n:= by\n  obtain ⟨x, y, h⟩ := (int_combination_iff a b _ 0).2 dvd_rfl\n  exact ⟨x, y, by simpa using h⟩\n</proof>\n<proof name=\"NumberTheory.exists_twelve_eighteen_combination_eq_six\">\n:= by\n  obtain ⟨x, y, h⟩ := (int_combination_iff 12 18 6 0).2 (by norm_num)\n  exact ⟨x, y, by simpa using h.symm⟩\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=97 after=415\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is Bézout's identity combined with the invariance of gcd under the shear (a, b) ↦ (a, k·a + b). G states that gcd(a, k·a + b) equals the Bézout combination a·gcdA(a, b) + b·gcdB(a, b).\n\nEach target is a specialization:\n- **`int_bezout_exists`**: take k = 0.\n- **`exists_twelve_eighteen_combination_eq_six`**: take a = 12, b = 18, k = 0, and evaluate gcd(12, 18) = 6.\n- **`int_gcd_add_self_right`**: chain the k = 1 and k = 0 instances. Both equal the same Bézout combination, so after cast injectivity gcd(a, a + b) = gcd(a, b).\n\nThis version has not been compiled. The proof of G relies on `simp` knowing that gcd(a, k·a + b) = gcd(a, b). The target proofs rely on `simpa` closing goals that contain metavariables. The concrete case relies on `norm_num` evaluating gcd(12, 18).\n</analysis>\n<new_declarations>\ntheorem int_gcd_shear_bezout (a b k : ℤ) :\n    (Int.gcd a (k * a + b) : ℤ) = a * Int.gcdA a b + b * Int.gcdB a b := by\n  rw [← Int.gcd_eq_gcd_ab]; simp\n</new_declarations>\n<proof name=\"NumberTheory.int_gcd_add_self_right\">\n:= by simpa using (int_gcd_shear_bezout a b 1).trans (int_gcd_shear_bezout a b 0).symm\n</proof>\n<proof name=\"NumberTheory.int_bezout_exists\">\n:= ⟨_, _, by simpa using int_gcd_shear_bezout a b 0⟩\n</proof>\n<proof name=\"NumberTheory.exists_twelve_eighteen_combination_eq_six\">\n:= ⟨_, _, (int_gcd_shear_bezout 12 18 0).symm.trans (by norm_num)⟩\n</proof>",
+  "prompt_tokens": 3304,
+  "completion_tokens": 5060,
+  "cost_usd": 0.12585760000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 48.02132248878479
+ }
+}

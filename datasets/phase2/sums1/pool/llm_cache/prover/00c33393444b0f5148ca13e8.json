@@ -1,0 +1,36 @@
+{
+ "key": "00c33393444b0f5148ca13e8",
+ "timestamp": "2026-12-16T03:43:53+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sum_cubes_eq_sq_sum (n : ℕ) : (∑ i ∈ Finset.range (n + 1), i) ^ 2 = ∑ i ∈ Finset.range (n + 1), i ^ 3\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n. Use the closed form for the sum of the first n+1 naturals: 2 * ∑ i in range (n+1), i = n(n+1). This is `Finset.sum_range_id_mul_two`: `(∑ i in range n, i) * 2 = n * (n - 1)`. Subtraction in ℕ makes that awkward, so I prove the closed form myself by induction.\n\nClaim h: ∀ n, (∑ i in range (n+1), i) * 2 = n*(n+1).\n- Base case: n = 0 gives 0 = 0, which `simp` closes.\n- Step: rewrite with `Finset.sum_range_succ`, so the sum becomes S + (n+1). Then (S + (n+1))*2 = S*2 + 2(n+1) = n(n+1) + 2(n+1) = (n+1)(n+2), which `nlinarith` or `ring_nf` handles after substituting ih.\n\nMain induction on n:\n- Base case: `simp`.\n- Step: rewrite with `Finset.sum_range_succ` on both sides, writing S for the sum over range (n+1). The goal is (S + (n+1))^2 = ∑ i^3 + (n+1)^3, and ih gives S^2 = ∑ i^3. Rewrite the right side with ← ih. Then we need (S + (n+1))^2 = S^2 + (n+1)^3. Expanding, this needs 2S(n+1) + (n+1)^2 = (n+1)^3. From h, 2S = n(n+1), so 2S(n+1) = n(n+1)^2, and n(n+1)^2 + (n+1)^2 = (n+1)^3, as required. Use `nlinarith` with the product of h and (n+1), or do it directly: have h2 : S*2 = n*(n+1), then `calc` or `nlinarith [h2]`. The goal is nonlinear in S and n, so I give the hint `congrArg (· * (n+1)) h2`. It is safer to obtain S = n(n+1)/2 by cases, but instead I rewrite the goal as an equation that is linear in h2 after multiplying by (n+1). With `S^2` as a term, `linear_combination (n+1) * h2` should work in ℕ (a commutative semiring). I'm not sure `linear_combination` works in semirings, so I cast to ℤ with `zify`, or use `nlinarith [h2, ih]`. Here `nlinarith` needs the product h2*(n+1), which I supply explicitly as a `have`.\n\n<proof>\n:= by\n  have h : ∀ n : ℕ, (∑ i ∈ Finset.range (n + 1), i) * 2 = n * (n + 1) := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, add_mul, ih]\n      ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Finset.sum_range_succ (fun i => i ^ 3), ← ih]\n    have h2 := h n\n    have h3 : (∑ i ∈ Finset.range (n + 1), i) * 2 * (n + 1) = n * (n + 1) * (n + 1) := by\n      rw [h2]\n    nlinarith [h3]\n</proof>",
+  "prompt_tokens": 371,
+  "completion_tokens": 1127,
+  "cost_usd": 0.013213200000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 8.322296142578125
+ }
+}

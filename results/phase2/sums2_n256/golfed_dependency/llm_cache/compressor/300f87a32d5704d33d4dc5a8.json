@@ -1,0 +1,36 @@
+{
+ "key": "300f87a32d5704d33d4dc5a8",
+ "timestamp": "2026-12-16T18:23:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_first_even_numbers`\n```lean\ntheorem sum_first_even_numbers (n : ℕ) : ∑ i ∈ Finset.range (n + 1), 2 * i = n * (n + 1) := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_mul_succ_three_mul`\n```lean\ntheorem sum_mul_succ_three_mul (n : ℕ) : 3 * ∑ i ∈ Finset.range (n + 1), i * (i + 1) = n * (n + 1) * (n + 2) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_three_consecutive_product_four_mul`\n```lean\ntheorem sum_three_consecutive_product_four_mul (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i + 1) * (i + 2) * (i + 3) = n * (n + 1) * (n + 2) * (n + 3) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    ring\n```\n\nFull name: `FiniteSums.sum_range_two_mul_succ_id`\n```lean\ntheorem sum_range_two_mul_succ_id (n : ℕ) : ∑ i ∈ Finset.range (2 * n + 1), i = n * (2 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2*(n+1)+1 = 2*n+1+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, ih]\n    ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are telescoping sums. The general theorem `tele` states: if `g 0 = c * f 0` and `g (i+1) = g i + c * f (i+1)` for every `i`, then `c * ∑_{i<n+1} f i = g n`. Each target is an instance with a specific `f`, closed form `g` and multiplier `c`:\n- Even numbers: `c = 1`, `g m = m(m+1)`.\n- `i(i+1)`: `c = 3`, `g m = m(m+1)(m+2)`.\n- Product of three consecutive numbers: `c = 4` with the index shifted, after a case split on `n`.\n- Sum up to `2n`: `c = 2`, `g m = m(m+1)`, applied at `2n`; the factor 2 is then cancelled by `nlinarith`.\n</analysis>\n<new_declarations>\ntheorem tele (f g : ℕ → ℕ) (c : ℕ) (h0 : g 0 = c * f 0) (h : ∀ i, g (i+1) = g i + c * f (i+1)) (n : ℕ) : c * ∑ i ∈ Finset.range (n+1), f i = g n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_first_even_numbers\">\n:= by\n  simpa using tele (fun i => 2*i) (fun m => m*(m+1)) 1 (by simp) (fun i => by dsimp only; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_mul_succ_three_mul\">\n:= by\n  exact tele (fun i => i*(i+1)) (fun m => m*(m+1)*(m+2)) 3 (by simp) (fun i => by dsimp only; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_four_mul\">\n:= by\n  cases n with\n  | zero => simp\n  | succ m =>\n    exact tele (fun i => (i+1)*(i+2)*(i+3)) (fun m => (m+1)*(m+1+1)*(m+1+2)*(m+1+3)) 4 (by norm_num) (fun i => by dsimp only; ring) m\n</proof>\n<proof name=\"FiniteSums.sum_range_two_mul_succ_id\">\n:= by\n  have h : 2 * ∑ i ∈ Finset.range (2*n+1), i = 2*n*(2*n+1) :=\n    tele (fun i => i) (fun m => m*(m+1)) 2 (by simp) (fun i => by dsimp only; ring) (2*n)\n  nlinarith [h]\n</proof>",
+  "prompt_tokens": 1622,
+  "completion_tokens": 4390,
+  "cost_usd": 0.1037168,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 38.563478231430054
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "8a022462bbd7d8d54ce6bac7",
+ "timestamp": "2026-12-16T05:54:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.sq_ne_sq_add_one_nat`\n```lean\ntheorem sq_ne_sq_add_one_nat (n k : ℕ) (hn : 0 < n) : k ^ 2 ≠ n ^ 2 + 1 := by\n  intro h\n  rcases le_or_gt k n with hk | hk\n  · nlinarith [Nat.pow_le_pow_left hk 2]\n  · nlinarith [Nat.pow_le_pow_left (Nat.succ_le_of_lt hk) 2]\n```\n\nFull name: `NumberTheory.mul_succ_ne_sq`\n```lean\ntheorem mul_succ_ne_sq (n k : ℕ) (hn : 0 < n) : n * (n + 1) ≠ k ^ 2 := by\n  intro h\n  rcases le_or_gt k n with hk | hk <;> nlinarith [Nat.mul_le_mul hk hk]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one fact: a natural number lying strictly between n^2 and (n+1)^2 is not a perfect square. For the first target, n^2+1 lies in this interval when n > 0. For the second, n(n+1) lies in it when n > 0. The general theorem G takes the number m as a parameter, together with the two strict bounds.\n</analysis>\n<new_declarations>\ntheorem sq_ne_of_between (n k m : ℕ) (h1 : n ^ 2 < m) (h2 : m < (n + 1) ^ 2) : k ^ 2 ≠ m := by\n  intro h\n  subst h\n  rcases le_or_gt k n with hk | hk\n  · nlinarith [Nat.pow_le_pow_left hk 2]\n  · nlinarith [Nat.pow_le_pow_left (Nat.succ_le_of_lt hk) 2]\n</new_declarations>\n<proof name=\"NumberTheory.sq_ne_sq_add_one_nat\">\n:= sq_ne_of_between n k _ (by omega) (by nlinarith)\n</proof>\n<proof name=\"NumberTheory.mul_succ_ne_sq\">\n:= fun h => sq_ne_of_between n k _ (by nlinarith) (by nlinarith) h.symm\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=106 after=161\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first attempt was correct but longer than the original (161 tokens against 106), so this version only shrinks it. The idea is unchanged: a natural number strictly between n^2 and (n+1)^2 is not a perfect square. Both targets are instances of this, since n^2+1 and n(n+1) lie in that interval when n > 0.\n\nThe changes made to reduce token count are:\n- `G` closes both cases with one `nlinarith [Nat.mul_le_mul hk hk]` call. This is the same hint the original `mul_succ_ne_sq` proof uses.\n- `k` is now an implicit argument and `G` has a shorter name.\n- `n` and `m` stay explicit so the `by` side goals can be elaborated.\n\nI have not compiled this version or recounted its tokens.\n\n<analysis>\nBoth targets say that a number m lying strictly between n^2 and (n+1)^2 is not a square k^2. For the first, m = n^2+1. For the second, m = n*(n+1), which uses the symmetric form. Both bounds hold when n > 0.\n</analysis>\n<new_declarations>\ntheorem sq_btw (n m : ℕ) {k : ℕ} (h1 : n ^ 2 < m) (h2 : m < (n + 1) ^ 2) : k ^ 2 ≠ m := by\n  rintro rfl\n  rcases le_or_gt k n with hk | hk <;> nlinarith [Nat.mul_le_mul hk hk]\n</new_declarations>\n<proof name=\"NumberTheory.sq_ne_sq_add_one_nat\">\n:= sq_btw n _ (by omega) (by nlinarith)\n</proof>\n<proof name=\"NumberTheory.mul_succ_ne_sq\">\n:= fun h => sq_btw n _ (by nlinarith) (by nlinarith) h.symm\n</proof>",
+  "prompt_tokens": 1813,
+  "completion_tokens": 1560,
+  "cost_usd": 0.0422972,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 14.9242684841156
+ }
+}

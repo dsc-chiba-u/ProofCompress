@@ -1,0 +1,44 @@
+{
+ "key": "91d4a4f0fdd5eae208e8a398",
+ "timestamp": "2026-12-16T08:10:25+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_fib_odd_index`\n```lean\ntheorem sum_fib_odd_index (n : ℕ) : ∑ i ∈ Finset.range n, Nat.fib (2 * i + 1) = Nat.fib (2 * n) := by\n  induction n <;> simp [Finset.sum_range_succ, *, mul_add, Nat.fib_add_two]\n```\n\nFull name: `FiniteSums.sin_half_mul_sum_cos`\n```lean\ntheorem sin_half_mul_sum_cos (x : ℝ) (n : ℕ) : 2 * Real.sin (x / 2) * ∑ i ∈ Finset.range n, Real.cos ((2 * (i : ℝ) + 1) * x / 2) = Real.sin ((n : ℝ) * x) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    have h2 : ((k+1:ℕ):ℝ)*x = (2*k+1)*x/2 + x/2 := by push_cast; ring\n    have h3 : (k:ℝ)*x = (2*k+1)*x/2 - x/2 := by ring\n    rw [h2, h3, Real.sin_add, Real.sin_sub]\n    ring\n```\n\nFull name: `FiniteSums.fib_add_six_eq`\n```lean\ntheorem fib_add_six_eq (n : ℕ) : Nat.fib (n + 6) = 4 * Nat.fib (n + 3) + Nat.fib n := by simp [Nat.fib_add_two] <;> omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe two sum identities are telescoping sums. G states this abstractly: if g 0 = 0 and g (i+1) = g i + f i in any additive commutative monoid, then ∑_{i<n} f i = g n. The Fibonacci odd-index sum is the instance g n = fib (2n). The trigonometric sum is the instance g n = sin (n x), after moving the factor 2 sin(x/2) inside the sum with `Finset.mul_sum`. `fib_add_six_eq` is not a sum and does not fit G; it keeps its own short recurrence proof.\n</analysis>\n<new_declarations>\ntheorem telescope_sum_range {M : Type*} [AddCommMonoid M] (f g : ℕ → M) (h0 : g 0 = 0)\n    (h : ∀ i, g (i + 1) = g i + f i) (n : ℕ) : ∑ i ∈ Finset.range n, f i = g n := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n</new_declarations>\n<proof name=\"FiniteSums.sum_fib_odd_index\">\n:= by\n  refine telescope_sum_range _ _ ?_ (fun i => ?_) n <;> simp [mul_add, Nat.fib_add_two]\n</proof>\n<proof name=\"FiniteSums.sin_half_mul_sum_cos\">\n:= by\n  rw [Finset.mul_sum]\n  refine telescope_sum_range _ _ (by simp) (fun k => ?_) n\n  have h2 : ((k+1:ℕ):ℝ)*x = (2*k+1)*x/2 + x/2 := by push_cast; ring\n  have h3 : (k:ℝ)*x = (2*k+1)*x/2 - x/2 := by ring\n  rw [h2, h3, Real.sin_add, Real.sin_sub]\n  ring\n</proof>\n<proof name=\"FiniteSums.fib_add_six_eq\">\n:= by simp [Nat.fib_add_two] <;> omega\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:10:9: error: typeclass instance problem is stuck\n  AddCommMonoid ?m.28\n\nNote: Lean will not try to resolve this typeclass instance problem because the type argument to `AddCommMonoid` is a metavariable. This argument must be fully determined before Lean will try to resolve the typeclass.\n\nHint: Adding type annotations and supplying implicit arguments to functions can give Lean more information for typeclass resolution. For example, if you have a variable `x` that you intend to be a `Nat`, but Lean reports it as having an unresolved type like `?m`, replacing `x` with `(x : Nat)` can get typeclass resolution un-stuck.\nFiniteSums.lean:14:37: error: `simp` made no progress\nFiniteSums.lean:20:112: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:20:112: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe two sum identities are telescoping sums. G states this abstractly: if g 0 = 0 and g (i+1) = g i + f i in any additive commutative monoid, then ∑_{i<n} f i = g n.\n- **Fibonacci sum:** take f i = fib (2i+1) and g n = fib (2n).\n- **Trigonometric sum:** first move the factor 2 sin(x/2) inside the sum with `Finset.mul_sum`. Then take f i = 2 sin(x/2) cos((2i+1)x/2) and g n = sin(n x).\n\nThe previous attempt failed because Lean could not infer f and g when they were left as `_`. This version passes both functions explicitly.\n\n`fib_add_six_eq` is not a sum and does not fit G, so it keeps its original one-line proof.\n</analysis>\n<new_declarations>\ntheorem telescope_sum_range {M : Type*} [AddCommMonoid M] (f g : ℕ → M) (h0 : g 0 = 0)\n    (h : ∀ i, g (i + 1) = g i + f i) (n : ℕ) : ∑ i ∈ Finset.range n, f i = g n := by\n  induction n <;> simp [Finset.sum_range_succ, *]\n</new_declarations>\n<proof name=\"FiniteSums.sum_fib_odd_index\">\n:= telescope_sum_range (fun i => Nat.fib (2 * i + 1)) (fun n => Nat.fib (2 * n)) (by simp)\n    (fun i => by simp [mul_add, Nat.fib_add_two]) n\n</proof>\n<proof name=\"FiniteSums.sin_half_mul_sum_cos\">\n:= by\n  rw [Finset.mul_sum]\n  refine telescope_sum_range (fun i : ℕ => 2 * Real.sin (x / 2) * Real.cos ((2 * (i : ℝ) + 1) * x / 2))\n    (fun n : ℕ => Real.sin ((n : ℝ) * x)) (by simp) (fun k => ?_) n\n  dsimp only\n  have h2 : ((k+1:ℕ):ℝ)*x = (2*k+1)*x/2 + x/2 := by push_cast; ring\n  have h3 : (k:ℝ)*x = (2*k+1)*x/2 - x/2 := by ring\n  rw [h2, h3, Real.sin_add, Real.sin_sub]\n  ring\n</proof>\n<proof name=\"FiniteSums.fib_add_six_eq\">\n:= by simp [Nat.fib_add_two] <;> omega\n</proof>",
+  "prompt_tokens": 2706,
+  "completion_tokens": 2031,
+  "cost_usd": 0.056588400000000004,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 16.201284885406494
+ }
+}

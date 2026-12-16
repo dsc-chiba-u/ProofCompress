@@ -1,0 +1,36 @@
+{
+ "key": "3292af42b6100c3904049443",
+ "timestamp": "2026-12-16T01:40:33+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given one theorem of a Lean 4 library\nwith its current proof. Rewrite the proof so that it is as short as possible, measured in\nLean source tokens (identifiers count as one token each; comments and whitespace are free).\n\nRules (violations are rejected automatically):\n- Supply only the new proof. The statement is kept verbatim by the system.\n- Do not add any declaration. Do not use the other theorems of the library unless the\n  current proof already uses them.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= ...\n</proof>\n\nIf you cannot make the proof shorter, answer with nothing but `<decline></decline>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\ntheorem three_halves_pow_le_fib_add_two (n : ℕ) : ((3 : ℝ) / 2) ^ n ≤ (Nat.fib (n + 2) : ℝ) := by\n  have h : ∀ n : ℕ, (3/2:ℝ)^n ≤ (Nat.fib (n+2) : ℝ) ∧ (3/2:ℝ)^(n+1) ≤ (Nat.fib (n+3) : ℝ) := by\n    intro n\n    induction n with\n    | zero =>\n      refine ⟨?_, ?_⟩ <;> norm_num [show Nat.fib 2 = 1 by decide, show Nat.fib 3 = 2 by decide]\n    | succ k ih =>\n      obtain ⟨h1, h2⟩ := ih\n      refine ⟨h2, ?_⟩\n      have hf : Nat.fib (k+1+3) = Nat.fib (k+2) + Nat.fib (k+3) := by\n        rw [show k+1+3 = (k+2)+2 by ring]\n        exact Nat.fib_add_two\n      rw [hf]\n      push_cast\n      have hp : (0:ℝ) < (3/2)^k := by positivity\n      have e1 : (3/2:ℝ)^(k+1) = (3/2)^k * (3/2) := by ring\n      have e2 : (3/2:ℝ)^(k+1+1) = (3/2)^k * (9/4) := by ring\n      linarith\n  exact (h n).1\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "A shorter version of the same two-part induction:\n\n- **Base case:** `norm_num` closes the whole conjunction at once, given the values `fib 2 = 1` and `fib 3 = 2` (`constructor` is no longer needed).\n- **Inductive step:** `ih.2` is used directly instead of destructuring `ih`.\n- **Fibonacci step:** the rewrite of `fib (k+1+3)` is inlined, with `Nat.fib_add_two` supplied as a proof term via `from` instead of a separate `rw`/`exact` block.\n- **Final step:** the same `positivity` fact, two power identities and `linarith` close the goal, with `ih.1` and `ih.2` passed to `linarith` as hints.\n\nI have not compiled this. The likeliest point of failure is the `from Nat.fib_add_two` step. It relies on Lean accepting `k+1+3` as `(k+2)+2` and `k+2+1` as `k+3` by unification.\n\n<proof>\n:= by\n  have h : ∀ n : ℕ, (3/2:ℝ)^n ≤ Nat.fib (n+2) ∧ (3/2:ℝ)^(n+1) ≤ Nat.fib (n+3) := by\n    intro n\n    induction n with\n    | zero => norm_num [show Nat.fib 2 = 1 by decide, show Nat.fib 3 = 2 by decide]\n    | succ k ih =>\n      refine ⟨ih.2, ?_⟩\n      rw [show Nat.fib (k+1+3) = Nat.fib (k+2) + Nat.fib (k+3) from Nat.fib_add_two]\n      push_cast\n      have hp : (0:ℝ) < (3/2)^k := by positivity\n      have e1 : (3/2:ℝ)^(k+1) = (3/2)^k * (3/2) := by ring\n      have e2 : (3/2:ℝ)^(k+1+1) = (3/2)^k * (9/4) := by ring\n      linarith [ih.1, ih.2]\n  exact (h n).1\n</proof>",
+  "prompt_tokens": 842,
+  "completion_tokens": 2231,
+  "cost_usd": 0.0527868,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.933528423309326
+ }
+}

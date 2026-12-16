@@ -1,0 +1,44 @@
+{
+ "key": "9072cbb6a12eb07207fa5a8b",
+ "timestamp": "2026-12-16T20:12:04+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.nat_div_two_pow_le_one`\n```lean\ntheorem nat_div_two_pow_le_one (n : ℕ) : (n : ℝ) / 2 ^ n ≤ 1 := (div_le_one (by positivity)).mpr (by exact_mod_cast (Nat.lt_two_pow_self (n := n)).le)\n```\n\nFull name: `Inequalities.half_pow_le_inv_succ`\n```lean\ntheorem half_pow_le_inv_succ (n : ℕ) : (1 / 2 : ℝ) ^ n ≤ 1 / ((n : ℝ) + 1) := by\n  rw [one_div_pow]\n  exact one_div_le_one_div_of_le (by positivity) (by exact_mod_cast Nat.lt_two_pow_self)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are consequences of the single real inequality (n : ℝ) + 1 ≤ 2^n, which is the cast of n < 2^n. I factor out this bound as a general lemma valid for every n. The first target is then a division bound: n/2^n ≤ 1 follows by linear arithmetic from that lemma. The second target is a reciprocal bound: (1/2)^n = 1/2^n ≤ 1/(n+1) is the same lemma with reciprocals taken. Strictly, this is a shared factored lemma rather than a broader generalization (it does not abstract the base 2 or the field ℝ). I chose it because the more general versions depend on Mathlib signatures I could not check.\n</analysis>\n<new_declarations>\ntheorem succ_le_two_pow_real (n : ℕ) : (n : ℝ) + 1 ≤ 2 ^ n := by\n  exact_mod_cast Nat.lt_two_pow_self\n</new_declarations>\n<proof name=\"Inequalities.nat_div_two_pow_le_one\">\n:= (div_le_one (by positivity)).mpr (by linarith [succ_le_two_pow_real n])\n</proof>\n<proof name=\"Inequalities.half_pow_le_inv_succ\">\n:= by\n  rw [one_div_pow]\n  exact one_div_le_one_div_of_le (by positivity) (succ_le_two_pow_real n)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=103 after=119\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets come from the real inequality `(n : ℝ) + 1 ≤ 2 ^ n`, which is the cast of `n < 2 ^ n`. This is a shared helper lemma rather than a broader generalization: it does not abstract the base 2 or the field ℝ. The first target is then the division bound `n / 2^n ≤ 1`, obtained from `G n` with `div_le_one_of_le₀`. The second target is the reciprocal bound obtained from `one_div_le_one_div_of_le` applied to `G n`, with `simpa` normalising `(1/2)^n` to `1/2^n`. To make the library shorter, the helper gets a one-token name and both proofs are now short term or `simpa` proofs. Nothing here was compiled. My rough token estimate puts the total only slightly under the original 103, so the length test may still fail. The `simpa` step is the most likely to break, since it relies on simp normalising the goal and the hypothesis identically.\n</analysis>\n<new_declarations>\ntheorem G (n : ℕ) : (n : ℝ) + 1 ≤ 2 ^ n := by exact_mod_cast Nat.lt_two_pow_self\n</new_declarations>\n<proof name=\"Inequalities.nat_div_two_pow_le_one\">\n:= div_le_one_of_le₀ (by linarith [G n]) (by positivity)\n</proof>\n<proof name=\"Inequalities.half_pow_le_inv_succ\">\n:= by simpa using one_div_le_one_div_of_le n.cast_add_one_pos (G n)\n</proof>",
+  "prompt_tokens": 1809,
+  "completion_tokens": 7261,
+  "cost_usd": 0.1677016,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 65.27497625350952
+ }
+}

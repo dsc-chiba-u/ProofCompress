@@ -1,0 +1,44 @@
+{
+ "key": "b755562af8ab7d3dcee75891",
+ "timestamp": "2026-12-16T14:38:01+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.six_dvd_three_consecutive_product`\n```lean\ntheorem six_dvd_three_consecutive_product (n : ℕ) : 6 ∣ n * (n + 1) * (n + 2) := by\n  have := n.mod_lt (by norm_num : 0 < 6)\n  interval_cases h : n % 6 <;> simp [Nat.dvd_iff_mod_eq_zero, Nat.mul_mod, Nat.add_mod, h]\n```\n\nFull name: `NumberTheory.five_dvd_five_consecutive_product`\n```lean\ntheorem five_dvd_five_consecutive_product (n : ℤ) : 5 ∣ n * (n + 1) * (n + 2) * (n + 3) * (n + 4) := by\n  rw [Int.dvd_iff_emod_eq_zero]\n  rcases (by omega : n % 5 = 0 ∨ n % 5 = 1 ∨ n % 5 = 2 ∨ n % 5 = 3 ∨ n % 5 = 4) with h|h|h|h|h <;>\n    simp [h, Int.mul_emod, Int.add_emod]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The shared structure is that a product of k consecutive integers is divisible by k. I state this as G and derive both targets from it.\n\n<analysis>\nG: for any integer n and positive k, (k : ℤ) divides ∏_{i<k} (n+i). Proof sketch: choose i = (-n) mod k. Then i < k, and n + i = -k·((-n)/k).\n\n- The five-factor integer target is G with k = 5, after unfolding the product.\n- The natural-number target needs one more step. Cast to ℤ and apply G with k = 2 (extended by the factor n+2) and with k = 3. Since 2 and 3 are coprime, 6 divides the product. Cast back to ℕ.\n\nI have not compiled this. The parts most likely to need adjustment are the `simpa` normalisation of the unfolded products, the `rfl` proof of the coprimality of 2 and 3, and the final `norm_num` / `exact_mod_cast` step.\n</analysis>\n<new_declarations>\ntheorem consecutive_prod_dvd (n : ℤ) (k : ℕ) (hk : 0 < k) : (k:ℤ) ∣ ∏ i ∈ Finset.range k, (n + i) := by\n  obtain ⟨i, hi⟩ : ∃ i : ℕ, (i:ℤ) = (-n) % k :=\n    ⟨((-n) % k).toNat, Int.toNat_of_nonneg (Int.emod_nonneg _ (by omega))⟩\n  have hlt := Int.emod_lt_of_pos (-n) (by omega : (0:ℤ) < k)\n  rw [← hi] at hlt\n  refine dvd_trans ?_ (Finset.dvd_prod_of_mem _ (Finset.mem_range.2 (by exact_mod_cast hlt : i < k)))\n  rw [hi, Int.emod_def]\n  exact ⟨-((-n) / k), by ring⟩\n</new_declarations>\n<proof name=\"NumberTheory.six_dvd_three_consecutive_product\">\n:= by\n  have h2 : (2:ℤ) ∣ (n:ℤ) * ((n:ℤ) + 1) := by\n    simpa [Finset.prod_range_succ] using consecutive_prod_dvd n 2 (by norm_num)\n  have h3 : (3:ℤ) ∣ (n:ℤ) * ((n:ℤ) + 1) * ((n:ℤ) + 2) := by\n    simpa [Finset.prod_range_succ] using consecutive_prod_dvd n 3 (by norm_num)\n  have := IsCoprime.mul_dvd (Int.isCoprime_iff_gcd_eq_one.2 rfl : IsCoprime (2:ℤ) 3)\n    (dvd_mul_of_dvd_left h2 ((n:ℤ) + 2)) h3\n  norm_num at this\n  exact_mod_cast this\n</proof>\n<proof name=\"NumberTheory.five_dvd_five_consecutive_product\">\n:= by\n  simpa [Finset.prod_range_succ] using consecutive_prod_dvd n 5 (by norm_num)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=161 after=397\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 2521,
+  "completion_tokens": 11751,
+  "cost_usd": 0.26961440000000003,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 108.62073636054993
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "e3e0f01c5595ba3ac3ab3925",
+ "timestamp": "2026-12-16T19:40:23+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.mul_le_half_sum_sq`\n```lean\ntheorem mul_le_half_sum_sq (a b : ℝ) : a * b ≤ (a ^ 2 + b ^ 2) / 2 := by linarith [two_mul_le_add_sq a b]\n```\n\nFull name: `Inequalities.two_mul_abs_mul_le_sum_sq`\n```lean\ntheorem two_mul_abs_mul_le_sum_sq (a b : ℝ) : 2 * |a * b| ≤ a ^ 2 + b ^ 2 := by simpa [abs_mul, mul_assoc] using two_mul_le_add_sq |a| |b|\n```\n\nFull name: `Inequalities.nat_two_mul_le_sq_add_sq`\n```lean\ntheorem nat_two_mul_le_sq_add_sq (a b : ℕ) : 2 * (a * b) ≤ a ^ 2 + b ^ 2 := by nlinarith [sq_nonneg ((a : ℤ) - b)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nG is the absolute-value form of AM-GM for two real numbers: 2|ab| ≤ a² + b². It implies the other two targets via ab ≤ |ab|. The real case follows by linarith. The natural-number case follows by casting the real inequality back to ℕ.\n</analysis>\n<new_declarations>\ntheorem two_abs_mul_le_sq_add_sq_gen (a b : ℝ) : 2 * |a * b| ≤ a ^ 2 + b ^ 2 := by\n  simpa [abs_mul, mul_assoc] using two_mul_le_add_sq |a| |b|\n</new_declarations>\n<proof name=\"Inequalities.mul_le_half_sum_sq\">\n:= by linarith [two_abs_mul_le_sq_add_sq_gen a b, le_abs_self (a * b)]\n</proof>\n<proof name=\"Inequalities.two_mul_abs_mul_le_sum_sq\">\n:= two_abs_mul_le_sq_add_sq_gen a b\n</proof>\n<proof name=\"Inequalities.nat_two_mul_le_sq_add_sq\">\n:= by\n  have h : 2 * ((a : ℝ) * b) ≤ (a : ℝ) ^ 2 + (b : ℝ) ^ 2 := by\n    linarith [two_abs_mul_le_sq_add_sq_gen a b, le_abs_self ((a : ℝ) * b)]\n  exact_mod_cast h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: Inequalities.two_abs_mul_le_sq_add_sq_gen contains the statement of Inequalities.two_mul_abs_mul_le_sum_sq\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is the absolute-value form of AM-GM, 2|ab| ≤ a² + b², stated for any linearly ordered commutative ring rather than only ℝ. Each target is an instance:\n- The real |ab| target is G at α = ℝ.\n- The real ab ≤ (a² + b²)/2 target follows from G at α = ℝ together with ab ≤ |ab|.\n- The natural-number target follows from G at α = ℤ, using ab ≤ |ab| and then casting back to ℕ.\n</analysis>\n<new_declarations>\ntheorem two_abs_mul_le_sq_add_sq_gen {α : Type*} [CommRing α] [LinearOrder α] [IsStrictOrderedRing α]\n    (a b : α) : 2 * |a * b| ≤ a ^ 2 + b ^ 2 := by\n  simpa [abs_mul, mul_assoc] using two_mul_le_add_sq |a| |b|\n</new_declarations>\n<proof name=\"Inequalities.mul_le_half_sum_sq\">\n:= by linarith [two_abs_mul_le_sq_add_sq_gen a b, le_abs_self (a * b)]\n</proof>\n<proof name=\"Inequalities.two_mul_abs_mul_le_sum_sq\">\n:= two_abs_mul_le_sq_add_sq_gen a b\n</proof>\n<proof name=\"Inequalities.nat_two_mul_le_sq_add_sq\">\n:= by\n  have h : 2 * ((a : ℤ) * b) ≤ (a : ℤ) ^ 2 + (b : ℤ) ^ 2 := by\n    linarith [two_abs_mul_le_sq_add_sq_gen (a : ℤ) b, le_abs_self ((a : ℤ) * b)]\n  exact_mod_cast h\n</proof>",
+  "prompt_tokens": 1963,
+  "completion_tokens": 1045,
+  "cost_usd": 0.0316272,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 9.124613285064697
+ }
+}

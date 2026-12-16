@@ -1,0 +1,36 @@
+{
+ "key": "de5cf5b618a1725065451181",
+ "timestamp": "2026-12-16T01:03:24+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem cube_mod_seven_cases (n : ℤ) : n ^ 3 % 7 = 0 ∨ n ^ 3 % 7 = 1 ∨ n ^ 3 % 7 = 6\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "We case on n % 7. Writing n^3 % 7 = ((n % 7)^3) % 7 via `Int.emod_emod_of_dvd` and `pow_mod`-style lemmas is fiddly, so use a direct approach.\n\nTake h : n % 7 = 0 ∨ ... ∨ n % 7 = 6 by omega. In each case, we need n^3 % 7. Use `Int.pow_mod`? Not sure it exists. Alternative: `Int.emod_emod_of_dvd`, or `Int.mul_emod`. Write n^3 = n*n*n via `pow_succ`, then simp with `Int.mul_emod` and the hypothesis.\n\nConcretely: `have : n^3 = n*n*n := by ring`, rewrite, then `rcases h with h|h|h|h|h|h|h <;> simp [h, Int.mul_emod]`. Here simp with Int.mul_emod could loop, since the rewrite applies repeatedly, but this is a commonly used pattern that works: `simp [pow_succ, Int.mul_emod, h]`, which terminates as the terms reduce to numerals after rewriting n % 7 with h. To be safer, use `rw [Int.mul_emod, Int.mul_emod n n, h]` and then `norm_num`.\n\nAfter `rw [this, Int.mul_emod, Int.mul_emod n n, h]`, the goal is a disjunction with the first occurrence rewritten in all three places, since rw rewrites all instances of the instantiated pattern. The pattern `n*n*n % 7` instantiates to a specific term and all three occurrences get rewritten. Then `Int.mul_emod n n` rewrites `n*n % 7` to `(n%7)*(n%7) % 7`, and `h` rewrites n % 7. Then `norm_num` decides the numerals. In the case h : n % 7 = 0, rw h works too. The final goal is closed by norm_num, which evaluates a disjunction of numeral equalities. Use `<;> omega` as a fallback via `first`.\n\n<proof>\n:= by\n  have h : n % 7 = 0 ∨ n % 7 = 1 ∨ n % 7 = 2 ∨ n % 7 = 3 ∨ n % 7 = 4 ∨ n % 7 = 5 ∨ n % 7 = 6 := by omega\n  have e : n ^ 3 = n * n * n := by ring\n  rw [e]\n  rcases h with h | h | h | h | h | h | h <;>\n  · rw [Int.mul_emod, Int.mul_emod n n, h]\n    norm_num\n</proof>",
+  "prompt_tokens": 364,
+  "completion_tokens": 888,
+  "cost_usd": 0.0105688,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.36200475692749
+ }
+}

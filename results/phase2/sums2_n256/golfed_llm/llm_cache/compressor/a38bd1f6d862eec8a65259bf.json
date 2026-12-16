@@ -1,0 +1,52 @@
+{
+ "key": "a38bd1f6d862eec8a65259bf",
+ "timestamp": "2026-12-16T17:56:34+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_range_double_split`\n```lean\ntheorem sum_range_double_split (f : ℕ → ℝ) (n : ℕ) : ∑ i ∈ Finset.range (2 * n), f i = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2 * (n + 1) = 2 * n + 1 + 1 by ring]\n    simp only [Finset.sum_range_succ, ih]\n    ring\n```\n\nFull name: `FiniteSums.geom_sum_double_length`\n```lean\ntheorem geom_sum_double_length (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.range (2 * n), x ^ i = (1 + x) * ∑ i ∈ Finset.range n, x ^ (2 * i) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [show 2 * (k + 1) = 2 * k + 1 + 1 by ring]\n    simp only [Finset.sum_range_succ, ih]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe first target holds over any additive commutative monoid, not only ℝ: summing over `range (2n)` equals summing the adjacent pairs `f (2i) + f (2i+1)`. G states this pairing identity for an arbitrary `AddCommMonoid`. The first target is G specialized to ℝ. The second target is G applied to `f i = x ^ i`. After that, pull the factor `(1 + x)` inside the sum with `Finset.mul_sum` and check `x^(2i) + x^(2i+1) = (1+x) x^(2i)` termwise by `ring`.\n</analysis>\n<new_declarations>\ntheorem sum_range_two_mul_pairs {M : Type*} [AddCommMonoid M] (f : ℕ → M) (n : ℕ) : ∑ i ∈ Finset.range (2 * n), f i = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2 * (n + 1) = 2 * n + 1 + 1 by ring]\n    simp only [Finset.sum_range_succ, ih, add_assoc]\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_double_split\">\n:= sum_range_two_mul_pairs f n\n</proof>\n<proof name=\"FiniteSums.geom_sum_double_length\">\n:= by\n  rw [sum_range_two_mul_pairs, Finset.mul_sum]\n  exact Finset.sum_congr rfl fun i _ => by ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:8:14: error: unsolved goals\ncase succ\nM : Type u_1\ninst✝ : AddCommMonoid M\nf : ℕ → M\nn : ℕ\nih : ∑ i ∈ Finset.range (2 * n), f i = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1))\n⊢ ∑ x ∈ Finset.range (2 * n + (1 + 1)), f x =\n    ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) + (f (2 * n) + f (2 * n + 1))\nFiniteSums.lean:10:38: warning: This simp argument is unused:\n  ih\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [Finset.sum_range_succ, add_assoc]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous proof failed because `simp only [..., add_assoc]` rewrote `2 * n + 1 + 1` inside `Finset.range` into `2 * n + (1 + 1)`. After that, `Finset.sum_range_succ` and `ih` could no longer apply. The fix keeps `add_assoc` out of the `simp only` call. It applies `add_assoc` afterwards to close the remaining goal `(a + b) + c = a + (b + c)`. The generalization itself is unchanged.\n\n<analysis>\nThe first target holds over any additive commutative monoid, not only ℝ: summing over `range (2n)` equals summing the adjacent pairs `f (2i) + f (2i+1)`. G states this pairing identity for an arbitrary `AddCommMonoid`. The first target is G specialized to ℝ. The second target is G applied to `f i = x ^ i`. After that, pull the factor `(1 + x)` inside the sum with `Finset.mul_sum` and check `x^(2i) + x^(2i+1) = (1+x) x^(2i)` termwise by `ring`.\n</analysis>\n<new_declarations>\ntheorem sum_range_two_mul_pairs {M : Type*} [AddCommMonoid M] (f : ℕ → M) (n : ℕ) : ∑ i ∈ Finset.range (2 * n), f i = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [show 2 * (n + 1) = 2 * n + 1 + 1 by ring]\n    simp only [Finset.sum_range_succ, ih]\n    exact add_assoc _ _ _\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_double_split\">\n:= sum_range_two_mul_pairs f n\n</proof>\n<proof name=\"FiniteSums.geom_sum_double_length\">\n:= by\n  rw [sum_range_two_mul_pairs, Finset.mul_sum]\n  exact Finset.sum_congr rfl fun i _ => by ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=196 after=241\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe first target holds over any additive commutative monoid, not only ℝ: summing over `range (2n)` equals summing the adjacent pairs `f (2i) + f (2i+1)`. G states this pairing identity for an arbitrary `AddCommMonoid`. To save tokens, G uses an auto-bound type variable and a one-line `induction … <;> simp_all` proof. The first target is G specialized to ℝ. The second target is G applied to `f i = x ^ i`. After that, pull the factor `(1 + x)` inside the sum with `Finset.mul_sum` and check `x^(2i) + x^(2i+1) = (1+x) x^(2i)` termwise by `ring`.\n\nI have not compiled this version. The risk is whether `simp` can apply `Finset.sum_range_succ` to `range (2 * n + 2)`, which `mul_add` produces. If it cannot, the base-case or step goal will remain unsolved and the proof of G needs adjusting.\n</analysis>\n<new_declarations>\ntheorem sum_pairs [AddCommMonoid M] (f : ℕ → M) n : ∑ i ∈ Finset.range (2 * n), f i = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) := by\n  induction n <;> simp_all [Finset.sum_range_succ, mul_add, add_assoc]\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_double_split\">\n:= sum_pairs f n\n</proof>\n<proof name=\"FiniteSums.geom_sum_double_length\">\n:= by\n  rw [sum_pairs, Finset.mul_sum]\n  exact Finset.sum_congr rfl fun i _ => by ring\n</proof>",
+  "prompt_tokens": 3125,
+  "completion_tokens": 3210,
+  "cost_usd": 0.08437,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 31.054638624191284
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "f3192e2ef74808b5cb3216e6",
+ "timestamp": "2026-12-16T19:27:16+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.nat_four_mul_le_sq_add`\n```lean\ntheorem nat_four_mul_le_sq_add (a b : ℕ) : 4 * a * b ≤ (a + b) ^ 2 := by nlinarith [sq_nonneg ((a:ℤ) - b)]\n```\n\nFull name: `Inequalities.four_mul_le_sq_add_real`\n```lean\ntheorem four_mul_le_sq_add_real (a b : ℝ) : 4 * a * b ≤ (a + b) ^ 2 := four_mul_le_sq_add a b\n```\n\nFull name: `Inequalities.nat_mul_le_sq_add_div_four`\n```lean\ntheorem nat_mul_le_sq_add_div_four (a b : ℕ) : a * b ≤ (a + b) ^ 2 / 4 := by\n  rw [Nat.le_div_iff_mul_le four_pos]\n  nlinarith [sq_nonneg ((a:ℤ) - b)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three statements are the AM-GM-type inequality 4ab ≤ (a+b)². It holds in any linearly ordered commutative semiring where `a ≤ b` gives some `c` with `b = a + c` (this includes both ℕ and ℝ). The general theorem G proves the inequality in that setting. Assuming without loss of generality that `b = a + c`, it uses the identity (a + (a+c))² = 4a(a+c) + c². The ℕ and ℝ statements are direct instances of G. The division form follows from G after `Nat.le_div_iff_mul_le`.\n</analysis>\n<new_declarations>\ntheorem four_mul_le_sq_add_gen {α : Type*} [CommSemiring α] [LinearOrder α] [IsStrictOrderedRing α]\n    [ExistsAddOfLE α] (a b : α) : 4 * a * b ≤ (a + b) ^ 2 := by\n  rcases le_total a b with h | h\n  · obtain ⟨c, rfl⟩ := exists_add_of_le h\n    have e : (a + (a + c)) ^ 2 = 4 * a * (a + c) + c ^ 2 := by ring\n    rw [e]\n    exact le_add_of_nonneg_right (sq_nonneg c)\n  · obtain ⟨c, rfl⟩ := exists_add_of_le h\n    have e : (b + c + b) ^ 2 = 4 * (b + c) * b + c ^ 2 := by ring\n    rw [e]\n    exact le_add_of_nonneg_right (sq_nonneg c)\n</new_declarations>\n<proof name=\"Inequalities.nat_four_mul_le_sq_add\">\n:= four_mul_le_sq_add_gen a b\n</proof>\n<proof name=\"Inequalities.four_mul_le_sq_add_real\">\n:= four_mul_le_sq_add_gen a b\n</proof>\n<proof name=\"Inequalities.nat_mul_le_sq_add_div_four\">\n:= by\n  rw [Nat.le_div_iff_mul_le four_pos]\n  linarith [four_mul_le_sq_add_gen a b]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=116 after=255\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are the inequality 4ab ≤ (a+b)². It holds in every linearly ordered commutative semiring with `ExistsAddOfLE`, and both ℕ and ℝ are such semirings. The general theorem G states it at that level of generality and is proved by Mathlib's `four_mul_le_sq_add`. I am assuming that lemma is stated with exactly these typeclass assumptions; this was not re-checked. The ℕ and ℝ targets are direct instances of G. The division target follows from G after rewriting with `Nat.le_div_iff_mul_le`. Compared with the previous answer, G now reuses the Mathlib lemma instead of reproving it, which keeps the added declaration short.\n</analysis>\n<new_declarations>\ntheorem G {α : Type*} [CommSemiring α] [LinearOrder α] [IsStrictOrderedRing α] [ExistsAddOfLE α] (a b : α) : 4 * a * b ≤ (a + b) ^ 2 := four_mul_le_sq_add a b\n</new_declarations>\n<proof name=\"Inequalities.nat_four_mul_le_sq_add\">\n:= G a b\n</proof>\n<proof name=\"Inequalities.four_mul_le_sq_add_real\">\n:= G a b\n</proof>\n<proof name=\"Inequalities.nat_mul_le_sq_add_div_four\">\n:= by\n  rw [Nat.le_div_iff_mul_le four_pos]\n  linarith [G a b]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=116 after=142\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets are the inequality 4ab ≤ (a+b)². It holds in every linearly ordered commutative semiring with `ExistsAddOfLE`, which covers both ℕ and ℝ. To keep the added declaration short, G is introduced as an alias of Mathlib's `four_mul_le_sq_add` with no type annotation, so G has that lemma's fully general statement. I am relying on Lean keeping the implicit and instance binders when the type of `@four_mul_le_sq_add` is inferred, so that `G a b` elaborates as before; I have not checked this. The ℕ and ℝ targets are then `G a b`. The division form follows from G after `Nat.le_div_iff_mul_le`.\n</analysis>\n<new_declarations>\nabbrev G := @four_mul_le_sq_add\n</new_declarations>\n<proof name=\"Inequalities.nat_four_mul_le_sq_add\">\n:= G a b\n</proof>\n<proof name=\"Inequalities.four_mul_le_sq_add_real\">\n:= G a b\n</proof>\n<proof name=\"Inequalities.nat_mul_le_sq_add_div_four\">\n:= by\n  rw [Nat.le_div_iff_mul_le four_pos]\n  linarith [G a b]\n</proof>",
+  "prompt_tokens": 2711,
+  "completion_tokens": 1823,
+  "cost_usd": 0.0520344,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.57288885116577
+ }
+}

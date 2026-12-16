@@ -1,0 +1,52 @@
+{
+ "key": "e05799c397773cef8a096265",
+ "timestamp": "2026-12-16T05:24:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geometric_sum_le_inv`\n```lean\ntheorem geometric_sum_le_inv (r : ℝ) (h0 : 0 ≤ r) (h1 : r < 1) (n : ℕ) : ∑ i ∈ Finset.range n, r ^ i ≤ 1 / (1 - r) := by\n  rw [le_div_iff₀ (by linarith)]\n  linarith [geom_sum_mul_neg r n, pow_nonneg h0 n]\n```\n\nFull name: `FiniteSums.sum_geometric_half_lt_two`\n```lean\ntheorem sum_geometric_half_lt_two (n : ℕ) : ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i < 2 := by linarith [geom_sum_mul_neg (1 / 2 : ℝ) n, pow_pos (one_half_pos (α := ℝ)) n]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The idea is to make the exact geometric-series identity the general theorem, and get both bounds by dropping a nonnegative or positive remainder term. I have not compiled this. The step most likely to fail is the `norm_num` normalisation in the second proof. Because the original proofs are already very short, the whole library may also not come out shorter in tokens.\n\n<analysis>\nFor any real r < 1 and any n, ∑_{i<n} r^i + r^n/(1-r) = 1/(1-r). This is the closed form of the finite geometric sum with the remainder made explicit, and it is the general theorem G (`geom_sum_add_tail`).\n- **First target:** take 0 ≤ r. The remainder r^n/(1-r) is nonnegative, so dropping it gives ∑ ≤ 1/(1-r).\n- **Second target:** take r = 1/2. The remainder is strictly positive and 1/(1-1/2) = 2, so the sum is strictly less than 2.\n</analysis>\n<new_declarations>\ntheorem geom_sum_add_tail (r : ℝ) (h1 : r < 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, r ^ i + r ^ n / (1 - r) = 1 / (1 - r) := by\n  rw [eq_div_iff (sub_pos.2 h1).ne', add_mul, div_mul_cancel₀ _ (sub_pos.2 h1).ne']\n  linarith [geom_sum_mul_neg r n]\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sum_le_inv\">\n:= by\n  have h := geom_sum_add_tail r h1 n\n  have h2 : 0 ≤ r ^ n / (1 - r) := div_nonneg (pow_nonneg h0 n) (by linarith)\n  linarith\n</proof>\n<proof name=\"FiniteSums.sum_geometric_half_lt_two\">\n:= by\n  have h := geom_sum_add_tail (1 / 2) (by norm_num) n\n  have h2 : 0 < (1 / 2 : ℝ) ^ n / (1 - 1 / 2) := by positivity\n  norm_num at h h2 ⊢\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:19:2: error: linarith failed to find a contradiction\nn : ℕ\nh : ∑ x ∈ Finset.range n, (1 / 2) ^ x + (1 / 2) ^ n / (1 / 2) = 2\nh2 : True\na✝ : 2 ≤ ∑ x ∈ Finset.range n, (1 / 2) ^ x\n⊢ False\nfailed\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous proof failed because `norm_num` simplified the positivity fact `h2` to `True`, leaving `linarith` with nothing to use. The second proof now skips `norm_num` on the hypotheses. It keeps `h2` exactly as it appears in `h` and adds the separate fact `1/(1-1/2) = 2`, so `linarith` can combine the three directly. I have not compiled this revised version.\n\n<analysis>\nFor any real r < 1 and any n, ∑_{i<n} r^i + r^n/(1-r) = 1/(1-r). This is the closed form of the finite geometric sum with the remainder made explicit, and it is the general theorem G (`geom_sum_add_tail`).\n- **First target:** take 0 ≤ r. The remainder r^n/(1-r) is nonnegative, so dropping it gives ∑ ≤ 1/(1-r).\n- **Second target:** take r = 1/2. The remainder is strictly positive and 1/(1-1/2) = 2, so the sum is strictly less than 2.\n</analysis>\n<new_declarations>\ntheorem geom_sum_add_tail (r : ℝ) (h1 : r < 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, r ^ i + r ^ n / (1 - r) = 1 / (1 - r) := by\n  rw [eq_div_iff (sub_pos.2 h1).ne', add_mul, div_mul_cancel₀ _ (sub_pos.2 h1).ne']\n  linarith [geom_sum_mul_neg r n]\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sum_le_inv\">\n:= by\n  have h := geom_sum_add_tail r h1 n\n  have h2 : 0 ≤ r ^ n / (1 - r) := div_nonneg (pow_nonneg h0 n) (by linarith)\n  linarith\n</proof>\n<proof name=\"FiniteSums.sum_geometric_half_lt_two\">\n:= by\n  have h := geom_sum_add_tail (1 / 2) (by norm_num) n\n  have h2 : 0 < (1 / 2 : ℝ) ^ n / (1 - 1 / 2) := by positivity\n  have h3 : (1 : ℝ) / (1 - 1 / 2) = 2 := by norm_num\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=123 after=266\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The exact identity cost far more tokens in specialization than it saved, so I switched to a cheaper bound. Even so, the library will very likely still not get shorter (before = 123 tokens), because the original proofs are already near-minimal. I have not compiled this version.\n\n<analysis>\nFor any real r < 1 and any n, ∑_{i<n} r^i ≤ (1 - r^n)/(1 - r). This is the finite geometric bound with the remainder still attached, and it is the general theorem G (`geom_sum_le_tail`).\n- **First target:** take 0 ≤ r. Then 1 - r^n ≤ 1, so (1 - r^n)/(1 - r) ≤ 1/(1 - r), which chains with G.\n- **Second target:** take r = 1/2. Here (1 - (1/2)^n)/(1/2) < 2 because (1/2)^n > 0, which chains strictly with G.\n</analysis>\n<new_declarations>\ntheorem geom_sum_le_tail (r : ℝ) (h1 : r < 1) (n : ℕ) :\n    ∑ i ∈ Finset.range n, r ^ i ≤ (1 - r ^ n) / (1 - r) := by\n  rw [le_div_iff₀ (by linarith)]\n  linarith [geom_sum_mul_neg r n]\n</new_declarations>\n<proof name=\"FiniteSums.geometric_sum_le_inv\">\n:= (geom_sum_le_tail r h1 n).trans (div_le_div_of_nonneg_right (by linarith [pow_nonneg h0 n]) (by linarith))\n</proof>\n<proof name=\"FiniteSums.sum_geometric_half_lt_two\">\n:= (geom_sum_le_tail _ (by norm_num) n).trans_lt (by rw [div_lt_iff₀ (by norm_num)]; linarith [pow_pos (one_half_pos (α := ℝ)) n])\n</proof>",
+  "prompt_tokens": 3137,
+  "completion_tokens": 3585,
+  "cost_usd": 0.0926728,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 33.443466901779175
+ }
+}

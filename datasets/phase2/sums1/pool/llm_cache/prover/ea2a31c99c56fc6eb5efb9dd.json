@@ -1,0 +1,36 @@
+{
+ "key": "ea2a31c99c56fc6eb5efb9dd",
+ "timestamp": "2026-12-16T03:58:19+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem prod_cos_doubling_angles (x : ℝ) (n : ℕ) : 2 ^ n * Real.sin x * ∏ i ∈ Finset.range n, Real.cos (2 ^ i * x) = Real.sin (2 ^ n * x)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n.\n\nBase: 2^0 * sin x * (empty product = 1) = sin(2^0 * x). Simp handles it.\n\nStep: 2^(n+1) * sin x * (P * cos(2^n x)) = 2 * (2^n sin x * P) * cos(2^n x) = 2 sin(2^n x) cos(2^n x) = sin(2 * 2^n x), and 2^(n+1) * x = 2 * (2^n * x).\n\nIn Lean:\n```lean\ninduction n with\n| zero => simp\n| succ n ih =>\n  rw [Finset.prod_range_succ, pow_succ]\n  have h : Real.sin (2 ^ n * 2 * x) = 2 * Real.sin (2 ^ n * x) * Real.cos (2 ^ n * x) := by\n    rw [← Real.sin_two_mul]; ring_nf\n  rw [h, ← ih]\n  ring\n```\nThe rw of `← ih` rewrites occurrences of `Real.sin (2^n * x)` with the left side. The right side after h contains sin(2^n*x) twice? Only once, in `2 * sin(2^n x) * cos(2^n x)`. But the LHS contains no sin(2^n*x) (it has sin x), so fine. The pattern `Real.sin (2^n*x)` is what ih's RHS is; rewriting ← replaces it with the LHS. Good.\n\nConcern: `pow_succ` rewriting might also rewrite other things, such as inside the product `2^i` (bound variable, cannot rewrite under binder with rw since i is bound; the pattern would be `?a^(?n+1)` and matches the first instance, which is 2^(n+1) on the left; all instances of that instantiated pattern get rewritten). After the prod_range_succ, the term is cos(2^n * x) with 2^n; n isn't of the form succ, so fine. The first match could be in traversal order, but the only match of `?a ^ (?k + 1)` is 2^(n+1). Good.\n\nFor h: `rw [← Real.sin_two_mul]` turns the RHS into sin(2 * (2^n * x)); the goal is sin(2^n*2*x) = sin(2*(2^n*x)); ring_nf should normalize both arguments equally and close it. Safer: `have : 2^n*2*x = 2*(2^n*x) := by ring` and rewrite.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, pow_succ]\n    have h : Real.sin (2 ^ n * 2 * x) = 2 * Real.sin (2 ^ n * x) * Real.cos (2 ^ n * x) := by\n      have e : (2:ℝ) ^ n * 2 * x = 2 * (2 ^ n * x) := by ring\n      rw [e, Real.sin_two_mul]\n    rw [h, ← ih]\n    ring\n</proof>",
+  "prompt_tokens": 383,
+  "completion_tokens": 1002,
+  "cost_usd": 0.011864600000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 6.624469041824341
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "48cc2559ec3d012f03999310",
+ "timestamp": "2026-12-16T19:56:41+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_succ_mul_factorial`\n```lean\ntheorem sum_succ_mul_factorial (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * Nat.factorial (i + 1) + 1 = Nat.factorial (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Nat.factorial_succ (n + 1)]\n    nlinarith\n```\n\nFull name: `FiniteSums.sum_mul_factorial`\n```lean\ntheorem sum_mul_factorial (n : ℕ) : ∑ i ∈ Finset.range n, i * Nat.factorial i + 1 = Nat.factorial n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Nat.factorial_succ]\n    linarith\n```\n\nFull name: `FiniteSums.sum_mul_two_pow`\n```lean\ntheorem sum_mul_two_pow (n : ℕ) : ∑ i ∈ Finset.range n, i * 2 ^ i + 2 ^ (n + 1) = n * 2 ^ n + 2 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    simp only [pow_succ] at *\n    nlinarith [ih]\n```\n\nFull name: `FiniteSums.sum_arith_three_i_plus_two`\n```lean\ntheorem sum_arith_three_i_plus_two (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (3 * i + 2) = n * (3 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are telescoping identities of the form ∑_{i<n} g i + a n = b n. Each one holds because a 0 = b 0 and the one-step relation b i + g i + a (i+1) = b (i+1) + a i holds for every i. The general theorem proves this once by induction. Each target then follows by choosing a, b and g:\n- `sum_succ_mul_factorial`: a = 1, b n = (n+1)!.\n- `sum_mul_factorial`: a = 1, b = factorial.\n- `sum_mul_two_pow`: a n = 2^(n+1), b n = n·2^n + 2.\n- `sum_arith_three_i_plus_two`: a = 0 and g i = 2·(3i+2), after pulling the factor 2 inside the sum.\n</analysis>\n<new_declarations>\ntheorem tele_sum_general (a b g : ℕ → ℕ) (h0 : a 0 = b 0)\n    (h : ∀ i, b i + g i + a (i + 1) = b (i + 1) + a i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i + a n = b n := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    have := h n\n    omega\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_mul_factorial\">\n:= tele_sum_general (fun _ => 1) (fun n => Nat.factorial (n + 1)) (fun i => (i + 1) * Nat.factorial (i + 1)) rfl\n    (fun i => by beta_reduce; rw [Nat.factorial_succ (i + 1)]; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_mul_factorial\">\n:= tele_sum_general (fun _ => 1) Nat.factorial (fun i => i * Nat.factorial i) rfl\n    (fun i => by beta_reduce; rw [Nat.factorial_succ i]; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_mul_two_pow\">\n:= tele_sum_general (fun n => 2 ^ (n + 1)) (fun n => n * 2 ^ n + 2) (fun i => i * 2 ^ i) (by norm_num)\n    (fun i => by beta_reduce; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_arith_three_i_plus_two\">\n:= by\n  have := tele_sum_general (fun _ => 0) (fun n => n * (3 * n + 1)) (fun i => 2 * (3 * i + 2)) rfl\n    (fun i => by beta_reduce; ring) n\n  rw [Finset.mul_sum]\n  simpa using this\n</proof>",
+  "prompt_tokens": 1623,
+  "completion_tokens": 4021,
+  "cost_usd": 0.0956032,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 36.36815690994263
+ }
+}

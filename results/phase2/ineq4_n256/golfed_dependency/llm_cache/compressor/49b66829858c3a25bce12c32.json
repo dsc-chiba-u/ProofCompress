@@ -1,0 +1,36 @@
+{
+ "key": "49b66829858c3a25bce12c32",
+ "timestamp": "2026-12-16T18:18:14+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.mul_le_young_with_eps`\n```lean\ntheorem mul_le_young_with_eps (a b ε : ℝ) (hε : 0 < ε) : a * b ≤ ε * a ^ 2 / 2 + b ^ 2 / (2 * ε) := by\n  nlinarith [sq_nonneg (ε*a-b), div_mul_cancel₀ (b^2) (by positivity : (2*ε) ≠ 0)]\n```\n\nFull name: `Inequalities.four_le_add_four_div`\n```lean\ntheorem four_le_add_four_div (x : ℝ) (hx : 0 < x) : 4 ≤ x + 4 / x := by\n  have h : 4 / x * x = 4 := div_mul_cancel₀ 4 hx.ne'\n  nlinarith [sq_nonneg (x - 2)]\n```\n\nFull name: `Inequalities.add_inv_le_neg_two`\n```lean\ntheorem add_inv_le_neg_two (x : ℝ) (hx : x < 0) : x + 1 / x ≤ -2 := by\n  nlinarith [mul_one_div_cancel hx.ne, sq_nonneg (x + 1)]\n```\n\nFull name: `Inequalities.three_le_sq_add_two_div`\n```lean\ntheorem three_le_sq_add_two_div (x : ℝ) (hx : 0 < x) : 3 ≤ x ^ 2 + 2 / x := by\n  nlinarith [div_mul_cancel₀ (2:ℝ) hx.ne', mul_nonneg (sq_nonneg (x-1)) hx.le, sq_nonneg (x-1)]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared step is clearing the denominator. To prove `c ≤ y + k/x` for `x > 0`, it suffices to prove the polynomial inequality `c*x ≤ y*x + k`. That is the general lemma G.\n\n- **Young's inequality:** take `x = 2ε`. The cleared inequality follows from the square `(εa − b)² ≥ 0`.\n- **`four_le_add_four_div`:** take `c = 4`, `y = x`, `k = 4`. It follows from `(x − 2)² ≥ 0`.\n- **`three_le_sq_add_two_div`:** take `c = 3`, `y = x²`, `k = 2`. It follows from `(x − 1)²(x + 2) ≥ 0`.\n- **`add_inv_le_neg_two`:** this is the negative case. Apply G to `−x > 0`, then flip the sign with `div_neg`.\n</analysis>\n<new_declarations>\ntheorem clear_denom_le {x c y k : ℝ} (hx : 0 < x) (h : c * x ≤ y * x + k) : c ≤ y + k / x := by\n  have := (le_div_iff₀ hx).2 (by linarith : (c - y) * x ≤ k)\n  linarith\n</new_declarations>\n<proof name=\"Inequalities.mul_le_young_with_eps\">\n:= clear_denom_le (x := 2 * ε) (by positivity) (by nlinarith [sq_nonneg (ε*a-b)])\n</proof>\n<proof name=\"Inequalities.four_le_add_four_div\">\n:= clear_denom_le hx (by nlinarith [sq_nonneg (x - 2)])\n</proof>\n<proof name=\"Inequalities.add_inv_le_neg_two\">\n:= by\n  have := clear_denom_le (c := 2) (y := -x) (k := 1) (neg_pos.2 hx) (by nlinarith [sq_nonneg (x + 1)])\n  rw [div_neg] at this\n  linarith\n</proof>\n<proof name=\"Inequalities.three_le_sq_add_two_div\">\n:= clear_denom_le hx (by nlinarith [mul_nonneg (sq_nonneg (x-1)) hx.le, sq_nonneg (x-1)])\n</proof>",
+  "prompt_tokens": 1549,
+  "completion_tokens": 3149,
+  "cost_usd": 0.07609360000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 28.26272988319397
+ }
+}

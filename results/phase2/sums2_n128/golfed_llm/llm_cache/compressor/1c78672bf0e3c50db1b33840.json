@@ -1,0 +1,52 @@
+{
+ "key": "1c78672bf0e3c50db1b33840",
+ "timestamp": "2026-12-16T20:12:07+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.fib_cassini_int`\n```lean\ntheorem fib_cassini_int (n : ℕ) : ((Nat.fib (n + 1) : ℤ)) ^ 2 = (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    simp only [Nat.fib_add_two, Nat.cast_add] at *\n    linear_combination -ih\n```\n\nFull name: `FiniteSums.fib_sq_sub_mul_sub_sq_int`\n```lean\ntheorem fib_sq_sub_mul_sub_sq_int (n : ℕ) : (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2 = (-1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have h : Nat.fib (n+1+1) = Nat.fib n + Nat.fib (n+1) := Nat.fib_add_two\n    rw [h]\n    push_cast\n    linear_combination -ih\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are forms of Cassini's identity for the Fibonacci numbers. I generalize to any sequence `a : ℕ → R` in a commutative ring satisfying the Fibonacci recurrence `a (n+2) = a n + a (n+1)`. For such a sequence, `a(n+1)^2 - a n * a(n+2) = (-1)^n * (a 1^2 - a 0 * a 2)`. The proof is by induction, closing each step with `linear_combination`.\n\nTarget 1 is this identity for `a n = (Nat.fib n : ℤ)`, after evaluating `fib 0 = 0`, `fib 1 = 1` and `fib 2 = 1`. Target 2 follows from the same instance by one more `linear_combination`, using `fib (n+2) = fib n + fib (n+1)`.\n</analysis>\n<new_declarations>\ntheorem cassini_gen {R : Type*} [CommRing R] (a : ℕ → R) (h : ∀ n, a (n+2) = a n + a (n+1)) (n : ℕ) :\n    a (n+1)^2 - a n * a (n+2) = (-1)^n * (a 1^2 - a 0 * a 2) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    have h1 := h k\n    have h2 := h (k+1)\n    linear_combination -ih - a (k+1) * h2 + a (k+2) * h1\n</new_declarations>\n<proof name=\"FiniteSums.fib_cassini_int\">\n:= by\n  have := cassini_gen (fun n => (Nat.fib n : ℤ)) (fun n => by simp [Nat.fib_add_two]) n\n  simp only [Nat.fib_one, Nat.fib_zero, Nat.fib_two, Nat.cast_one, Nat.cast_zero] at this\n  linear_combination this\n</proof>\n<proof name=\"FiniteSums.fib_sq_sub_mul_sub_sq_int\">\n:= by\n  have := cassini_gen (fun n => (Nat.fib n : ℤ)) (fun n => by simp [Nat.fib_add_two]) n\n  simp only [Nat.fib_one, Nat.fib_zero, Nat.fib_two, Nat.cast_one, Nat.cast_zero] at this\n  have hf : (Nat.fib (n+2) : ℤ) = Nat.fib n + Nat.fib (n+1) := by simp [Nat.fib_add_two]\n  linear_combination this + (Nat.fib n : ℤ) * hf\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=192 after=400\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous version was too long. This one applies the Fibonacci recurrence directly instead of proving Cassini for an arbitrary sequence and then specializing it.\n\n<analysis>\nG is target 2 stated over an arbitrary commutative ring `R` instead of `ℤ`. It says `fib(n+1)^2 - fib(n+1)·fib n - fib n^2 = (-1)^n`, with the Fibonacci numbers cast into `R`. Target 2 is G at `R = ℤ`. Target 1 follows from G at `ℤ` after rewriting `fib(n+2) = fib n + fib(n+1)`: both identities then have the same LHS − RHS, so one `linear_combination` step closes it.\n</analysis>\n<new_declarations>\ntheorem fib_cassini_ring {R : Type*} [CommRing R] (n : ℕ) : (Nat.fib (n+1) : R)^2 - Nat.fib (n+1) * Nat.fib n - (Nat.fib n : R)^2 = (-1)^n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    simp only [Nat.fib_add_two, Nat.cast_add] at *\n    linear_combination -ih\n</new_declarations>\n<proof name=\"FiniteSums.fib_cassini_int\">\n:= by\n  simp only [Nat.fib_add_two, Nat.cast_add]\n  linear_combination fib_cassini_ring (R := ℤ) n\n</proof>\n<proof name=\"FiniteSums.fib_sq_sub_mul_sub_sq_int\">\n:= fib_cassini_ring n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=192 after=225\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 2990,
+  "completion_tokens": 16000,
+  "cost_usd": 0.365156,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 151.1848006248474
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "a3a99694631e9f28320f7021",
+ "timestamp": "2026-12-16T08:17:16+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_inv_sqrt_le_two_sqrt`\n```lean\ntheorem sum_inv_sqrt_le_two_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, (1 : ℝ) / Real.sqrt ((i : ℝ) + 1) ≤ 2 * Real.sqrt (n : ℝ) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    have key : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n      rw [div_le_iff₀ (by positivity)]\n      nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n    push_cast\n    linarith\n```\n\nFull name: `FiniteSums.sum_sq_le_cube`\n```lean\ntheorem sum_sq_le_cube (n : ℕ) : ∑ i ∈ Finset.range n, i ^ 2 ≤ n ^ 3 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ]\n    nlinarith [ih, Nat.zero_le n, Nat.zero_le (n^2)]\n```\n\nFull name: `FiniteSums.sum_Icc_geometric_mul_sub_one`\n```lean\ntheorem sum_Icc_geometric_mul_sub_one (x : ℝ) (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, x ^ i * (x - 1) = x ^ (n + 1) - x := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n```\n\nFull name: `FiniteSums.geometric_sequence_partial_sum`\n```lean\ntheorem geometric_sequence_partial_sum (a : ℕ → ℝ) (r : ℝ) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : (r - 1) * ∑ i ∈ Finset.range n, a i = a 0 * (r ^ n - 1) := by\n  have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [h, *, pow_succ] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih, key n]; ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The general theorem `sum_rel_of_step` is an induction principle for partial sums. It works for any additive commutative monoid and any relation `R`, and was not compiled here. Two steps are least certain:\n- the Icc-to-range rewrite in the third proof, which hedges between two lemma names because the current Mathlib name is uncertain;\n- whether Lean beta-reduces the `fun s t => …` relation and the `fun n => …` bound, which the third and fourth proofs rely on.\n\n<analysis>\nThe four targets share one pattern: compare a partial sum with a closed-form bound `g n` by induction. The generalization works in an arbitrary additive commutative monoid `M` with an arbitrary relation `R`. Suppose `R 0 (g 0)` holds, and every step preserves the relation: `R s (g i) → R (s + f i) (g (i+1))`. Then `R (∑_{i<n} f i) (g n)`.\n\nThe targets are instances:\n- **Square-root sum:** `R` is `≤` on ℝ.\n- **Sum of squares:** `R` is `≤` on ℕ.\n- **Geometric Icc sum:** `R` is `Eq` on ℝ, after rewriting the `Icc 1 n` sum as a sum over `range n`.\n- **Geometric sequence:** `R s t := (r-1)*s = t`.\n</analysis>\n<new_declarations>\ntheorem sum_rel_of_step {M : Type*} [AddCommMonoid M] (R : M → M → Prop) {f : ℕ → M} (g : ℕ → M)\n    (h0 : R 0 (g 0)) (h : ∀ s i, R s (g i) → R (s + f i) (g (i + 1))) (n : ℕ) :\n    R (∑ i ∈ Finset.range n, f i) (g n) := by\n  induction n with\n  | zero => simpa using h0\n  | succ n ih => rw [Finset.sum_range_succ]; exact h _ n ih\n</new_declarations>\n<proof name=\"FiniteSums.sum_inv_sqrt_le_two_sqrt\">\n:= by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => 2 * Real.sqrt (n : ℝ)) (by simp) (fun s n hs => ?_) n\n  push_cast\n  have key : 1 / √((n:ℝ)+1) ≤ 2 * √((n:ℝ)+1) - 2 * √(n:ℝ) := by\n    rw [div_le_iff₀ (by positivity)]\n    nlinarith [sq_nonneg (√(n:ℝ) - √((n:ℝ)+1)), Real.sq_sqrt (Nat.cast_nonneg n), Real.sq_sqrt (by positivity : (0:ℝ) ≤ n+1)]\n  linarith\n</proof>\n<proof name=\"FiniteSums.sum_sq_le_cube\">\n:= by\n  refine sum_rel_of_step (· ≤ ·) (fun n : ℕ => n ^ 3) (by simp) (fun s i hs => ?_) n\n  nlinarith [hs, Nat.zero_le i, Nat.zero_le (i ^ 2)]\n</proof>\n<proof name=\"FiniteSums.sum_Icc_geometric_mul_sub_one\">\n:= by\n  first\n    | rw [← Nat.Ico_succ_right]\n    | rw [← Finset.Ico_add_one_right_eq_Icc]\n  rw [Finset.sum_Ico_eq_sum_range]\n  simp only [Nat.succ_sub_one, Nat.add_sub_cancel]\n  exact sum_rel_of_step Eq (fun n => x ^ (n + 1) - x) (by simp) (by rintro s i rfl; ring) n\n</proof>\n<proof name=\"FiniteSums.geometric_sequence_partial_sum\">\n:= by\n  have key : ∀ k, a k = a 0 * r ^ k := fun k => by\n    induction k <;> simp [h, *, pow_succ] <;> ring\n  exact sum_rel_of_step (fun s t => (r - 1) * s = t) (fun n => a 0 * (r ^ n - 1)) (by simp)\n    (fun s i hs => by linear_combination hs + (r - 1) * key i) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=406 after=668\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 3465,
+  "completion_tokens": 16000,
+  "cost_usd": 0.367246,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 156.38527417182922
+ }
+}

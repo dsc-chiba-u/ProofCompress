@@ -1,0 +1,36 @@
+{
+ "key": "c1ca0f5b3c2b81d87eab9e75",
+ "timestamp": "2026-12-16T08:50:04+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_mul_two_pow_int`\n```lean\ntheorem sum_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 2) * 2 ^ n + 2 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_sq_mul_two_pow_int`\n```lean\ntheorem sum_sq_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) ^ 2 * 2 ^ i = ((n : ℤ) ^ 2 - 4 * (n : ℤ) + 6) * 2 ^ n - 6 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "The shared structure is a telescoping sum. If `F (i+1) - F i = g i` for every `i`, then `∑_{i<n} g i = F n - F 0`. The general theorem `FiniteSums.sum_tele` states exactly this. It is proved by rewriting each `g i` as a difference and applying Mathlib's `Finset.sum_range_sub`.\n\nEach target is an instance with an explicit antiderivative `F`:\n- For the first target, take `F n = (n - 2)·2^n`. Then `F 0 = -2`, and the difference identity holds by `push_cast; ring`.\n- For the second target, take `F n = (n² - 4n + 6)·2^n`. Then `F 0 = 6`, and the difference identity is checked the same way.\n\nAfter rewriting with `sum_tele`, `simp` evaluates `F 0` and closes each goal.\n\nThis has not been compiled. The original proofs are one line each, so the total token count may not go down.\n\n<analysis>\nBoth targets are telescoping sums: if F (i+1) - F i = g i, then ∑_{i<n} g i = F n - F 0. G states this for integer-valued g and F. Each target follows by choosing its antiderivative F, (n-2)·2^n or (n²-4n+6)·2^n, checking the difference identity with push_cast/ring, and simplifying F 0.\n</analysis>\n<new_declarations>\ntheorem sum_tele (g F : ℕ → ℤ) (h : ∀ i, F (i+1) - F i = g i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, g i = F n - F 0 := by\n  simp_rw [← h]\n  exact Finset.sum_range_sub F n\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_two_pow_int\">\n:= by\n  rw [sum_tele (fun i => (i : ℤ) * 2 ^ i) (fun n : ℕ => ((n : ℤ) - 2) * 2 ^ n) (fun i => by push_cast; ring)]\n  norm_num <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_sq_mul_two_pow_int\">\n:= by\n  rw [sum_tele (fun i => (i : ℤ) ^ 2 * 2 ^ i) (fun n : ℕ => ((n : ℤ) ^ 2 - 4 * (n : ℤ) + 6) * 2 ^ n) (fun i => by push_cast; ring)]\n  norm_num <;> ring\n</proof>",
+  "prompt_tokens": 1296,
+  "completion_tokens": 2211,
+  "cost_usd": 0.0543444,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 20.9459011554718
+ }
+}

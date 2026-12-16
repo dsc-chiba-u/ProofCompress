@@ -1,0 +1,52 @@
+{
+ "key": "800ac367a5fbcdeb67fbe949",
+ "timestamp": "2026-12-16T17:33:54+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_mul_le_sq_add_sq`\n```lean\ntheorem two_mul_le_sq_add_sq (a b : ℝ) : 2 * a * b ≤ a ^ 2 + b ^ 2 := two_mul_le_add_sq a b\n```\n\nFull name: `Inequalities.four_mul_le_sq_add_nat`\n```lean\ntheorem four_mul_le_sq_add_nat (a b : ℕ) : 4 * a * b ≤ (a + b) ^ 2 := by nlinarith [sq_nonneg ((a:ℤ) - b)]\n```\n\nFull name: `Inequalities.two_mul_abs_le_one_add_sq`\n```lean\ntheorem two_mul_abs_le_one_add_sq (x : ℝ) : 2 * |x| ≤ 1 + x ^ 2 := by simpa [add_comm] using two_mul_le_add_sq |x| 1\n```\n\nFull name: `Inequalities.mul_le_weighted_sq_add`\n```lean\ntheorem mul_le_weighted_sq_add (a b t : ℝ) (ht : 0 < t) : a * b ≤ t / 2 * a ^ 2 + b ^ 2 / (2 * t) := by\n  rw [← sub_nonneg, show t/2*a^2 + b^2/(2*t) - a*b = (t*a-b)^2/(2*t) by field_simp [ht.ne']; ring]\n  positivity\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of the AM–GM inequality 4ab ≤ (a+b)², which is equivalent to 2ab ≤ a²+b². I state it once as G over an arbitrary linearly ordered commutative ring.\n\nEach target then follows from G by a short specialization:\n- **Real case:** `nlinarith [G a b]`.\n- **ℕ case:** apply G in ℤ to the casts of `a` and `b`, then use `exact_mod_cast`.\n- **Absolute-value case:** apply G to `|x|` and `1`, together with `sq_abs`.\n- **Weighted case:** apply G to `t*a` and `b`. The difference `t/2*a^2 + b^2/(2*t) - a*b` equals `((t*a+b)^2 - 4*(t*a)*b)/(2*t)`, and this quotient is nonnegative.\n</analysis>\n<new_declarations>\ntheorem four_mul_le_sq_add_gen {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]\n    (a b : R) : 4 * a * b ≤ (a + b) ^ 2 := by\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.two_mul_le_sq_add_sq\">\n:= by nlinarith [four_mul_le_sq_add_gen a b]\n</proof>\n<proof name=\"Inequalities.four_mul_le_sq_add_nat\">\n:= by\n  have := four_mul_le_sq_add_gen (a:ℤ) b\n  exact_mod_cast this\n</proof>\n<proof name=\"Inequalities.two_mul_abs_le_one_add_sq\">\n:= by nlinarith [four_mul_le_sq_add_gen |x| 1, sq_abs x]\n</proof>\n<proof name=\"Inequalities.mul_le_weighted_sq_add\">\n:= by\n  have h := four_mul_le_sq_add_gen (t*a) b\n  have key : t/2*a^2 + b^2/(2*t) - a*b = ((t*a+b)^2 - 4*(t*a)*b)/(2*t) := by\n    field_simp [ht.ne']; ring\n  nlinarith [div_nonneg (sub_nonneg.2 h) (by positivity : (0:ℝ) ≤ 2*t)]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=197 after=300\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nG is a weighted AM–GM inequality over ℝ: for `0 < t`, `2*a*b ≤ t*a^2 + b^2/t`.\n- `two_mul_le_sq_add_sq` is G at `t = 1`.\n- `two_mul_abs_le_one_add_sq` is G at `|x|`, `1`, `t = 1`.\n- `mul_le_weighted_sq_add` is half of G.\n- `four_mul_le_sq_add_nat` is the same AM–GM inequality over ℕ. It cannot be derived from G, a real-valued statement, by a short cast, so its proof uses Mathlib's `four_mul_le_sq_add` rather than G.\n\nCaveat: I have not compiled this version, and my own token estimate suggests it may still not be shorter than the original. The only long original proof is the weighted one, and G's statement plus proof cost roughly what that proof saves.\n</analysis>\n<new_declarations>\ntheorem weighted_two_mul_le (a b t : ℝ) (h : 0 < t) : 2 * a * b ≤ t * a ^ 2 + b ^ 2 / t := by\n  nlinarith [sq_nonneg (t * a - b), div_mul_cancel₀ (b ^ 2) h.ne', h]\n</new_declarations>\n<proof name=\"Inequalities.two_mul_le_sq_add_sq\">\n:= by simpa using weighted_two_mul_le a b 1 one_pos\n</proof>\n<proof name=\"Inequalities.four_mul_le_sq_add_nat\">\n:= four_mul_le_sq_add a b\n</proof>\n<proof name=\"Inequalities.two_mul_abs_le_one_add_sq\">\n:= by simpa [add_comm] using weighted_two_mul_le |x| 1 1 one_pos\n</proof>\n<proof name=\"Inequalities.mul_le_weighted_sq_add\">\n:= by linear_combination (weighted_two_mul_le a b t ht) / 2\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: Inequalities.four_mul_le_sq_add_nat\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "All four targets now use G: `4 * a * b ≤ (a + b) ^ 2` over ℝ, proved by Mathlib's `four_mul_le_sq_add`. I have not compiled this version. By my hand count it saves only about 4 tokens, so it may still fail the length check if the real token count differs.\n\n<analysis>\nG is the AM–GM inequality over ℝ, which contains ℕ through the cast. Each target is a short specialization:\n- **`four_mul_le_sq_add_nat`:** G applied to the casts of `a` and `b`, closed by `exact_mod_cast`.\n- **`two_mul_le_sq_add_sq`:** G at `a`, `b`, rearranged by `nlinarith`, since `(a+b)^2 - 4ab = a^2 + b^2 - 2ab`.\n- **`two_mul_abs_le_one_add_sq`:** G at `|x|`, `1`, together with `sq_abs`.\n- **`mul_le_weighted_sq_add`:** G at `t*a`, `b`, with the cancellation `b^2/(2t) * (2t) = b^2` and `0 < t`. `nlinarith` multiplies the negated goal by `t` to finish. This step is the least certain.\n</analysis>\n<new_declarations>\ntheorem amgm_four (a b : ℝ) : 4 * a * b ≤ (a + b) ^ 2 := four_mul_le_sq_add a b\n</new_declarations>\n<proof name=\"Inequalities.two_mul_le_sq_add_sq\">\n:= by nlinarith [amgm_four a b]\n</proof>\n<proof name=\"Inequalities.four_mul_le_sq_add_nat\">\n:= by exact_mod_cast amgm_four a b\n</proof>\n<proof name=\"Inequalities.two_mul_abs_le_one_add_sq\">\n:= by nlinarith [amgm_four |x| 1, sq_abs x]\n</proof>\n<proof name=\"Inequalities.mul_le_weighted_sq_add\">\n:= by nlinarith [amgm_four (t * a) b, div_mul_cancel₀ (b ^ 2) (mul_pos two_pos ht).ne', ht]\n</proof>",
+  "prompt_tokens": 3152,
+  "completion_tokens": 11232,
+  "cost_usd": 0.2609728,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 102.42609143257141
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "e6d66bc78f4cfe74f50b02fe",
+ "timestamp": "2026-12-16T16:53:49+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_mul_two_pow_closed_form`\n```lean\ntheorem sum_mul_two_pow_closed_form (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 2) * 2 ^ n + 2 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_succ_mul_two_pow_closed_form`\n```lean\ntheorem sum_succ_mul_two_pow_closed_form (n : ℕ) : ∑ i ∈ Finset.range n, ((i : ℤ) + 1) * 2 ^ i = ((n : ℤ) - 1) * 2 ^ n + 1 := by\n  induction n <;> simp [Finset.sum_range_succ, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_mul_three_pow_closed_form`\n```lean\ntheorem sum_mul_three_pow_closed_form (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * 3 ^ i = (2 * (n : ℤ) - 3) * 3 ^ n + 3 := by\n  induction n <;> simp_all [Finset.sum_range_succ, mul_add] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of one weighted arithmetic–geometric sum identity over ℤ, with the ratio `r` and the shift `c` as parameters:\n(r-1)^2 · ∑_{i<n} (i+c) r^i = ((n+c)(r-1) - r) r^n + r - c(r-1).\nThe targets are the cases (r,c) = (2,0), (2,1) and (3,0). For r=2 the factor (r-1)^2 equals 1, and for r=3 it equals 4. The general identity is proved by induction on n. Each target then follows by `linarith` or `linear_combination`. When c=0, `norm_num` first removes the `+ 0` inside the sum, so the sum term matches the one in the target.\n</analysis>\n<new_declarations>\ntheorem arith_geom_sum_general (r c : ℤ) (n : ℕ) :\n    (r - 1) ^ 2 * ∑ i ∈ Finset.range n, ((i : ℤ) + c) * r ^ i\n      = (((n : ℤ) + c) * (r - 1) - r) * r ^ n + r - c * (r - 1) := by\n  induction n with\n  | zero => simp <;> ring\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_two_pow_closed_form\">\n:= by\n  have h := arith_geom_sum_general 2 0 n\n  norm_num at h\n  linarith\n</proof>\n<proof name=\"FiniteSums.sum_succ_mul_two_pow_closed_form\">\n:= by\n  linear_combination arith_geom_sum_general 2 1 n\n</proof>\n<proof name=\"FiniteSums.sum_mul_three_pow_closed_form\">\n:= by\n  have h := arith_geom_sum_general 3 0 n\n  norm_num at h\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=178 after=281\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nI don't think the library can be made shorter with any generalization here. The three original proofs together cost only about 40 tokens. Any general closed-form statement, before its proof, already costs about that much.\n\nThe generalization itself is still genuine: a weighted arithmetic–geometric sum over ℤ with ratio `r` and shift `c`,\n(r-1)^2 · ∑_{i<n} (i+c) r^i = ((n+c)(r-1) - r) r^n + r - c(r-1).\nThe three targets are the cases (r,c) = (2,0), (2,1) and (3,0), where (r-1)^2 equals 1, 1 and 4.\n\nThis version shortens the three target proofs to one line each. The proof of G is the one already verified. The new `simpa` / `linear_combination` one-liners have not been compiled. Target 3 depends on `simpa [mul_comm]` normalizing `↑n * 2` and `2 * ↑n` to the same form, which I expect but have not confirmed.\n</analysis>\n<new_declarations>\ntheorem arith_geom_sum_general (r c : ℤ) (n : ℕ) :\n    (r - 1) ^ 2 * ∑ i ∈ Finset.range n, ((i : ℤ) + c) * r ^ i\n      = (((n : ℤ) + c) * (r - 1) - r) * r ^ n + r - c * (r - 1) := by\n  induction n with\n  | zero => simp <;> ring\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_mul_two_pow_closed_form\">\n:= by simpa using arith_geom_sum_general 2 0 n\n</proof>\n<proof name=\"FiniteSums.sum_succ_mul_two_pow_closed_form\">\n:= by linear_combination arith_geom_sum_general 2 1 n\n</proof>\n<proof name=\"FiniteSums.sum_mul_three_pow_closed_form\">\n:= by simpa [mul_comm] using arith_geom_sum_general 3 0 n\n</proof>",
+  "prompt_tokens": 2191,
+  "completion_tokens": 4061,
+  "cost_usd": 0.0989824,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 40.03508138656616
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "49cbe7936b60757d9f0f91c3",
+ "timestamp": "2026-12-16T00:56:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem sum_succ_div_two_pow_succ (n : ℕ) : ∑ i ∈ Finset.range n, ((i : ℝ) + 1) / 2 ^ (i + 1) + ((n : ℝ) + 2) / 2 ^ n = 2\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n.\n\nBase: n=0: the sum is empty, and (0+2)/2^0 = 2. Good.\n\nStep: the sum over range (n+1) equals the sum over range n plus (n+1)/2^(n+1). We need\nS_n + (n+1)/2^(n+1) + (n+3)/2^(n+1) = 2, given S_n + (n+2)/2^n = 2.\nIndeed (n+1 + n+3)/2^(n+1) = (2n+4)/2^(n+1) = (n+2)/2^n. So the new total equals S_n + (n+2)/2^n = 2.\n\nIn Lean: after `Finset.sum_range_succ`, push_cast, then rewrite with the hypothesis. I'll show the key identity:\nhave h : ((n:ℝ)+1)/2^(n+1) + ((n:ℝ)+1+2)/2^(n+1) = ((n:ℝ)+2)/2^n := by rw [pow_succ]; field_simp; ring\nThen linarith.\n\nThe goal after `Finset.sum_range_succ` has the form `∑ ... + (↑n+1)/2^(n+1) + (↑(n+1)+2)/2^(n+1) = 2`. After push_cast, the cast becomes `(n:ℝ)+1+2`. Linarith treats the division terms as atoms after ring normalization; linarith preprocesses with polyrith-like linear arithmetic over atoms, and the division by nonnumeral terms are nonlinear atoms, so the forms should match once ring_nf normalizes them. To be safe, I use `rw [Finset.sum_range_succ]; push_cast` and then linarith [ih, h]; the linear-form normalization (via `ring_nf` in linarith's `linear_forms`) should treat (n+1)/2^(n+1) as n*(2^(n+1))⁻¹ + (2^(n+1))⁻¹, consistently across hypotheses. That works since linarith's preprocessing uses `ring`-based linear_form parsing over monomials.\n\n<proof>\n:= by\n  induction n with\n  | zero => norm_num\n  | succ n ih =>\n    have h : ((n:ℝ)+1)/2^(n+1) + ((n:ℝ)+1+2)/2^(n+1) = ((n:ℝ)+2)/2^n := by\n      rw [pow_succ]\n      field_simp\n      ring\n    rw [Finset.sum_range_succ]\n    push_cast\n    linarith [ih, h]\n</proof>",
+  "prompt_tokens": 383,
+  "completion_tokens": 850,
+  "cost_usd": 0.0101926,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.916910409927368
+ }
+}

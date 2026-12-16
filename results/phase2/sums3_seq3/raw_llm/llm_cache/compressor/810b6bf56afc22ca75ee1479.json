@@ -1,0 +1,52 @@
+{
+ "key": "810b6bf56afc22ca75ee1479",
+ "timestamp": "2026-12-16T08:10:40+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_ratio_linear`\n```lean\ntheorem recurrence_ratio_linear (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n * ((n : ℝ) + 2) / ((n : ℝ) + 1)) : ∀ n, a n = (n : ℝ) + 1 := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ k ih =>\n    have hk : ((k:ℝ) + 1) ≠ 0 := by positivity\n    rw [h k, ih, mul_div_cancel_left₀ _ hk]\n    push_cast\n    ring\n```\n\nFull name: `FiniteSums.recurrence_mul_succ_factorial`\n```lean\ntheorem recurrence_mul_succ_factorial (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = (n + 2) * a n) : ∀ n, a n = Nat.factorial (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ k ih =>\n    rw [h k, ih]\n    exact (Nat.factorial_succ (k + 1)).symm\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets say that a sequence given by a first-order recurrence equals a closed form. The general fact behind both: two sequences in any type that agree at 0 and satisfy the same recurrence `x (n+1) = f n (x n)` agree everywhere. Each target is obtained by choosing `f` and the closed-form sequence `b`. For the first target, `f n x = x * (n+2)/(n+1)` and `b n = n + 1`. For the second, `f n x = (n+2) * x` and `b n = (n+1)!`. In each case one then checks that the closed form satisfies the recurrence.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n+1) = f n (a n)) (hb : ∀ n, b (n+1) = f n (b n)) : ∀ n, a n = b n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ k ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_ratio_linear\">\n:= seq_eq_of_rec (fun n x => x * ((n:ℝ)+2)/((n:ℝ)+1)) a (fun n => (n:ℝ)+1) (by simp [h0]) h\n    (fun n => by\n      have hk : ((n:ℝ)+1) ≠ 0 := by positivity\n      show ((n+1:ℕ):ℝ) + 1 = ((n:ℝ)+1) * ((n:ℝ)+2)/((n:ℝ)+1)\n      rw [mul_div_cancel_left₀ _ hk]\n      push_cast\n      ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_mul_succ_factorial\">\n:= seq_eq_of_rec (fun n x => (n+2)*x) a (fun n => Nat.factorial (n+1)) (by simp [h0]) h\n    (fun n => Nat.factorial_succ (n+1))\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=222 after=440\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "Both targets say that a sequence defined by a first-order recurrence equals a closed form. The shared fact is `G`: two sequences that agree at 0 and satisfy the same recurrence `x (n+1) = f n (x n)` agree everywhere.\n\n- **First target:** the recurrence is `f n x = x * (n+2)/(n+1)` and the closed form is `n + 1`.\n- **Second target:** the recurrence is `f n x = (n+2) * x` and the closed form is `(n+1)!`.\n\nWhat changed from the previous answer:\n- `a`, `b` and the index `n` are now implicit or binder arguments of `G`.\n- `G` is proved with `simp [*]`.\n- The first target uses `Nat.cast_add_one_ne_zero` instead of a separate `positivity` step.\n- `f` is passed as `_` in the second target.\n\nI have not compiled this version or counted its tokens. The step most likely to fail is Lean inferring the closed form `b` from the target's goal.\n\n<analysis>\nBoth targets are instances of one fact. If two sequences agree at 0 and satisfy the same first-order recurrence `x (n+1) = f n (x n)`, they agree everywhere. Each target picks a specific `f` and a closed form `b`. For the first, `f n x = x*(n+2)/(n+1)` and `b n = n+1`. For the second, `f n x = (n+2)*x` and `b n = (n+1)!`.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) {a b : ℕ → α} (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n+1) = f n (a n)) (hb : ∀ n, b (n+1) = f n (b n)) (n : ℕ) : a n = b n := by\n  induction n <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_ratio_linear\">\n:= seq_eq_of_rec (fun n x => x * ((n:ℝ)+2)/((n:ℝ)+1)) (by simp [h0]) h\n    (fun n => by rw [mul_div_cancel_left₀ _ n.cast_add_one_ne_zero]; push_cast; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_mul_succ_factorial\">\n:= seq_eq_of_rec _ (by simp [h0]) h (fun n => Nat.factorial_succ (n+1))\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=222 after=314\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 3146,
+  "completion_tokens": 4686,
+  "cost_usd": 0.1169344,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 48.375162839889526
+ }
+}

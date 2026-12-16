@@ -1,0 +1,340 @@
+{
+ "targets": [
+  "FiniteSums.sum_succ_mul_succ_factorial_add_one",
+  "FiniteSums.sum_range_sum_range_succ_one",
+  "FiniteSums.sum_div_succ_factorial",
+  "FiniteSums.sum_Icc_mul_factorial_add_one"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:17:75: warning: Variable name `j` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _j\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nFiniteSums.lean:27:71: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:27:71: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:34:70: error(lean.unknownIdentifier): Unknown constant `Nat.Ico_succ_right`\nFiniteSums.lean:31:113: error: unsolved goals\nn : ℕ\nthis : 0 * Nat.factorial 0 + ∑ k ∈ Finset.Ico (0 + 1) (n + 1), k * k.factorial + Nat.factorial 0 = (n + 1).factorial\n⊢ ∑ i ∈ Finset.Icc 1 n, i * i.factorial + 1 = (n + 1).factorial",
+   "response": "<analysis>\nAll four targets are instances of one telescoping principle. If a sequence `s` in an additive commutative monoid satisfies `s (n+1) = s n + f n` for all `n`, then `∑_{i<n} f i + s 0 = s n`. The targets use these choices:\n- Target 1: `s n = (n+1)!`.\n- Target 2: `s n = n(n+1)`, with the factor 2 pushed inside the sum.\n- Target 3: `s n = 1 - 1/n!` over ℝ.\n- Target 4: `s = Nat.factorial`, evaluated at `n+1`, after rewriting `range (n+1)` as the `i = 0` term plus `Icc 1 n`.\n</analysis>\n<new_declarations>\ntheorem tele_sum {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h : ∀ n, s (n+1) = s n + f n) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i + s 0 = s n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_mul_succ_factorial_add_one\">\n:= by\n  have := tele_sum (fun i => (i + 1) * (i + 1).factorial) (fun n => (n+1).factorial)\n    (fun n => by simp only [Nat.factorial_succ]; ring) n\n  simp only [zero_add, Nat.factorial_one] at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_range_sum_range_succ_one\">\n:= by\n  have := tele_sum (fun i => 2 * ∑ j ∈ Finset.range (i + 1), (1 : ℕ)) (fun n => n * (n + 1))\n    (fun n => by simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]; ring) n\n  rw [Finset.mul_sum]\n  simp only [zero_mul, add_zero] at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_div_succ_factorial\">\n:= by\n  have := tele_sum (fun i : ℕ => (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ))\n    (fun n => 1 - 1 / ((n.factorial : ℕ) : ℝ))\n    (fun n => by simp only [Nat.factorial_succ]; push_cast; field_simp <;> ring) n\n  simp only [Nat.factorial_zero, Nat.cast_one, div_one, sub_self, add_zero] at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_Icc_mul_factorial_add_one\">\n:= by\n  have := tele_sum (fun i => i * i.factorial) Nat.factorial\n    (fun n => by simp only [Nat.factorial_succ]; ring) (n+1)\n  rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (by omega), Nat.Ico_succ_right] at this\n  simpa using this\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele_sum {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h : ∀ n, s (n+1) = s n + f n) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i + s 0 = s n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n\ntheorem sum_succ_mul_succ_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial + 1 = (n + 1).factorial := by\n  have := tele_sum (fun i => (i + 1) * (i + 1).factorial) (fun n => (n+1).factorial)\n    (fun n => by simp only [Nat.factorial_succ]; ring) n\n  simp only [zero_add, Nat.factorial_one] at this\n  exact this\n\ntheorem sum_range_sum_range_succ_one (n : ℕ) : 2 * ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range (i + 1), (1 : ℕ) = n * (n + 1) := by\n  have := tele_sum (fun i => 2 * ∑ j ∈ Finset.range (i + 1), (1 : ℕ)) (fun n => n * (n + 1))\n    (fun n => by simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]; ring) n\n  rw [Finset.mul_sum]\n  simp only [zero_mul, add_zero] at this\n  exact this\n\ntheorem sum_div_succ_factorial (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ) = 1 - 1 / ((n.factorial : ℕ) : ℝ) := by\n  have := tele_sum (fun i : ℕ => (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ))\n    (fun n => 1 - 1 / ((n.factorial : ℕ) : ℝ))\n    (fun n => by simp only [Nat.factorial_succ]; push_cast; field_simp <;> ring) n\n  simp only [Nat.factorial_zero, Nat.cast_one, div_one, sub_self, add_zero] at this\n  exact this\n\ntheorem sum_Icc_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, i * i.factorial + 1 = (n + 1).factorial := by\n  have := tele_sum (fun i => i * i.factorial) Nat.factorial\n    (fun n => by simp only [Nat.factorial_succ]; ring) (n+1)\n  rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (by omega), Nat.Ico_succ_right] at this\n  simpa using this\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:17:75: warning: Variable name `j` is not explicitly referenced.\n\nHint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:\n  [apply] _j\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`\nFiniteSums.lean:27:71: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:27:71: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:34:70: error(lean.unknownIdentifier): Unknown constant `Nat.Ico_succ_right`\nFiniteSums.lean:31:113: error: unsolved goals\nn : ℕ\nthis : 0 * Nat.factorial 0 + ∑ k ∈ Finset.Ico (0 + 1) (n + 1), k * k.factorial + Nat.factorial 0 = (n + 1).factorial\n⊢ ∑ i ∈ Finset.Icc 1 n, i * i.factorial + 1 = (n + 1).factorial"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1715,
+   "completion_tokens": 4872,
+   "cost_usd": 0.11473,
+   "lean_seconds": 5.043668746948242
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=280 after=589",
+   "response": "Only the proof of `FiniteSums.sum_Icc_mul_factorial_add_one` failed to compile, so only that proof changes. It used `Nat.Ico_succ_right`, which does not exist in this Mathlib. It now proves `Finset.Ico (0+1) (n+1) = Finset.Icc 1 n` directly by `ext` and `omega`, rewrites with it, and finishes with `simpa`. I have not re-compiled this revised version. The other proofs and the general theorem are unchanged; the warnings in the compiler output are lints, not errors.\n\n<analysis>\nAll four targets are instances of one telescoping principle. If a sequence `s` in an additive commutative monoid satisfies `s (n+1) = s n + f n`, then `∑_{i<n} f i + s 0 = s n`. The targets use these choices:\n- Target 1: `s n = (n+1)!`.\n- Target 2: `s n = n(n+1)`, with the factor 2 pushed inside the sum.\n- Target 3: `s n = 1 - 1/n!` over ℝ.\n- Target 4: `s = Nat.factorial`, evaluated at `n+1`, after splitting `range (n+1)` into the `i = 0` term plus `Icc 1 n`.\n</analysis>\n<new_declarations>\ntheorem tele_sum {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h : ∀ n, s (n+1) = s n + f n) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i + s 0 = s n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_mul_succ_factorial_add_one\">\n:= by\n  have := tele_sum (fun i => (i + 1) * (i + 1).factorial) (fun n => (n+1).factorial)\n    (fun n => by simp only [Nat.factorial_succ]; ring) n\n  simp only [zero_add, Nat.factorial_one] at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_range_sum_range_succ_one\">\n:= by\n  have := tele_sum (fun i => 2 * ∑ j ∈ Finset.range (i + 1), (1 : ℕ)) (fun n => n * (n + 1))\n    (fun n => by simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]; ring) n\n  rw [Finset.mul_sum]\n  simp only [zero_mul, add_zero] at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_div_succ_factorial\">\n:= by\n  have := tele_sum (fun i : ℕ => (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ))\n    (fun n => 1 - 1 / ((n.factorial : ℕ) : ℝ))\n    (fun n => by simp only [Nat.factorial_succ]; push_cast; field_simp <;> ring) n\n  simp only [Nat.factorial_zero, Nat.cast_one, div_one, sub_self, add_zero] at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_Icc_mul_factorial_add_one\">\n:= by\n  have := tele_sum (fun i => i * i.factorial) Nat.factorial\n    (fun n => by simp only [Nat.factorial_succ]; ring) (n+1)\n  rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (by omega)] at this\n  have e : Finset.Ico (0+1) (n+1) = Finset.Icc 1 n := by\n    ext a; simp only [Finset.mem_Ico, Finset.mem_Icc]; omega\n  rw [e] at this\n  simpa using this\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele_sum {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h : ∀ n, s (n+1) = s n + f n) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i + s 0 = s n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n\ntheorem sum_succ_mul_succ_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial + 1 = (n + 1).factorial := by\n  have := tele_sum (fun i => (i + 1) * (i + 1).factorial) (fun n => (n+1).factorial)\n    (fun n => by simp only [Nat.factorial_succ]; ring) n\n  simp only [zero_add, Nat.factorial_one] at this\n  exact this\n\ntheorem sum_range_sum_range_succ_one (n : ℕ) : 2 * ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range (i + 1), (1 : ℕ) = n * (n + 1) := by\n  have := tele_sum (fun i => 2 * ∑ j ∈ Finset.range (i + 1), (1 : ℕ)) (fun n => n * (n + 1))\n    (fun n => by simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]; ring) n\n  rw [Finset.mul_sum]\n  simp only [zero_mul, add_zero] at this\n  exact this\n\ntheorem sum_div_succ_factorial (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ) = 1 - 1 / ((n.factorial : ℕ) : ℝ) := by\n  have := tele_sum (fun i : ℕ => (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ))\n    (fun n => 1 - 1 / ((n.factorial : ℕ) : ℝ))\n    (fun n => by simp only [Nat.factorial_succ]; push_cast; field_simp <;> ring) n\n  simp only [Nat.factorial_zero, Nat.cast_one, div_one, sub_self, add_zero] at this\n  exact this\n\ntheorem sum_Icc_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, i * i.factorial + 1 = (n + 1).factorial := by\n  have := tele_sum (fun i => i * i.factorial) Nat.factorial\n    (fun n => by simp only [Nat.factorial_succ]; ring) (n+1)\n  rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (by omega)] at this\n  have e : Finset.Ico (0+1) (n+1) = Finset.Icc 1 n := by\n    ext a; simp only [Finset.mem_Ico, Finset.mem_Icc]; omega\n  rw [e] at this\n  simpa using this\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.tele_sum"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 280,
+     "after": 589,
+     "net": -309,
+     "ratio": -1.1035714285714286
+    },
+    "chars": {
+     "before": 825,
+     "after": 1504,
+     "net": -679,
+     "ratio": -0.823030303030303
+    },
+    "nodes": {
+     "before": 559,
+     "after": 1100,
+     "net": -541,
+     "ratio": -0.9677996422182469
+    },
+    "term_size": {
+     "before": 8116,
+     "after": 6731,
+     "net": 1385,
+     "ratio": 0.17065056678166585
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.tele_sum",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (f s : ℕ → M),\n  (∀ (n : ℕ), s (n + 1) = s n + f n) → ∀ (n : ℕ), ∑ i ∈ Finset.range n, f i + s 0 = s n",
+     "tokens": 83
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.sum_succ_mul_succ_factorial_add_one": 107,
+    "FiniteSums.sum_range_sum_range_succ_one": 123,
+    "FiniteSums.sum_div_succ_factorial": 151,
+    "FiniteSums.sum_Icc_mul_factorial_add_one": 121
+   },
+   "prompt_tokens": 3365,
+   "completion_tokens": 1833,
+   "cost_usd": 0.055132,
+   "lean_seconds": 26.851778745651245
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=280 after=559",
+   "response": "<analysis>\nThe shared structure is telescoping. If `s (n+1) = s n + f n` for every `n` in an additive commutative monoid, then `∑_{i<n} f i + s 0 = s n`. The targets are instances with these choices:\n- Target 1: `s n = (n+1)!`.\n- Target 2: `s n = n(n+1)`, after `Finset.mul_sum` moves the 2 inside the sum.\n- Target 3: `s n = 1 - 1/n!` over ℝ.\n- Target 4: `s = Nat.factorial` at `n+1`, after splitting off the `i = 0` term and rewriting `Ico 1 (n+1)` as `Icc 1 n`.\n\nI could not make the library shorter. The original proofs are already very short, so the general theorem plus four specialisations costs more tokens than it saves. Only target 1 changed: it is now a term-mode call that lets Lean infer `f` and `s`, which is shorter but not compiled. Targets 2–4 are the versions that compiled last time.\n</analysis>\n<new_declarations>\ntheorem tele_sum {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h : ∀ n, s (n+1) = s n + f n) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i + s 0 = s n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_succ_mul_succ_factorial_add_one\">\n:= tele_sum _ (fun n => (n+1).factorial) (fun n => by rw [Nat.factorial_succ (n+1)]; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_range_sum_range_succ_one\">\n:= by\n  have := tele_sum (fun i => 2 * ∑ j ∈ Finset.range (i + 1), (1 : ℕ)) (fun n => n * (n + 1))\n    (fun n => by simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]; ring) n\n  rw [Finset.mul_sum]\n  simp only [zero_mul, add_zero] at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_div_succ_factorial\">\n:= by\n  have := tele_sum (fun i : ℕ => (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ))\n    (fun n => 1 - 1 / ((n.factorial : ℕ) : ℝ))\n    (fun n => by simp only [Nat.factorial_succ]; push_cast; field_simp <;> ring) n\n  simp only [Nat.factorial_zero, Nat.cast_one, div_one, sub_self, add_zero] at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_Icc_mul_factorial_add_one\">\n:= by\n  have := tele_sum (fun i => i * i.factorial) Nat.factorial\n    (fun n => by simp only [Nat.factorial_succ]; ring) (n+1)\n  rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (by omega)] at this\n  have e : Finset.Ico (0+1) (n+1) = Finset.Icc 1 n := by\n    ext a; simp only [Finset.mem_Ico, Finset.mem_Icc]; omega\n  rw [e] at this\n  simpa using this\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele_sum {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h : ∀ n, s (n+1) = s n + f n) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i + s 0 = s n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n\ntheorem sum_succ_mul_succ_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial + 1 = (n + 1).factorial := tele_sum _ (fun n => (n+1).factorial) (fun n => by rw [Nat.factorial_succ (n+1)]; ring) n\n\ntheorem sum_range_sum_range_succ_one (n : ℕ) : 2 * ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range (i + 1), (1 : ℕ) = n * (n + 1) := by\n  have := tele_sum (fun i => 2 * ∑ j ∈ Finset.range (i + 1), (1 : ℕ)) (fun n => n * (n + 1))\n    (fun n => by simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]; ring) n\n  rw [Finset.mul_sum]\n  simp only [zero_mul, add_zero] at this\n  exact this\n\ntheorem sum_div_succ_factorial (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ) = 1 - 1 / ((n.factorial : ℕ) : ℝ) := by\n  have := tele_sum (fun i : ℕ => (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ))\n    (fun n => 1 - 1 / ((n.factorial : ℕ) : ℝ))\n    (fun n => by simp only [Nat.factorial_succ]; push_cast; field_simp <;> ring) n\n  simp only [Nat.factorial_zero, Nat.cast_one, div_one, sub_self, add_zero] at this\n  exact this\n\ntheorem sum_Icc_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, i * i.factorial + 1 = (n + 1).factorial := by\n  have := tele_sum (fun i => i * i.factorial) Nat.factorial\n    (fun n => by simp only [Nat.factorial_succ]; ring) (n+1)\n  rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (by omega)] at this\n  have e : Finset.Ico (0+1) (n+1) = Finset.Icc 1 n := by\n    ext a; simp only [Finset.mem_Ico, Finset.mem_Icc]; omega\n  rw [e] at this\n  simpa using this\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.tele_sum"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 280,
+     "after": 559,
+     "net": -279,
+     "ratio": -0.9964285714285714
+    },
+    "chars": {
+     "before": 825,
+     "after": 1416,
+     "net": -591,
+     "ratio": -0.7163636363636363
+    },
+    "nodes": {
+     "before": 559,
+     "after": 1045,
+     "net": -486,
+     "ratio": -0.8694096601073346
+    },
+    "term_size": {
+     "before": 8116,
+     "after": 6498,
+     "net": 1618,
+     "ratio": 0.19935929029078364
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.tele_sum",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (f s : ℕ → M),\n  (∀ (n : ℕ), s (n + 1) = s n + f n) → ∀ (n : ℕ), ∑ i ∈ Finset.range n, f i + s 0 = s n",
+     "tokens": 83
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.sum_succ_mul_succ_factorial_add_one": 77,
+    "FiniteSums.sum_range_sum_range_succ_one": 123,
+    "FiniteSums.sum_div_succ_factorial": 151,
+    "FiniteSums.sum_Icc_mul_factorial_add_one": 121
+   },
+   "prompt_tokens": 4800,
+   "completion_tokens": 8395,
+   "cost_usd": 0.20581,
+   "lean_seconds": 32.01549792289734
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "FiniteSums.tele_sum",
+    "kind": "theorem",
+    "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (f s : ℕ → M),\n  (∀ (n : ℕ), s (n + 1) = s n + f n) → ∀ (n : ℕ), ∑ i ∈ Finset.range n, f i + s 0 = s n",
+    "tokens": 83
+   }
+  ],
+  "new_declarations": "theorem tele_sum {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h : ∀ n, s (n+1) = s n + f n) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i + s 0 = s n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]",
+  "analysis": "The shared structure is telescoping. If `s (n+1) = s n + f n` for every `n` in an additive commutative monoid, then `∑_{i<n} f i + s 0 = s n`. The targets are instances with these choices:\n- Target 1: `s n = (n+1)!`.\n- Target 2: `s n = n(n+1)`, after `Finset.mul_sum` moves the 2 inside the sum.\n- Target 3: `s n = 1 - 1/n!` over ℝ.\n- Target 4: `s = Nat.factorial` at `n+1`, after splitting off the `i = 0` term and rewriting `Ico 1 (n+1)` as `Icc 1 n`.\n\nI could not make the library shorter. The original proofs are already very short, so the general theorem plus four specialisations costs more tokens than it saves. Only target 1 changed: it is now a term-mode call that lets Lean infer `f` and `s`, which is shorter but not compiled. Targets 2–4 are the versions that compiled last time.",
+  "intro_cost": 83,
+  "savings": {
+   "FiniteSums.sum_succ_mul_succ_factorial_add_one": -9,
+   "FiniteSums.sum_range_sum_range_succ_one": -57,
+   "FiniteSums.sum_div_succ_factorial": -70,
+   "FiniteSums.sum_Icc_mul_factorial_add_one": -60
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.sum_succ_mul_succ_factorial_add_one",
+    "FiniteSums.sum_range_sum_range_succ_one",
+    "FiniteSums.sum_div_succ_factorial",
+    "FiniteSums.sum_Icc_mul_factorial_add_one"
+   ],
+   "net": -279,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele_sum {M : Type*} [AddCommMonoid M] (f s : ℕ → M) (h : ∀ n, s (n+1) = s n + f n) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i + s 0 = s n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, add_right_comm, ih, h]\n\ntheorem sum_succ_mul_succ_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial + 1 = (n + 1).factorial := tele_sum _ (fun n => (n+1).factorial) (fun n => by rw [Nat.factorial_succ (n+1)]; ring) n\n\ntheorem sum_range_sum_range_succ_one (n : ℕ) : 2 * ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range (i + 1), (1 : ℕ) = n * (n + 1) := by\n  have := tele_sum (fun i => 2 * ∑ j ∈ Finset.range (i + 1), (1 : ℕ)) (fun n => n * (n + 1))\n    (fun n => by simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]; ring) n\n  rw [Finset.mul_sum]\n  simp only [zero_mul, add_zero] at this\n  exact this\n\ntheorem sum_div_succ_factorial (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ) = 1 - 1 / ((n.factorial : ℕ) : ℝ) := by\n  have := tele_sum (fun i : ℕ => (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ))\n    (fun n => 1 - 1 / ((n.factorial : ℕ) : ℝ))\n    (fun n => by simp only [Nat.factorial_succ]; push_cast; field_simp <;> ring) n\n  simp only [Nat.factorial_zero, Nat.cast_one, div_one, sub_self, add_zero] at this\n  exact this\n\ntheorem sum_Icc_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, i * i.factorial + 1 = (n + 1).factorial := by\n  have := tele_sum (fun i => i * i.factorial) Nat.factorial\n    (fun n => by simp only [Nat.factorial_succ]; ring) (n+1)\n  rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (by omega)] at this\n  have e : Finset.Ico (0+1) (n+1) = Finset.Icc 1 n := by\n    ext a; simp only [Finset.mem_Ico, Finset.mem_Icc]; omega\n  rw [e] at this\n  simpa using this\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.sum_succ_mul_succ_factorial_add_one": ":= tele_sum _ (fun n => (n+1).factorial) (fun n => by rw [Nat.factorial_succ (n+1)]; ring) n",
+    "FiniteSums.sum_range_sum_range_succ_one": ":= by\n  have := tele_sum (fun i => 2 * ∑ j ∈ Finset.range (i + 1), (1 : ℕ)) (fun n => n * (n + 1))\n    (fun n => by simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]; ring) n\n  rw [Finset.mul_sum]\n  simp only [zero_mul, add_zero] at this\n  exact this",
+    "FiniteSums.sum_div_succ_factorial": ":= by\n  have := tele_sum (fun i : ℕ => (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ))\n    (fun n => 1 - 1 / ((n.factorial : ℕ) : ℝ))\n    (fun n => by simp only [Nat.factorial_succ]; push_cast; field_simp <;> ring) n\n  simp only [Nat.factorial_zero, Nat.cast_one, div_one, sub_self, add_zero] at this\n  exact this",
+    "FiniteSums.sum_Icc_mul_factorial_add_one": ":= by\n  have := tele_sum (fun i => i * i.factorial) Nat.factorial\n    (fun n => by simp only [Nat.factorial_succ]; ring) (n+1)\n  rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (by omega)] at this\n  have e : Finset.Ico (0+1) (n+1) = Finset.Icc 1 n := by\n    ext a; simp only [Finset.mem_Ico, Finset.mem_Icc]; omega\n  rw [e] at this\n  simpa using this"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -83,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.sum_fib_even_index"
+   ],
+   "net": -76,
+   "verified": false,
+   "savings": {
+    "FiniteSums.sum_fib_even_index": 7
+   }
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_succ_mul_succ_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial + 1 = (n + 1).factorial := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, Nat.factorial_succ (n+1)]; nlinarith\n\ntheorem sum_range_sum_range_succ_one (n : ℕ) : 2 * ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range (i + 1), (1 : ℕ) = n * (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    simp\n    ring\n\ntheorem sum_div_succ_factorial (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) / (((i + 1).factorial : ℕ) : ℝ) = 1 - 1 / ((n.factorial : ℕ) : ℝ) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, ih, Nat.factorial_succ]\n    push_cast\n    field_simp <;> ring\n\ntheorem sum_Icc_mul_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, i * i.factorial + 1 = (n + 1).factorial := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_Icc_succ_top (by omega), Nat.factorial_succ (n+1)]\n    nlinarith\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9880,
+  "completion_tokens": 15100,
+  "cost_usd": 0.375672,
+  "llm_seconds": 135.6
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.sum_fib_odd_index",
+   "FiniteSums.sum_first_odd_numbers",
+   "FiniteSums.sum_sqrt_succ_sub_sqrt",
+   "FiniteSums.telescoping_sum_recip_product",
+   "FiniteSums.sum_mul_two_pow_int",
+   "FiniteSums.sum_sq_mul_two_pow_int",
+   "FiniteSums.sum_odd_cubes_int",
+   "FiniteSums.sum_add_choose_hockey",
+   "FiniteSums.sum_four_pow_nat",
+   "FiniteSums.recurrence_add_two_pow",
+   "FiniteSums.sum_fib_even_index",
+   "FiniteSums.recurrence_odd_increments_square"
+  ],
+  "results": {
+   "FiniteSums.sum_fib_even_index": {
+    "status": "verified",
+    "saving": 7,
+    "body": ":= by\n  rw [Finset.sum_range_succ']\n  simpa using tele_sum (fun i => Nat.fib (2 * (i + 1))) (fun k => Nat.fib (2 * k + 1))\n    (fun k => by simp [mul_add, Nat.fib_add_two]) n",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 24623,
+  "completion_tokens": 22122,
+  "cost_usd": 0.595025,
+  "llm_seconds": 199.1,
+  "seconds": 322.4
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "key": "0dde5132e6e9ca3c6f82a98a",
+ "timestamp": "2026-12-16T20:06:48+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_range_id_double`\n```lean\ntheorem sum_range_id_double (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), i = n * (n + 1) := by rw [mul_comm, Finset.sum_range_id_mul_two, Nat.add_sub_cancel, mul_comm]\n```\n\nFull name: `FiniteSums.sum_Icc_id_double`\n```lean\ntheorem sum_Icc_id_double (n : ℕ) : 2 * ∑ i ∈ Finset.Icc 1 n, i = n * (n + 1) := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, mul_add, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_range_real_id_double`\n```lean\ntheorem sum_range_real_id_double (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (i : ℝ) = (n : ℝ) * ((n : ℝ) - 1) := by\n  induction n <;> simp [Finset.sum_range_succ] <;> nlinarith\n```\n\nFull name: `FiniteSums.sum_Icc_one_hundred`\n```lean\ntheorem sum_Icc_one_hundred : ∑ i ∈ Finset.Icc 1 100, i = 5050 := by decide\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are instances of Gauss's formula 2·∑_{i≤n} i = n(n+1). G states it in an arbitrary commutative semiring R, with the sum over `range (n+1)`.\n- Target 1 is the case R = ℕ.\n- Target 2 is the case R = ℕ, after dropping the zero term to turn the `range` sum into an `Icc 1 n` sum.\n- Target 3 is the case R = ℝ, applied at n−1 (the case n = 0 is trivial).\n- Target 4 does not invoke G directly. It uses target 2 (which is derived from G) at n = 100, and `omega` finishes.\n</analysis>\n<new_declarations>\ntheorem gauss_sum_double_general (R : Type*) [CommSemiring R] (n : ℕ) :\n    2 * ∑ i ∈ Finset.range (n + 1), (i : R) = n * (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ m ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_range_id_double\">\n:= by simpa using gauss_sum_double_general ℕ n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_id_double\">\n:= by\n  have h := gauss_sum_double_general ℕ n\n  rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (Nat.succ_pos n)] at h\n  simpa [Nat.Ico_succ_right] using h\n</proof>\n<proof name=\"FiniteSums.sum_range_real_id_double\">\n:= by\n  cases n with\n  | zero => simp\n  | succ m => rw [gauss_sum_double_general ℝ m]; push_cast; ring\n</proof>\n<proof name=\"FiniteSums.sum_Icc_one_hundred\">\n:= by\n  have h := sum_Icc_id_double 100\n  omega\n</proof>",
+  "prompt_tokens": 1446,
+  "completion_tokens": 2450,
+  "cost_usd": 0.0602624,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.536400318145752
+ }
+}

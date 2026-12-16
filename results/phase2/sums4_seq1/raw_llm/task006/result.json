@@ -1,0 +1,238 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_cube_increments",
+  "FiniteSums.recurrence_triangular_closed_form",
+  "FiniteSums.recurrence_add_inv_consecutive_products"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:19:17: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:25:17: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:41:2: error: linarith failed to find a contradiction\ncase h1\na : ℕ → ℝ\nh0 : a 0 = 1\nh : ∀ (n : ℕ), a (n + 1) = a n + 1 / ((↑n + 1) * (↑n + 2))\nn : ℕ\nthis : a n + -1 = 1 + -1 / (↑n + 1)\na✝ : a n < 2 - 1 / (↑n + 1)\n⊢ False\nfailed",
+   "response": "<analysis>\nAll three targets are telescoping recurrences. Each has the form a(n+1) + f(n) = a(n) + f(n+1) for some closed-form \"potential\" f, and the conclusion is a(n) + f(0) = a(0) + f(n). The potentials are f(n) = n³ in ℤ, f(n) = n(n+1) applied to 2·a in ℕ, and f(n) = −1/(n+1) in ℝ. Stating G over an `AddCancelCommMonoid` covers ℕ, ℤ and ℝ at once, without needing subtraction. Each target then reduces to checking the one-step identity for its f and simplifying the n = 0 term.\n</analysis>\n<new_declarations>\ntheorem telescope_general {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) (n : ℕ) : a n + f 0 = a 0 + f n := by\n  induction n with\n  | zero => rfl\n  | succ n ih =>\n    apply add_right_cancel (b := f n)\n    calc a (n+1) + f 0 + f n = (a (n+1) + f n) + f 0 := add_right_comm _ _ _\n      _ = a n + f (n+1) + f 0 := by rw [h]\n      _ = (a n + f 0) + f (n+1) := add_right_comm _ _ _\n      _ = a 0 + f n + f (n+1) := by rw [ih]\n      _ = a 0 + f (n+1) + f n := add_right_comm _ _ _\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= by\n  have := telescope_general a (fun n => (n : ℤ) ^ 3)\n    (fun n => by beta_reduce; rw [h]; push_cast; ring) n\n  norm_num at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_triangular_closed_form\">\n:= by\n  have := telescope_general (fun n => 2 * a n) (fun n => n * (n + 1))\n    (fun n => by beta_reduce; rw [h]; ring) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.recurrence_add_inv_consecutive_products\">\n:= by\n  have := telescope_general a (fun n => -1 / ((n : ℝ) + 1))\n    (fun n => by\n      beta_reduce\n      rw [h]\n      push_cast\n      have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n      have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n      have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n      field_simp\n      ring) n\n  rw [h0] at this\n  norm_num at this\n  linarith\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescope_general {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) (n : ℕ) : a n + f 0 = a 0 + f n := by\n  induction n with\n  | zero => rfl\n  | succ n ih =>\n    apply add_right_cancel (b := f n)\n    calc a (n+1) + f 0 + f n = (a (n+1) + f n) + f 0 := add_right_comm _ _ _\n      _ = a n + f (n+1) + f 0 := by rw [h]\n      _ = (a n + f 0) + f (n+1) := add_right_comm _ _ _\n      _ = a 0 + f n + f (n+1) := by rw [ih]\n      _ = a 0 + f (n+1) + f n := add_right_comm _ _ _\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  have := telescope_general a (fun n => (n : ℤ) ^ 3)\n    (fun n => by beta_reduce; rw [h]; push_cast; ring) n\n  norm_num at this\n  linarith\n\ntheorem recurrence_triangular_closed_form (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1)) (n : ℕ) : 2 * a n = 2 * a 0 + n * (n + 1) := by\n  have := telescope_general (fun n => 2 * a n) (fun n => n * (n + 1))\n    (fun n => by beta_reduce; rw [h]; ring) n\n  simpa using this\n\ntheorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n  have := telescope_general a (fun n => -1 / ((n : ℝ) + 1))\n    (fun n => by\n      beta_reduce\n      rw [h]\n      push_cast\n      have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n      have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n      have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n      field_simp\n      ring) n\n  rw [h0] at this\n  norm_num at this\n  linarith\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:19:17: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:25:17: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:41:2: error: linarith failed to find a contradiction\ncase h1\na : ℕ → ℝ\nh0 : a 0 = 1\nh : ∀ (n : ℕ), a (n + 1) = a n + 1 / ((↑n + 1) * (↑n + 2))\nn : ℕ\nthis : a n + -1 = 1 + -1 / (↑n + 1)\na✝ : a n < 2 - 1 / (↑n + 1)\n⊢ False\nfailed"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1700,
+   "completion_tokens": 3205,
+   "cost_usd": 0.07799,
+   "lean_seconds": 7.865583181381226
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=381 after=619",
+   "response": "<analysis>\nAll three targets are telescoping recurrences. Each has the form a(n+1) + f(n) = a(n) + f(n+1) for some closed-form \"potential\" f, and the conclusion is a(n) + f(0) = a(0) + f(n). The potentials are f(n) = n³ in ℤ, f(n) = n(n+1) applied to 2·a in ℕ, and f(n) = −1/(n+1) in ℝ. Stating G over an `AddCancelCommMonoid` covers ℕ, ℤ and ℝ at once, without needing subtraction. Each target then reduces to checking the one-step identity for its f and simplifying the n = 0 term.\n\nFixes from the previous attempt: `linarith` failed in the third target because it treats `-1 / (n+1)` and `1 / (n+1)` as unrelated atoms, so `this` is now rewritten with `neg_div` before calling `linarith`. The `beta_reduce` calls were also removed, since the linter reported that they did not change the goal.\n</analysis>\n<new_declarations>\ntheorem telescope_general {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) (n : ℕ) : a n + f 0 = a 0 + f n := by\n  induction n with\n  | zero => rfl\n  | succ n ih =>\n    apply add_right_cancel (b := f n)\n    calc a (n+1) + f 0 + f n = (a (n+1) + f n) + f 0 := add_right_comm _ _ _\n      _ = a n + f (n+1) + f 0 := by rw [h]\n      _ = (a n + f 0) + f (n+1) := add_right_comm _ _ _\n      _ = a 0 + f n + f (n+1) := by rw [ih]\n      _ = a 0 + f (n+1) + f n := add_right_comm _ _ _\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_cube_increments\">\n:= by\n  have := telescope_general a (fun n => (n : ℤ) ^ 3)\n    (fun n => by rw [h]; push_cast; ring) n\n  norm_num at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_triangular_closed_form\">\n:= by\n  have := telescope_general (fun n => 2 * a n) (fun n => n * (n + 1))\n    (fun n => by rw [h]; ring) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.recurrence_add_inv_consecutive_products\">\n:= by\n  have := telescope_general a (fun n => -1 / ((n : ℝ) + 1))\n    (fun n => by\n      rw [h]\n      push_cast\n      have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n      have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n      have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n      field_simp\n      ring) n\n  rw [h0] at this\n  norm_num at this\n  rw [neg_div] at this\n  linarith\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescope_general {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) (n : ℕ) : a n + f 0 = a 0 + f n := by\n  induction n with\n  | zero => rfl\n  | succ n ih =>\n    apply add_right_cancel (b := f n)\n    calc a (n+1) + f 0 + f n = (a (n+1) + f n) + f 0 := add_right_comm _ _ _\n      _ = a n + f (n+1) + f 0 := by rw [h]\n      _ = (a n + f 0) + f (n+1) := add_right_comm _ _ _\n      _ = a 0 + f n + f (n+1) := by rw [ih]\n      _ = a 0 + f (n+1) + f n := add_right_comm _ _ _\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  have := telescope_general a (fun n => (n : ℤ) ^ 3)\n    (fun n => by rw [h]; push_cast; ring) n\n  norm_num at this\n  linarith\n\ntheorem recurrence_triangular_closed_form (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1)) (n : ℕ) : 2 * a n = 2 * a 0 + n * (n + 1) := by\n  have := telescope_general (fun n => 2 * a n) (fun n => n * (n + 1))\n    (fun n => by rw [h]; ring) n\n  simpa using this\n\ntheorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n  have := telescope_general a (fun n => -1 / ((n : ℝ) + 1))\n    (fun n => by\n      rw [h]\n      push_cast\n      have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n      have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n      have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n      field_simp\n      ring) n\n  rw [h0] at this\n  norm_num at this\n  rw [neg_div] at this\n  linarith\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.telescope_general"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 381,
+     "after": 619,
+     "net": -238,
+     "ratio": -0.6246719160104987
+    },
+    "chars": {
+     "before": 678,
+     "after": 1095,
+     "net": -417,
+     "ratio": -0.6150442477876106
+    },
+    "nodes": {
+     "before": 733,
+     "after": 1174,
+     "net": -441,
+     "ratio": -0.6016371077762619
+    },
+    "term_size": {
+     "before": 7305,
+     "after": 9154,
+     "net": -1849,
+     "ratio": -0.25311430527036277
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.telescope_general",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCancelCommMonoid M] (a f : ℕ → M),\n  (∀ (n : ℕ), a (n + 1) + f n = a n + f (n + 1)) → ∀ (n : ℕ), a n + f 0 = a 0 + f n",
+     "tokens": 207
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_cube_increments": 109,
+    "FiniteSums.recurrence_triangular_closed_form": 104,
+    "FiniteSums.recurrence_add_inv_consecutive_products": 195
+   },
+   "prompt_tokens": 3069,
+   "completion_tokens": 1448,
+   "cost_usd": 0.0453596,
+   "lean_seconds": 17.023847579956055
+  },
+  {
+   "index": 3,
+   "status": "format_error",
+   "detail": "missing <new_declarations> block",
+   "response": "",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 4239,
+   "completion_tokens": 16000,
+   "cost_usd": 0.37065159999999997,
+   "lean_seconds": 0.0
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.telescope_general",
+    "kind": "theorem",
+    "type": "∀ {M : Type u_1} [inst : AddCancelCommMonoid M] (a f : ℕ → M),\n  (∀ (n : ℕ), a (n + 1) + f n = a n + f (n + 1)) → ∀ (n : ℕ), a n + f 0 = a 0 + f n",
+    "tokens": 207
+   }
+  ],
+  "new_declarations": "theorem telescope_general {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) (n : ℕ) : a n + f 0 = a 0 + f n := by\n  induction n with\n  | zero => rfl\n  | succ n ih =>\n    apply add_right_cancel (b := f n)\n    calc a (n+1) + f 0 + f n = (a (n+1) + f n) + f 0 := add_right_comm _ _ _\n      _ = a n + f (n+1) + f 0 := by rw [h]\n      _ = (a n + f 0) + f (n+1) := add_right_comm _ _ _\n      _ = a 0 + f n + f (n+1) := by rw [ih]\n      _ = a 0 + f (n+1) + f n := add_right_comm _ _ _",
+  "analysis": "All three targets are telescoping recurrences. Each has the form a(n+1) + f(n) = a(n) + f(n+1) for some closed-form \"potential\" f, and the conclusion is a(n) + f(0) = a(0) + f(n). The potentials are f(n) = n³ in ℤ, f(n) = n(n+1) applied to 2·a in ℕ, and f(n) = −1/(n+1) in ℝ. Stating G over an `AddCancelCommMonoid` covers ℕ, ℤ and ℝ at once, without needing subtraction. Each target then reduces to checking the one-step identity for its f and simplifying the n = 0 term.\n\nFixes from the previous attempt: `linarith` failed in the third target because it treats `-1 / (n+1)` and `1 / (n+1)` as unrelated atoms, so `this` is now rewritten with `neg_div` before calling `linarith`. The `beta_reduce` calls were also removed, since the linter reported that they did not change the goal.",
+  "intro_cost": 207,
+  "savings": {
+   "FiniteSums.recurrence_cube_increments": -18,
+   "FiniteSums.recurrence_triangular_closed_form": 16,
+   "FiniteSums.recurrence_add_inv_consecutive_products": -29
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_cube_increments",
+    "FiniteSums.recurrence_triangular_closed_form",
+    "FiniteSums.recurrence_add_inv_consecutive_products"
+   ],
+   "net": -238,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescope_general {M : Type*} [AddCancelCommMonoid M] (a f : ℕ → M)\n    (h : ∀ n, a (n + 1) + f n = a n + f (n + 1)) (n : ℕ) : a n + f 0 = a 0 + f n := by\n  induction n with\n  | zero => rfl\n  | succ n ih =>\n    apply add_right_cancel (b := f n)\n    calc a (n+1) + f 0 + f n = (a (n+1) + f n) + f 0 := add_right_comm _ _ _\n      _ = a n + f (n+1) + f 0 := by rw [h]\n      _ = (a n + f 0) + f (n+1) := add_right_comm _ _ _\n      _ = a 0 + f n + f (n+1) := by rw [ih]\n      _ = a 0 + f (n+1) + f n := add_right_comm _ _ _\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  have := telescope_general a (fun n => (n : ℤ) ^ 3)\n    (fun n => by rw [h]; push_cast; ring) n\n  norm_num at this\n  linarith\n\ntheorem recurrence_triangular_closed_form (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1)) (n : ℕ) : 2 * a n = 2 * a 0 + n * (n + 1) := by\n  have := telescope_general (fun n => 2 * a n) (fun n => n * (n + 1))\n    (fun n => by rw [h]; ring) n\n  simpa using this\n\ntheorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n  have := telescope_general a (fun n => -1 / ((n : ℝ) + 1))\n    (fun n => by\n      rw [h]\n      push_cast\n      have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n      have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n      have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n      field_simp\n      ring) n\n  rw [h0] at this\n  norm_num at this\n  rw [neg_div] at this\n  linarith\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_cube_increments": ":= by\n  have := telescope_general a (fun n => (n : ℤ) ^ 3)\n    (fun n => by rw [h]; push_cast; ring) n\n  norm_num at this\n  linarith",
+    "FiniteSums.recurrence_triangular_closed_form": ":= by\n  have := telescope_general (fun n => 2 * a n) (fun n => n * (n + 1))\n    (fun n => by rw [h]; ring) n\n  simpa using this",
+    "FiniteSums.recurrence_add_inv_consecutive_products": ":= by\n  have := telescope_general a (fun n => -1 / ((n : ℝ) + 1))\n    (fun n => by\n      rw [h]\n      push_cast\n      have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n      have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n      have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n      field_simp\n      ring) n\n  rw [h0] at this\n  norm_num at this\n  rw [neg_div] at this\n  linarith"
+   }
+  },
+  "b": {
+   "targets": [
+    "FiniteSums.recurrence_triangular_closed_form"
+   ],
+   "net": -191,
+   "verified": false,
+   "savings": {
+    "FiniteSums.recurrence_triangular_closed_form": 16
+   }
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.recurrence_triangular_closed_form"
+   ],
+   "net": -191,
+   "verified": false,
+   "savings": {
+    "FiniteSums.recurrence_triangular_closed_form": 16
+   }
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_cube_increments (a : ℕ → ℤ) (h : ∀ n, a (n + 1) = a n + 3 * (n : ℤ) ^ 2 + 3 * (n : ℤ) + 1) (n : ℕ) : a n = a 0 + (n : ℤ) ^ 3 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [h n, ih]\n    push_cast\n    ring\n\ntheorem recurrence_triangular_closed_form (a : ℕ → ℕ) (h : ∀ n, a (n + 1) = a n + (n + 1)) (n : ℕ) : 2 * a n = 2 * a 0 + n * (n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [h n]\n    have : (n + 1) * (n + 1 + 1) = n * (n + 1) + 2 * (n + 1) := by ring\n    rw [this]\n    omega\n\ntheorem recurrence_add_inv_consecutive_products (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) (n : ℕ) : a n = 2 - 1 / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => rw [h0]; norm_num\n  | succ n ih =>\n    rw [h n, ih]\n    push_cast\n    have h1 : (n : ℝ) + 1 ≠ 0 := by positivity\n    have h2 : (n : ℝ) + 2 ≠ 0 := by positivity\n    have h3 : (n : ℝ) + 1 + 1 ≠ 0 := by positivity\n    field_simp\n    ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9008,
+  "completion_tokens": 20653,
+  "cost_usd": 0.494001,
+  "llm_seconds": 189.1
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.five_mul_sum_quad_products",
+   "FiniteSums.four_mul_sum_triple_products_range",
+   "FiniteSums.three_mul_sum_odd_squares",
+   "FiniteSums.two_mul_sum_fib_three_mul_add_one",
+   "FiniteSums.sum_range_two_mul_div_two_add",
+   "FiniteSums.geom_sum_third_closed_form",
+   "FiniteSums.sum_ite_even_count"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 14853,
+  "completion_tokens": 22865,
+  "cost_usd": 0.568383,
+  "llm_seconds": 210.0,
+  "seconds": 247.1
+ }
+}

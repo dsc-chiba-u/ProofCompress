@@ -1,0 +1,36 @@
+{
+ "key": "538729b3ef65dda10b75be64",
+ "timestamp": "2026-12-16T02:26:00+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem coprime_add_mul_of_coprime (a b : ℕ) (h : Nat.Coprime a b) : Nat.Coprime (a + b) (a * b)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Since `Nat.Coprime (a+b) (a*b)` unfolds to a conjunction of coprimality with each factor, `Nat.Coprime.mul_right` reduces the goal to two facts: `Coprime (a+b) a` and `Coprime (a+b) b`.\n\nFor `Coprime (a+b) a`: `Nat.coprime_add_self_left : Coprime (m + n) n ↔ Coprime m n` (modulo my memory of the exact form). I'd rather not rely on it, so I use the gcd directly.\n\n`Nat.Coprime (a+b) a` means `gcd (a+b) a = 1`. Using `Nat.gcd_add_self_left : gcd (m + n) n = gcd m n` is risky to recall, so I use `Nat.coprime_add_self_left` through `simp`, with a fallback.\n\nOption: `Nat.Coprime.gcd_eq_one`, and `Nat.gcd_add_self_left`, `Nat.gcd_self_add_left` are also uncertain, so I use a `simpa` approach.\n\n`have h1 : Nat.Coprime (a+b) a`: `(a+b).gcd a`. By `Nat.gcd_comm` and `Nat.gcd_add_self_right : gcd m (n + m) = gcd m n`, `gcd a (b + a) = gcd a b`. Instead, rewrite `a+b` as `b + a*1`, and use `Nat.coprime_add_mul_right_left`.\n\nThat is also hard to recall, so I use a robust approach: `Nat.Coprime` via `Nat.coprime_of_dvd`-style reasoning? Simpler is `Nat.Coprime.gcd_eq_one` with `Nat.gcd_rec`. I'll use `by simpa [Nat.coprime_add_self_left, Nat.coprime_comm] using h` with a `first` alternative.\n\nThe `first` combinator tries these:\n- `Nat.coprime_add_self_left`, which gives `Coprime (m + n) n ↔ Coprime m n`.\n- For `Coprime (a+b) a`, rewrite with `add_comm` to get `Coprime (b+a) a`, which is `Coprime b a` by that lemma, and `h.symm` gives it.\n- For `Coprime (a+b) b`, the lemma gives `Coprime a b` directly.\n\n<proof>\n:= by\n  have h1 : Nat.Coprime (a + b) a := by\n    first\n    | (rw [add_comm]; exact (Nat.coprime_add_self_left).2 h.symm)\n    | simpa [Nat.coprime_comm, add_comm] using h\n    | (simp [Nat.Coprime, Nat.gcd_comm, add_comm] at *; exact h.symm)\n  have h2 : Nat.Coprime (a + b) b := by\n    first\n    | exact (Nat.coprime_add_self_left).2 h\n    | simpa using h\n  exact Nat.Coprime.mul_right h1 h2\n</proof>",
+  "prompt_tokens": 348,
+  "completion_tokens": 1019,
+  "cost_usd": 0.0119746,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 7.543478012084961
+ }
+}

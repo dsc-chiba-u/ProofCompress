@@ -1,0 +1,36 @@
+{
+ "key": "5dbd41064695f9afb3f6ffe0",
+ "timestamp": "2026-12-16T03:40:34+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem prod_odd_mul_even_eq_factorial (n : ℕ) : ∏ i ∈ Finset.range n, ((2 * i + 1) * (2 * i + 2)) = Nat.factorial (2 * n)\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Induction on n. The step: for n+1, the product over range (n+1) is (product over range n) * ((2n+1)(2n+2)), which by the hypothesis equals (2n)! * ((2n+1)(2n+2)). We need (2(n+1))! = (2n+2)! = (2n+2) * (2n+1)!, and (2n+1)! = (2n+1) * (2n)!.\n\nIn Lean: `Finset.prod_range_succ`, then rewrite with ih. Then `2*(n+1) = 2*n+1+1` by ring, and use `Nat.factorial_succ`.\n\nProof sketch:\n```lean\ninduction n with\n| zero => simp\n| succ n ih =>\n  rw [Finset.prod_range_succ, ih]\n  have h : 2 * (n + 1) = (2 * n + 1) + 1 := by ring\n  rw [h, Nat.factorial_succ, Nat.factorial_succ]\n  ring\n```\nAfter rw h, the goal is `(2n)! * ((2n+1)*(2n+2)) = (2n+1+1)!`. The first `Nat.factorial_succ` rewrites the pattern `(?n+1)!`, which could match `(2n+1+1)!` with ?n = 2n+1, giving `(2n+1+1) * (2n+1)!`. The second rewrite then matches `(2n+1)!` and gives `(2n+1) * (2n)!`. But the left side `(2*n)!` can't match `(?+1)!` syntactically, so that's fine. After the rewrites, ring closes the goal: the LHS is (2n)! * ((2n+1)(2n+2)), the RHS is (2n+1+1) * ((2n+1) * (2n)!). Equal.\n\nOne risk is that the first rewrite instantiates on a different instance, but the only factorial of the form `(_+1)!` is the RHS one. The `2*n` could unify with `?n+1` only via Nat literal unification, which `rw` generally doesn't do with instances. To be safer, I use `simp [Nat.factorial_succ]` as a fallback via `first`.\n\n<proof>\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, ih]\n    have h : 2 * (n + 1) = (2 * n + 1) + 1 := by ring\n    rw [h, Nat.factorial_succ (2 * n + 1), Nat.factorial_succ (2 * n)]\n    ring\n</proof>",
+  "prompt_tokens": 369,
+  "completion_tokens": 845,
+  "cost_usd": 0.010106799999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 5.685239553451538
+ }
+}

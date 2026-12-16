@@ -1,0 +1,36 @@
+{
+ "key": "2ab4eb258b0838c9df806170",
+ "timestamp": "2026-12-16T01:36:42+0900",
+ "request": {
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "high"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. Prove the given theorem.\n\nRules (violations are rejected automatically):\n- Supply only the proof. The statement is kept verbatim by the system.\n- Do not add any other declaration (no auxiliary `theorem`, `lemma` or `def`);\n  use `have` inside the proof if you need intermediate facts.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports.\n- Lean 4 with a recent Mathlib (`import Mathlib`). Use current Mathlib names and syntax.\n\nAnswer in exactly this format:\n\n<proof>\n:= by\n  ...\n</proof>\n\nThe block replaces everything after the statement, starting with `:=`.\n"
+   },
+   {
+    "role": "user",
+    "content": "```lean\nimport Mathlib\n\ntheorem no_int_sq_sub_two_sq_eq_three : ¬ ∃ x y : ℤ, x ^ 2 - 2 * y ^ 2 = 3\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "Reduce mod 3: x² - 2y² ≡ x² + y² (mod 3), and this must be ≡ 0. Squares mod 3 are 0 or 1, so x² + y² ≡ 0 forces both x and y to be divisible by 3. Then 9 divides x² - 2y², but 3 is not divisible by 9, a contradiction.\n\nA simpler route is mod 8. x² ∈ {0,1,4} and 2y² ∈ {0,2} mod 8. Then x² - 2y² takes the values 0, 1, 4, -2≡6, -1≡7, 2 mod 8 and never 3. The proof is a case analysis on x % 8 and y % 8.\n\nIn Lean, I take the equation h, then reduce mod 8 using `Int.emod_emod_of_dvd`. The plan is:\n- have h8 : (x^2 - 2*y^2) % 8 = 3 % 8, by rw h.\n- Case on x % 8 and y % 8 and simplify with `Int.sub_emod`, `Int.mul_emod`, `pow_two`.\n\nThe standard pattern is:\n```lean\nrintro ⟨x, y, h⟩\nhave hx : x % 8 = 0 ∨ x % 8 = 1 ∨ ... := by omega\nhave hy : ...\nhave h8 : (x^2 - 2*y^2) % 8 = 3 := by rw [h]; norm_num\nrcases hx with hx | ... <;> rcases hy with hy | ... <;> simp [pow_two, Int.sub_emod, Int.mul_emod, hx, hy] at h8\n```\nThis should work. Since `simp` may close some goals oddly, I use `omega` as a fallback after it.\n\nA more robust alternative: write x = 8a + r. Instead I keep the simp approach, but with `Int.sub_emod` simp could loop. I avoid that by rewriting with `have : (x^2 - 2*y^2) % 8 = ((x%8)*(x%8) - 2*((y%8)*(y%8))) % 8`, proved by `simp [pow_two, Int.sub_emod, Int.mul_emod]`, which is also risky. Better is to use `Int.emod_emod_of_dvd` with ring identities. Since x = 8q + r, I substitute: x = 8*(x/8) + x%8 by omega. Then in the case x%8 = r, x = 8a + r, and h becomes a polynomial identity that omega cannot handle because it is nonlinear. So I use the mod approach with `Int.ModEq` instead: `Int.emod_emod_of_dvd` is not needed, I use `decide` over `ZMod 8`.\n\nThe cleanest way is to cast to ZMod 8. Apply `congrArg (Int.cast : ℤ → ZMod 8)` to h, push_cast, then generalize (x : ZMod 8) = a and (y : ZMod 8) = b, and finish with `revert a b; decide`.\n\n<proof>\n:= by\n  rintro ⟨x, y, h⟩\n  have h2 := congrArg (Int.cast : ℤ → ZMod 8) h\n  push_cast at h2\n  generalize (x : ZMod 8) = a at h2\n  generalize (y : ZMod 8) = b at h2\n  revert a b\n  decide\n</proof>",
+  "prompt_tokens": 350,
+  "completion_tokens": 1116,
+  "cost_usd": 0.013046,
+  "cached": false,
+  "model": "jp.anthropic.claude-sonnet-5-5",
+  "seconds": 8.24875283241272
+ }
+}
