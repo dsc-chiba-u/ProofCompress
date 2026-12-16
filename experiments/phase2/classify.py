@@ -50,7 +50,7 @@ def label(llm, targets, before, after) -> dict:
 def clients(sub: str, key: str = "classifiers") -> dict:
     out = {}
     for name, c in CFG[key].items():
-        c = dict(c, cost_limit_usd=60.0, token_budget=10 ** 9)
+        c = dict(c, cost_limit_usd=150.0, token_budget=10 ** 9)
         out[name] = LLMClient(LLMConfig.from_dict(c), RES / sub / "llm_cache" / name,
                               "replay" if "--replay" in sys.argv else "live")
     return out

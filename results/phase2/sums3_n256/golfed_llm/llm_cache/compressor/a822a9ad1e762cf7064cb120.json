@@ -1,0 +1,52 @@
+{
+ "key": "a822a9ad1e762cf7064cb120",
+ "timestamp": "2026-12-16T21:53:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_harmonic_inverse`\n```lean\ntheorem recurrence_harmonic_inverse (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = a n / (1 + a n)) : ∀ n, a n = 1 / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp <;> ring\n```\n\nFull name: `FiniteSums.recurrence_harmonic_two`\n```lean\ntheorem recurrence_harmonic_two (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n / (2 + a n)) : ∀ n, a n = 2 / ((n : ℝ) + 2) := by\n  intro n\n  induction n with\n  | zero => norm_num [h0]\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp\n    try ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "Both recurrences are instances of one family: a(n+1) = c·a(n)/(c + a(n)) with a(0) = 1 and c > 0. Its closed form is a(n) = c/(n + c).\n\nThe general theorem `recurrence_harmonic_general` takes `c` as a parameter. It is proved by induction on `n`:\n- **Base case:** c/(0 + c) = 1, using c ≠ 0.\n- **Step:** after substituting the induction hypothesis, we need n + c > 0 and n + 1 + c > 0. These allow clearing denominators with `field_simp`, and `ring` closes the goal.\n\nThe targets follow by specialization:\n- **First target:** use c = 1. Its recurrence a/(1 + a) equals 1·a/(1 + a) by `ring`.\n- **Second target:** use c = 2, which matches the hypothesis and conclusion exactly.\n\nI have not compiled this, so in particular the `field_simp`/`ring` step is unverified.\n\n<analysis>\nBoth targets are the recurrence a(n+1) = c·a(n)/(c+a(n)) with a(0)=1, whose closed form is a(n) = c/(n+c). The general theorem abstracts the constant c > 0. The first target is the case c = 1, after rewriting a/(1+a) as 1·a/(1+a). The second target is the case c = 2.\n</analysis>\n<new_declarations>\ntheorem recurrence_harmonic_general (c : ℝ) (hc : 0 < c) (a : ℕ → ℝ) (h0 : a 0 = 1)\n    (h : ∀ n, a (n + 1) = c * a n / (c + a n)) : ∀ n : ℕ, a n = c / ((n : ℝ) + c) := by\n  intro n\n  induction n with\n  | zero => simp [h0, hc.ne']\n  | succ n ih =>\n    rw [h, ih]\n    have h1 : (0:ℝ) < n + c := by positivity\n    have h2 : (0:ℝ) < n + 1 + c := by positivity\n    push_cast\n    field_simp\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_harmonic_inverse\">\n:= recurrence_harmonic_general 1 one_pos a h0 (fun n => by rw [h]; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_harmonic_two\">\n:= recurrence_harmonic_general 2 two_pos a h0 h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=188 after=298\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous answer failed on length, so this version shortens the general theorem: shorter name, `n` taken as an argument instead of `intro`, and the two positivity `have`s removed. I have not compiled it, and the length is still the open question. Before it was 188 tokens and my first answer was 298.\n\nThe main risk is the inductive step. It now relies on `field_simp` proving by itself that `n + c` and `n + 1 + c` are nonzero. That would come from its built-in `positivity` discharger using `hc`, and I have not checked that it does. If it doesn't, the two `have`s must come back, which reverses the saving.\n\n<analysis>\nBoth targets are the recurrence a(n+1) = c·a(n)/(c+a(n)) with a(0)=1, whose closed form is a(n) = c/(n+c). The general theorem abstracts the constant c > 0. The first target is the case c = 1, after rewriting a/(1+a) as 1·a/(1+a). The second target is the case c = 2.\n</analysis>\n<new_declarations>\ntheorem rh (c : ℝ) (hc : 0 < c) (a : ℕ → ℝ) (h0 : a 0 = 1)\n    (h : ∀ n, a (n + 1) = c * a n / (c + a n)) (n : ℕ) : a n = c / ((n : ℝ) + c) := by\n  induction n with\n  | zero => simp [h0, hc.ne']\n  | succ n ih =>\n    rw [h, ih]\n    push_cast\n    field_simp\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_harmonic_inverse\">\n:= rh 1 one_pos a h0 (fun n => by rw [h]; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_harmonic_two\">\n:= rh 2 two_pos a h0 h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=188 after=262\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "This version is still very likely longer than the original 188 tokens; I could not make it shorter, and I have not compiled it.\n\nThe two target statements are fixed and take about 120 of the 188 tokens. That leaves roughly 68 tokens for the general theorem plus both new proofs. Stating the general recurrence alone takes about 60 tokens, so the budget cannot be met with this approach. This answer cuts every token I could without changing the mathematics.\n\nChanges from the last version:\n- `c` and `a` are implicit, so the target proofs no longer pass them.\n- The `(n : ℝ)` annotation is dropped; Lean inserts the cast to ℝ automatically.\n- The first target uses `by simpa using h` instead of `fun n => by rw [h]; ring`.\n\n<analysis>\nBoth targets are the recurrence a(n+1) = c·a(n)/(c+a(n)) with a(0)=1, whose closed form is a(n) = c/(n+c), for a constant c > 0. The general theorem abstracts c. The first target is c = 1: after `simp` removes the `1 *`, the hypotheses match. The second target is c = 2 and matches exactly.\n</analysis>\n<new_declarations>\ntheorem rh {c : ℝ} {a : ℕ → ℝ} (hc : 0 < c) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = c * a n / (c + a n)) (n : ℕ) : a n = c / (n + c) := by\n  induction n with\n  | zero => simp [h0, hc.ne']\n  | succ n ih => rw [h, ih]; push_cast; field_simp; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_harmonic_inverse\">\n:= rh one_pos h0 (by simpa using h)\n</proof>\n<proof name=\"FiniteSums.recurrence_harmonic_two\">\n:= rh two_pos h0 h\n</proof>",
+  "prompt_tokens": 2972,
+  "completion_tokens": 5735,
+  "cost_usd": 0.13924679999999998,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 60.56402540206909
+ }
+}

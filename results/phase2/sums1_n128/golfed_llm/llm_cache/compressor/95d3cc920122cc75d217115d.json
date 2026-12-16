@@ -1,0 +1,44 @@
+{
+ "key": "95d3cc920122cc75d217115d",
+ "timestamp": "2026-12-16T22:17:46+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_triangular_increments`\n```lean\ntheorem recurrence_triangular_increments (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ)) : ∀ n, 2 * a n = (n : ℤ) * ((n : ℤ) - 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h]; push_cast; nlinarith\n```\n\nFull name: `FiniteSums.recurrence_choose_two`\n```lean\ntheorem recurrence_choose_two (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + n) : ∀ n, a n = n.choose 2 := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih, Nat.choose_succ_succ n 1, Nat.choose_one_right]\n    exact Nat.add_comm _ _\n```\n\nFull name: `FiniteSums.recurrence_choose_three`\n```lean\ntheorem recurrence_choose_three (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + n.choose 2) : ∀ n, a n = n.choose 3 := by\n  intro n\n  induction n <;> simp_all [Nat.choose_succ_succ, add_comm]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of one fact: a sequence is determined by its initial value and its additive recurrence. If `a 0 = f 0`, and both `a` and `f` satisfy `x (n+1) = x n + g n`, then `a = f`. This holds in any type with addition. For target 1, take `2 * a n` against `n(n-1)` with increment `2n`. For target 2, take `choose 2` with increment `n`. For target 3, take `choose 3` with increment `choose 2`. In both binomial cases Pascal's rule supplies the recurrence for `f`.\n</analysis>\n<new_declarations>\ntheorem rec_unique_of_increments {M : Type*} [Add M] (a f g : ℕ → M) (h0 : a 0 = f 0)\n    (h : ∀ n, a (n + 1) = a n + g n) (hf : ∀ n, f (n + 1) = f n + g n) : ∀ n, a n = f n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hf, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_increments\">\n:= rec_unique_of_increments (fun n => 2 * a n) (fun n => (n : ℤ) * ((n : ℤ) - 1))\n    (fun n => 2 * (n : ℤ)) (by simp [h0]) (fun n => by simp only [h]; ring)\n    (fun n => by push_cast; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_choose_two\">\n:= rec_unique_of_increments a (fun n => n.choose 2) (fun n => n) (by simp [h0]) h\n    (fun n => by\n      rw [Nat.choose_succ_succ n 1, Nat.choose_one_right]\n      exact Nat.add_comm _ _)\n</proof>\n<proof name=\"FiniteSums.recurrence_choose_three\">\n:= rec_unique_of_increments a (fun n => n.choose 3) (fun n => n.choose 2) (by simp [h0]) h\n    (fun n => (Nat.choose_succ_succ n 2).trans (Nat.add_comm _ _))\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=238 after=442\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The first version was longer than the original library (442 tokens vs. 238). This version shrinks every proof but has not been compiled or checked, so the token count and two elaboration details below are untested.\n\n<analysis>\nAll three targets are instances of one fact: a sequence is determined by its initial value and its additive recurrence. If `a 0 = f 0`, and both `a` and `f` satisfy `x (n+1) = x n + g n`, then `a = f`. This holds in any type with addition. For target 1, take `2 * a n` against `n(n-1)` with increment `2n`. For target 2, take `choose 2` with increment `n`. For target 3, take `choose 3` with increment `choose 2`. In both binomial cases Pascal's rule supplies the recurrence for `f`.\n\nChanges for size:\n- The general theorem's proof is now one line: `induction n <;> simp [*]`.\n- In the target proofs, `f` and `g` are left as `_`. Lean should infer them from the target statement and from `h`.\n\nThe two things I could not check are:\n- **Inferring `f` from the goal.** This relies on the goal being matched before the `by` blocks run, since Lean usually elaborates tactic blocks last.\n- **`simp` with `Nat.choose_succ_succ` in target 3.** This relies on `simp` matching the literal `3` against a `k + 1` pattern. The original target-3 proof used this lemma the same way.\n</analysis>\n<new_declarations>\ntheorem rec_unique_of_increments {M : Type*} [Add M] (a f g : ℕ → M) (h0 : a 0 = f 0)\n    (h : ∀ n, a (n + 1) = a n + g n) (hf : ∀ n, f (n + 1) = f n + g n) : ∀ n, a n = f n := by\n  intro n\n  induction n <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_increments\">\n:= rec_unique_of_increments (2 * a ·) _ (2 * ·) (by simp [h0]) (fun n => by rw [h]; ring)\n    (fun n => by push_cast; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_choose_two\">\n:= rec_unique_of_increments a _ _ (by simp [h0]) h fun n => by\n    rw [Nat.choose_succ_succ n 1, Nat.choose_one_right]; exact Nat.add_comm _ _\n</proof>\n<proof name=\"FiniteSums.recurrence_choose_three\">\n:= rec_unique_of_increments a _ _ (by simp [h0]) h fun n => by\n    simp [Nat.choose_succ_succ, add_comm]\n</proof>",
+  "prompt_tokens": 2330,
+  "completion_tokens": 3484,
+  "cost_usd": 0.0869,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 32.585227966308594
+ }
+}

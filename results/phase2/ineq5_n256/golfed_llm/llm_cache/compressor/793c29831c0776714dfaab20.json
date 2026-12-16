@@ -1,0 +1,44 @@
+{
+ "key": "793c29831c0776714dfaab20",
+ "timestamp": "2026-12-16T22:36:43+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.exp_le_inv_one_sub`\n```lean\ntheorem exp_le_inv_one_sub (x : ℝ) (hx : x < 1) : Real.exp x ≤ 1 / (1 - x) := by\n  rw [le_div_iff₀ (by linarith)]\n  have h1 : Real.exp (-x) * Real.exp x = 1 := by rw [← Real.exp_add]; simp\n  nlinarith [mul_le_mul_of_nonneg_left (Real.add_one_le_exp (-x)) (Real.exp_pos x).le]\n```\n\nFull name: `Inequalities.exp_mul_one_sub_le_one`\n```lean\ntheorem exp_mul_one_sub_le_one (x : ℝ) : Real.exp x * (1 - x) ≤ 1 := by\n  have h3 : Real.exp x * Real.exp (-x) = 1 := by\n    rw [← Real.exp_add]; simp\n  nlinarith [Real.add_one_le_exp (-x), Real.exp_pos x]\n```\n\nFull name: `Inequalities.exp_neg_le_inv_one_add`\n```lean\ntheorem exp_neg_le_inv_one_add (x : ℝ) (hx : 0 ≤ x) : Real.exp (-x) ≤ 1 / (1 + x) := by\n  rw [Real.exp_neg, ← one_div]\n  exact one_div_le_one_div_of_le (by linarith) (by linarith [Real.add_one_le_exp x])\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The shared structure is the tangent-line bound `t + 1 ≤ exp t`, multiplied by `exp x`. I generalize it with a free parameter `a`: for all real `a` and `x`, `exp x * (a - x) ≤ exp (a - 1)`.\n\n**Proof of G.** Apply `Real.add_one_le_exp` at the point `a - 1 - x`, which gives `(a - 1 - x) + 1 ≤ exp (a - 1 - x)`. Multiply both sides by the positive number `exp x`. On the right, `exp x * exp (a - 1 - x)` equals `exp (a - 1)` by `exp_add`. The final step is closed by `nlinarith`.\n\n**Targets.** All three are the case `a = 1`, where `exp (1 - 1)` simplifies to `1`:\n- `exp_mul_one_sub_le_one` is exactly that case.\n- `exp_le_inv_one_sub` follows after clearing the denominator with `le_div_iff₀`, which needs `0 < 1 - x`.\n- `exp_neg_le_inv_one_add` is the same specialization at `-x`, after clearing the denominator (which needs `0 < 1 + x`).\n\nI have not compiled this, so the `simpa` steps (simplifying `exp (1 - 1)` to `1` and `1 - -x` to `1 + x`) are untested.\n\n<analysis>\nAll three targets are instances of G(a, x): `exp x * (a - x) ≤ exp (a - 1)` with `a = 1`. The second target is G at `x` directly. The first and third follow from G at `x` and at `-x`, respectively, after clearing the denominator with `le_div_iff₀`.\n</analysis>\n<new_declarations>\ntheorem exp_mul_sub_le_exp_sub_one (a x : ℝ) : Real.exp x * (a - x) ≤ Real.exp (a - 1) := by\n  have h := mul_le_mul_of_nonneg_left (Real.add_one_le_exp (a - 1 - x)) (Real.exp_pos x).le\n  have h2 : Real.exp x * Real.exp (a - 1 - x) = Real.exp (a - 1) := by\n    rw [← Real.exp_add]; congr 1; ring\n  nlinarith [h, h2]\n</new_declarations>\n<proof name=\"Inequalities.exp_le_inv_one_sub\">\n:= by\n  rw [le_div_iff₀ (by linarith)]\n  simpa using exp_mul_sub_le_exp_sub_one 1 x\n</proof>\n<proof name=\"Inequalities.exp_mul_one_sub_le_one\">\n:= by\n  simpa using exp_mul_sub_le_exp_sub_one 1 x\n</proof>\n<proof name=\"Inequalities.exp_neg_le_inv_one_add\">\n:= by\n  rw [le_div_iff₀ (by linarith)]\n  simpa [sub_neg_eq_add] using exp_mul_sub_le_exp_sub_one 1 (-x)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=195 after=217\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version was longer because the general theorem's proof was heavy. This version uses a different, cheaper generalization (not compiled).\n\nThe new G is `(y - x + 1) * exp x ≤ exp y` for all real `x` and `y`. It is the tangent-line bound `t + 1 ≤ exp t` at `t = y - x`, with `exp (y - x)` rewritten as `exp y / exp x` and the positive `exp x` cleared. All three targets are the case `y = 0`, where `exp 0 = 1`:\n- `exp_mul_one_sub_le_one` is G at `x` directly.\n- `exp_le_inv_one_sub` is the same, after clearing the denominator `1 - x`.\n- `exp_neg_le_inv_one_add` is G at `-x`, after clearing the denominator `1 + x`.\n\nThe rearrangement in each target is left to `linarith`. This relies on `linarith` treating `x * exp x` and `exp x * x` as the same product.\n\n<analysis>\nG states exp(y - x) ≥ (y - x) + 1, multiplied through by exp x: `(y - x + 1) * exp x ≤ exp y`. All three targets are G with y = 0 (since exp 0 = 1), applied at x or at -x, after clearing a positive denominator where one is present.\n</analysis>\n<new_declarations>\ntheorem sub_add_one_mul_exp_le (x y : ℝ) : (y - x + 1) * Real.exp x ≤ Real.exp y := by\n  have := Real.add_one_le_exp (y - x)\n  rwa [Real.exp_sub, le_div_iff₀ (Real.exp_pos x)] at this\n</new_declarations>\n<proof name=\"Inequalities.exp_le_inv_one_sub\">\n:= by\n  rw [le_div_iff₀ (by linarith)]\n  linarith [sub_add_one_mul_exp_le x 0, Real.exp_zero]\n</proof>\n<proof name=\"Inequalities.exp_mul_one_sub_le_one\">\n:= by\n  linarith [sub_add_one_mul_exp_le x 0, Real.exp_zero]\n</proof>\n<proof name=\"Inequalities.exp_neg_le_inv_one_add\">\n:= by\n  rw [le_div_iff₀ (by linarith)]\n  linarith [sub_add_one_mul_exp_le (-x) 0, Real.exp_zero]\n</proof>",
+  "prompt_tokens": 2602,
+  "completion_tokens": 2415,
+  "cost_usd": 0.0645788,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 21.382924795150757
+ }
+}

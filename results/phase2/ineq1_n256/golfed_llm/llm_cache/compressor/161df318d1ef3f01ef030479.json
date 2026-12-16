@@ -1,0 +1,44 @@
+{
+ "key": "161df318d1ef3f01ef030479",
+ "timestamp": "2026-12-16T23:21:42+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sum_range_cast_le_half_sq`\n```lean\ntheorem sum_range_cast_le_half_sq (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) ≤ (n : ℝ) ^ 2 / 2 := by\n  induction n <;> simp_all [Finset.sum_range_succ] <;> nlinarith\n```\n\nFull name: `Inequalities.sum_range_cube_le_quarter_pow_four`\n```lean\ntheorem sum_range_cube_le_quarter_pow_four (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) ^ 3 ≤ (n : ℝ) ^ 4 / 4 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    nlinarith [sq_nonneg (k:ℝ), (k.cast_nonneg : (0:ℝ) ≤ k)]\n```\n\nFull name: `Inequalities.sum_range_sq_le_cube_div_three`\n```lean\ntheorem sum_range_sq_le_cube_div_three (n : ℕ) : ∑ i ∈ Finset.range n, (i : ℝ) ^ 2 ≤ (n : ℝ) ^ 3 / 3 := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    push_cast\n    nlinarith [(Nat.cast_nonneg k : (0:ℝ) ≤ k)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of one bound: ∑_{i<n} i^p ≤ n^(p+1)/(p+1), taken at p = 1, 2, 3. The bound comes from the Bernoulli-type inequality a^(m+1) + (m+1)·a^m ≤ (a+1)^(m+1) for a ≥ 0. That inequality is proved by induction on m. The bound itself then follows by induction on n. Each target is obtained from it by `norm_num`, which turns i^1 into i and evaluates the numeric exponents and denominators.\n</analysis>\n<new_declarations>\ntheorem pow_add_succ_mul_le_aux (a : ℝ) (m : ℕ) (ha : 0 ≤ a) :\n    a ^ (m + 1) + ((m : ℝ) + 1) * a ^ m ≤ (a + 1) ^ (m + 1) := by\n  induction m with\n  | zero => simp\n  | succ m ih =>\n    push_cast\n    nlinarith [mul_le_mul_of_nonneg_left ih (by positivity : (0:ℝ) ≤ a + 1), pow_nonneg ha m,\n      pow_succ a m, pow_succ a (m + 1), pow_succ (a + 1) (m + 1)]\n\ntheorem sum_range_pow_le_general (p n : ℕ) :\n    ∑ i ∈ Finset.range n, (i : ℝ) ^ p ≤ (n : ℝ) ^ (p + 1) / ((p : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [le_div_iff₀ (by positivity)] at ih\n    rw [Finset.sum_range_succ, le_div_iff₀ (by positivity)]\n    have h := pow_add_succ_mul_le_aux (k : ℝ) p k.cast_nonneg\n    push_cast\n    nlinarith\n</new_declarations>\n<proof name=\"Inequalities.sum_range_cast_le_half_sq\">\n:= by\n  have := sum_range_pow_le_general 1 n\n  norm_num at this\n  linarith\n</proof>\n<proof name=\"Inequalities.sum_range_cube_le_quarter_pow_four\">\n:= by\n  have := sum_range_pow_le_general 3 n\n  norm_num at this\n  linarith\n</proof>\n<proof name=\"Inequalities.sum_range_sq_le_cube_div_three\">\n:= by\n  have := sum_range_pow_le_general 2 n\n  norm_num at this\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=191 after=361\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The general statement is now a telescoping comparison bound, which is much cheaper to prove and to apply than the general power-sum inequality from my previous answer. If f k ≤ g (k+1) − g k for every k and g 0 = 0, then ∑_{i<n} f i ≤ g n. The proof is a short induction on n.\n\nEach target is the instance with f i = i^p and g n = n^(p+1)/(p+1), for p = 1, 2, 3. The step condition is then a one-variable polynomial inequality in k ≥ 0:\n- p = 1: k ≤ k + 1/2.\n- p = 2: k² ≤ k² + k + 1/3.\n- p = 3: k³ ≤ k³ + 3k²/2 + k + 1/4.\n\n`nlinarith` should close each of these. I have not re-run the token count, but my rough estimate is well under the original 191.\n\n<analysis>\nThe shared structure is a telescoping comparison: if g 0 = 0 and f k ≤ g (k+1) − g k for all k, then ∑_{i<n} f i ≤ g n. Each target is this lemma with f i = i^p and g n = n^(p+1)/(p+1). The remaining step inequality in k is a simple polynomial bound that nlinarith closes.\n</analysis>\n<new_declarations>\ntheorem sum_le_tel (f g : ℕ → ℝ) (h0 : g 0 = 0) (h : ∀ k, f k ≤ g (k+1) - g k) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i ≤ g n := by\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => rw [Finset.sum_range_succ]; linarith [h k]\n</new_declarations>\n<proof name=\"Inequalities.sum_range_cast_le_half_sq\">\n:= sum_le_tel _ (fun n => (n:ℝ)^2/2) (by simp) (fun k => by push_cast; nlinarith) n\n</proof>\n<proof name=\"Inequalities.sum_range_cube_le_quarter_pow_four\">\n:= sum_le_tel _ (fun n => (n:ℝ)^4/4) (by simp) (fun k => by push_cast; nlinarith [sq_nonneg (k:ℝ), (k.cast_nonneg : (0:ℝ) ≤ k)]) n\n</proof>\n<proof name=\"Inequalities.sum_range_sq_le_cube_div_three\">\n:= sum_le_tel _ (fun n => (n:ℝ)^3/3) (by simp) (fun k => by push_cast; nlinarith [(k.cast_nonneg : (0:ℝ) ≤ k)]) n\n</proof>",
+  "prompt_tokens": 2481,
+  "completion_tokens": 2128,
+  "cost_usd": 0.0577324,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.93058180809021
+ }
+}

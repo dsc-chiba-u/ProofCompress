@@ -1,0 +1,36 @@
+{
+ "key": "a4f00857370facde01e09804",
+ "timestamp": "2026-12-16T21:48:17+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_add_two_pow`\n```lean\ntheorem recurrence_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 2 ^ n) : ∀ n, a n + 1 = 2 ^ n := by\n  intro n\n  induction n <;> simp [h0, h, pow_succ] <;> omega\n```\n\nFull name: `FiniteSums.recurrence_add_geometric_real`\n```lean\ntheorem recurrence_add_geometric_real (r : ℝ) (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + r ^ n) : ∀ n, (r - 1) * a n = r ^ n - 1 := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h]; linear_combination ih\n```\n\nFull name: `FiniteSums.recurrence_add_two_pow_succ`\n```lean\ntheorem recurrence_add_two_pow_succ (a : ℕ → ℕ) (h0 : a 0 = 2) (h : ∀ n, a (n + 1) = a n + 2 ^ (n + 1)) : ∀ n, a n = 2 ^ (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h, ih]\n    ring\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll three targets are instances of one statement about a commutative semiring. Suppose a(n+1) = a n + d·rⁿ, s·a 0 + t = u, and s·d + u = u·r. Then s·a n + t = u·rⁿ for every n. This affine invariant avoids subtraction, so it also covers ℕ. The parameters for each target are:\n- First target: r=2, d=s=t=u=1.\n- Real target: d=1, s=r−1, t=u=1. Finish with `linarith`.\n- Third target: r=d=2, s=1, t=0, u=2. Finish with `pow_succ` and `linarith`.\n</analysis>\n<new_declarations>\ntheorem affine_geom_recurrence {R : Type*} [CommSemiring R] (a : ℕ → R) (r d s t u : R)\n    (h0 : s * a 0 + t = u) (hu : s * d + u = u * r)\n    (h : ∀ n, a (n + 1) = a n + d * r ^ n) : ∀ n, s * a n + t = u * r ^ n := by\n  intro n\n  induction n with\n  | zero => simpa using h0\n  | succ n ih =>\n    rw [h]\n    calc s * (a n + d * r ^ n) + t = (s * a n + t) + s * d * r ^ n := by ring\n      _ = (s * d + u) * r ^ n := by rw [ih]; ring\n      _ = u * r ^ (n + 1) := by rw [hu]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_add_two_pow\">\n:= by\n  intro n\n  have := affine_geom_recurrence a 2 1 1 1 1 (by simp [h0]) (by norm_num) (fun n => by rw [h]; ring) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.recurrence_add_geometric_real\">\n:= by\n  intro n\n  have := affine_geom_recurrence a r 1 (r - 1) 1 1 (by simp [h0]) (by ring) (fun n => by rw [h]; ring) n\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_add_two_pow_succ\">\n:= by\n  intro n\n  have := affine_geom_recurrence a 2 2 1 0 2 (by simp [h0]) (by norm_num) (fun n => by rw [h]; ring) n\n  rw [pow_succ]\n  linarith\n</proof>",
+  "prompt_tokens": 1489,
+  "completion_tokens": 2606,
+  "cost_usd": 0.0638836,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 23.403554677963257
+ }
+}

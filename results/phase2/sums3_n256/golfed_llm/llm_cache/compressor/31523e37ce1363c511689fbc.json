@@ -1,0 +1,36 @@
+{
+ "key": "31523e37ce1363c511689fbc",
+ "timestamp": "2026-12-16T21:46:00+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. A new general theorem (with its helper\ndeclarations, if any) has been added to a Lean 4 library and is already verified. You are\nshown the new declarations and some theorems of the library with their current proofs.\n\nFor each of these theorems, give a new proof that uses the new general theorem, but only\nif that proof is SHORTER than the current one (Lean source tokens; identifiers count as\none token each). Omit the theorems for which no shorter proof from the general theorem\nexists.\n\nRules (violations are rejected automatically):\n- You cannot change statements or the new declarations. You only supply proof bodies.\n- Every new proof must actually use the new general theorem.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes, `macro`,\n  `#eval`, or imports. Do not add declarations.\n- Lean 4 with a recent Mathlib. Use current Mathlib names and syntax.\n\nAnswer with one block per theorem you rewrite, and nothing else:\n\n<proof name=\"FULL.NAME.OF.THEOREM\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nIf no theorem can be shortened, answer with nothing but `<none></none>`.\n"
+   },
+   {
+    "role": "user",
+    "content": "New declarations (verified):\n```lean\ntheorem telescope_hasSum_of_nonneg (f g : ℕ → ℝ) {s : ℝ} (h1 : f 0 = s)\n    (hg : ∀ i, g i = f i - f (i+1))\n    (h0 : ∀ i, 0 ≤ g i) (hf : Filter.Tendsto f Filter.atTop (nhds 0)) : HasSum g s := by\n  subst h1\n  rw [hasSum_iff_tendsto_nat_of_nonneg h0]\n  simp only [hg, Finset.sum_range_sub']\n  simpa using (tendsto_const_nhds (x := f 0)).sub hf\n\ntheorem hasSum_inv_consecutive_product :\n    HasSum (fun n : ℕ => (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2))) 1 :=\n  telescope_hasSum_of_nonneg (fun n : ℕ => 1/((n:ℝ)+1)) _ (by simp)\n    (fun i => by push_cast; field_simp <;> ring) (fun i => by positivity)\n    tendsto_one_div_add_atTop_nhds_zero_nat\n```\n\nTheorems:\n\nFull name: `FiniteSums.tsum_inv_gap_two_products`\n```lean\ntheorem tsum_inv_gap_two_products : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3)) = 3 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+3)) = 3/4 - (1/2)*(1/((n:ℝ)+1) + 1/((n:ℝ)+2)) := by\n    intro n\n    induction n with\n    | zero => norm_num\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (tendsto_const_nhds (x := (3/4:ℝ))).sub ((h1.add h2).const_mul (1/2:ℝ))\n  rw [show (3/4:ℝ) - 1/2*(0+0) = 3/4 by norm_num] at t\n  exact ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr (t.congr fun n => (h n).symm)).tsum_eq\n```\n\nFull name: `FiniteSums.tsum_geometric_difference`\n```lean\ntheorem tsum_geometric_difference : ∑' n : ℕ, ((1 / 2 : ℝ) ^ n - (1 / 3 : ℝ) ^ n) = 1 / 2 := ((hasSum_geometric_of_lt_one (by norm_num) (by norm_num)).sub\n    (hasSum_geometric_of_lt_one (by norm_num) (by norm_num))).tsum_eq.trans (by norm_num)\n```\n\nFull name: `FiniteSums.tsum_mul_geometric_half`\n```lean\ntheorem tsum_mul_geometric_half : ∑' n : ℕ, (n : ℝ) * (1 / 2 : ℝ) ^ n = 2 := by\n  rw [tsum_coe_mul_geometric_of_norm_lt_one (r := (1 / 2 : ℝ)) (by norm_num)]\n  norm_num\n```\n\nFull name: `FiniteSums.tsum_mul_geometric_one_third`\n```lean\ntheorem tsum_mul_geometric_one_third : ∑' n : ℕ, (n : ℝ) * (1 / 3 : ℝ) ^ n = 3 / 4 := by\n  rw [tsum_coe_mul_geometric_of_norm_lt_one (show ‖(1/3:ℝ)‖ < 1 by norm_num [abs_of_pos])]\n  norm_num\n```\n\nFull name: `FiniteSums.tendsto_partial_sums_geometric_half`\n```lean\ntheorem tendsto_partial_sums_geometric_half : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i) Filter.atTop (nhds 2) := hasSum_geometric_two.tendsto_sum_nat\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<proof name=\"FiniteSums.tsum_inv_gap_two_products\">\n:= by\n  have h1 := tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)\n  have h2 : Filter.Tendsto (fun n : ℕ => 1/((n:ℝ)+2)) Filter.atTop (nhds 0) :=\n    ((Filter.tendsto_add_atTop_iff_nat 1).mpr h1).congr fun n => by\n      push_cast\n      ring_nf\n  have t := (h1.add h2).const_mul (1/2:ℝ)\n  rw [show (1/2:ℝ)*(0+0) = 0 by norm_num] at t\n  exact HasSum.tsum_eq (telescope_hasSum_of_nonneg\n    (fun n : ℕ => (1/2:ℝ)*(1/((n:ℝ)+1) + 1/((n:ℝ)+2)))\n    (fun n : ℕ => (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 3))) (by norm_num)\n    (fun i => by push_cast; field_simp <;> ring) (fun i => by positivity) t)\n</proof>",
+  "prompt_tokens": 2131,
+  "completion_tokens": 1971,
+  "cost_usd": 0.052738400000000005,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 17.46945357322693
+ }
+}

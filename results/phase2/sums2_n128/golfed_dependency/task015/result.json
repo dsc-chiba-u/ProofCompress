@@ -1,0 +1,316 @@
+{
+ "targets": [
+  "FiniteSums.arith_recurrence_mean",
+  "FiniteSums.recurrence_half_add_one_le_two",
+  "FiniteSums.recurrence_sqrt_two_add_le_two",
+  "FiniteSums.recurrence_average_invariant"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:12:130: error: Type mismatch\n  rfl\nhas type\n  ?m.74 = ?m.74\nbut is expected to have type\n  a (x✝ + 1 + 1) - a (x✝ + 1) = id (a (x✝ + 1) - a x✝)",
+   "response": "The common structure is an invariant of a first-order recurrence.\n\n<analysis>\nThe general theorem: if a sequence satisfies `a (n+1) = f (a n)` and a predicate `P` holds at `a 0` and is preserved by `f`, then `P` holds at every term. Each target is an instance:\n\n- **`recurrence_half_add_one_le_two`**: take `f x = x/2 + 1` and `P = (· ≤ 2)`.\n- **`recurrence_sqrt_two_add_le_two`**: take `f x = √(2 + x)` and `P = (· ≤ 2)`.\n- **`recurrence_average_invariant`**: apply the theorem to the derived sequence `b n = 2 a(n+1) + a n` with `f = id` and `P = (· = b 0)`, since `b (n+1) = b n` by the recurrence.\n- **`arith_recurrence_mean`**: apply it to the difference sequence `a (n+1) - a n` with `f = id` and `P = (· = d)`. This gives that every difference equals `d`, and `linarith` finishes.\n</analysis>\n<new_declarations>\ntheorem seq_invariant {α : Type*} (a : ℕ → α) (f : α → α) (P : α → Prop) (hf : ∀ x, P x → P (f x)) (h0 : P (a 0)) (h : ∀ n, a (n+1) = f (a n)) : ∀ n, P (a n) := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h n]; exact hf _ ih\n</new_declarations>\n<proof name=\"FiniteSums.arith_recurrence_mean\">\n:= by\n  have := seq_invariant (fun n => a (n+1) - a n) id (· = d) (fun _ hx => hx) (show a (0+1) - a 0 = d by linarith [h 0]) (fun _ => rfl)\n  have h1 : a (n+2) - a (n+1) = d := this (n+1)\n  have h2 : a (n+1) - a n = d := this n\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_half_add_one_le_two\">\n:= seq_invariant a (fun x => x/2+1) (· ≤ 2) (fun x (hx : x ≤ 2) => show x/2+1 ≤ 2 by linarith) h0 h\n</proof>\n<proof name=\"FiniteSums.recurrence_sqrt_two_add_le_two\">\n:= seq_invariant a (fun x => Real.sqrt (2+x)) (· ≤ 2) (fun x (hx : x ≤ 2) => show Real.sqrt (2+x) ≤ 2 by rw [Real.sqrt_le_iff]; constructor <;> nlinarith) h0 h\n</proof>\n<proof name=\"FiniteSums.recurrence_average_invariant\">\n:= seq_invariant (fun n => 2*a (n+1) + a n) id (· = 2*a 1 + a 0) (fun _ hx => hx) rfl (fun n => show 2*a (n+2) + a (n+1) = 2*a (n+1) + a n by linarith [h n])\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_invariant {α : Type*} (a : ℕ → α) (f : α → α) (P : α → Prop) (hf : ∀ x, P x → P (f x)) (h0 : P (a 0)) (h : ∀ n, a (n+1) = f (a n)) : ∀ n, P (a n) := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h n]; exact hf _ ih\n\ntheorem arith_recurrence_mean (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a (n + 2) + a n = 2 * a (n + 1) := by\n  have := seq_invariant (fun n => a (n+1) - a n) id (· = d) (fun _ hx => hx) (show a (0+1) - a 0 = d by linarith [h 0]) (fun _ => rfl)\n  have h1 : a (n+2) - a (n+1) = d := this (n+1)\n  have h2 : a (n+1) - a n = d := this n\n  linarith\n\ntheorem recurrence_half_add_one_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = a n / 2 + 1) : ∀ n, a n ≤ 2 := seq_invariant a (fun x => x/2+1) (· ≤ 2) (fun x (hx : x ≤ 2) => show x/2+1 ≤ 2 by linarith) h0 h\n\ntheorem recurrence_sqrt_two_add_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = Real.sqrt (2 + a n)) : ∀ n, a n ≤ 2 := seq_invariant a (fun x => Real.sqrt (2+x)) (· ≤ 2) (fun x (hx : x ≤ 2) => show Real.sqrt (2+x) ≤ 2 by rw [Real.sqrt_le_iff]; constructor <;> nlinarith) h0 h\n\ntheorem recurrence_average_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := seq_invariant (fun n => 2*a (n+1) + a n) id (· = 2*a 1 + a 0) (fun _ hx => hx) rfl (fun n => show 2*a (n+2) + a (n+1) = 2*a (n+1) + a n by linarith [h n])\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:12:130: error: Type mismatch\n  rfl\nhas type\n  ?m.74 = ?m.74\nbut is expected to have type\n  a (x✝ + 1 + 1) - a (x✝ + 1) = id (a (x✝ + 1) - a x✝)"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1643,
+   "completion_tokens": 3305,
+   "cost_usd": 0.0799392,
+   "lean_seconds": 10.58277702331543
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=325 after=677",
+   "response": "The previous `arith_recurrence_mean` proof claimed `a (n+2) - a (n+1) = a (n+1) - a n` holds by `rfl`. That fails because it is not a definitional equality. I now prove that step with `linarith [h n, h (n+1)]` and restate the goal with `show` so `id` unfolds. The general theorem and the other three proofs are unchanged.\n\n<analysis>\nThe general theorem: if a sequence satisfies `a (n+1) = f (a n)` and a predicate `P` holds at `a 0` and is preserved by `f`, then `P` holds at every term. Each target is an instance:\n\n- **`recurrence_half_add_one_le_two`**: take `f x = x/2 + 1` and `P = (· ≤ 2)`.\n- **`recurrence_sqrt_two_add_le_two`**: take `f x = √(2 + x)` and `P = (· ≤ 2)`.\n- **`recurrence_average_invariant`**: apply the theorem to the derived sequence `b n = 2 a(n+1) + a n` with `f = id` and `P = (· = b 0)`, since `b (n+1) = b n` by the recurrence.\n- **`arith_recurrence_mean`**: apply it to the difference sequence `a (n+1) - a n` with `f = id` and `P = (· = d)`. This gives that every difference equals `d`, and `linarith` finishes.\n</analysis>\n<new_declarations>\ntheorem seq_invariant {α : Type*} (a : ℕ → α) (f : α → α) (P : α → Prop) (hf : ∀ x, P x → P (f x)) (h0 : P (a 0)) (h : ∀ n, a (n+1) = f (a n)) : ∀ n, P (a n) := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h n]; exact hf _ ih\n</new_declarations>\n<proof name=\"FiniteSums.arith_recurrence_mean\">\n:= by\n  have := seq_invariant (fun n => a (n+1) - a n) id (· = d) (fun _ hx => hx) (show a (0+1) - a 0 = d by linarith [h 0]) (fun n => show a (n+2) - a (n+1) = a (n+1) - a n by linarith [h n, h (n+1)])\n  have h1 : a (n+2) - a (n+1) = d := this (n+1)\n  have h2 : a (n+1) - a n = d := this n\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_half_add_one_le_two\">\n:= seq_invariant a (fun x => x/2+1) (· ≤ 2) (fun x (hx : x ≤ 2) => show x/2+1 ≤ 2 by linarith) h0 h\n</proof>\n<proof name=\"FiniteSums.recurrence_sqrt_two_add_le_two\">\n:= seq_invariant a (fun x => Real.sqrt (2+x)) (· ≤ 2) (fun x (hx : x ≤ 2) => show Real.sqrt (2+x) ≤ 2 by rw [Real.sqrt_le_iff]; constructor <;> nlinarith) h0 h\n</proof>\n<proof name=\"FiniteSums.recurrence_average_invariant\">\n:= seq_invariant (fun n => 2*a (n+1) + a n) id (· = 2*a 1 + a 0) (fun _ hx => hx) rfl (fun n => show 2*a (n+2) + a (n+1) = 2*a (n+1) + a n by linarith [h n])\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_invariant {α : Type*} (a : ℕ → α) (f : α → α) (P : α → Prop) (hf : ∀ x, P x → P (f x)) (h0 : P (a 0)) (h : ∀ n, a (n+1) = f (a n)) : ∀ n, P (a n) := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h n]; exact hf _ ih\n\ntheorem arith_recurrence_mean (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a (n + 2) + a n = 2 * a (n + 1) := by\n  have := seq_invariant (fun n => a (n+1) - a n) id (· = d) (fun _ hx => hx) (show a (0+1) - a 0 = d by linarith [h 0]) (fun n => show a (n+2) - a (n+1) = a (n+1) - a n by linarith [h n, h (n+1)])\n  have h1 : a (n+2) - a (n+1) = d := this (n+1)\n  have h2 : a (n+1) - a n = d := this n\n  linarith\n\ntheorem recurrence_half_add_one_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = a n / 2 + 1) : ∀ n, a n ≤ 2 := seq_invariant a (fun x => x/2+1) (· ≤ 2) (fun x (hx : x ≤ 2) => show x/2+1 ≤ 2 by linarith) h0 h\n\ntheorem recurrence_sqrt_two_add_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = Real.sqrt (2 + a n)) : ∀ n, a n ≤ 2 := seq_invariant a (fun x => Real.sqrt (2+x)) (· ≤ 2) (fun x (hx : x ≤ 2) => show Real.sqrt (2+x) ≤ 2 by rw [Real.sqrt_le_iff]; constructor <;> nlinarith) h0 h\n\ntheorem recurrence_average_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := seq_invariant (fun n => 2*a (n+1) + a n) id (· = 2*a 1 + a 0) (fun _ hx => hx) rfl (fun n => show 2*a (n+2) + a (n+1) = 2*a (n+1) + a n by linarith [h n])\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.seq_invariant"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 325,
+     "after": 677,
+     "net": -352,
+     "ratio": -1.083076923076923
+    },
+    "chars": {
+     "before": 620,
+     "after": 1078,
+     "net": -458,
+     "ratio": -0.7387096774193549
+    },
+    "nodes": {
+     "before": 593,
+     "after": 1237,
+     "net": -644,
+     "ratio": -1.0860033726812817
+    },
+    "term_size": {
+     "before": 6527,
+     "after": 7417,
+     "net": -890,
+     "ratio": -0.13635667228435727
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.seq_invariant",
+     "kind": "theorem",
+     "type": "∀ {α : Type u_1} (a : ℕ → α) (f : α → α) (P : α → Prop),\n  (∀ (x : α), P x → P (f x)) → P (a 0) → (∀ (n : ℕ), a (n + 1) = f (a n)) → ∀ (n : ℕ), P (a n)",
+     "tokens": 112
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.arith_recurrence_mean": 213,
+    "FiniteSums.recurrence_half_add_one_le_two": 93,
+    "FiniteSums.recurrence_sqrt_two_add_le_two": 106,
+    "FiniteSums.recurrence_average_invariant": 149
+   },
+   "prompt_tokens": 2887,
+   "completion_tokens": 1496,
+   "cost_usd": 0.045614800000000004,
+   "lean_seconds": 79.24322009086609
+  },
+  {
+   "index": 3,
+   "status": "check_failed",
+   "detail": "- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.arith_recurrence_mean",
+   "response": "<analysis>\nThe shared structure is induction over ℕ for a property of a recursively defined sequence. G is the induction principle for an arbitrary predicate `P : ℕ → Prop`: if `P 0` holds and every step `P n → P (n+1)` holds, then `P n` holds for all `n`. The three induction-based targets are direct instances:\n\n- **`recurrence_half_add_one_le_two`**: take `P n := a n ≤ 2`; each step is closed by `linarith`.\n- **`recurrence_sqrt_two_add_le_two`**: take `P n := a n ≤ 2`; each step is closed by `Real.sqrt_le_iff` followed by `nlinarith`.\n- **`recurrence_average_invariant`**: take `P n := 2 a(n+1) + a n = 2 a 1 + a 0`; the base case is `rfl` and each step is closed by `linarith`.\n\nThe arithmetic-mean target needs no induction, so it keeps its one-line `linarith` proof. This proof is unverified. It relies on `linarith` treating `a (n+1+1)` and `a (n+2)` as the same atom; if it does not, the average step needs back the `show a (n+1+1) = a (n+2) from rfl` hint. The estimated token saving is a few tokens.\n</analysis>\n<new_declarations>\ntheorem nat_induct_seq {P : ℕ → Prop} (z : P 0) (s : ∀ n, P n → P (n+1)) n : P n := n.rec z s\n</new_declarations>\n<proof name=\"FiniteSums.arith_recurrence_mean\">\n:= by linarith [h n, h (n + 1)]\n</proof>\n<proof name=\"FiniteSums.recurrence_half_add_one_le_two\">\n:= nat_induct_seq h0 fun n _ => by linarith [h n]\n</proof>\n<proof name=\"FiniteSums.recurrence_sqrt_two_add_le_two\">\n:= nat_induct_seq h0 fun n _ => by rw [h n, Real.sqrt_le_iff]; constructor <;> nlinarith\n</proof>\n<proof name=\"FiniteSums.recurrence_average_invariant\">\n:= nat_induct_seq rfl fun n _ => by linarith [h n]\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem nat_induct_seq {P : ℕ → Prop} (z : P 0) (s : ∀ n, P n → P (n+1)) n : P n := n.rec z s\n\ntheorem arith_recurrence_mean (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a (n + 2) + a n = 2 * a (n + 1) := by linarith [h n, h (n + 1)]\n\ntheorem recurrence_half_add_one_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = a n / 2 + 1) : ∀ n, a n ≤ 2 := nat_induct_seq h0 fun n _ => by linarith [h n]\n\ntheorem recurrence_sqrt_two_add_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = Real.sqrt (2 + a n)) : ∀ n, a n ≤ 2 := nat_induct_seq h0 fun n _ => by rw [h n, Real.sqrt_le_iff]; constructor <;> nlinarith\n\ntheorem recurrence_average_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := nat_induct_seq rfl fun n _ => by linarith [h n]\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [
+     "FiniteSums.nat_induct_seq"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": false,
+      "detail": "not derived from any new theorem: FiniteSums.arith_recurrence_mean"
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 325,
+     "after": 320,
+     "net": 5,
+     "ratio": 0.015384615384615385
+    },
+    "chars": {
+     "before": 620,
+     "after": 619,
+     "net": 1,
+     "ratio": 0.0016129032258064516
+    },
+    "nodes": {
+     "before": 593,
+     "after": 572,
+     "net": 21,
+     "ratio": 0.03541315345699832
+    },
+    "term_size": {
+     "before": 6527,
+     "after": 6598,
+     "net": -71,
+     "ratio": -0.010877891833920638
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.nat_induct_seq",
+     "kind": "theorem",
+     "type": "∀ {P : ℕ → Prop}, P 0 → (∀ (n : ℕ), P n → P (n + 1)) → ∀ (n : ℕ), P n",
+     "tokens": 40
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.arith_recurrence_mean": 74,
+    "FiniteSums.recurrence_half_add_one_le_two": 59,
+    "FiniteSums.recurrence_sqrt_two_add_le_two": 67,
+    "FiniteSums.recurrence_average_invariant": 76
+   },
+   "prompt_tokens": 4182,
+   "completion_tokens": 9949,
+   "cost_usd": 0.23727879999999998,
+   "lean_seconds": 88.063649892807
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.seq_invariant",
+    "kind": "theorem",
+    "type": "∀ {α : Type u_1} (a : ℕ → α) (f : α → α) (P : α → Prop),\n  (∀ (x : α), P x → P (f x)) → P (a 0) → (∀ (n : ℕ), a (n + 1) = f (a n)) → ∀ (n : ℕ), P (a n)",
+    "tokens": 112
+   }
+  ],
+  "new_declarations": "theorem seq_invariant {α : Type*} (a : ℕ → α) (f : α → α) (P : α → Prop) (hf : ∀ x, P x → P (f x)) (h0 : P (a 0)) (h : ∀ n, a (n+1) = f (a n)) : ∀ n, P (a n) := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h n]; exact hf _ ih",
+  "analysis": "The general theorem: if a sequence satisfies `a (n+1) = f (a n)` and a predicate `P` holds at `a 0` and is preserved by `f`, then `P` holds at every term. Each target is an instance:\n\n- **`recurrence_half_add_one_le_two`**: take `f x = x/2 + 1` and `P = (· ≤ 2)`.\n- **`recurrence_sqrt_two_add_le_two`**: take `f x = √(2 + x)` and `P = (· ≤ 2)`.\n- **`recurrence_average_invariant`**: apply the theorem to the derived sequence `b n = 2 a(n+1) + a n` with `f = id` and `P = (· = b 0)`, since `b (n+1) = b n` by the recurrence.\n- **`arith_recurrence_mean`**: apply it to the difference sequence `a (n+1) - a n` with `f = id` and `P = (· = d)`. This gives that every difference equals `d`, and `linarith` finishes.",
+  "intro_cost": 112,
+  "savings": {
+   "FiniteSums.arith_recurrence_mean": -139,
+   "FiniteSums.recurrence_half_add_one_le_two": -27,
+   "FiniteSums.recurrence_sqrt_two_add_le_two": -30,
+   "FiniteSums.recurrence_average_invariant": -44
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.arith_recurrence_mean",
+    "FiniteSums.recurrence_half_add_one_le_two",
+    "FiniteSums.recurrence_sqrt_two_add_le_two",
+    "FiniteSums.recurrence_average_invariant"
+   ],
+   "net": -352,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_invariant {α : Type*} (a : ℕ → α) (f : α → α) (P : α → Prop) (hf : ∀ x, P x → P (f x)) (h0 : P (a 0)) (h : ∀ n, a (n+1) = f (a n)) : ∀ n, P (a n) := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h n]; exact hf _ ih\n\ntheorem arith_recurrence_mean (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a (n + 2) + a n = 2 * a (n + 1) := by\n  have := seq_invariant (fun n => a (n+1) - a n) id (· = d) (fun _ hx => hx) (show a (0+1) - a 0 = d by linarith [h 0]) (fun n => show a (n+2) - a (n+1) = a (n+1) - a n by linarith [h n, h (n+1)])\n  have h1 : a (n+2) - a (n+1) = d := this (n+1)\n  have h2 : a (n+1) - a n = d := this n\n  linarith\n\ntheorem recurrence_half_add_one_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = a n / 2 + 1) : ∀ n, a n ≤ 2 := seq_invariant a (fun x => x/2+1) (· ≤ 2) (fun x (hx : x ≤ 2) => show x/2+1 ≤ 2 by linarith) h0 h\n\ntheorem recurrence_sqrt_two_add_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = Real.sqrt (2 + a n)) : ∀ n, a n ≤ 2 := seq_invariant a (fun x => Real.sqrt (2+x)) (· ≤ 2) (fun x (hx : x ≤ 2) => show Real.sqrt (2+x) ≤ 2 by rw [Real.sqrt_le_iff]; constructor <;> nlinarith) h0 h\n\ntheorem recurrence_average_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := seq_invariant (fun n => 2*a (n+1) + a n) id (· = 2*a 1 + a 0) (fun _ hx => hx) rfl (fun n => show 2*a (n+2) + a (n+1) = 2*a (n+1) + a n by linarith [h n])\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.arith_recurrence_mean": ":= by\n  have := seq_invariant (fun n => a (n+1) - a n) id (· = d) (fun _ hx => hx) (show a (0+1) - a 0 = d by linarith [h 0]) (fun n => show a (n+2) - a (n+1) = a (n+1) - a n by linarith [h n, h (n+1)])\n  have h1 : a (n+2) - a (n+1) = d := this (n+1)\n  have h2 : a (n+1) - a n = d := this n\n  linarith",
+    "FiniteSums.recurrence_half_add_one_le_two": ":= seq_invariant a (fun x => x/2+1) (· ≤ 2) (fun x (hx : x ≤ 2) => show x/2+1 ≤ 2 by linarith) h0 h",
+    "FiniteSums.recurrence_sqrt_two_add_le_two": ":= seq_invariant a (fun x => Real.sqrt (2+x)) (· ≤ 2) (fun x (hx : x ≤ 2) => show Real.sqrt (2+x) ≤ 2 by rw [Real.sqrt_le_iff]; constructor <;> nlinarith) h0 h",
+    "FiniteSums.recurrence_average_invariant": ":= seq_invariant (fun n => 2*a (n+1) + a n) id (· = 2*a 1 + a 0) (fun _ hx => hx) rfl (fun n => show 2*a (n+2) + a (n+1) = 2*a (n+1) + a n by linarith [h n])"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -112,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -112,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem arith_recurrence_mean (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a (n + 2) + a n = 2 * a (n + 1) := by linarith [h n, h (n + 1)]\n\ntheorem recurrence_half_add_one_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = a n / 2 + 1) : ∀ n, a n ≤ 2 := fun n => Nat.rec h0 (fun n ih => by linarith [h n]) n\n\ntheorem recurrence_sqrt_two_add_le_two (a : ℕ → ℝ) (h0 : a 0 ≤ 2) (h : ∀ n, a (n + 1) = Real.sqrt (2 + a n)) : ∀ n, a n ≤ 2 := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h n, Real.sqrt_le_iff]; constructor <;> nlinarith\n\ntheorem recurrence_average_invariant (a : ℕ → ℝ) (h : ∀ n, a (n + 2) = (a (n + 1) + a n) / 2) : ∀ n, 2 * a (n + 1) + a n = 2 * a 1 + a 0 := by\n  intro n\n  induction n with\n  | zero => rfl\n  | succ n ih => linarith [h n, show a (n+1+1) = a (n+2) from rfl]\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 8712,
+  "completion_tokens": 14750,
+  "cost_usd": 0.362833,
+  "llm_seconds": 135.4
+ },
+ "extension": {
+  "retrieved": [],
+  "results": {}
+ },
+ "usage": {
+  "calls": 4,
+  "prompt_tokens": 20791,
+  "completion_tokens": 15169,
+  "cost_usd": 0.425198,
+  "llm_seconds": 140.2,
+  "seconds": 367.6
+ }
+}

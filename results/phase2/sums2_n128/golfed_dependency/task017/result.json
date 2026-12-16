@@ -1,0 +1,221 @@
+{
+ "targets": [
+  "FiniteSums.telescoping_sum_recip_gap_two",
+  "FiniteSums.tsum_recip_succ_mul_succ_succ",
+  "FiniteSums.tsum_recip_three_consecutive"
+ ],
+ "stop_reason": "accepted",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "accepted",
+   "detail": "",
+   "response": "The shared structure is telescoping. If `f i = g i - g (i+1)`, then the finite sums are `∑_{i<n} f i = g 0 - g n`; this is the helper `tele`, derived from `Finset.sum_range_sub'`. The general theorem `tele_tsum` adds two conditions: `f ≥ 0` and `g → 0`. Under these, `∑' f = g 0`.\n\n<analysis>\nEach target is an instance once the right `g` is chosen:\n- **First target (finite sum):** take `g i = 1/(i+1) + 1/(i+2)`. Then `2/((i+1)(i+3)) = g i - g (i+1)` and `g 0 = 3/2`.\n- **Second target (infinite sum):** take `g n = 1/(n+1)`.\n- **Third target (infinite sum):** take `g n = 1/(2(n+1)(n+2))`.\n\nFor each, the per-term identity `f i = g i - g (i+1)` is closed by `field_simp; ring`. The value `g 0` is checked by `norm_num` or `ring`. The limit `g → 0` is Mathlib's `tendsto_one_div_add_atTop_nhds_zero_nat` in the second target. In the third it is a squeeze against that same lemma.\n\nI have not compiled this, so it is unverified in Lean.\n</analysis>\n<new_declarations>\ntheorem tele (f g : ℕ → ℝ) (h : ∀ i, f i = g i - g (i+1)) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i = g 0 - g n := by\n  rw [Finset.sum_congr rfl (fun i _ => h i), Finset.sum_range_sub']\n\ntheorem tele_tsum (f g : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (h : ∀ i, f i = g i - g (i+1))\n    (hg : Filter.Tendsto g Filter.atTop (nhds 0)) : ∑' n, f n = g 0 := by\n  refine ((hasSum_iff_tendsto_nat_of_nonneg hf _).2 ?_).tsum_eq\n  simp_rw [tele f g h]\n  simpa using (tendsto_const_nhds (x := g 0)).sub hg\n</new_declarations>\n<proof name=\"FiniteSums.telescoping_sum_recip_gap_two\">\n:= by\n  rw [Finset.mul_sum]\n  refine (tele _ (fun i : ℕ => 1/((i:ℝ)+1) + 1/((i:ℝ)+2)) (fun i => ?_) n).trans ?_\n  · push_cast\n    field_simp\n    ring\n  · push_cast\n    ring\n</proof>\n<proof name=\"FiniteSums.tsum_recip_succ_mul_succ_succ\">\n:= by\n  refine (tele_tsum _ (fun n : ℕ => 1/((n:ℝ)+1)) (fun i => by positivity) (fun i => ?_)\n    tendsto_one_div_add_atTop_nhds_zero_nat).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n</proof>\n<proof name=\"FiniteSums.tsum_recip_three_consecutive\">\n:= by\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine (tele_tsum _ _ (fun i => by positivity) (fun i => ?_) h2).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele (f g : ℕ → ℝ) (h : ∀ i, f i = g i - g (i+1)) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i = g 0 - g n := by\n  rw [Finset.sum_congr rfl (fun i _ => h i), Finset.sum_range_sub']\n\ntheorem tele_tsum (f g : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (h : ∀ i, f i = g i - g (i+1))\n    (hg : Filter.Tendsto g Filter.atTop (nhds 0)) : ∑' n, f n = g 0 := by\n  refine ((hasSum_iff_tendsto_nat_of_nonneg hf _).2 ?_).tsum_eq\n  simp_rw [tele f g h]\n  simpa using (tendsto_const_nhds (x := g 0)).sub hg\n\ntheorem telescoping_sum_recip_gap_two (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 3)) = 3 / 2 - 1 / ((n : ℝ) + 1) - 1 / ((n : ℝ) + 2) := by\n  rw [Finset.mul_sum]\n  refine (tele _ (fun i : ℕ => 1/((i:ℝ)+1) + 1/((i:ℝ)+2)) (fun i => ?_) n).trans ?_\n  · push_cast\n    field_simp\n    ring\n  · push_cast\n    ring\n\ntheorem tsum_recip_succ_mul_succ_succ : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2)) = 1 := by\n  refine (tele_tsum _ (fun n : ℕ => 1/((n:ℝ)+1)) (fun i => by positivity) (fun i => ?_)\n    tendsto_one_div_add_atTop_nhds_zero_nat).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n\ntheorem tsum_recip_three_consecutive : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2) * ((n : ℝ) + 3)) = 1 / 4 := by\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine (tele_tsum _ _ (fun i => by positivity) (fun i => ?_) h2).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.tele",
+     "FiniteSums.tele_tsum"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 617,
+     "after": 607,
+     "net": 10,
+     "ratio": 0.01620745542949757
+    },
+    "chars": {
+     "before": 1332,
+     "after": 1277,
+     "net": 55,
+     "ratio": 0.04129129129129129
+    },
+    "nodes": {
+     "before": 1207,
+     "after": 1171,
+     "net": 36,
+     "ratio": 0.029826014913007456
+    },
+    "term_size": {
+     "before": 18754,
+     "after": 13676,
+     "net": 5078,
+     "ratio": 0.27076890263410475
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.tele",
+     "kind": "theorem",
+     "type": "∀ (f g : ℕ → ℝ),\n  (∀ (i : ℕ), f i = g i - g (i + 1)) → ∀ (n : ℕ), ∑ i ∈ Finset.range n, f i = g 0 - g n",
+     "tokens": 68
+    },
+    {
+     "name": "FiniteSums.tele_tsum",
+     "kind": "theorem",
+     "type": "∀ (f g : ℕ → ℝ),\n  (∀ (i : ℕ), 0 ≤ f i) →\n    (∀ (i : ℕ), f i = g i - g (i + 1)) →\n      Filter.Tendsto g Filter.atTop (nhds 0) → ∑' (n : ℕ), f n = g 0",
+     "tokens": 102
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.telescoping_sum_recip_gap_two": 148,
+    "FiniteSums.tsum_recip_succ_mul_succ_succ": 99,
+    "FiniteSums.tsum_recip_three_consecutive": 186
+   },
+   "prompt_tokens": 2191,
+   "completion_tokens": 4107,
+   "cost_usd": 0.0999944,
+   "lean_seconds": 81.75618815422058
+  }
+ ],
+ "best": {
+  "index": 1,
+  "new_decls": [
+   {
+    "name": "FiniteSums.tele",
+    "kind": "theorem",
+    "type": "∀ (f g : ℕ → ℝ),\n  (∀ (i : ℕ), f i = g i - g (i + 1)) → ∀ (n : ℕ), ∑ i ∈ Finset.range n, f i = g 0 - g n",
+    "tokens": 68
+   },
+   {
+    "name": "FiniteSums.tele_tsum",
+    "kind": "theorem",
+    "type": "∀ (f g : ℕ → ℝ),\n  (∀ (i : ℕ), 0 ≤ f i) →\n    (∀ (i : ℕ), f i = g i - g (i + 1)) →\n      Filter.Tendsto g Filter.atTop (nhds 0) → ∑' (n : ℕ), f n = g 0",
+    "tokens": 102
+   }
+  ],
+  "new_declarations": "theorem tele (f g : ℕ → ℝ) (h : ∀ i, f i = g i - g (i+1)) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i = g 0 - g n := by\n  rw [Finset.sum_congr rfl (fun i _ => h i), Finset.sum_range_sub']\n\ntheorem tele_tsum (f g : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (h : ∀ i, f i = g i - g (i+1))\n    (hg : Filter.Tendsto g Filter.atTop (nhds 0)) : ∑' n, f n = g 0 := by\n  refine ((hasSum_iff_tendsto_nat_of_nonneg hf _).2 ?_).tsum_eq\n  simp_rw [tele f g h]\n  simpa using (tendsto_const_nhds (x := g 0)).sub hg",
+  "analysis": "Each target is an instance once the right `g` is chosen:\n- **First target (finite sum):** take `g i = 1/(i+1) + 1/(i+2)`. Then `2/((i+1)(i+3)) = g i - g (i+1)` and `g 0 = 3/2`.\n- **Second target (infinite sum):** take `g n = 1/(n+1)`.\n- **Third target (infinite sum):** take `g n = 1/(2(n+1)(n+2))`.\n\nFor each, the per-term identity `f i = g i - g (i+1)` is closed by `field_simp; ring`. The value `g 0` is checked by `norm_num` or `ring`. The limit `g → 0` is Mathlib's `tendsto_one_div_add_atTop_nhds_zero_nat` in the second target. In the third it is a squeeze against that same lemma.\n\nI have not compiled this, so it is unverified in Lean.",
+  "intro_cost": 170,
+  "savings": {
+   "FiniteSums.telescoping_sum_recip_gap_two": -42,
+   "FiniteSums.tsum_recip_succ_mul_succ_succ": 89,
+   "FiniteSums.tsum_recip_three_consecutive": 133
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.telescoping_sum_recip_gap_two",
+    "FiniteSums.tsum_recip_succ_mul_succ_succ",
+    "FiniteSums.tsum_recip_three_consecutive"
+   ],
+   "net": 10,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele (f g : ℕ → ℝ) (h : ∀ i, f i = g i - g (i+1)) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i = g 0 - g n := by\n  rw [Finset.sum_congr rfl (fun i _ => h i), Finset.sum_range_sub']\n\ntheorem tele_tsum (f g : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (h : ∀ i, f i = g i - g (i+1))\n    (hg : Filter.Tendsto g Filter.atTop (nhds 0)) : ∑' n, f n = g 0 := by\n  refine ((hasSum_iff_tendsto_nat_of_nonneg hf _).2 ?_).tsum_eq\n  simp_rw [tele f g h]\n  simpa using (tendsto_const_nhds (x := g 0)).sub hg\n\ntheorem telescoping_sum_recip_gap_two (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 3)) = 3 / 2 - 1 / ((n : ℝ) + 1) - 1 / ((n : ℝ) + 2) := by\n  rw [Finset.mul_sum]\n  refine (tele _ (fun i : ℕ => 1/((i:ℝ)+1) + 1/((i:ℝ)+2)) (fun i => ?_) n).trans ?_\n  · push_cast\n    field_simp\n    ring\n  · push_cast\n    ring\n\ntheorem tsum_recip_succ_mul_succ_succ : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2)) = 1 := by\n  refine (tele_tsum _ (fun n : ℕ => 1/((n:ℝ)+1)) (fun i => by positivity) (fun i => ?_)\n    tendsto_one_div_add_atTop_nhds_zero_nat).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n\ntheorem tsum_recip_three_consecutive : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2) * ((n : ℝ) + 3)) = 1 / 4 := by\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine (tele_tsum _ _ (fun i => by positivity) (fun i => ?_) h2).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.telescoping_sum_recip_gap_two": ":= by\n  rw [Finset.mul_sum]\n  refine (tele _ (fun i : ℕ => 1/((i:ℝ)+1) + 1/((i:ℝ)+2)) (fun i => ?_) n).trans ?_\n  · push_cast\n    field_simp\n    ring\n  · push_cast\n    ring",
+    "FiniteSums.tsum_recip_succ_mul_succ_succ": ":= by\n  refine (tele_tsum _ (fun n : ℕ => 1/((n:ℝ)+1)) (fun i => by positivity) (fun i => ?_)\n    tendsto_one_div_add_atTop_nhds_zero_nat).trans (by norm_num)\n  push_cast\n  field_simp\n  ring",
+    "FiniteSums.tsum_recip_three_consecutive": ":= by\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine (tele_tsum _ _ (fun i => by positivity) (fun i => ?_) h2).trans (by norm_num)\n  push_cast\n  field_simp\n  ring"
+   }
+  },
+  "b": {
+   "targets": [
+    "FiniteSums.tsum_recip_succ_mul_succ_succ",
+    "FiniteSums.tsum_recip_three_consecutive"
+   ],
+   "net": 52,
+   "verified": true,
+   "savings": {
+    "FiniteSums.tsum_recip_succ_mul_succ_succ": 89,
+    "FiniteSums.tsum_recip_three_consecutive": 133
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tsum_recip_succ_mul_succ_succ : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2)) = 1 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+2)) = 1 - 1/((n:ℝ)+1) := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  refine ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) 1).2 ?_).tsum_eq\n  simp only [h]\n  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ))\n\ntheorem tsum_recip_three_consecutive : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2) * ((n : ℝ) + 3)) = 1 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+2)*((i:ℝ)+3)) = 1/4 - 1/(2*((n:ℝ)+1)*((n:ℝ)+2)) := by\n    intro n\n    induction n with\n    | zero => norm_num\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr ?_).tsum_eq\n  simp_rw [h]\n  simpa using (tendsto_const_nhds (x := (1/4:ℝ))).sub h2\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele (f g : ℕ → ℝ) (h : ∀ i, f i = g i - g (i+1)) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i = g 0 - g n := by\n  rw [Finset.sum_congr rfl (fun i _ => h i), Finset.sum_range_sub']\n\ntheorem tele_tsum (f g : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (h : ∀ i, f i = g i - g (i+1))\n    (hg : Filter.Tendsto g Filter.atTop (nhds 0)) : ∑' n, f n = g 0 := by\n  refine ((hasSum_iff_tendsto_nat_of_nonneg hf _).2 ?_).tsum_eq\n  simp_rw [tele f g h]\n  simpa using (tendsto_const_nhds (x := g 0)).sub hg\n\ntheorem tsum_recip_succ_mul_succ_succ : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2)) = 1 := by\n  refine (tele_tsum _ (fun n : ℕ => 1/((n:ℝ)+1)) (fun i => by positivity) (fun i => ?_)\n    tendsto_one_div_add_atTop_nhds_zero_nat).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n\ntheorem tsum_recip_three_consecutive : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2) * ((n : ℝ) + 3)) = 1 / 4 := by\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine (tele_tsum _ _ (fun i => by positivity) (fun i => ?_) h2).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.tsum_recip_succ_mul_succ_succ": ":= by\n  refine (tele_tsum _ (fun n : ℕ => 1/((n:ℝ)+1)) (fun i => by positivity) (fun i => ?_)\n    tendsto_one_div_add_atTop_nhds_zero_nat).trans (by norm_num)\n  push_cast\n  field_simp\n  ring",
+    "FiniteSums.tsum_recip_three_consecutive": ":= by\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine (tele_tsum _ _ (fun i => by positivity) (fun i => ?_) h2).trans (by norm_num)\n  push_cast\n  field_simp\n  ring"
+   },
+   "detail": ""
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.tsum_recip_succ_mul_succ_succ",
+    "FiniteSums.tsum_recip_three_consecutive"
+   ],
+   "net": 52,
+   "verified": true,
+   "savings": {
+    "FiniteSums.tsum_recip_succ_mul_succ_succ": 89,
+    "FiniteSums.tsum_recip_three_consecutive": 133
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tsum_recip_succ_mul_succ_succ : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2)) = 1 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+2)) = 1 - 1/((n:ℝ)+1) := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  refine ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) 1).2 ?_).tsum_eq\n  simp only [h]\n  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ))\n\ntheorem tsum_recip_three_consecutive : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2) * ((n : ℝ) + 3)) = 1 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+2)*((i:ℝ)+3)) = 1/4 - 1/(2*((n:ℝ)+1)*((n:ℝ)+2)) := by\n    intro n\n    induction n with\n    | zero => norm_num\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr ?_).tsum_eq\n  simp_rw [h]\n  simpa using (tendsto_const_nhds (x := (1/4:ℝ))).sub h2\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem tele (f g : ℕ → ℝ) (h : ∀ i, f i = g i - g (i+1)) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i = g 0 - g n := by\n  rw [Finset.sum_congr rfl (fun i _ => h i), Finset.sum_range_sub']\n\ntheorem tele_tsum (f g : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (h : ∀ i, f i = g i - g (i+1))\n    (hg : Filter.Tendsto g Filter.atTop (nhds 0)) : ∑' n, f n = g 0 := by\n  refine ((hasSum_iff_tendsto_nat_of_nonneg hf _).2 ?_).tsum_eq\n  simp_rw [tele f g h]\n  simpa using (tendsto_const_nhds (x := g 0)).sub hg\n\ntheorem tsum_recip_succ_mul_succ_succ : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2)) = 1 := by\n  refine (tele_tsum _ (fun n : ℕ => 1/((n:ℝ)+1)) (fun i => by positivity) (fun i => ?_)\n    tendsto_one_div_add_atTop_nhds_zero_nat).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n\ntheorem tsum_recip_three_consecutive : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2) * ((n : ℝ) + 3)) = 1 / 4 := by\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine (tele_tsum _ _ (fun i => by positivity) (fun i => ?_) h2).trans (by norm_num)\n  push_cast\n  field_simp\n  ring\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.tsum_recip_succ_mul_succ_succ": ":= by\n  refine (tele_tsum _ (fun n : ℕ => 1/((n:ℝ)+1)) (fun i => by positivity) (fun i => ?_)\n    tendsto_one_div_add_atTop_nhds_zero_nat).trans (by norm_num)\n  push_cast\n  field_simp\n  ring",
+    "FiniteSums.tsum_recip_three_consecutive": ":= by\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine (tele_tsum _ _ (fun i => by positivity) (fun i => ?_) h2).trans (by norm_num)\n  push_cast\n  field_simp\n  ring"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem telescoping_sum_recip_gap_two (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (1 : ℝ) / (((i : ℝ) + 1) * ((i : ℝ) + 3)) = 3 / 2 - 1 / ((n : ℝ) + 1) - 1 / ((n : ℝ) + 2) := by\n  induction n with\n  | zero => norm_num\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem tsum_recip_succ_mul_succ_succ : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2)) = 1 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+2)) = 1 - 1/((n:ℝ)+1) := by\n    intro n\n    induction n with\n    | zero => simp\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  refine ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) 1).2 ?_).tsum_eq\n  simp only [h]\n  simpa using (tendsto_const_nhds (x := (1:ℝ))).sub (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ))\n\ntheorem tsum_recip_three_consecutive : ∑' n : ℕ, (1 : ℝ) / (((n : ℝ) + 1) * ((n : ℝ) + 2) * ((n : ℝ) + 3)) = 1 / 4 := by\n  have h : ∀ n : ℕ, ∑ i ∈ Finset.range n, (1:ℝ)/(((i:ℝ)+1)*((i:ℝ)+2)*((i:ℝ)+3)) = 1/4 - 1/(2*((n:ℝ)+1)*((n:ℝ)+2)) := by\n    intro n\n    induction n with\n    | zero => norm_num\n    | succ k ih =>\n      rw [Finset.sum_range_succ, ih]\n      push_cast\n      field_simp\n      ring\n  have h2 : Filter.Tendsto (fun n:ℕ => 1/(2*((n:ℝ)+1)*((n:ℝ)+2))) Filter.atTop (nhds 0) := by\n    refine squeeze_zero (fun n => by positivity) (fun n => ?_) tendsto_one_div_add_atTop_nhds_zero_nat\n    have := n.cast_nonneg (α := ℝ)\n    rw [div_le_div_iff₀ (by positivity) (by positivity)]\n    nlinarith\n  refine ((hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity) _).mpr ?_).tsum_eq\n  simp_rw [h]\n  simpa using (tendsto_const_nhds (x := (1/4:ℝ))).sub h2\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 1,
+  "prompt_tokens": 2191,
+  "completion_tokens": 4107,
+  "cost_usd": 0.099994,
+  "llm_seconds": 35.6
+ },
+ "extension": {
+  "retrieved": [],
+  "results": {}
+ },
+ "usage": {
+  "calls": 2,
+  "prompt_tokens": 14612,
+  "completion_tokens": 4108,
+  "cost_usd": 0.154669,
+  "llm_seconds": 37.1,
+  "seconds": 281.5
+ }
+}

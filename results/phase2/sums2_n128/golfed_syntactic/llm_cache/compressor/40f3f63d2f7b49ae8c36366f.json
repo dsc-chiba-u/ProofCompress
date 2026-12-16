@@ -1,0 +1,36 @@
+{
+ "key": "40f3f63d2f7b49ae8c36366f",
+ "timestamp": "2026-12-16T22:47:38+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.tsum_geometric_one_third`\n```lean\ntheorem tsum_geometric_one_third : ∑' n : ℕ, (1 / 3 : ℝ) ^ n = 3 / 2 := by\n  rw [tsum_geometric_of_lt_one] <;> norm_num\n```\n\nFull name: `FiniteSums.tendsto_partial_sums_half_pow`\n```lean\ntheorem tendsto_partial_sums_half_pow : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, (1 / 2 : ℝ) ^ i) Filter.atTop (nhds 2) := hasSum_geometric_two.tendsto_sum_nat\n```\n\nFull name: `FiniteSums.tsum_geometric_two_thirds`\n```lean\ntheorem tsum_geometric_two_thirds : ∑' n : ℕ, (2 / 3 : ℝ) ^ n = 3 := by\n  rw [tsum_geometric_of_lt_one] <;> norm_num\n```\n\nFull name: `FiniteSums.tsum_nat_mul_two_thirds_pow`\n```lean\ntheorem tsum_nat_mul_two_thirds_pow : ∑' n : ℕ, (n : ℝ) * (2 / 3 : ℝ) ^ n = 6 := by\n  rw [tsum_coe_mul_geometric_of_norm_lt_one (r := (2/3:ℝ)) (by norm_num [Real.norm_eq_abs, abs_of_pos])]\n  norm_num\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe geometric-series targets are all instances of one statement. For any real r with 0 ≤ r < 1, the series of r^n has sum s, where s is any value equal to (1 − r)⁻¹. Exposing s as a parameter means each target only needs `norm_num` to discharge the side conditions, and then a projection: `.tsum_eq` for the closed form, or `.tendsto_sum_nat` for the partial sums.\n\nThis covers targets 1–3. The fourth target sums n·r^n, which is not an instance of G. G has no form that covers it while staying short, so its existing (already short) proof is kept unchanged.\n</analysis>\n<new_declarations>\ntheorem geom_hasSum_of_eq {r s : ℝ} (h0 : 0 ≤ r) (h1 : r < 1) (hs : (1 - r)⁻¹ = s) :\n    HasSum (fun n : ℕ => r ^ n) s := by\n  rw [← hs]; exact hasSum_geometric_of_lt_one h0 h1\n</new_declarations>\n<proof name=\"FiniteSums.tsum_geometric_one_third\">\n:= (geom_hasSum_of_eq (by norm_num) (by norm_num) (by norm_num)).tsum_eq\n</proof>\n<proof name=\"FiniteSums.tendsto_partial_sums_half_pow\">\n:= (geom_hasSum_of_eq (by norm_num) (by norm_num) (by norm_num)).tendsto_sum_nat\n</proof>\n<proof name=\"FiniteSums.tsum_geometric_two_thirds\">\n:= (geom_hasSum_of_eq (by norm_num) (by norm_num) (by norm_num)).tsum_eq\n</proof>\n<proof name=\"FiniteSums.tsum_nat_mul_two_thirds_pow\">\n:= by\n  rw [tsum_coe_mul_geometric_of_norm_lt_one (r := (2/3:ℝ)) (by norm_num [Real.norm_eq_abs, abs_of_pos])]\n  norm_num\n</proof>",
+  "prompt_tokens": 1519,
+  "completion_tokens": 1528,
+  "cost_usd": 0.0402996,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 13.325237035751343
+ }
+}

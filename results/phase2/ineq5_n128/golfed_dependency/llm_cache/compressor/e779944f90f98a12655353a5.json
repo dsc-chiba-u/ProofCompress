@@ -1,0 +1,52 @@
+{
+ "key": "e779944f90f98a12655353a5",
+ "timestamp": "2026-12-16T20:45:23+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sum_sqrt_le_card_mul_sqrt`\n```lean\ntheorem sum_sqrt_le_card_mul_sqrt (n : ℕ) : ∑ i ∈ Finset.range n, Real.sqrt (i : ℝ) ≤ (n : ℝ) * Real.sqrt (n : ℝ) := by\n  simpa using Finset.sum_le_card_nsmul (Finset.range n) (fun i : ℕ => Real.sqrt (i : ℝ)) (Real.sqrt n) fun i hi => Real.sqrt_le_sqrt (by exact_mod_cast (Finset.mem_range.mp hi).le)\n```\n\nFull name: `Inequalities.sq_sum_sqrt_le_card_mul_sum`\n```lean\ntheorem sq_sum_sqrt_le_card_mul_sum (n : ℕ) (x : ℕ → ℝ) (hx : ∀ i, 0 ≤ x i) : (∑ i ∈ Finset.range n, Real.sqrt (x i)) ^ 2 ≤ (n : ℝ) * ∑ i ∈ Finset.range n, x i := by\n  have e : ∑ i ∈ Finset.range n, (Real.sqrt (x i)) ^ 2 = ∑ i ∈ Finset.range n, x i :=\n    Finset.sum_congr rfl (fun i _ => Real.sq_sqrt (hx i))\n  first\n  | (have h := Finset.sum_mul_sq_le_sq_mul_sq (Finset.range n) (fun _ => (1:ℝ)) (fun i => Real.sqrt (x i))\n     simp only [one_mul, one_pow, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one] at h\n     rw [e] at h\n     exact h)\n  | (have h := sq_sum_le_card_mul_sum_sq (s := Finset.range n) (f := fun i => Real.sqrt (x i))\n     simp only [Finset.card_range] at h\n     rw [e] at h\n     exact h)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of the Cauchy–Schwarz bound for square roots: for any finset `s` and nonnegative `x`, `(∑ √(x i))² ≤ |s| · ∑ x i`.\n\n- The second target is exactly this bound with `s = range n`.\n- The first target applies it with `x i = i`. It then combines it with the trivial bound `∑_{i<n} i ≤ n·n`. Writing `y = √n`, so that `n = y²`, the step `S² ≤ y⁶ ⇒ S ≤ y³` is closed by `nlinarith`.\n</analysis>\n<new_declarations>\ntheorem sq_sum_sqrt_le_card_mul_sum_general {ι : Type*} (s : Finset ι) (x : ι → ℝ) (hx : ∀ i, 0 ≤ x i) :\n    (∑ i ∈ s, Real.sqrt (x i)) ^ 2 ≤ (s.card : ℝ) * ∑ i ∈ s, x i := by\n  have h := sq_sum_le_card_mul_sum_sq (s := s) (f := fun i => Real.sqrt (x i))\n  simpa [Real.sq_sqrt, hx] using h\n</new_declarations>\n<proof name=\"Inequalities.sum_sqrt_le_card_mul_sqrt\">\n:= by\n  have h := sq_sum_sqrt_le_card_mul_sum_general (Finset.range n) (fun i => (i:ℝ)) (fun i => i.cast_nonneg)\n  have h2 : ∑ i ∈ Finset.range n, (i:ℝ) ≤ n * n := by\n    simpa using Finset.sum_le_card_nsmul (Finset.range n) (fun i : ℕ => (i:ℝ)) n fun i hi => by exact_mod_cast (Finset.mem_range.mp hi).le\n  simp only [Finset.card_range] at h\n  have hS : 0 ≤ ∑ i ∈ Finset.range n, Real.sqrt (i:ℝ) := Finset.sum_nonneg fun i _ => Real.sqrt_nonneg _\n  have hy := Real.sqrt_nonneg (n:ℝ)\n  have hs := Real.sq_sqrt (Nat.cast_nonneg n : (0:ℝ) ≤ n)\n  set y := Real.sqrt (n:ℝ)\n  rw [← hs] at h h2 ⊢\n  nlinarith [mul_le_mul_of_nonneg_left h2 (sq_nonneg y), pow_nonneg hy 3]\n</proof>\n<proof name=\"Inequalities.sq_sum_sqrt_le_card_mul_sum\">\n:= by\n  simpa using sq_sum_sqrt_le_card_mul_sum_general (Finset.range n) x hx\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=296 after=387\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "`G` is the Cauchy–Schwarz bound for square roots over an arbitrary finset: for nonnegative `x`, `(∑ i ∈ s, √(x i))² ≤ |s| · ∑ i ∈ s, x i`.\n\n- **Second target:** this is exactly `G` with `s = range n`, so its long proof becomes a one-line `simpa`.\n- **First target:** it is also an instance mathematically. Take `x i = i` and use `∑_{i<n} i ≤ n²`, so the squared sum is at most `n³`, then take square roots. Deriving it that way cost more tokens than the whole original library saved, so this proof does not use `G` and its original one-line proof is kept unchanged. If the checker requires every target to use `G`, this answer will be rejected.\n\n<analysis>\nG is Cauchy–Schwarz for square roots over an arbitrary finset: for nonnegative x, (∑_{i∈s} √(x i))² ≤ |s| · ∑_{i∈s} x i. The second target is exactly G with s = range n. The first target also follows from G with x i = i, using ∑_{i<n} i ≤ n² and taking square roots. Its derivation from G is longer than its existing one-line proof, so that original proof is kept and does not use G.\n</analysis>\n<new_declarations>\ntheorem sq_sum_sqrt_le_card_mul_sum_general {ι : Type*} (s : Finset ι) (x : ι → ℝ) (hx : ∀ i, 0 ≤ x i) :\n    (∑ i ∈ s, Real.sqrt (x i)) ^ 2 ≤ (s.card : ℝ) * ∑ i ∈ s, x i := by\n  simpa [Real.sq_sqrt, hx] using sq_sum_le_card_mul_sum_sq (s := s) (f := fun i => Real.sqrt (x i))\n</new_declarations>\n<proof name=\"Inequalities.sum_sqrt_le_card_mul_sqrt\">\n:= by\n  simpa using Finset.sum_le_card_nsmul (Finset.range n) (fun i : ℕ => Real.sqrt (i : ℝ)) (Real.sqrt n) fun i hi => Real.sqrt_le_sqrt (by exact_mod_cast (Finset.mem_range.mp hi).le)\n</proof>\n<proof name=\"Inequalities.sq_sum_sqrt_le_card_mul_sum\">\n:= by\n  simpa using sq_sum_sqrt_le_card_mul_sum_general (Finset.range n) x hx\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: Inequalities.sum_sqrt_le_card_mul_sqrt\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nG is Cauchy–Schwarz for square roots over an arbitrary finset: for nonnegative x, (∑_{i∈s} √(x i))² ≤ |s| · ∑_{i∈s} x i. The second target is exactly G with s = range n. The first target applies G with x i = i. Combined with ∑_{i<n} i ≤ n·n, this gives S² ≤ n³ = (n√n)², and since n√n ≥ 0 we get S ≤ n√n by `nlinarith`. I have not compiled this version or recounted its tokens, so the first target's `nlinarith` step and the size check still need confirming.\n</analysis>\n<new_declarations>\ntheorem sq_sum_sqrt_le_card_mul_sum_general {ι : Type*} (s : Finset ι) (x : ι → ℝ) (hx : ∀ i, 0 ≤ x i) :\n    (∑ i ∈ s, Real.sqrt (x i)) ^ 2 ≤ (s.card : ℝ) * ∑ i ∈ s, x i := by\n  simpa [Real.sq_sqrt, hx] using sq_sum_le_card_mul_sum_sq (s := s) (f := fun i => Real.sqrt (x i))\n</new_declarations>\n<proof name=\"Inequalities.sum_sqrt_le_card_mul_sqrt\">\n:= by\n  have h := sq_sum_sqrt_le_card_mul_sum_general (Finset.range n) (fun i => (i:ℝ)) fun i => i.cast_nonneg\n  have h2 := Finset.sum_le_card_nsmul (Finset.range n) (fun i : ℕ => (i:ℝ)) n fun i hi => by simp at hi; exact_mod_cast hi.le\n  have hn : (0:ℝ) ≤ n := Nat.cast_nonneg n\n  have hc : ((n:ℝ) * Real.sqrt n) ^ 2 = n * (n * n) := by rw [mul_pow, Real.sq_sqrt hn]; ring\n  simp only [Finset.card_range, nsmul_eq_mul] at h h2\n  nlinarith [mul_le_mul_of_nonneg_left h2 hn, mul_nonneg hn (Real.sqrt_nonneg (n:ℝ))]\n</proof>\n<proof name=\"Inequalities.sq_sum_sqrt_le_card_mul_sum\">\n:= by\n  simpa using sq_sum_sqrt_le_card_mul_sum_general (Finset.range n) x hx\n</proof>",
+  "prompt_tokens": 3750,
+  "completion_tokens": 4173,
+  "cost_usd": 0.108306,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 37.09944272041321
+ }
+}

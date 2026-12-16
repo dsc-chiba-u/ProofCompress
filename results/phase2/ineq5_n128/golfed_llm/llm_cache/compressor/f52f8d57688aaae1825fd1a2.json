@@ -1,0 +1,36 @@
+{
+ "key": "f52f8d57688aaae1825fd1a2",
+ "timestamp": "2026-12-16T21:43:48+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sq_sum_ge_cyclic_prod`\n```lean\ntheorem sq_sum_ge_cyclic_prod (a b c : ℝ) : a * b + b * c + c * a ≤ a ^ 2 + b ^ 2 + c ^ 2 := by\n  nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (c - a)]\n```\n\nFull name: `Inequalities.three_mul_prod_sum_le_sq_pairs`\n```lean\ntheorem three_mul_prod_sum_le_sq_pairs (a b c : ℝ) : 3 * (a * b * c * (a + b + c)) ≤ (a * b + b * c + c * a) ^ 2 := by\n  nlinarith [sq_nonneg (a*b - b*c), sq_nonneg (b*c - c*a), sq_nonneg (c*a - a*b)]\n```\n\nFull name: `Inequalities.sum_sq_mul_sq_le_sum_fourth`\n```lean\ntheorem sum_sq_mul_sq_le_sum_fourth (a b c : ℝ) : a ^ 2 * b ^ 2 + b ^ 2 * c ^ 2 + c ^ 2 * a ^ 2 ≤ a ^ 4 + b ^ 4 + c ^ 4 := by\n  nlinarith [sq_nonneg (a^2 - b^2), sq_nonneg (b^2 - c^2), sq_nonneg (c^2 - a^2)]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "G is target 1 lifted from ℝ to an arbitrary linearly ordered field `R`. All three targets are this one inequality x·y + y·z + z·x ≤ x² + y² + z² at different points:\n- **Target 1** is G at R = ℝ with (x, y, z) = (a, b, c).\n- **Target 3** is G at (a², b², c²). After ring normalization, x² + y² + z² becomes a⁴ + b⁴ + c⁴.\n- **Target 2** is G at (ab, bc, ca). Here xy + yz + zx = abc(a+b+c). Also (x+y+z)² = (x² + y² + z²) + 2(xy + yz + zx), so G gives (x+y+z)² ≥ 3(xy + yz + zx), which is the claim.\n\nI have not compiled this. The main risk is whether `nlinarith` closes the general-field version and the two specializations as written.\n\n<analysis>\nThe shared structure is the inequality xy+yz+zx ≤ x²+y²+z². G states it over any linearly ordered field, with x, y, z as free parameters. Target 1 is G at (a,b,c) over ℝ. Target 3 is G at (a²,b²,c²). Target 2 is G at (ab,bc,ca), using (x+y+z)² = x²+y²+z² + 2(xy+yz+zx) and xy+yz+zx = abc(a+b+c).\n</analysis>\n<new_declarations>\ntheorem cyclic_le_sq_sum_general {R : Type*} [Field R] [LinearOrder R] [IsStrictOrderedRing R]\n    (x y z : R) : x * y + y * z + z * x ≤ x ^ 2 + y ^ 2 + z ^ 2 := by\n  nlinarith [sq_nonneg (x - y), sq_nonneg (y - z), sq_nonneg (z - x)]\n</new_declarations>\n<proof name=\"Inequalities.sq_sum_ge_cyclic_prod\">\n:= cyclic_le_sq_sum_general a b c\n</proof>\n<proof name=\"Inequalities.three_mul_prod_sum_le_sq_pairs\">\n:= by\n  nlinarith [cyclic_le_sq_sum_general (a*b) (b*c) (c*a)]\n</proof>\n<proof name=\"Inequalities.sum_sq_mul_sq_le_sum_fourth\">\n:= by\n  nlinarith [cyclic_le_sq_sum_general (a^2) (b^2) (c^2)]\n</proof>",
+  "prompt_tokens": 1505,
+  "completion_tokens": 1786,
+  "cost_usd": 0.045914,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 16.614480018615723
+ }
+}

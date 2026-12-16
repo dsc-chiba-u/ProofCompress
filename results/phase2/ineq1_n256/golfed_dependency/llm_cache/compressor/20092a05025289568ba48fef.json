@@ -1,0 +1,52 @@
+{
+ "key": "20092a05025289568ba48fef",
+ "timestamp": "2026-12-17T00:05:43+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.floor_two_mul_bounds`\n```lean\ntheorem floor_two_mul_bounds (x : ℝ) : 2 * ⌊x⌋ ≤ ⌊2 * x⌋ ∧ ⌊2 * x⌋ ≤ 2 * ⌊x⌋ + 1 := by\n  refine ⟨Int.le_floor.2 ?_, Int.floor_le_iff.2 ?_⟩ <;> push_cast <;> linarith [Int.floor_le x, Int.lt_floor_add_one x]\n```\n\nFull name: `Inequalities.floor_mul_floor_le_floor_mul`\n```lean\ntheorem floor_mul_floor_le_floor_mul (x y : ℝ) (hx : 0 ≤ x) (hy : 0 ≤ y) : ⌊x⌋ * ⌊y⌋ ≤ ⌊x * y⌋ := Int.le_floor.2 (by push_cast; exact mul_le_mul (Int.floor_le x) (Int.floor_le y) (Int.cast_nonneg (Int.floor_nonneg.2 hy)) hx)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets contain a lower bound of the form `n * ⌊y⌋ ≤ ⌊a * y⌋`. The general lemma states this bound for any integer `n ≥ 0` and any real `a`, provided `n * y ≤ a * y`. The proof: `n * ⌊y⌋ ≤ n * y` because `n ≥ 0` and `⌊y⌋ ≤ y`, and then `n * y ≤ a * y` by hypothesis.\n- The lower bound in `floor_two_mul_bounds` is the case `n = 2`, `a = 2`.\n- `floor_mul_floor_le_floor_mul` is the case `n = ⌊x⌋`, `a = x`. Here `⌊x⌋ ≥ 0` follows from `0 ≤ x`, and `⌊x⌋ * y ≤ x * y` follows from `0 ≤ y`.\n- The upper bound in `floor_two_mul_bounds` is not covered by the lemma and keeps its original direct proof.\n</analysis>\n<new_declarations>\ntheorem floor_mul_le_of_le (n : ℤ) (a y : ℝ) (hn : 0 ≤ n) (h : (n : ℝ) * y ≤ a * y) :\n    n * ⌊y⌋ ≤ ⌊a * y⌋ :=\n  Int.le_floor.2 (by\n    push_cast\n    exact (mul_le_mul_of_nonneg_left (Int.floor_le y) (by exact_mod_cast hn)).trans h)\n</new_declarations>\n<proof name=\"Inequalities.floor_two_mul_bounds\">\n:= by\n  refine ⟨floor_mul_le_of_le 2 2 x (by norm_num) (by norm_num), Int.floor_le_iff.2 ?_⟩\n  push_cast\n  linarith [Int.floor_le x, Int.lt_floor_add_one x]\n</proof>\n<proof name=\"Inequalities.floor_mul_floor_le_floor_mul\">\n:= floor_mul_le_of_le ⌊x⌋ x y (Int.floor_nonneg.2 hx) (mul_le_mul_of_nonneg_right (Int.floor_le x) hy)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=134 after=207\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets contain the lower bound `n * ⌊y⌋ ≤ ⌊b⌋`. The general lemma `G` states this for any integer `n` with `0 ≤ (n : ℝ)` and any real `b` with `n * y ≤ b`. Its proof: cast via `Int.le_floor`, then `nlinarith` uses `⌊y⌋ ≤ y` and `n ≥ 0`. The lower half of `floor_two_mul_bounds` is the case `n = 2`, `b = 2 * x`. `floor_mul_floor_le_floor_mul` is the case `n = ⌊x⌋`, `b = x * y`. Its side conditions are `0 ≤ ⌊x⌋` (from `0 ≤ x`) and `⌊x⌋ * y ≤ x * y` (from `0 ≤ y`). The upper half of `floor_two_mul_bounds` keeps its original direct proof. I have not compiled this version, and I have not counted tokens. My rough estimate is that it is close to break-even against the 134-token baseline and may still not be shorter.\n</analysis>\n<new_declarations>\ntheorem G (n : ℤ) (y b : ℝ) (h : 0 ≤ (n:ℝ)) (h' : n*y ≤ b) : n*⌊y⌋ ≤ ⌊b⌋ :=\n  Int.le_floor.2 (by push_cast; nlinarith [Int.floor_le y])\n</new_declarations>\n<proof name=\"Inequalities.floor_two_mul_bounds\">\n:= ⟨G 2 x _ (by norm_num) (by norm_num), Int.floor_le_iff.2 (by push_cast; linarith [Int.floor_le x, Int.lt_floor_add_one x])⟩\n</proof>\n<proof name=\"Inequalities.floor_mul_floor_le_floor_mul\">\n:= G _ _ _ (by simp [hx]) (by nlinarith [Int.floor_le x])\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nInequalities.lean:10:107: error: unsolved goals\nx y : ℝ\nhx : 0 ≤ x\nhy : 0 ≤ y\n⊢ 0 ≤ ⌊x⌋\nInequalities.lean:10:116: warning: This simp argument is unused:\n  hx\n\nHint: Omit it from the simp argument list.\n  [apply] simp\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets contain the lower bound `n * ⌊y⌋ ≤ ⌊b⌋`. The general lemma `G` states this for any integer `n` with `0 ≤ (n : ℝ)` and any real `b` with `n * y ≤ b`. Its proof casts via `Int.le_floor`, then `nlinarith` uses `⌊y⌋ ≤ y` together with `n ≥ 0`.\n- The lower half of `floor_two_mul_bounds` is the case `n = 2`, `b = 2 * x`.\n- `floor_mul_floor_le_floor_mul` is the case `n = ⌊x⌋`, `b = x * y`. Its side conditions are `0 ≤ ⌊x⌋`, which follows from `0 ≤ x`, and `⌊x⌋ * y ≤ x * y`, which follows from `0 ≤ y`.\n- The upper half of `floor_two_mul_bounds` keeps its original direct proof.\n\nThe previous error was the `0 ≤ ⌊x⌋` side condition, which `simp [hx]` could not close. It is now given as an explicit term. I have not compiled this version, and I have not counted tokens against the 134-token baseline, so it may still not be shorter.\n</analysis>\n<new_declarations>\ntheorem G (n : ℤ) (y b : ℝ) (h : 0 ≤ (n:ℝ)) (h' : n*y ≤ b) : n*⌊y⌋ ≤ ⌊b⌋ :=\n  Int.le_floor.2 (by push_cast; nlinarith [Int.floor_le y])\n</new_declarations>\n<proof name=\"Inequalities.floor_two_mul_bounds\">\n:= ⟨G 2 x _ (by norm_num) (by norm_num), Int.floor_le_iff.2 (by push_cast; linarith [Int.floor_le x, Int.lt_floor_add_one x])⟩\n</proof>\n<proof name=\"Inequalities.floor_mul_floor_le_floor_mul\">\n:= G _ _ _ (Int.cast_nonneg.2 (Int.floor_nonneg.2 hx)) (by nlinarith [Int.floor_le x])\n</proof>",
+  "prompt_tokens": 3129,
+  "completion_tokens": 932,
+  "cost_usd": 0.0342716,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 7.444803476333618
+ }
+}

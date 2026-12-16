@@ -1,0 +1,317 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_one_add_inv_fib_ratio",
+  "FiniteSums.recurrence_div_succ_factorial"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "no_gain",
+   "detail": "tokens: before=351 after=556",
+   "response": "The common structure is uniqueness of recursively defined sequences. If two sequences `a` and `b` agree at `0` and satisfy the same recurrence `x (n+1) = f n (x n)`, then they are equal at every `n`. This lemma, `seq_eq_of_rec`, is proved once by induction.\n\n- **First target:** take `f n x = 1 + 1/x` and `b n = fib (n+2) / fib (n+1)`. Checking that `b` satisfies the recurrence uses the Fibonacci identity `fib (n+3) = fib (n+1) + fib (n+2)` and field arithmetic, reusing the original proof's steps.\n- **Second target:** take `f n x = x / (n+1)` and `b n = a 0 / n!`. Then `a n = a 0 / n!`, and multiplying by `n!` gives `a 0`.\n\nI have not compiled this, so it is unverified.\n\n<analysis>\nBoth targets are instances of uniqueness of recursively defined sequences: if two sequences agree at 0 and satisfy the same recurrence x (n+1) = f n (x n), they agree everywhere. The first target uses b n = fib(n+2)/fib(n+1) with f n x = 1 + 1/x. The second uses b n = a 0 / n! with f n x = x/(n+1), followed by cancelling n!.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_one_add_inv_fib_ratio\">\n:= by\n  refine seq_eq_of_rec (fun _ x => 1 + 1 / x) a (fun n => (Nat.fib (n+2) : ℝ) / Nat.fib (n+1)) (by rw [h0]; norm_num) h (fun n => ?_) n\n  have hp1 : (0:ℝ) < Nat.fib (n+1) := Nat.cast_pos.mpr (Nat.fib_pos.mpr (by omega))\n  have hp2 : (0:ℝ) < Nat.fib (n+2) := Nat.cast_pos.mpr (Nat.fib_pos.mpr (by omega))\n  have hfib : (Nat.fib (n+3) : ℝ) = Nat.fib (n+1) + Nat.fib (n+2) := by\n    exact_mod_cast Nat.fib_add_two (n := n+1)\n  show (Nat.fib (n+3) : ℝ) / Nat.fib (n+2) = 1 + 1 / ((Nat.fib (n+2) : ℝ) / Nat.fib (n+1))\n  rw [hfib]\n  field_simp\n  try ring\n</proof>\n<proof name=\"FiniteSums.recurrence_div_succ_factorial\">\n:= by\n  have := seq_eq_of_rec (fun n x => x / ((n:ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by\n      simp only [Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ]\n      rw [div_div, mul_comm ((n:ℝ) + 1)]) n\n  rw [this]\n  exact div_mul_cancel₀ _ (by positivity)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n\ntheorem recurrence_one_add_inv_fib_ratio (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 1 + 1 / a n) (n : ℕ) : a n = (Nat.fib (n + 2) : ℝ) / (Nat.fib (n + 1) : ℝ) := by\n  refine seq_eq_of_rec (fun _ x => 1 + 1 / x) a (fun n => (Nat.fib (n+2) : ℝ) / Nat.fib (n+1)) (by rw [h0]; norm_num) h (fun n => ?_) n\n  have hp1 : (0:ℝ) < Nat.fib (n+1) := Nat.cast_pos.mpr (Nat.fib_pos.mpr (by omega))\n  have hp2 : (0:ℝ) < Nat.fib (n+2) := Nat.cast_pos.mpr (Nat.fib_pos.mpr (by omega))\n  have hfib : (Nat.fib (n+3) : ℝ) = Nat.fib (n+1) + Nat.fib (n+2) := by\n    exact_mod_cast Nat.fib_add_two (n := n+1)\n  show (Nat.fib (n+3) : ℝ) / Nat.fib (n+2) = 1 + 1 / ((Nat.fib (n+2) : ℝ) / Nat.fib (n+1))\n  rw [hfib]\n  field_simp\n  try ring\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  have := seq_eq_of_rec (fun n x => x / ((n:ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by\n      simp only [Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ]\n      rw [div_div, mul_comm ((n:ℝ) + 1)]) n\n  rw [this]\n  exact div_mul_cancel₀ _ (by positivity)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.seq_eq_of_rec"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 351,
+     "after": 556,
+     "net": -205,
+     "ratio": -0.584045584045584
+    },
+    "chars": {
+     "before": 760,
+     "after": 1063,
+     "net": -303,
+     "ratio": -0.3986842105263158
+    },
+    "nodes": {
+     "before": 675,
+     "after": 1032,
+     "net": -357,
+     "ratio": -0.5288888888888889
+    },
+    "term_size": {
+     "before": 4660,
+     "after": 3160,
+     "net": 1500,
+     "ratio": 0.3218884120171674
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.seq_eq_of_rec",
+     "kind": "theorem",
+     "type": "∀ {α : Type u_1} (f : ℕ → α → α) (a b : ℕ → α),\n  a 0 = b 0 →\n    (∀ (n : ℕ), a (n + 1) = f n (a n)) → (∀ (n : ℕ), b (n + 1) = f n (b n)) → ∀ (n : ℕ), a n = b n",
+     "tokens": 111
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_one_add_inv_fib_ratio": 289,
+    "FiniteSums.recurrence_div_succ_factorial": 152
+   },
+   "prompt_tokens": 1705,
+   "completion_tokens": 3813,
+   "cost_usd": 0.091388,
+   "lean_seconds": 128.92205548286438
+  },
+  {
+   "index": 2,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:13:2: error: `dsimp` made no progress",
+   "response": "Both targets are instances of uniqueness of recursively defined sequences, packaged as `seq_eq_of_rec`. The previous answer was correct but too long (556 tokens against 351). This version is shorter in three places:\n- **`seq_eq_of_rec`:** closed with `induction n <;> simp [*]`.\n- **Fibonacci target:** the Fibonacci step uses `dsimp only`, one `rw` and `field_simp`.\n- **Factorial target:** the factorial step is a single `simp`.\n\nI have not compiled this version, and these points could fail:\n- **`simp [*]` in `seq_eq_of_rec`:** it is assumed to rewrite with both recurrences and the induction hypothesis to close the step.\n- **The `rw` with `Nat.fib_add_two`:** the term `Nat.fib (n+1+2)` must match `Nat.fib (n+3)` in the goal.\n- **The factorial `simp`:** it must normalise both sides of the recurrence to the same product.\n\n<analysis>\nBoth targets are instances of uniqueness of recursively defined sequences: if two sequences agree at 0 and satisfy the same recurrence x (n+1) = f n (x n), they agree everywhere. The first target uses b n = fib(n+2)/fib(n+1) with f n x = 1 + 1/x. The second uses b n = a 0 / n! with f n x = x/(n+1), followed by cancelling n!.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) (n : ℕ) : a n = b n := by\n  induction n <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_one_add_inv_fib_ratio\">\n:= by\n  refine seq_eq_of_rec (fun _ x => 1 + 1 / x) a (fun n => (Nat.fib (n+2) : ℝ) / Nat.fib (n+1)) (by norm_num [h0]) h (fun n => ?_) n\n  have : (0:ℝ) < Nat.fib (n+1) := by exact_mod_cast Nat.fib_pos.2 n.succ_pos\n  have : (0:ℝ) < Nat.fib (n+2) := by exact_mod_cast Nat.fib_pos.2 (n+1).succ_pos\n  dsimp only\n  rw [Nat.fib_add_two (n := n+1)]\n  push_cast\n  field_simp <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_div_succ_factorial\">\n:= by\n  rw [seq_eq_of_rec (fun n x => x / ((n:ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by simp [Nat.factorial_succ, div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) (n : ℕ) : a n = b n := by\n  induction n <;> simp [*]\n\ntheorem recurrence_one_add_inv_fib_ratio (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 1 + 1 / a n) (n : ℕ) : a n = (Nat.fib (n + 2) : ℝ) / (Nat.fib (n + 1) : ℝ) := by\n  refine seq_eq_of_rec (fun _ x => 1 + 1 / x) a (fun n => (Nat.fib (n+2) : ℝ) / Nat.fib (n+1)) (by norm_num [h0]) h (fun n => ?_) n\n  have : (0:ℝ) < Nat.fib (n+1) := by exact_mod_cast Nat.fib_pos.2 n.succ_pos\n  have : (0:ℝ) < Nat.fib (n+2) := by exact_mod_cast Nat.fib_pos.2 (n+1).succ_pos\n  dsimp only\n  rw [Nat.fib_add_two (n := n+1)]\n  push_cast\n  field_simp <;> ring\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  rw [seq_eq_of_rec (fun n x => x / ((n:ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by simp [Nat.factorial_succ, div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:13:2: error: `dsimp` made no progress"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 3046,
+   "completion_tokens": 4876,
+   "cost_usd": 0.1206744,
+   "lean_seconds": 12.016112327575684
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=351 after=517",
+   "response": "The previous version failed because `dsimp only` made no progress: the goal was already beta-reduced after `refine`. In the Fibonacci proof I removed `dsimp only`. I also put back the explicit `show` and the `hfib` step from the original proof. Otherwise the `rw` would have to match `Nat.fib (n+1+2)` against `Nat.fib (n+3)` syntactically. The general lemma and the factorial proof are unchanged. The compiler reported no errors in either. I have not recompiled or re-counted tokens for this version.\n\n<analysis>\nBoth targets are instances of uniqueness of recursively defined sequences: if two sequences agree at 0 and satisfy the same recurrence x (n+1) = f n (x n), they agree everywhere. The first target uses b n = fib(n+2)/fib(n+1) with f n x = 1 + 1/x. The second uses b n = a 0 / n! with f n x = x/(n+1), followed by cancelling n!.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) (n : ℕ) : a n = b n := by\n  induction n <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_one_add_inv_fib_ratio\">\n:= by\n  refine seq_eq_of_rec (fun _ x => 1 + 1 / x) a (fun n => (Nat.fib (n+2) : ℝ) / Nat.fib (n+1)) (by norm_num [h0]) h (fun n => ?_) n\n  have : (0:ℝ) < Nat.fib (n+1) := by exact_mod_cast Nat.fib_pos.2 n.succ_pos\n  have : (0:ℝ) < Nat.fib (n+2) := by exact_mod_cast Nat.fib_pos.2 (n+1).succ_pos\n  have hfib : (Nat.fib (n+3) : ℝ) = Nat.fib (n+1) + Nat.fib (n+2) := by\n    exact_mod_cast Nat.fib_add_two (n := n+1)\n  show (Nat.fib (n+3) : ℝ) / Nat.fib (n+2) = 1 + 1 / ((Nat.fib (n+2) : ℝ) / Nat.fib (n+1))\n  rw [hfib]\n  field_simp <;> ring\n</proof>\n<proof name=\"FiniteSums.recurrence_div_succ_factorial\">\n:= by\n  rw [seq_eq_of_rec (fun n x => x / ((n:ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by simp [Nat.factorial_succ, div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) (n : ℕ) : a n = b n := by\n  induction n <;> simp [*]\n\ntheorem recurrence_one_add_inv_fib_ratio (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 1 + 1 / a n) (n : ℕ) : a n = (Nat.fib (n + 2) : ℝ) / (Nat.fib (n + 1) : ℝ) := by\n  refine seq_eq_of_rec (fun _ x => 1 + 1 / x) a (fun n => (Nat.fib (n+2) : ℝ) / Nat.fib (n+1)) (by norm_num [h0]) h (fun n => ?_) n\n  have : (0:ℝ) < Nat.fib (n+1) := by exact_mod_cast Nat.fib_pos.2 n.succ_pos\n  have : (0:ℝ) < Nat.fib (n+2) := by exact_mod_cast Nat.fib_pos.2 (n+1).succ_pos\n  have hfib : (Nat.fib (n+3) : ℝ) = Nat.fib (n+1) + Nat.fib (n+2) := by\n    exact_mod_cast Nat.fib_add_two (n := n+1)\n  show (Nat.fib (n+3) : ℝ) / Nat.fib (n+2) = 1 + 1 / ((Nat.fib (n+2) : ℝ) / Nat.fib (n+1))\n  rw [hfib]\n  field_simp <;> ring\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  rw [seq_eq_of_rec (fun n x => x / ((n:ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by simp [Nat.factorial_succ, div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.seq_eq_of_rec"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 351,
+     "after": 517,
+     "net": -166,
+     "ratio": -0.47293447293447294
+    },
+    "chars": {
+     "before": 760,
+     "after": 969,
+     "net": -209,
+     "ratio": -0.275
+    },
+    "nodes": {
+     "before": 675,
+     "after": 950,
+     "net": -275,
+     "ratio": -0.4074074074074074
+    },
+    "term_size": {
+     "before": 4660,
+     "after": 2479,
+     "net": 2181,
+     "ratio": 0.46802575107296135
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.seq_eq_of_rec",
+     "kind": "theorem",
+     "type": "∀ {α : Type u_1} (f : ℕ → α → α) (a b : ℕ → α),\n  a 0 = b 0 →\n    (∀ (n : ℕ), a (n + 1) = f n (a n)) → (∀ (n : ℕ), b (n + 1) = f n (b n)) → ∀ (n : ℕ), a n = b n",
+     "tokens": 97
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_one_add_inv_fib_ratio": 286,
+    "FiniteSums.recurrence_div_succ_factorial": 130
+   },
+   "prompt_tokens": 4230,
+   "completion_tokens": 1852,
+   "cost_usd": 0.059356,
+   "lean_seconds": 75.76768279075623
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "FiniteSums.seq_eq_of_rec",
+    "kind": "theorem",
+    "type": "∀ {α : Type u_1} (f : ℕ → α → α) (a b : ℕ → α),\n  a 0 = b 0 →\n    (∀ (n : ℕ), a (n + 1) = f n (a n)) → (∀ (n : ℕ), b (n + 1) = f n (b n)) → ∀ (n : ℕ), a n = b n",
+    "tokens": 97
+   }
+  ],
+  "new_declarations": "theorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) (n : ℕ) : a n = b n := by\n  induction n <;> simp [*]",
+  "analysis": "Both targets are instances of uniqueness of recursively defined sequences: if two sequences agree at 0 and satisfy the same recurrence x (n+1) = f n (x n), they agree everywhere. The first target uses b n = fib(n+2)/fib(n+1) with f n x = 1 + 1/x. The second uses b n = a 0 / n! with f n x = x/(n+1), followed by cancelling n!.",
+  "intro_cost": 97,
+  "savings": {
+   "FiniteSums.recurrence_one_add_inv_fib_ratio": -40,
+   "FiniteSums.recurrence_div_succ_factorial": -29
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_one_add_inv_fib_ratio",
+    "FiniteSums.recurrence_div_succ_factorial"
+   ],
+   "net": -166,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_rec {α : Type*} (f : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = f n (a n)) (hb : ∀ n, b (n + 1) = f n (b n)) (n : ℕ) : a n = b n := by\n  induction n <;> simp [*]\n\ntheorem recurrence_one_add_inv_fib_ratio (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 1 + 1 / a n) (n : ℕ) : a n = (Nat.fib (n + 2) : ℝ) / (Nat.fib (n + 1) : ℝ) := by\n  refine seq_eq_of_rec (fun _ x => 1 + 1 / x) a (fun n => (Nat.fib (n+2) : ℝ) / Nat.fib (n+1)) (by norm_num [h0]) h (fun n => ?_) n\n  have : (0:ℝ) < Nat.fib (n+1) := by exact_mod_cast Nat.fib_pos.2 n.succ_pos\n  have : (0:ℝ) < Nat.fib (n+2) := by exact_mod_cast Nat.fib_pos.2 (n+1).succ_pos\n  have hfib : (Nat.fib (n+3) : ℝ) = Nat.fib (n+1) + Nat.fib (n+2) := by\n    exact_mod_cast Nat.fib_add_two (n := n+1)\n  show (Nat.fib (n+3) : ℝ) / Nat.fib (n+2) = 1 + 1 / ((Nat.fib (n+2) : ℝ) / Nat.fib (n+1))\n  rw [hfib]\n  field_simp <;> ring\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  rw [seq_eq_of_rec (fun n x => x / ((n:ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by simp [Nat.factorial_succ, div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_one_add_inv_fib_ratio": ":= by\n  refine seq_eq_of_rec (fun _ x => 1 + 1 / x) a (fun n => (Nat.fib (n+2) : ℝ) / Nat.fib (n+1)) (by norm_num [h0]) h (fun n => ?_) n\n  have : (0:ℝ) < Nat.fib (n+1) := by exact_mod_cast Nat.fib_pos.2 n.succ_pos\n  have : (0:ℝ) < Nat.fib (n+2) := by exact_mod_cast Nat.fib_pos.2 (n+1).succ_pos\n  have hfib : (Nat.fib (n+3) : ℝ) = Nat.fib (n+1) + Nat.fib (n+2) := by\n    exact_mod_cast Nat.fib_add_two (n := n+1)\n  show (Nat.fib (n+3) : ℝ) / Nat.fib (n+2) = 1 + 1 / ((Nat.fib (n+2) : ℝ) / Nat.fib (n+1))\n  rw [hfib]\n  field_simp <;> ring",
+    "FiniteSums.recurrence_div_succ_factorial": ":= by\n  rw [seq_eq_of_rec (fun n x => x / ((n:ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by simp [Nat.factorial_succ, div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -97,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -97,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_one_add_inv_fib_ratio (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 1 + 1 / a n) (n : ℕ) : a n = (Nat.fib (n + 2) : ℝ) / (Nat.fib (n + 1) : ℝ) := by\n  induction n with\n  | zero =>\n    rw [h0]\n    norm_num\n  | succ n ih =>\n    have hp1 : (0:ℝ) < Nat.fib (n+1) := Nat.cast_pos.mpr (Nat.fib_pos.mpr (by omega))\n    have hp2 : (0:ℝ) < Nat.fib (n+2) := Nat.cast_pos.mpr (Nat.fib_pos.mpr (by omega))\n    have hfib : (Nat.fib (n+3) : ℝ) = Nat.fib (n+1) + Nat.fib (n+2) := by\n      exact_mod_cast Nat.fib_add_two (n := n+1)\n    rw [h n, ih]\n    show 1 + 1 / ((Nat.fib (n+2) : ℝ) / Nat.fib (n+1)) = Nat.fib (n+3) / Nat.fib (n+2)\n    rw [hfib]\n    field_simp\n    try ring\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have : (n : ℝ) + 1 ≠ 0 := by positivity\n    rw [h, Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ, ← ih]\n    field_simp\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 8981,
+  "completion_tokens": 10541,
+  "cost_usd": 0.271418,
+  "llm_seconds": 94.5
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_geometric_closed_form",
+   "FiniteSums.recurrence_arithmetic_closed_form",
+   "FiniteSums.recurrence_add_odd_eq_sq",
+   "FiniteSums.recurrence_factorial",
+   "FiniteSums.recurrence_three_mul_add_two_pow",
+   "FiniteSums.recurrence_neg_geometric",
+   "FiniteSums.recurrence_two_mul_sub_one",
+   "FiniteSums.recurrence_three_pow_sub_two_pow",
+   "FiniteSums.recurrence_harmonic_sum",
+   "FiniteSums.recurrence_sum_increments",
+   "FiniteSums.recurrence_prod_multipliers",
+   "FiniteSums.recurrence_add_cube_difference"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 34615,
+  "completion_tokens": 12571,
+  "cost_usd": 0.428868,
+  "llm_seconds": 112.8,
+  "seconds": 372.2
+ }
+}

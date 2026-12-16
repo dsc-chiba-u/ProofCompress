@@ -1,0 +1,52 @@
+{
+ "key": "0707afea2dbab688126098d9",
+ "timestamp": "2026-12-16T20:55:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_pow_le_factorial_succ`\n```lean\ntheorem two_pow_le_factorial_succ (n : ℕ) : 2 ^ n ≤ (n + 1).factorial := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Nat.factorial_succ (n+1), pow_succ']\n    exact Nat.mul_le_mul (by omega) ih\n```\n\nFull name: `Inequalities.two_mul_add_one_le_three_pow`\n```lean\ntheorem two_mul_add_one_le_three_pow (n : ℕ) : 2 * n + 1 ≤ 3 ^ n := by\n  induction n <;> simp [pow_succ] at * <;> omega\n```\n\nFull name: `Inequalities.sum_two_pow_lt_two_pow`\n```lean\ntheorem sum_two_pow_lt_two_pow (n : ℕ) : ∑ i ∈ Finset.range n, 2 ^ i < 2 ^ n := by\n  induction n <;> simp [Finset.sum_range_succ, pow_succ] at * <;> omega\n```\n\nFull name: `Inequalities.fib_lt_two_pow`\n```lean\ntheorem fib_lt_two_pow (n : ℕ) : Nat.fib n < 2 ^ n := by\n  refine Nat.twoStepInduction (by simp) (by simp) (fun n h1 h2 => ?_) n\n  rw [Nat.fib_add_two, pow_succ, pow_succ]\n  rw [pow_succ] at h2\n  omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nEach target compares two sequences f n ≤ g n by induction. A strict inequality a < b is definitionally a + 1 ≤ b, so the strict targets fit the same form. The Fibonacci target needs the two previous cases, so G is a two-step comparison principle. If f 0 ≤ g 0 and f 1 ≤ g 1, and the inequality at n and n+1 implies it at n+2, then f n ≤ g n for all n. The other three targets fit this by ignoring the extra hypothesis.\n</analysis>\n<new_declarations>\ntheorem le_of_two_step (f g : ℕ → ℕ) (h0 : f 0 ≤ g 0) (h1 : f 1 ≤ g 1)\n    (h : ∀ n, f n ≤ g n → f (n+1) ≤ g (n+1) → f (n+1+1) ≤ g (n+1+1)) (n : ℕ) : f n ≤ g n :=\n  Nat.twoStepInduction (P := fun n => f n ≤ g n) h0 h1 h n\n</new_declarations>\n<proof name=\"Inequalities.two_pow_le_factorial_succ\">\n:= le_of_two_step (2 ^ ·) (fun n => (n + 1).factorial) (by simp [Nat.factorial]) (by simp [Nat.factorial])\n    (fun n _ h => by\n      beta_reduce at *\n      rw [Nat.factorial_succ (n+1+1), pow_succ']\n      exact Nat.mul_le_mul (by omega) h) n\n</proof>\n<proof name=\"Inequalities.two_mul_add_one_le_three_pow\">\n:= le_of_two_step (fun n => 2 * n + 1) (3 ^ ·) (by simp) (by simp)\n    (fun n _ h => by simp [pow_succ] at *; omega) n\n</proof>\n<proof name=\"Inequalities.sum_two_pow_lt_two_pow\">\n:= le_of_two_step (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·) (by simp) (by simp)\n    (fun n _ h => by simp [Finset.sum_range_succ, pow_succ] at *; omega) n\n</proof>\n<proof name=\"Inequalities.fib_lt_two_pow\">\n:= le_of_two_step (fun n => Nat.fib n + 1) (2 ^ ·) (by simp) (by simp)\n    (fun n h1 h2 => by simp [Nat.fib_add_two, pow_succ] at *; omega) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nInequalities.lean:7:2: error: failed to elaborate eliminator, unused named arguments: [P]\nInequalities.lean:11:6: warning: Unused tactic linter: `beta_reduce  at *` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nEach target compares two sequences, f n ≤ g n, and is proved by induction. A strict inequality a < b is definitionally a + 1 ≤ b, so the strict targets also fit this form. The Fibonacci target needs the two previous cases, so G is a two-step comparison principle. If f 0 ≤ g 0 and f 1 ≤ g 1, and the inequality at n and at n+1 implies it at n+2, then f n ≤ g n for all n. The other three targets fit by ignoring one of the two hypotheses. G is proved by ordinary induction on the pair of facts (f n ≤ g n, f (n+1) ≤ g (n+1)). This avoids the elaborator error from passing the motive to `Nat.twoStepInduction` by name.\n</analysis>\n<new_declarations>\ntheorem le_of_two_step (f g : ℕ → ℕ) (h0 : f 0 ≤ g 0) (h1 : f 1 ≤ g 1)\n    (h : ∀ n, f n ≤ g n → f (n+1) ≤ g (n+1) → f (n+1+1) ≤ g (n+1+1)) (n : ℕ) : f n ≤ g n := by\n  have key : ∀ n, f n ≤ g n ∧ f (n+1) ≤ g (n+1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ n ih => exact ⟨ih.2, h n ih.1 ih.2⟩\n  exact (key n).1\n</new_declarations>\n<proof name=\"Inequalities.two_pow_le_factorial_succ\">\n:= le_of_two_step (2 ^ ·) (fun n => (n + 1).factorial) (by simp [Nat.factorial]) (by simp [Nat.factorial])\n    (fun n _ h => by\n      rw [Nat.factorial_succ (n+1+1), pow_succ']\n      exact Nat.mul_le_mul (by omega) h) n\n</proof>\n<proof name=\"Inequalities.two_mul_add_one_le_three_pow\">\n:= le_of_two_step (fun n => 2 * n + 1) (3 ^ ·) (by simp) (by simp)\n    (fun n _ h => by simp [pow_succ] at *; omega) n\n</proof>\n<proof name=\"Inequalities.sum_two_pow_lt_two_pow\">\n:= le_of_two_step (fun n => ∑ i ∈ Finset.range n, 2 ^ i + 1) (2 ^ ·) (by simp) (by simp)\n    (fun n _ h => by simp [Finset.sum_range_succ, pow_succ] at *; omega) n\n</proof>\n<proof name=\"Inequalities.fib_lt_two_pow\">\n:= le_of_two_step (fun n => Nat.fib n + 1) (2 ^ ·) (by simp) (by simp)\n    (fun n h1 h2 => by simp [Nat.fib_add_two, pow_succ] at *; omega) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=178 after=461\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 3683,
+  "completion_tokens": 5761,
+  "cost_usd": 0.14294720000000002,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 56.31678080558777
+ }
+}

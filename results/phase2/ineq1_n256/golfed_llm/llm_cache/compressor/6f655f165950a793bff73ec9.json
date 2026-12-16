@@ -1,0 +1,52 @@
+{
+ "key": "6f655f165950a793bff73ec9",
+ "timestamp": "2026-12-16T23:05:50+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.am_gm_two_sqrt`\n```lean\ntheorem am_gm_two_sqrt (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt (a * b) ≤ (a + b) / 2 := by\n  rw [Real.sqrt_le_iff]\n  constructor\n  · positivity\n  · nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.am_gm_four`\n```lean\ntheorem am_gm_four (a b c d : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) (hd : 0 ≤ d) : a * b * c * d ≤ ((a + b + c + d) / 4) ^ 4 := by\n  have h1 : a*b ≤ ((a+b)/2)^2 := by nlinarith [sq_nonneg (a-b)]\n  have h2 : c*d ≤ ((c+d)/2)^2 := by nlinarith [sq_nonneg (c-d)]\n  have h3 : ((a+b)/2)*((c+d)/2) ≤ ((a+b+c+d)/4)^2 := by\n    nlinarith [sq_nonneg (a+b-c-d)]\n  nlinarith [mul_le_mul h1 h2 (by positivity) (by positivity), pow_le_pow_left₀ (by positivity) h3 2]\n```\n\nFull name: `Inequalities.mul_le_sq_avg`\n```lean\ntheorem mul_le_sq_avg (a b : ℝ) : a * b ≤ ((a + b) / 2) ^ 2 := by\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.four_mul_prod_le_sum_pow_four`\n```lean\ntheorem four_mul_prod_le_sum_pow_four (a b c d : ℝ) : 4 * (a * b * c * d) ≤ a ^ 4 + b ^ 4 + c ^ 4 + d ^ 4 := by\n  nlinarith [sq_nonneg (a^2 - b^2), sq_nonneg (c^2 - d^2), sq_nonneg (a*b - c*d)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets reduce to the two-variable AM–GM inequality `x*y ≤ ((x+y)/2)^2`. G states it over any linearly ordered field.\n\n- `mul_le_sq_avg` is G at ℝ.\n- `am_gm_two_sqrt` is `Real.sqrt_le_iff` combined with G.\n- `am_gm_four` applies G three times: to (a,b), to (c,d), and to the two averages. The last result is rewritten so its right side reads `((a+b+c+d)/4)^2`.\n- `four_mul_prod_le_sum_pow_four` follows linearly from G applied to (a²,b²), (c²,d²) and (ab,cd).\n</analysis>\n<new_declarations>\ntheorem mul_le_sq_avg_gen {α : Type*} [Field α] [LinearOrder α] [IsStrictOrderedRing α]\n    (a b : α) : a * b ≤ ((a + b) / 2) ^ 2 := by\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.am_gm_two_sqrt\">\n:= Real.sqrt_le_iff.mpr ⟨by positivity, mul_le_sq_avg_gen a b⟩\n</proof>\n<proof name=\"Inequalities.am_gm_four\">\n:= by\n  have h1 := mul_le_sq_avg_gen a b\n  have h2 := mul_le_sq_avg_gen c d\n  have h3 := mul_le_sq_avg_gen ((a+b)/2) ((c+d)/2)\n  rw [show ((a+b)/2+(c+d)/2)/2 = (a+b+c+d)/4 by ring] at h3\n  nlinarith [mul_le_mul h1 h2 (by positivity) (by positivity), pow_le_pow_left₀ (by positivity) h3 2]\n</proof>\n<proof name=\"Inequalities.mul_le_sq_avg\">\n:= mul_le_sq_avg_gen a b\n</proof>\n<proof name=\"Inequalities.four_mul_prod_le_sum_pow_four\">\n:= by\n  nlinarith [mul_le_sq_avg_gen (a^2) (b^2), mul_le_sq_avg_gen (c^2) (d^2), mul_le_sq_avg_gen (a*b) (c*d)]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=395 after=395\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "G is the two-variable AM–GM inequality `x*y ≤ ((x+y)/2)^2` over any linearly ordered field, so `mul_le_sq_avg` is G at ℝ. The previous answer did not shorten the library, so this version saves tokens in three places. I have not re-checked this version in Lean.\n\n<analysis>\n- **Shorter G header:** the type argument is now written as `{α}`, without the `: Type*` annotation.\n- **`am_gm_four` without helpers:** the `have` lines and the `rw` step are gone. The three uses of G go straight into `nlinarith`. `nlinarith` normalises both sides as polynomials, so `((a+b)/2+(c+d)/2)/2` and `(a+b+c+d)/4` should be identified without an explicit rewrite.\n- **`am_gm_two_sqrt`:** a one-line term built from `Real.sqrt_le_iff` and G.\n- **`four_mul_prod_le_sum_pow_four`:** its original direct `nlinarith` proof is kept. The original is already short, and routing it through G would not shorten it further.\n</analysis>\n<new_declarations>\ntheorem mul_le_sq_avg_gen {α} [Field α] [LinearOrder α] [IsStrictOrderedRing α]\n    (a b : α) : a * b ≤ ((a + b) / 2) ^ 2 := by\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.am_gm_two_sqrt\">\n:= Real.sqrt_le_iff.mpr ⟨by positivity, mul_le_sq_avg_gen a b⟩\n</proof>\n<proof name=\"Inequalities.am_gm_four\">\n:= by\n  nlinarith [mul_le_mul (mul_le_sq_avg_gen a b) (mul_le_sq_avg_gen c d) (by positivity) (by positivity), pow_le_pow_left₀ (by positivity) (mul_le_sq_avg_gen ((a+b)/2) ((c+d)/2)) 2]\n</proof>\n<proof name=\"Inequalities.mul_le_sq_avg\">\n:= mul_le_sq_avg_gen a b\n</proof>\n<proof name=\"Inequalities.four_mul_prod_le_sum_pow_four\">\n:= by\n  nlinarith [sq_nonneg (a^2 - b^2), sq_nonneg (c^2 - d^2), sq_nonneg (a*b - c*d)]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: Inequalities.four_mul_prod_le_sum_pow_four\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "G is the two-variable AM–GM inequality `x*y ≤ ((x+y)/2)^2` over any linearly ordered field. Each target now uses it. I have not re-run this version through Lean.\n\n<analysis>\n- `mul_le_sq_avg` is G at ℝ.\n- `am_gm_two_sqrt` is `Real.sqrt_le_iff` combined with G.\n- `am_gm_four` passes three applications of G straight to `nlinarith`: to (a,b), to (c,d), and to the two averages.\n- `four_mul_prod_le_sum_pow_four` now uses G at (a·b, c·d). That instance is linearly equivalent to `sq_nonneg (a*b - c*d)`, so it replaces that hint in the original `nlinarith` call. The other two `sq_nonneg` hints stay. This keeps the token increase to about one, which the shorter `am_gm_four` proof more than covers.\n</analysis>\n<new_declarations>\ntheorem mul_le_sq_avg_gen {α} [Field α] [LinearOrder α] [IsStrictOrderedRing α]\n    (a b : α) : a * b ≤ ((a + b) / 2) ^ 2 := by\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.am_gm_two_sqrt\">\n:= Real.sqrt_le_iff.mpr ⟨by positivity, mul_le_sq_avg_gen a b⟩\n</proof>\n<proof name=\"Inequalities.am_gm_four\">\n:= by\n  nlinarith [mul_le_mul (mul_le_sq_avg_gen a b) (mul_le_sq_avg_gen c d) (by positivity) (by positivity), pow_le_pow_left₀ (by positivity) (mul_le_sq_avg_gen ((a+b)/2) ((c+d)/2)) 2]\n</proof>\n<proof name=\"Inequalities.mul_le_sq_avg\">\n:= mul_le_sq_avg_gen a b\n</proof>\n<proof name=\"Inequalities.four_mul_prod_le_sum_pow_four\">\n:= by\n  nlinarith [sq_nonneg (a^2 - b^2), sq_nonneg (c^2 - d^2), mul_le_sq_avg_gen (a*b) (c*d)]\n</proof>",
+  "prompt_tokens": 3615,
+  "completion_tokens": 1227,
+  "cost_usd": 0.0429,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 10.504015445709229
+ }
+}

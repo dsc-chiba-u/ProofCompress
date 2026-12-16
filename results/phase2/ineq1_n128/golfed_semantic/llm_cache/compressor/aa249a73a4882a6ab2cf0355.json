@@ -1,0 +1,52 @@
+{
+ "key": "aa249a73a4882a6ab2cf0355",
+ "timestamp": "2026-12-16T21:44:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.exp_mul_one_sub_le_one`\n```lean\ntheorem exp_mul_one_sub_le_one (x : ℝ) : Real.exp x * (1 - x) ≤ 1 := by\n  calc _ ≤ Real.exp x * Real.exp (-x) :=\n        mul_le_mul_of_nonneg_left (by linarith [Real.add_one_le_exp (-x)]) (Real.exp_pos x).le\n    _ = 1 := by rw [← Real.exp_add]; simp\n```\n\nFull name: `Inequalities.log_one_sub_le_neg`\n```lean\ntheorem log_one_sub_le_neg (x : ℝ) (hx : x < 1) : Real.log (1 - x) ≤ -x := by linarith [Real.log_le_sub_one_of_pos (sub_pos.2 hx)]\n```\n\nFull name: `Inequalities.sub_one_le_mul_log`\n```lean\ntheorem sub_one_le_mul_log (x : ℝ) (hx : 0 < x) : x - 1 ≤ x * Real.log x := by\n  have h := mul_le_mul_of_nonneg_left (Real.one_sub_inv_le_log_of_pos hx) hx.le\n  rwa [mul_sub, mul_inv_cancel₀ hx.ne', mul_one] at h\n```\n\nFull name: `Inequalities.one_lt_log_three`\n```lean\ntheorem one_lt_log_three : 1 < Real.log 3 := (Real.lt_log_iff_exp_lt (by norm_num)).2 (Real.exp_one_lt_d9.trans (by norm_num))\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four statements are instances of one Fenchel-type bound for the exponential: for y > 0 and any x, y·(1 + x − log y) ≤ exp x. This follows from 1 + t ≤ exp t at t = x − log y.\n- With x = 0 and y = exp x it gives exp x·(1 − x) ≤ 1.\n- With y = 1 and x = log(1 − x) it gives log(1 − x) ≤ −x.\n- With x = 0 and y = x it gives x − x·log x ≤ 1, which is the third target rearranged.\n- With x = 1 and y = 3 it gives 6 − 3·log 3 ≤ e. Together with e < 2.72 this yields log 3 > 1.\n</analysis>\n<new_declarations>\ntheorem mul_one_add_sub_log_le_exp (x y : ℝ) (hy : 0 < y) :\n    y * (1 + x - Real.log y) ≤ Real.exp x := by\n  have h := Real.add_one_le_exp (x - Real.log y)\n  rw [Real.exp_sub, Real.exp_log hy, le_div_iff₀ hy] at h\n  calc y * (1 + x - Real.log y) = (x - Real.log y + 1) * y := by ring\n    _ ≤ _ := h\n</new_declarations>\n<proof name=\"Inequalities.exp_mul_one_sub_le_one\">\n:= by\n  have := mul_one_add_sub_log_le_exp 0 (Real.exp x) (Real.exp_pos x)\n  rw [Real.log_exp, Real.exp_zero] at this\n  linarith\n</proof>\n<proof name=\"Inequalities.log_one_sub_le_neg\">\n:= by\n  have := mul_one_add_sub_log_le_exp (Real.log (1 - x)) 1 one_pos\n  rw [Real.exp_log (sub_pos.2 hx), Real.log_one] at this\n  linarith\n</proof>\n<proof name=\"Inequalities.sub_one_le_mul_log\">\n:= by\n  have := mul_one_add_sub_log_le_exp 0 x hx\n  rw [Real.exp_zero] at this\n  linarith\n</proof>\n<proof name=\"Inequalities.one_lt_log_three\">\n:= by\n  have := mul_one_add_sub_log_le_exp 1 3 (by norm_num)\n  linarith [Real.exp_one_lt_d9]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=183 after=258\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four statements are instances of one bound: for y > 0 and any x, (x − log y + 1)·y ≤ exp x. It follows from 1 + t ≤ exp t at t = x − log y.\n- With x = 0 and y = exp x it gives the first target.\n- With x = log(1 − x) and y = 1 it gives the second.\n- With x = 0 and y = x it gives the third.\n- With x = 1 and y = 3, combined with e < 2.72, it gives the fourth.\n\nTo shorten the library, G is stated in exactly the form produced by the rewrites, so its proof is a single `rwa`. The targets then close by `linarith`, with at most one rewrite step before it.\n</analysis>\n<new_declarations>\ntheorem sub_log_add_one_mul_le_exp (x y : ℝ) (hy : 0 < y) :\n    (x - Real.log y + 1) * y ≤ Real.exp x := by\n  have h := Real.add_one_le_exp (x - Real.log y)\n  rwa [Real.exp_sub, Real.exp_log hy, le_div_iff₀ hy] at h\n</new_declarations>\n<proof name=\"Inequalities.exp_mul_one_sub_le_one\">\n:= by\n  have := sub_log_add_one_mul_le_exp 0 _ (Real.exp_pos x)\n  rw [Real.log_exp] at this\n  linarith [Real.exp_zero]\n</proof>\n<proof name=\"Inequalities.log_one_sub_le_neg\">\n:= by\n  have := sub_log_add_one_mul_le_exp (Real.log (1 - x)) 1 one_pos\n  rw [Real.exp_log (sub_pos.2 hx), Real.log_one] at this\n  linarith\n</proof>\n<proof name=\"Inequalities.sub_one_le_mul_log\">\n:= by linarith [sub_log_add_one_mul_le_exp 0 x hx, Real.exp_zero]\n</proof>\n<proof name=\"Inequalities.one_lt_log_three\">\n:= by linarith [sub_log_add_one_mul_le_exp 1 3 (by norm_num), Real.exp_one_lt_d9]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=183 after=216\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are instances of one bound. For any a and b, and any y with exp b = y, we have (a − b + 1)·y ≤ exp a. This follows from 1 + t ≤ exp t at t = a − b.\n\nStating G with an equation `exp b = y` instead of a positivity hypothesis on y means each instance is a linear fact in its atoms, so every target closes with a single `linarith`:\n- (a, b, y) = (0, x, exp x) gives the first target.\n- (log(1 − x), 0, 1) together with exp(log(1 − x)) = 1 − x gives the second.\n- (0, log x, x) gives the third.\n- (1, log 3, 3) together with e < 2.72 gives the fourth.\n</analysis>\n<new_declarations>\ntheorem sub_add_one_mul_le_exp (a b y : ℝ) (h : Real.exp b = y) :\n    (a - b + 1) * y ≤ Real.exp a := by\n  subst h\n  have := Real.add_one_le_exp (a - b)\n  rwa [Real.exp_sub, le_div_iff₀ (Real.exp_pos b)] at this\n</new_declarations>\n<proof name=\"Inequalities.exp_mul_one_sub_le_one\">\n:= by linarith [sub_add_one_mul_le_exp 0 x _ rfl, Real.exp_zero]\n</proof>\n<proof name=\"Inequalities.log_one_sub_le_neg\">\n:= by linarith [sub_add_one_mul_le_exp (Real.log (1 - x)) 0 1 Real.exp_zero, Real.exp_log (sub_pos.2 hx)]\n</proof>\n<proof name=\"Inequalities.sub_one_le_mul_log\">\n:= by linarith [sub_add_one_mul_le_exp 0 _ x (Real.exp_log hx), Real.exp_zero]\n</proof>\n<proof name=\"Inequalities.one_lt_log_three\">\n:= by linarith [sub_add_one_mul_le_exp 1 _ 3 (Real.exp_log (by norm_num)), Real.exp_one_lt_d9]\n</proof>",
+  "prompt_tokens": 3252,
+  "completion_tokens": 12137,
+  "cost_usd": 0.2813228,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 108.58071947097778
+ }
+}

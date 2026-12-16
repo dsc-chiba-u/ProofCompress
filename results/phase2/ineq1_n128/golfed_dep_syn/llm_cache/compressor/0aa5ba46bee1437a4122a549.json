@@ -1,0 +1,44 @@
+{
+ "key": "0aa5ba46bee1437a4122a549",
+ "timestamp": "2026-12-16T20:52:20+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.am_gm_two_sqrt`\n```lean\ntheorem am_gm_two_sqrt (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : Real.sqrt (a * b) ≤ (a + b) / 2 := by\n  rw [Real.sqrt_le_iff]\n  constructor\n  · positivity\n  · nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.am_gm_three`\n```lean\ntheorem am_gm_three (a b c : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c) : a * b * c ≤ ((a + b + c) / 3) ^ 3 := by\n  nlinarith [sq_nonneg (a - b), sq_nonneg (b - c), sq_nonneg (c - a), mul_nonneg ha hb, mul_nonneg hb hc, mul_nonneg ha hc]\n```\n\nFull name: `Inequalities.cube_mean_le_mean_cube`\n```lean\ntheorem cube_mean_le_mean_cube (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : ((a + b) / 2) ^ 3 ≤ (a ^ 3 + b ^ 3) / 2 := by\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.log_add_log_le_two_log_avg`\n```lean\ntheorem log_add_log_le_two_log_avg (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : Real.log a + Real.log b ≤ 2 * Real.log ((a + b) / 2) := by\n  rw [← Real.log_mul ha.ne' hb.ne', ← Real.log_rpow (by positivity : (0:ℝ) < (a+b)/2), Real.rpow_two]\n  exact Real.log_le_log (by positivity) (by nlinarith [sq_nonneg (a-b)])\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are AM-GM-type inequalities. Each one rests on the two-variable core inequality a·b ≤ ((a+b)/2)², which holds for all real a and b. G is that core inequality.\n- `am_gm_two_sqrt` is G after rewriting with `Real.sqrt_le_iff`.\n- `log_add_log_le_two_log_avg` is G after rewriting the logarithms and applying monotonicity of `log`.\n- `cube_mean_le_mean_cube` follows linearly from G multiplied by a+b ≥ 0. The gap is (3/8)(a+b)(a−b)², i.e. (3/2)(a+b) times the slack in G.\n- `am_gm_three` uses the instances G a b, G b c and G c a as `nlinarith` hints. These replace the `sq_nonneg` hints; each instance is a constant multiple of the corresponding square.\n</analysis>\n<new_declarations>\ntheorem amgm2_core (a b : ℝ) : a * b ≤ ((a + b) / 2) ^ 2 := by\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.am_gm_two_sqrt\">\n:= by\n  rw [Real.sqrt_le_iff]\n  exact ⟨by positivity, amgm2_core a b⟩\n</proof>\n<proof name=\"Inequalities.am_gm_three\">\n:= by\n  nlinarith [amgm2_core a b, amgm2_core b c, amgm2_core c a, mul_nonneg ha hb, mul_nonneg hb hc, mul_nonneg ha hc]\n</proof>\n<proof name=\"Inequalities.cube_mean_le_mean_cube\">\n:= by\n  nlinarith [mul_nonneg (add_nonneg ha hb) (sub_nonneg.2 (amgm2_core a b))]\n</proof>\n<proof name=\"Inequalities.log_add_log_le_two_log_avg\">\n:= by\n  rw [← Real.log_mul ha.ne' hb.ne', ← Real.log_rpow (by positivity : (0:ℝ) < (a+b)/2), Real.rpow_two]\n  exact Real.log_le_log (by positivity) (amgm2_core a b)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=315 after=340\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets are AM-GM-type inequalities resting on the two-variable core a·b ≤ ((a+b)/2)², which holds for every pair of reals. G is that core inequality.\n- `am_gm_two_sqrt` is `Real.sqrt_le_iff` applied to G.\n- `log_add_log_le_two_log_avg` applies log-monotonicity to G and rewrites log(ab) and log(m²).\n- `cube_mean_le_mean_cube` is `nlinarith` from G: the gap is (3/2)(a+b) times G's slack.\n- `am_gm_three` is `nlinarith` using G for the pairs (a,b), (b,c), (c,a) as hints.\n\nThe earlier attempt was not shorter because the cube proof had grown. This version shortens it, gives the sqrt proof as a term and rewrites the log proof forwards, avoiding the `rpow` detour. I could not check the new log proof. Its risk is the cast that `Real.log_pow` introduces, which `push_cast` is meant to clear.\n</analysis>\n<new_declarations>\ntheorem amgm2 (a b : ℝ) : a * b ≤ ((a + b) / 2) ^ 2 := by\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.am_gm_two_sqrt\">\n:= Real.sqrt_le_iff.2 ⟨by positivity, amgm2 a b⟩\n</proof>\n<proof name=\"Inequalities.am_gm_three\">\n:= by\n  nlinarith [amgm2 a b, amgm2 b c, amgm2 c a, mul_nonneg ha hb, mul_nonneg hb hc, mul_nonneg ha hc]\n</proof>\n<proof name=\"Inequalities.cube_mean_le_mean_cube\">\n:= by\n  nlinarith [amgm2 a b]\n</proof>\n<proof name=\"Inequalities.log_add_log_le_two_log_avg\">\n:= by\n  have := Real.log_le_log (by positivity) (amgm2 a b)\n  rw [Real.log_mul ha.ne' hb.ne', Real.log_pow] at this\n  push_cast at this\n  linarith\n</proof>",
+  "prompt_tokens": 2547,
+  "completion_tokens": 4836,
+  "cost_usd": 0.1175988,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 44.950700521469116
+ }
+}

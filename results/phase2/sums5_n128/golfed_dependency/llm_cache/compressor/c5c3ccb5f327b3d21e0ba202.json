@@ -1,0 +1,52 @@
+{
+ "key": "c5c3ccb5f327b3d21e0ba202",
+ "timestamp": "2026-12-16T23:22:37+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_choose_add_diagonal`\n```lean\ntheorem sum_choose_add_diagonal (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), Nat.choose (m + i) i = Nat.choose (m + n + 1) n := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ih, ← add_assoc, Nat.choose_succ_succ (m+n+1) n]\n```\n\nFull name: `FiniteSums.sum_inner_range_id_eq_choose_three`\n```lean\ntheorem sum_inner_range_id_eq_choose_three (n : ℕ) : ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range (i + 1), j = Nat.choose (n + 1) 3 := by\n  induction n with\n  | zero => rfl\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, Finset.sum_range_id, ← Nat.choose_two_right, add_comm]\n    exact (Nat.choose_succ_succ _ _).symm\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets are instances of one recurrence principle. Suppose F(0) = f(0) and F(i+1) = F(i) + f(i+1) for all i. Then the partial sums satisfy ∑_{i<n+1} f(i) = F(n).\n\n- **Target 1** takes f(i) = C(m+i, i) and F(i) = C(m+i+1, i). The recurrence is exactly Pascal's rule.\n- **Target 2** takes f(i) = ∑_{j≤i} j and F(i) = C(i+2, 3), after splitting off the n = 0 case. The recurrence follows from C(k, 2) = k(k−1)/2 and Pascal's rule.\n</analysis>\n<new_declarations>\ntheorem sum_range_succ_eq_of_rec (f F : ℕ → ℕ) (h0 : f 0 = F 0)\n    (h : ∀ i, F (i + 1) = F i + f (i + 1)) (n : ℕ) :\n    ∑ i ∈ Finset.range (n + 1), f i = F n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_choose_add_diagonal\">\n:= by\n  refine sum_range_succ_eq_of_rec (fun i => Nat.choose (m + i) i)\n    (fun i => Nat.choose (m + i + 1) i) (by simp) (fun i => ?_) n\n  beta_reduce\n  rw [← add_assoc]\n  exact Nat.choose_succ_succ _ _\n</proof>\n<proof name=\"FiniteSums.sum_inner_range_id_eq_choose_three\">\n:= by\n  cases n with\n  | zero => rfl\n  | succ n =>\n    refine sum_range_succ_eq_of_rec (fun i => ∑ j ∈ Finset.range (i + 1), j)\n      (fun i => Nat.choose (i + 2) 3) rfl (fun i => ?_) n\n    beta_reduce\n    rw [Finset.sum_range_id, ← Nat.choose_two_right]\n    exact (Nat.choose_succ_succ' (i + 2) 2).trans (add_comm _ _)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=148 after=312\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets follow from one recurrence principle. If F(0) = f(0) and F(i+1) = F(i) + f(i+1) for every i, then ∑_{i<n+1} f(i) = F(n).\n\n- **Target 1** uses f(i) = C(m+i, i) and F(i) = C(m+i+1, i). The step condition is Pascal's rule, used directly as a term.\n- **Target 2** uses f(i) = ∑_{j≤i} j and F(i) = C(i+2, 3), after splitting off n = 0. The step condition comes from writing the inner sum as C(i+2, 2), then applying Pascal's rule.\n\nThis revision is shorter than the previous one in three ways: G uses `rw` instead of `simp`, target 1 is a single term, and target 2 drops the extra `beta_reduce` steps. I have not recounted tokens against the 148 baseline or re-checked these proofs, so the savings are estimated, not verified. Two points are the most likely to fail:\n\n- **Target 1 step term:** it relies on `m + (i + 1)` and `m + i + 1` being definitionally equal.\n- **Target 2:** it relies on `Finset.sum_range_id` followed by `← Nat.choose_two_right` turning the inner sum into `Nat.choose (i + 1 + 1) 2` so the Pascal step matches.\n</analysis>\n<new_declarations>\ntheorem sum_range_succ_eq_of_rec (f F : ℕ → ℕ) (h0 : f 0 = F 0)\n    (h : ∀ i, F (i + 1) = F i + f (i + 1)) (n : ℕ) :\n    ∑ i ∈ Finset.range (n + 1), f i = F n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_choose_add_diagonal\">\n:= sum_range_succ_eq_of_rec _ (fun i => Nat.choose (m + i + 1) i) (by simp)\n    (fun i => Nat.choose_succ_succ (m + i + 1) i) n\n</proof>\n<proof name=\"FiniteSums.sum_inner_range_id_eq_choose_three\">\n:= by\n  cases n with\n  | zero => rfl\n  | succ n =>\n    exact sum_range_succ_eq_of_rec _ (fun i => Nat.choose (i + 2) 3) rfl (fun i => by\n      rw [Finset.sum_range_id, ← Nat.choose_two_right]\n      exact (Nat.choose_succ_succ _ _).trans (add_comm _ _)) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:20:10: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ∑ i ∈ Finset.range ?n, i\nin the target expression\n  (i + 1 + 2).choose 3 = (i + 2).choose 3 + (Nat.choose 1 2 + (i + 1))\n\nn i : ℕ\n⊢ (i + 1 + 2).choose 3 = (i + 2).choose 3 + (Nat.choose 1 2 + (i + 1))\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets follow from one recurrence principle G: if F(0) = f(0) and F(i+1) = F(i) + f(i+1) for every i, then ∑_{i<n+1} f(i) = F(n).\n\n- **Target 1** uses f(i) = C(m+i, i) and F(i) = C(m+i+1, i). The step condition is Pascal's rule.\n- **Target 2** uses f(i) = ∑_{j≤i} j and F(i) = C(i+2, 3), after splitting off n = 0. The step condition comes from rewriting the inner sum as C(i+2, 2), then applying Pascal's rule.\n\nThe compile error came from leaving `f` as `_` in target 2. Lean then picked an unexpected `f` whose body no longer contained the inner sum, so `rw [Finset.sum_range_id]` found nothing to rewrite. Target 2 now passes `f` explicitly and uses `beta_reduce` before the rewrites. That combination compiled in the first answer.\n\nI have not recounted tokens. The library is probably still longer than the 148-token original, so this fix restores compilation but likely not the size goal. The answer before that got 312 tokens. The term-mode target 1 proof from the second answer is kept to save tokens.\n</analysis>\n<new_declarations>\ntheorem sum_range_succ_eq_of_rec (f F : ℕ → ℕ) (h0 : f 0 = F 0)\n    (h : ∀ i, F (i + 1) = F i + f (i + 1)) (n : ℕ) :\n    ∑ i ∈ Finset.range (n + 1), f i = F n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [Finset.sum_range_succ, ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_choose_add_diagonal\">\n:= sum_range_succ_eq_of_rec _ (fun i => Nat.choose (m + i + 1) i) (by simp)\n    (fun i => Nat.choose_succ_succ (m + i + 1) i) n\n</proof>\n<proof name=\"FiniteSums.sum_inner_range_id_eq_choose_three\">\n:= by\n  cases n with\n  | zero => rfl\n  | succ n =>\n    refine sum_range_succ_eq_of_rec (fun i => ∑ j ∈ Finset.range (i + 1), j)\n      (fun i => Nat.choose (i + 2) 3) rfl (fun i => ?_) n\n    beta_reduce\n    rw [Finset.sum_range_id, ← Nat.choose_two_right]\n    exact (Nat.choose_succ_succ' (i + 2) 2).trans (add_comm _ _)\n</proof>",
+  "prompt_tokens": 3392,
+  "completion_tokens": 2553,
+  "cost_usd": 0.07109080000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 23.928670406341553
+ }
+}

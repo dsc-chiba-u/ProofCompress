@@ -1,0 +1,52 @@
+{
+ "key": "6e2ef68d64f99abf261be405",
+ "timestamp": "2026-12-16T22:28:42+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_squares_closed_form`\n```lean\ntheorem sum_squares_closed_form (n : ℕ) : 6 * ∑ i ∈ Finset.range (n + 1), i ^ 2 = n * (n + 1) * (2 * n + 1) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add] at * <;> linarith\n```\n\nFull name: `FiniteSums.sum_Icc_squares_rat`\n```lean\ntheorem sum_Icc_squares_rat (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℚ) ^ 2 = (n : ℚ) * ((n : ℚ) + 1) * (2 * (n : ℚ) + 1) / 6 := by\n  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n```\n\nFull name: `FiniteSums.sum_range_squares_int_pred`\n```lean\ntheorem sum_range_squares_int_pred (n : ℕ) : 6 * ∑ i ∈ Finset.range n, (i : ℤ) ^ 2 = (n : ℤ) * ((n : ℤ) - 1) * (2 * (n : ℤ) - 1) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are forms of the closed formula for the sum of squares. The general theorem G states it in an arbitrary commutative semiring R: 6·∑_{i<n+1} (i:R)² = n(n+1)(2n+1). Each target is an instance:\n- For ℕ, take R = ℕ; the casts are trivial.\n- For ℚ, reindex the sum over Icc 1 n as a sum over range (n+1), then divide by 6.\n- For ℤ, split on n. The case n = 0 is trivial. For n = m+1, apply G at m and finish with `ring`.\n</analysis>\n<new_declarations>\ntheorem sum_squares_general {R : Type*} [CommSemiring R] (n : ℕ) :\n    6 * ∑ i ∈ Finset.range (n + 1), (i : R) ^ 2 = n * (n + 1) * (2 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_squares_closed_form\">\n:= by\n  simpa using sum_squares_general (R := ℕ) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_squares_rat\">\n:= by\n  rw [eq_div_iff (by norm_num), mul_comm, ← sum_squares_general (R := ℚ) n]\n  congr 1\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_Icc_succ_top (by omega), ih, Finset.sum_range_succ _ (n + 1)]\n</proof>\n<proof name=\"FiniteSums.sum_range_squares_int_pred\">\n:= by\n  cases n with\n  | zero => simp\n  | succ m => rw [sum_squares_general]; push_cast; ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=204 after=331\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem G is the sum-of-squares formula in \"predecessor\" form over an arbitrary commutative ring R: 6·∑_{i<n} (i:R)² = n(n−1)(2n−1). Its proof is the same simp/ring induction as before.\n- **ℤ target:** it is exactly G with R = ℤ.\n- **ℕ target:** take G at n+1 over ℤ, cast the ℕ goal to ℤ with `zify`, and close it with `linear_combination`.\n- **ℚ target:** it keeps its original short induction proof, because rewriting the sum over Icc 1 n into range form costs more tokens than the direct proof saves. So this target does not use G.\n</analysis>\n<new_declarations>\ntheorem sum_squares_general {R : Type*} [CommRing R] (n : ℕ) :\n    6 * ∑ i ∈ Finset.range n, (i : R) ^ 2 = n * (n - 1) * (2 * n - 1) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_squares_closed_form\">\n:= by\n  have := sum_squares_general (R := ℤ) (n + 1)\n  push_cast at this\n  zify\n  linear_combination this\n</proof>\n<proof name=\"FiniteSums.sum_Icc_squares_rat\">\n:= by\n  induction n <;> simp [Finset.sum_Icc_succ_top, *] <;> ring\n</proof>\n<proof name=\"FiniteSums.sum_range_squares_int_pred\">\n:= sum_squares_general n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.sum_Icc_squares_rat\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe general theorem G is the sum-of-squares formula in \"predecessor\" form over an arbitrary commutative ring R: 6·∑_{i<n} (i:R)² = n(n−1)(2n−1). It is proved by the usual simp/ring induction. Each target is derived from it:\n- **ℤ target:** exactly G with R = ℤ.\n- **ℕ target:** take G at n+1 over ℤ, cast the ℕ goal to ℤ with `zify`, and close it with `linear_combination`.\n- **ℚ target:** first prove by a short induction that the sum over Icc 1 n equals the sum over range (n+1), since the i = 0 term is 0. Then take G at n+1 over ℚ and finish with `linear_combination`.\n\nThis fixes the failed derivation check, but the library is now probably larger than the original 204 tokens. By my rough count the original proofs total about 46 tokens, and G's statement alone is about 40. So I do not expect this version to pass the size check.\n</analysis>\n<new_declarations>\ntheorem sum_squares_general {R : Type*} [CommRing R] (n : ℕ) :\n    6 * ∑ i ∈ Finset.range n, (i : R) ^ 2 = n * (n - 1) * (2 * n - 1) := by\n  induction n <;> simp [Finset.sum_range_succ, mul_add, *] <;> ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_squares_closed_form\">\n:= by\n  have := sum_squares_general (R := ℤ) (n + 1)\n  push_cast at this\n  zify\n  linear_combination this\n</proof>\n<proof name=\"FiniteSums.sum_Icc_squares_rat\">\n:= by\n  have e : ∑ i ∈ Finset.Icc 1 n, (i : ℚ) ^ 2 = ∑ i ∈ Finset.range (n + 1), (i : ℚ) ^ 2 := by\n    induction n with\n    | zero => simp\n    | succ n ih =>\n      rw [Finset.sum_Icc_succ_top (by omega), ih, Finset.sum_range_succ _ (n + 1)]\n  have h := sum_squares_general (R := ℚ) (n + 1)\n  push_cast at h\n  linear_combination e + h / 6\n</proof>\n<proof name=\"FiniteSums.sum_range_squares_int_pred\">\n:= sum_squares_general n\n</proof>",
+  "prompt_tokens": 2851,
+  "completion_tokens": 7789,
+  "cost_usd": 0.1839024,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 73.95555543899536
+ }
+}

@@ -1,0 +1,246 @@
+{
+ "targets": [
+  "FiniteSums.fib_cassini_int",
+  "FiniteSums.alternating_sum_squares",
+  "FiniteSums.sum_Icc_mul_two_pow_int",
+  "FiniteSums.fib_sq_sub_mul_sub_sq_int"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:17:17: error: `dsimp` made no progress\nFiniteSums.lean:21:17: error: `dsimp` made no progress",
+   "response": "The shared structure is an \"error recurrence\" principle, and all four targets are instances of it.\n\n**The general theorem G.** Take two integer sequences `a` and `b` with `a 0 = b 0`. Suppose their difference satisfies `a (n+1) - b (n+1) = r * (a n - b n)` for some fixed `r`. Then `a n = b n` for every `n`.\n\n**How the targets specialize.**\n- **Fibonacci identities, `r = -1`.** These are Cassini and `fib_sq_sub_mul_sub_sq_int`. The step follows by unfolding `fib_add_two` and then `ring`.\n- **Finite sums, `r = 1`.** These are the alternating sum of squares and the `Icc` sum. The step follows by peeling off the last summand, `push_cast`, then `ring`.\n- **Base cases.** These are closed by `simp`.\n\nI have not compiled this, so the proofs are untested. The least certain points are:\n- whether `Nat.fib_add_two` matches terms like `fib (n+1+2)` in the Fibonacci steps;\n- whether the targeted `rw` of `sum_range_succ` / `sum_Icc_succ_top` finds its pattern after `dsimp only`.\n\n<analysis>\nEach target is an identity a n = b n between integer sequences, proved by induction. G abstracts this as a recurrence for the error: if a 0 = b 0 and a (n+1) - b (n+1) = r * (a n - b n), then a n = b n. The two Fibonacci identities use r = -1 and the two finite-sum identities use r = 1. Each step is closed by unfolding the recurrence (or the last summand) and then `ring`.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_err_rec (a b : ℕ → ℤ) (r : ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a (n+1) - b (n+1) = r * (a n - b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linear_combination h k + r * ih\n</new_declarations>\n<proof name=\"FiniteSums.fib_cassini_int\">\n:= seq_eq_of_err_rec (fun n => ((Nat.fib (n + 1) : ℤ)) ^ 2)\n    (fun n => (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n</proof>\n<proof name=\"FiniteSums.alternating_sum_squares\">\n:= seq_eq_of_err_rec (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) 1 (by simp)\n    (fun n => by dsimp only; rw [Finset.sum_range_succ _ (n + 1)]; push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_mul_two_pow_int\">\n:= seq_eq_of_err_rec (fun n => ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i)\n    (fun n => ((n : ℤ) - 1) * 2 ^ (n + 1) + 2) 1 (by simp)\n    (fun n => by dsimp only; rw [Finset.sum_Icc_succ_top (Nat.le_add_left 1 n)]; push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.fib_sq_sub_mul_sub_sq_int\">\n:= seq_eq_of_err_rec\n    (fun n => (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2)\n    (fun n => (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_err_rec (a b : ℕ → ℤ) (r : ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a (n+1) - b (n+1) = r * (a n - b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linear_combination h k + r * ih\n\ntheorem fib_cassini_int (n : ℕ) : ((Nat.fib (n + 1) : ℤ)) ^ 2 = (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n := seq_eq_of_err_rec (fun n => ((Nat.fib (n + 1) : ℤ)) ^ 2)\n    (fun n => (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n\ntheorem alternating_sum_squares (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 = (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1) := seq_eq_of_err_rec (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) 1 (by simp)\n    (fun n => by dsimp only; rw [Finset.sum_range_succ _ (n + 1)]; push_cast; ring) n\n\ntheorem sum_Icc_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 1) * 2 ^ (n + 1) + 2 := seq_eq_of_err_rec (fun n => ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i)\n    (fun n => ((n : ℤ) - 1) * 2 ^ (n + 1) + 2) 1 (by simp)\n    (fun n => by dsimp only; rw [Finset.sum_Icc_succ_top (Nat.le_add_left 1 n)]; push_cast; ring) n\n\ntheorem fib_sq_sub_mul_sub_sq_int (n : ℕ) : (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2 = (-1) ^ n := seq_eq_of_err_rec\n    (fun n => (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2)\n    (fun n => (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:17:17: error: `dsimp` made no progress\nFiniteSums.lean:21:17: error: `dsimp` made no progress"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1780,
+   "completion_tokens": 4299,
+   "cost_usd": 0.10241,
+   "lean_seconds": 11.083940982818604
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=341 after=683",
+   "response": "The previous version failed because the goals were already beta-reduced, so `dsimp only` had nothing to do. I removed it from the two finite-sum proofs; nothing else changed. I have not compiled this corrected version.\n\n<analysis>\nEach target is an identity `a n = b n` between integer sequences, proved by induction. G abstracts this as a recurrence for the error: if `a 0 = b 0` and `a (n+1) - b (n+1) = r * (a n - b n)`, then `a n = b n`. The two Fibonacci identities use `r = -1` and the two finite-sum identities use `r = 1`. Each step is closed by unfolding the recurrence (or peeling off the last summand) and then `ring`.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_err_rec (a b : ℕ → ℤ) (r : ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a (n+1) - b (n+1) = r * (a n - b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linear_combination h k + r * ih\n</new_declarations>\n<proof name=\"FiniteSums.fib_cassini_int\">\n:= seq_eq_of_err_rec (fun n => ((Nat.fib (n + 1) : ℤ)) ^ 2)\n    (fun n => (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n</proof>\n<proof name=\"FiniteSums.alternating_sum_squares\">\n:= seq_eq_of_err_rec (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) 1 (by simp)\n    (fun n => by rw [Finset.sum_range_succ _ (n + 1)]; push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_mul_two_pow_int\">\n:= seq_eq_of_err_rec (fun n => ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i)\n    (fun n => ((n : ℤ) - 1) * 2 ^ (n + 1) + 2) 1 (by simp)\n    (fun n => by rw [Finset.sum_Icc_succ_top (Nat.le_add_left 1 n)]; push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.fib_sq_sub_mul_sub_sq_int\">\n:= seq_eq_of_err_rec\n    (fun n => (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2)\n    (fun n => (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_err_rec (a b : ℕ → ℤ) (r : ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a (n+1) - b (n+1) = r * (a n - b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linear_combination h k + r * ih\n\ntheorem fib_cassini_int (n : ℕ) : ((Nat.fib (n + 1) : ℤ)) ^ 2 = (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n := seq_eq_of_err_rec (fun n => ((Nat.fib (n + 1) : ℤ)) ^ 2)\n    (fun n => (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n\ntheorem alternating_sum_squares (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 = (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1) := seq_eq_of_err_rec (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) 1 (by simp)\n    (fun n => by rw [Finset.sum_range_succ _ (n + 1)]; push_cast; ring) n\n\ntheorem sum_Icc_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 1) * 2 ^ (n + 1) + 2 := seq_eq_of_err_rec (fun n => ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i)\n    (fun n => ((n : ℤ) - 1) * 2 ^ (n + 1) + 2) 1 (by simp)\n    (fun n => by rw [Finset.sum_Icc_succ_top (Nat.le_add_left 1 n)]; push_cast; ring) n\n\ntheorem fib_sq_sub_mul_sub_sq_int (n : ℕ) : (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2 = (-1) ^ n := seq_eq_of_err_rec\n    (fun n => (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2)\n    (fun n => (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.seq_eq_of_err_rec"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 341,
+     "after": 683,
+     "net": -342,
+     "ratio": -1.002932551319648
+    },
+    "chars": {
+     "before": 783,
+     "after": 1208,
+     "net": -425,
+     "ratio": -0.5427841634738186
+    },
+    "nodes": {
+     "before": 660,
+     "after": 1275,
+     "net": -615,
+     "ratio": -0.9318181818181818
+    },
+    "term_size": {
+     "before": 8901,
+     "after": 10597,
+     "net": -1696,
+     "ratio": -0.1905403887203685
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.seq_eq_of_err_rec",
+     "kind": "theorem",
+     "type": "∀ (a b : ℕ → ℤ) (r : ℤ),\n  a 0 = b 0 → (∀ (n : ℕ), a (n + 1) - b (n + 1) = r * (a n - b n)) → ∀ (n : ℕ), a n = b n",
+     "tokens": 90
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.fib_cassini_int": 140,
+    "FiniteSums.alternating_sum_squares": 166,
+    "FiniteSums.sum_Icc_mul_two_pow_int": 129,
+    "FiniteSums.fib_sq_sub_mul_sub_sq_int": 154
+   },
+   "prompt_tokens": 3388,
+   "completion_tokens": 1459,
+   "cost_usd": 0.0470052,
+   "lean_seconds": 79.59098505973816
+  },
+  {
+   "index": 3,
+   "status": "format_error",
+   "detail": "missing <new_declarations> block",
+   "response": "",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 4609,
+   "completion_tokens": 16000,
+   "cost_usd": 0.3722796,
+   "lean_seconds": 0.0
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.seq_eq_of_err_rec",
+    "kind": "theorem",
+    "type": "∀ (a b : ℕ → ℤ) (r : ℤ),\n  a 0 = b 0 → (∀ (n : ℕ), a (n + 1) - b (n + 1) = r * (a n - b n)) → ∀ (n : ℕ), a n = b n",
+    "tokens": 90
+   }
+  ],
+  "new_declarations": "theorem seq_eq_of_err_rec (a b : ℕ → ℤ) (r : ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a (n+1) - b (n+1) = r * (a n - b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linear_combination h k + r * ih",
+  "analysis": "Each target is an identity `a n = b n` between integer sequences, proved by induction. G abstracts this as a recurrence for the error: if `a 0 = b 0` and `a (n+1) - b (n+1) = r * (a n - b n)`, then `a n = b n`. The two Fibonacci identities use `r = -1` and the two finite-sum identities use `r = 1`. Each step is closed by unfolding the recurrence (or peeling off the last summand) and then `ring`.",
+  "intro_cost": 90,
+  "savings": {
+   "FiniteSums.fib_cassini_int": -60,
+   "FiniteSums.alternating_sum_squares": -76,
+   "FiniteSums.sum_Icc_mul_two_pow_int": -70,
+   "FiniteSums.fib_sq_sub_mul_sub_sq_int": -46
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.fib_cassini_int",
+    "FiniteSums.alternating_sum_squares",
+    "FiniteSums.sum_Icc_mul_two_pow_int",
+    "FiniteSums.fib_sq_sub_mul_sub_sq_int"
+   ],
+   "net": -342,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_of_err_rec (a b : ℕ → ℤ) (r : ℤ) (h0 : a 0 = b 0)\n    (h : ∀ n, a (n+1) - b (n+1) = r * (a n - b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ k ih => linear_combination h k + r * ih\n\ntheorem fib_cassini_int (n : ℕ) : ((Nat.fib (n + 1) : ℤ)) ^ 2 = (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n := seq_eq_of_err_rec (fun n => ((Nat.fib (n + 1) : ℤ)) ^ 2)\n    (fun n => (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n\ntheorem alternating_sum_squares (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 = (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1) := seq_eq_of_err_rec (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) 1 (by simp)\n    (fun n => by rw [Finset.sum_range_succ _ (n + 1)]; push_cast; ring) n\n\ntheorem sum_Icc_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 1) * 2 ^ (n + 1) + 2 := seq_eq_of_err_rec (fun n => ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i)\n    (fun n => ((n : ℤ) - 1) * 2 ^ (n + 1) + 2) 1 (by simp)\n    (fun n => by rw [Finset.sum_Icc_succ_top (Nat.le_add_left 1 n)]; push_cast; ring) n\n\ntheorem fib_sq_sub_mul_sub_sq_int (n : ℕ) : (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2 = (-1) ^ n := seq_eq_of_err_rec\n    (fun n => (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2)\n    (fun n => (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.fib_cassini_int": ":= seq_eq_of_err_rec (fun n => ((Nat.fib (n + 1) : ℤ)) ^ 2)\n    (fun n => (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n",
+    "FiniteSums.alternating_sum_squares": ":= seq_eq_of_err_rec (fun n => 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2)\n    (fun n => (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1)) 1 (by simp)\n    (fun n => by rw [Finset.sum_range_succ _ (n + 1)]; push_cast; ring) n",
+    "FiniteSums.sum_Icc_mul_two_pow_int": ":= seq_eq_of_err_rec (fun n => ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i)\n    (fun n => ((n : ℤ) - 1) * 2 ^ (n + 1) + 2) 1 (by simp)\n    (fun n => by rw [Finset.sum_Icc_succ_top (Nat.le_add_left 1 n)]; push_cast; ring) n",
+    "FiniteSums.fib_sq_sub_mul_sub_sq_int": ":= seq_eq_of_err_rec\n    (fun n => (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2)\n    (fun n => (-1) ^ n) (-1) (by simp)\n    (fun n => by simp only [Nat.fib_add_two, Nat.cast_add]; ring) n"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -90,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.recurrence_add_cube_int"
+   ],
+   "net": -87,
+   "verified": false,
+   "savings": {
+    "FiniteSums.recurrence_add_cube_int": 3
+   }
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem fib_cassini_int (n : ℕ) : ((Nat.fib (n + 1) : ℤ)) ^ 2 = (Nat.fib n : ℤ) * (Nat.fib (n + 2) : ℤ) + (-1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    simp only [Nat.fib_add_two, Nat.cast_add] at *\n    linear_combination -ih\n\ntheorem alternating_sum_squares (n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), (-1 : ℤ) ^ i * (i : ℤ) ^ 2 = (-1) ^ n * (n : ℤ) * ((n : ℤ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n\ntheorem sum_Icc_mul_two_pow_int (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (i : ℤ) * 2 ^ i = ((n : ℤ) - 1) * 2 ^ (n + 1) + 2 := by\n  induction n <;> simp_all [Finset.sum_Icc_succ_top] <;> ring\n\ntheorem fib_sq_sub_mul_sub_sq_int (n : ℕ) : (Nat.fib (n + 1) : ℤ) ^ 2 - (Nat.fib (n + 1) : ℤ) * (Nat.fib n : ℤ) - (Nat.fib n : ℤ) ^ 2 = (-1) ^ n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have h : Nat.fib (n+1+1) = Nat.fib n + Nat.fib (n+1) := Nat.fib_add_two\n    rw [h]\n    push_cast\n    linear_combination -ih\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9777,
+  "completion_tokens": 21758,
+  "cost_usd": 0.521695,
+  "llm_seconds": 207.4
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_triple_add_two",
+   "FiniteSums.recurrence_double_add_index_int",
+   "FiniteSums.recurrence_double_add_three_pow",
+   "FiniteSums.recurrence_double_sub_one",
+   "FiniteSums.recurrence_add_four_mul_add_one",
+   "FiniteSums.recurrence_alternating_increment",
+   "FiniteSums.recurrence_add_cube_int"
+  ],
+  "results": {
+   "FiniteSums.recurrence_add_cube_int": {
+    "status": "verified",
+    "saving": 3,
+    "body": ":= seq_eq_of_err_rec _ _ 1 (by simp [h0]) fun k => by simp [h]; ring",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 23622,
+  "completion_tokens": 24889,
+  "cost_usd": 0.651495,
+  "llm_seconds": 237.2,
+  "seconds": 499.9
+ }
+}

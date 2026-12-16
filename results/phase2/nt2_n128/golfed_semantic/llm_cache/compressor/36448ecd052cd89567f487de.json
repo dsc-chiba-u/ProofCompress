@@ -1,0 +1,52 @@
+{
+ "key": "36448ecd052cd89567f487de",
+ "timestamp": "2026-12-16T22:21:26+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `NumberTheory.coprime_add_mul_of_coprime`\n```lean\ntheorem coprime_add_mul_of_coprime (a b : ℕ) (h : Nat.Coprime a b) : Nat.Coprime (a + b) (a * b) := Nat.Coprime.mul_right (by simpa using h.symm) (by simpa using h)\n```\n\nFull name: `NumberTheory.lcm_self_succ_nat`\n```lean\ntheorem lcm_self_succ_nat (n : ℕ) : Nat.lcm n (n + 1) = n * (n + 1) := Nat.Coprime.lcm_eq_mul (by\n    first\n      | exact Nat.coprime_self_add_right.mpr (Nat.coprime_one_right n)\n      | simp [Nat.Coprime]\n      | exact (Nat.coprime_succ_self n).symm)\n```\n\nFull name: `NumberTheory.coprime_add_mul_self_of_coprime`\n```lean\ntheorem coprime_add_mul_self_of_coprime (a b k : ℕ) (h : Nat.Coprime a b) : Nat.Coprime a (b + k * a) := by simpa using h\n```\n\nFull name: `NumberTheory.coprime_mul_add_one_left_nat`\n```lean\ntheorem coprime_mul_add_one_left_nat (a b : ℕ) : Nat.Coprime (a * b + 1) a := by simp\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared fact is that coprimality of `a` with `b` is unchanged when a multiple of `a` is added to `b`: `Coprime a b → Coprime a (b + k * a)`. Each target is an instance, using symmetry and commutativity where needed:\n- Target 3 is G itself.\n- Target 2 uses `Coprime n 1` with `k = 1`.\n- Target 4 uses `Coprime a 1` with `k = b`, then symmetry.\n- Target 1 applies G twice with `k = 1` (once to `h`, once to `h.symm`) to get the two coprimality conditions needed for `mul_right`.\n</analysis>\n<new_declarations>\ntheorem coprime_add_mul_general (a b k : ℕ) (h : Nat.Coprime a b) : Nat.Coprime a (b + k * a) := by\n  simpa using h\n</new_declarations>\n<proof name=\"NumberTheory.coprime_add_mul_of_coprime\">\n:= Nat.Coprime.mul_right (by simpa [add_comm] using (coprime_add_mul_general a b 1 h).symm) (by simpa using (coprime_add_mul_general b a 1 h.symm).symm)\n</proof>\n<proof name=\"NumberTheory.lcm_self_succ_nat\">\n:= Nat.Coprime.lcm_eq_mul (by simpa [add_comm] using coprime_add_mul_general n 1 1 (Nat.coprime_one_right n))\n</proof>\n<proof name=\"NumberTheory.coprime_add_mul_self_of_coprime\">\n:= coprime_add_mul_general a b k h\n</proof>\n<proof name=\"NumberTheory.coprime_mul_add_one_left_nat\">\n:= by simpa [add_comm, mul_comm] using (coprime_add_mul_general a 1 b (Nat.coprime_one_right a)).symm\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: NumberTheory.lcm_self_succ_nat, NumberTheory.coprime_mul_add_one_left_nat\n- not_packaging: NumberTheory.coprime_add_mul_general contains the statement of NumberTheory.coprime_add_mul_self_of_coprime\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared fact is that coprimality with `a` is unchanged by adding a multiple of `a`. G states this as an iff in a general form: `Coprime (b + k * a) a ↔ Coprime b a`. Each target applies G explicitly:\n- **Target 3:** the `mpr` direction applied to `h.symm`, then symmetry.\n- **Target 4:** the case `b = 1`, `k = b`.\n- **Target 2:** the case `b = 1`, `k = 1`.\n- **Target 1:** two applications with `k = 1`, which give the two factors needed for `mul_right`.\n</analysis>\n<new_declarations>\ntheorem coprime_add_mul_iff_general (k : ℕ) {a b : ℕ} : Nat.Coprime (b + k * a) a ↔ Nat.Coprime b a := by\n  simp\n</new_declarations>\n<proof name=\"NumberTheory.coprime_add_mul_of_coprime\">\n:= by\n  have h1 := (coprime_add_mul_iff_general 1 (a := a) (b := b)).mpr h.symm\n  have h2 := (coprime_add_mul_iff_general 1 (a := b) (b := a)).mpr h\n  rw [one_mul, add_comm] at h1\n  rw [one_mul] at h2\n  exact Nat.Coprime.mul_right h1 h2\n</proof>\n<proof name=\"NumberTheory.lcm_self_succ_nat\">\n:= by\n  have h := (coprime_add_mul_iff_general 1 (a := n) (b := 1)).mpr (Nat.coprime_one_left n)\n  rw [one_mul, add_comm] at h\n  exact Nat.Coprime.lcm_eq_mul h.symm\n</proof>\n<proof name=\"NumberTheory.coprime_add_mul_self_of_coprime\">\n:= ((coprime_add_mul_iff_general k (a := a) (b := b)).mpr h.symm).symm\n</proof>\n<proof name=\"NumberTheory.coprime_mul_add_one_left_nat\">\n:= by\n  have h := (coprime_add_mul_iff_general b (a := a) (b := 1)).mpr (Nat.coprime_one_left a)\n  rwa [add_comm, mul_comm] at h\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=157 after=294\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared fact is that coprimality with `a` is unchanged by adding a multiple of `a`. G states this as the iff `Coprime (k * a + b) a ↔ Coprime b a`. Each target is a direct specialization:\n- **Target 1:** the two factors needed for `mul_right` come from G with `k = 1`, applied to `h.symm` and to `h`.\n- **Target 2:** G with `k = 1` applied to `Coprime 1 n`, which gives `Coprime (n + 1) n`.\n- **Target 3:** G with the given `k`, applied to `h.symm`, then symmetry.\n- **Target 4:** G with `k = b` applied to `Coprime 1 a`.\n\nThis version is not compiled here, and it is a guess at what both checks need:\n- **Size:** compared with the last attempt, G is a one-line iff and the target proofs are terse, to get under the 157-token baseline.\n- **Derivation:** G is passed explicitly into each proof term. In targets 2 and 4 `simpa` is avoided, because it can close the goal without using G.\n</analysis>\n<new_declarations>\ntheorem coprime_mul_add_iff_general (k : ℕ) {a b : ℕ} : Nat.Coprime (k * a + b) a ↔ Nat.Coprime b a := by\n  simp\n</new_declarations>\n<proof name=\"NumberTheory.coprime_add_mul_of_coprime\">\n:= Nat.Coprime.mul_right (by simpa using (coprime_mul_add_iff_general 1).2 h.symm) (by simpa using (coprime_mul_add_iff_general 1).2 h)\n</proof>\n<proof name=\"NumberTheory.lcm_self_succ_nat\">\n:= by\n  have h := (coprime_mul_add_iff_general 1).2 (Nat.coprime_one_left n)\n  rw [one_mul] at h\n  exact Nat.Coprime.lcm_eq_mul h.symm\n</proof>\n<proof name=\"NumberTheory.coprime_add_mul_self_of_coprime\">\n:= by simpa using ((coprime_mul_add_iff_general k).2 h.symm).symm\n</proof>\n<proof name=\"NumberTheory.coprime_mul_add_one_left_nat\">\n:= by\n  rw [mul_comm]\n  exact (coprime_mul_add_iff_general b).2 (Nat.coprime_one_left a)\n</proof>",
+  "prompt_tokens": 3137,
+  "completion_tokens": 4802,
+  "cost_usd": 0.1194468,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 45.55571126937866
+ }
+}

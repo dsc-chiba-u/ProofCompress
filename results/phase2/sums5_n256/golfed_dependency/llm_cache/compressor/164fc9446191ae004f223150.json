@@ -1,0 +1,52 @@
+{
+ "key": "164fc9446191ae004f223150",
+ "timestamp": "2026-12-16T21:20:51+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.geom_sum_le_card_of_le_one`\n```lean\ntheorem geom_sum_le_card_of_le_one (x : ℝ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (n : ℕ) : ∑ i ∈ Finset.range n, x ^ i ≤ (n : ℝ) := by simpa using Finset.sum_le_sum fun i (_ : i ∈ Finset.range n) => pow_le_one₀ (n := i) h0 h1\n```\n\nFull name: `FiniteSums.card_le_geom_sum_of_one_le`\n```lean\ntheorem card_le_geom_sum_of_one_le (x : ℝ) (h : 1 ≤ x) (n : ℕ) : (n : ℝ) ≤ ∑ i ∈ Finset.range n, x ^ i := by\n  simpa using Finset.sum_le_sum fun i (_ : i ∈ Finset.range n) => one_le_pow₀ (n := i) h\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets compare the geometric sum ∑ x^i over `range n` with ∑ 1 = n, using a pointwise bound. The general statement G is termwise monotonicity of sums over `Finset.range n` for arbitrary real sequences f ≤ g. Each target is the instance with one of the two sequences equal to the constant 1. The pointwise bound comes from `pow_le_one₀` in the first target and from `one_le_pow₀` in the second. `simpa` then rewrites ∑ 1 to n.\n</analysis>\n<new_declarations>\ntheorem sum_range_mono_gen {f g : ℕ → ℝ} (h : ∀ i, f i ≤ g i) (n : ℕ) :\n    ∑ i ∈ Finset.range n, f i ≤ ∑ i ∈ Finset.range n, g i :=\n  Finset.sum_le_sum fun i _ => h i\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_le_card_of_le_one\">\n:= by\n  simpa using sum_range_mono_gen (f := fun i => x ^ i) (g := fun _ => 1) (fun i => pow_le_one₀ (n := i) h0 h1) n\n</proof>\n<proof name=\"FiniteSums.card_le_geom_sum_of_one_le\">\n:= by\n  simpa using sum_range_mono_gen (f := fun _ => 1) (g := fun i => x ^ i) (fun i => one_le_pow₀ (n := i) h) n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=132 after=211\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The new general theorem G states that geometric sums are monotone in the base: if 0 ≤ x ≤ y, then the sum of x^i over `range n` is at most the sum of y^i. My earlier helper made each proof spell out both sequences, which cost more tokens than it saved. G avoids that, so each target becomes a three-argument call. I have not re-checked this revised version in Lean, so the token savings are estimated.\n\n<analysis>\nBoth targets are instances of monotonicity of the geometric sum in its base: 0 ≤ x ≤ y implies ∑ x^i ≤ ∑ y^i over `range n`.\n- **First target:** take y = 1, using h0 and h1.\n- **Second target:** take x = 1 and y = x, using `zero_le_one` and h.\n\nIn each case `simpa` turns ∑ 1^i into n.\n</analysis>\n<new_declarations>\ntheorem geom_sum_mono {x y : ℝ} (h0 : 0 ≤ x) (h : x ≤ y) (n : ℕ) : ∑ i ∈ Finset.range n, x ^ i ≤ ∑ i ∈ Finset.range n, y ^ i :=\n  Finset.sum_le_sum fun i _ => pow_le_pow_left₀ h0 h i\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_le_card_of_le_one\">\n:= by simpa using geom_sum_mono h0 h1 n\n</proof>\n<proof name=\"FiniteSums.card_le_geom_sum_of_one_le\">\n:= by simpa using geom_sum_mono zero_le_one h n\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=132 after=156\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The general result is that geometric sums are monotone in the base: `0 ≤ x ≤ y` gives `∑ x^i ≤ ∑ y^i` over `range n`. This version is not compiled yet. By my rough count it is still about 4 tokens longer than the original proofs, so it may be rejected again.\n\nTo save tokens, G is written as a `def` with its type left out, so Lean infers the statement from the proof term. Two parts of it may fail to elaborate:\n- the elided type itself;\n- the untyped `n`, which relies on `(s := .range n)` to fix `n : ℕ`.\n\n<analysis>\nBoth targets compare ∑ x^i over `range n` with ∑ 1^i = n. The general fact G is monotonicity of the geometric sum in its base: 0 ≤ x ≤ y implies ∑ x^i ≤ ∑ y^i over `range n`. The first target is G with y = 1, using h0 and h1. The second is G with base 1 and y = x, using `zero_le_one` and h. In both cases `simpa` rewrites ∑ 1^i to n.\n</analysis>\n<new_declarations>\ndef geom_sum_mono {x y : ℝ} (h0 : 0 ≤ x) (h : x ≤ y) n :=\n  Finset.sum_le_sum (s := .range n) fun i _ => pow_le_pow_left₀ h0 h i\n</new_declarations>\n<proof name=\"FiniteSums.geom_sum_le_card_of_le_one\">\n:= by simpa using geom_sum_mono h0 h1 n\n</proof>\n<proof name=\"FiniteSums.card_le_geom_sum_of_one_le\">\n:= by simpa using geom_sum_mono zero_le_one h n\n</proof>",
+  "prompt_tokens": 2548,
+  "completion_tokens": 15120,
+  "cost_usd": 0.3438512,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 150.0460226535797
+ }
+}

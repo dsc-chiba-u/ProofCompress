@@ -1,0 +1,44 @@
+{
+ "key": "ef0b01ae4fc41356c954f226",
+ "timestamp": "2026-12-16T23:44:04+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.div_add_lt_div_add_of_lt`\n```lean\ntheorem div_add_lt_div_add_of_lt (a b c : ℝ) (ha : 0 ≤ a) (hab : a < b) (hc : 0 < c) : a / (a + c) < b / (b + c) := by rw [div_lt_div_iff₀ (by linarith) (by linarith)]; nlinarith\n```\n\nFull name: `Inequalities.div_succ_lt_succ_div`\n```lean\ntheorem div_succ_lt_succ_div (n : ℕ) : (n : ℝ) / ((n : ℝ) + 1) < ((n : ℝ) + 1) / ((n : ℝ) + 2) := by\n  rw [div_lt_div_iff₀ (by positivity) (by positivity)]\n  nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The second target is a special case of the first: take `a = n`, `b = n + 1`, `c = 1`. The general inequality `a/(a+c) < b/(b+c)` holds for `0 ≤ a < b` and `0 < c`. I state it once as `G`, prove it directly, and derive both targets from it. In the second target the denominator then appears as `n + 1 + 1`, which `ring` rewrites to `n + 2`. This has not been compiled. Since `G` mostly restates the first target, the token saving may be small or absent.\n\n<analysis>\n`G` says `a/(a+c) < b/(b+c)` for `0 ≤ a < b` and `0 < c`. The first target is exactly `G`. The second target is `G` with `a = n`, `b = n + 1`, `c = 1`, after rewriting `n + 1 + 1 = n + 2`.\n</analysis>\n<new_declarations>\ntheorem div_add_lt_div_add_gen (a b c : ℝ) (ha : 0 ≤ a) (hab : a < b) (hc : 0 < c) : a / (a + c) < b / (b + c) := by\n  rw [div_lt_div_iff₀ (by linarith) (by linarith)]; nlinarith\n</new_declarations>\n<proof name=\"Inequalities.div_add_lt_div_add_of_lt\">\n:= div_add_lt_div_add_gen a b c ha hab hc\n</proof>\n<proof name=\"Inequalities.div_succ_lt_succ_div\">\n:= by\n  have := div_add_lt_div_add_gen (n:ℝ) (n+1) 1 (by positivity) (by linarith) one_pos\n  rwa [show (n:ℝ)+1+1 = n+2 by ring] at this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: Inequalities.div_add_lt_div_add_gen contains the statement of Inequalities.div_add_lt_div_add_of_lt\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The check rejected `G` because it had exactly the same hypotheses as the first target. The new `G` weakens the hypothesis `0 ≤ a` to `0 < a + c`. That is all the proof needs: with both denominators positive, cross-multiplying reduces the inequality to `a·c < b·c`, which follows from `a < b` and `0 < c`.\n\nThe first target is then `G` with `0 < a + c` supplied by `linarith`. The second target is `G` with `a = n`, `b = n + 1`, `c = 1`, after rewriting `n + 1 + 1` to `n + 2`.\n\n<analysis>\n`G` states `a/(a+c) < b/(b+c)` under `0 < a + c`, `a < b` and `0 < c`, which is weaker than the original `0 ≤ a`. The first target follows because `0 ≤ a` and `0 < c` give `0 < a + c`. The second target is the instance `a = n`, `b = n+1`, `c = 1`, after rewriting `n + 1 + 1 = n + 2`.\n</analysis>\n<new_declarations>\ntheorem div_add_lt_div_add_gen (a b c : ℝ) (h : 0 < a + c) (hab : a < b) (hc : 0 < c) : a / (a + c) < b / (b + c) := by\n  rw [div_lt_div_iff₀ h (by linarith)]; nlinarith\n</new_declarations>\n<proof name=\"Inequalities.div_add_lt_div_add_of_lt\">\n:= div_add_lt_div_add_gen a b c (by linarith) hab hc\n</proof>\n<proof name=\"Inequalities.div_succ_lt_succ_div\">\n:= by\n  have := div_add_lt_div_add_gen (n:ℝ) (n+1) 1 (by positivity) (by linarith) one_pos\n  rwa [show (n:ℝ)+1+1 = n+2 by ring] at this\n</proof>",
+  "prompt_tokens": 1968,
+  "completion_tokens": 1039,
+  "cost_usd": 0.0315172,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 8.852814435958862
+ }
+}

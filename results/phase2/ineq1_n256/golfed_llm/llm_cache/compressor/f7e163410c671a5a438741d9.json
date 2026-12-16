@@ -1,0 +1,52 @@
+{
+ "key": "f7e163410c671a5a438741d9",
+ "timestamp": "2026-12-16T23:37:04+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.sqrt_add_le_add_sqrt`\n```lean\ntheorem sqrt_add_le_add_sqrt (x y : ℝ) (hx : 0 ≤ x) (hy : 0 ≤ y) : Real.sqrt (x + y) ≤ Real.sqrt x + Real.sqrt y := Real.sqrt_le_iff.2 ⟨by positivity, by nlinarith [Real.sq_sqrt hx, Real.sq_sqrt hy, mul_nonneg (Real.sqrt_nonneg x) (Real.sqrt_nonneg y)]⟩\n```\n\nFull name: `Inequalities.sqrt_sub_sqrt_le_sqrt_sub`\n```lean\ntheorem sqrt_sub_sqrt_le_sqrt_sub (a b : ℝ) (ha : 0 ≤ a) (hab : a ≤ b) : Real.sqrt b - Real.sqrt a ≤ Real.sqrt (b - a) := by\n  have h : Real.sqrt b ≤ Real.sqrt (b - a) + Real.sqrt a :=\n    Real.sqrt_le_iff.2 ⟨by positivity, by nlinarith [Real.sq_sqrt ha, Real.sq_sqrt (sub_nonneg.2 hab), mul_nonneg (Real.sqrt_nonneg a) (Real.sqrt_nonneg (b - a))]⟩\n  linarith\n```\n\nFull name: `Inequalities.abs_sqrt_sub_sqrt_le_sqrt_abs_sub`\n```lean\ntheorem abs_sqrt_sub_sqrt_le_sqrt_abs_sub (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : |Real.sqrt a - Real.sqrt b| ≤ Real.sqrt |a - b| := by\n  apply Real.abs_le_sqrt\n  have := Real.sq_sqrt ha\n  have := Real.sq_sqrt hb\n  rcases le_total (Real.sqrt a) (Real.sqrt b) with h | h <;>\n    nlinarith [Real.sqrt_nonneg a, Real.sqrt_nonneg b, le_abs_self (a - b), neg_abs_le (a - b)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared core of all three results is the subadditivity of the real square root, √(x+y) ≤ √x + √y. I prove it in a slightly more general form, without the hypothesis 0 ≤ x. When x < 0 we have √x = 0, and √(x+y) ≤ √y follows by monotonicity of √.\n\nEach target is then a specialisation:\n- **Target 1** is G applied directly.\n- **Target 2** applies G to (b−a, a) and uses b−a+a = b.\n- **Target 3** splits the absolute value into two one-sided inequalities. Each side applies G to (a−b, b) or (b−a, a), together with monotonicity of √ and the bound ±(a−b) ≤ |a−b|.\n</analysis>\n<new_declarations>\ntheorem sqrt_add_le_add_sqrt_gen (x y : ℝ) (hy : 0 ≤ y) : Real.sqrt (x + y) ≤ Real.sqrt x + Real.sqrt y := by\n  rcases le_total 0 x with hx | hx\n  · exact Real.sqrt_le_iff.2 ⟨by positivity, by nlinarith [Real.sq_sqrt hx, Real.sq_sqrt hy, mul_nonneg (Real.sqrt_nonneg x) (Real.sqrt_nonneg y)]⟩\n  · rw [Real.sqrt_eq_zero'.2 hx]\n    simpa using Real.sqrt_le_sqrt (by linarith : x + y ≤ y)\n</new_declarations>\n<proof name=\"Inequalities.sqrt_add_le_add_sqrt\">\n:= sqrt_add_le_add_sqrt_gen x y hy\n</proof>\n<proof name=\"Inequalities.sqrt_sub_sqrt_le_sqrt_sub\">\n:= by\n  have := sqrt_add_le_add_sqrt_gen (b - a) a ha\n  rw [sub_add_cancel] at this\n  linarith\n</proof>\n<proof name=\"Inequalities.abs_sqrt_sub_sqrt_le_sqrt_abs_sub\">\n:= by\n  rw [abs_sub_le_iff]\n  constructor\n  · have := sqrt_add_le_add_sqrt_gen (a - b) b hb\n    rw [sub_add_cancel] at this\n    linarith [Real.sqrt_le_sqrt (le_abs_self (a - b))]\n  · have := sqrt_add_le_add_sqrt_gen (b - a) a ha\n    rw [sub_add_cancel] at this\n    linarith [Real.sqrt_le_sqrt (by rw [abs_sub_comm]; exact le_abs_self _ : b - a ≤ |a - b|)]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=258 after=316\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe common core is a one-sided bound: for 0 ≤ y and x − y ≤ z, we have √x − √y ≤ √z. Neither x nor z needs to be nonnegative. If y ≤ x, the bound follows from subadditivity, √x ≤ √(x−y) + √y, together with monotonicity √(x−y) ≤ √z. If x < y, then √x ≤ √y, so the left side is at most 0 ≤ √z.\n\nEach target is a direct instance:\n- **Target 1:** take (x+y, y, x).\n- **Target 2:** take (b, a, b−a). The hypothesis x − y ≤ z holds by reflexivity.\n- **Target 3:** split the absolute value into its two one-sided bounds. Apply G with (a, b, |a−b|) and with (b, a, |a−b|), using a−b ≤ |a−b| and b−a ≤ |a−b|.\n</analysis>\n<new_declarations>\ntheorem sqrt_sub_sqrt_le_gen (x y z : ℝ) (hy : 0 ≤ y) (h : x - y ≤ z) : Real.sqrt x - Real.sqrt y ≤ Real.sqrt z := by\n  rcases le_total y x with h' | h'\n  · linarith [Real.sqrt_le_sqrt h, (Real.sqrt_le_iff.2 ⟨by positivity, by nlinarith [Real.sq_sqrt hy, Real.sq_sqrt (sub_nonneg.2 h'), mul_nonneg (Real.sqrt_nonneg y) (Real.sqrt_nonneg (x - y))]⟩ : Real.sqrt x ≤ Real.sqrt (x - y) + Real.sqrt y)]\n  · linarith [Real.sqrt_le_sqrt h', Real.sqrt_nonneg z]\n</new_declarations>\n<proof name=\"Inequalities.sqrt_add_le_add_sqrt\">\n:= by linarith [sqrt_sub_sqrt_le_gen (x + y) y x hy (by linarith)]\n</proof>\n<proof name=\"Inequalities.sqrt_sub_sqrt_le_sqrt_sub\">\n:= sqrt_sub_sqrt_le_gen b a (b - a) ha le_rfl\n</proof>\n<proof name=\"Inequalities.abs_sqrt_sub_sqrt_le_sqrt_abs_sub\">\n:= by\n  rw [abs_sub_le_iff]\n  exact ⟨sqrt_sub_sqrt_le_gen a b _ hb (le_abs_self _), sqrt_sub_sqrt_le_gen b a _ ha (by linarith [neg_abs_le (a - b)])⟩\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=258 after=301\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "I replaced the general theorem with a shorter subadditivity bound that needs only one `nlinarith` call. I have not re-run Lean on this version, and the token count below is my own estimate.\n\nThe new general theorem: for 0 ≤ y, 0 ≤ z and x ≤ z + y, we have √x ≤ √z + √y. Its proof is a single `nlinarith` step. The targets then reduce to:\n\n- **Target 1:** take x := x + y, z := x, so x ≤ z + y holds by reflexivity.\n- **Target 2:** take √b ≤ √(b−a) + √a and rearrange with `linarith`.\n- **Target 3:** split the absolute value into two one-sided bounds. Each comes from one instance with z := |a−b|, using a − b ≤ |a−b| and −|a−b| ≤ a − b.\n\nBy my count the total should be well under the original 258 tokens, roughly 160.\n\n<analysis>\nThe shared core is the parametrised subadditivity bound: for 0 ≤ y, 0 ≤ z and x ≤ z + y, √x ≤ √z + √y. Target 1 is the instance (x+y, y, x) with reflexivity. Target 2 is the instance (b, a, b−a) followed by rearrangement. Target 3 splits the absolute value into two one-sided bounds, each an instance with z = |a−b|.\n</analysis>\n<new_declarations>\ntheorem sqrt_le_add_sqrt_gen (x y z : ℝ) (hy : 0 ≤ y) (hz : 0 ≤ z) (h : x ≤ z + y) : Real.sqrt x ≤ Real.sqrt z + Real.sqrt y :=\n  Real.sqrt_le_iff.2 ⟨by positivity, by nlinarith [Real.sq_sqrt hy, Real.sq_sqrt hz, mul_nonneg (Real.sqrt_nonneg z) (Real.sqrt_nonneg y)]⟩\n</new_declarations>\n<proof name=\"Inequalities.sqrt_add_le_add_sqrt\">\n:= sqrt_le_add_sqrt_gen _ _ _ hy hx le_rfl\n</proof>\n<proof name=\"Inequalities.sqrt_sub_sqrt_le_sqrt_sub\">\n:= by linarith [sqrt_le_add_sqrt_gen b a (b - a) ha (by linarith) (by linarith)]\n</proof>\n<proof name=\"Inequalities.abs_sqrt_sub_sqrt_le_sqrt_abs_sub\">\n:= by\n  rw [abs_sub_le_iff]\n  constructor <;> linarith [sqrt_le_add_sqrt_gen a b |a - b| hb (abs_nonneg _) (by linarith [le_abs_self (a - b)]), sqrt_le_add_sqrt_gen b a |a - b| ha (abs_nonneg _) (by linarith [neg_abs_le (a - b)])]\n</proof>",
+  "prompt_tokens": 3810,
+  "completion_tokens": 2098,
+  "cost_usd": 0.06292,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.01262378692627
+ }
+}

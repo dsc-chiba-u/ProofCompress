@@ -1,0 +1,36 @@
+{
+ "key": "f44c5dfb53709cf70883fc40",
+ "timestamp": "2026-12-16T20:40:53+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_pow_pred_le_factorial`\n```lean\ntheorem two_pow_pred_le_factorial (n : ℕ) : 2 ^ (n - 1) ≤ Nat.factorial n := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rcases n with _ | m\n    · simp\n    · simp only [Nat.add_sub_cancel] at *\n      rw [Nat.factorial_succ (m+1), pow_succ]\n      nlinarith [Nat.zero_le (m * Nat.factorial (m+1))]\n```\n\nFull name: `Inequalities.factorial_lt_pow_self`\n```lean\ntheorem factorial_lt_pow_self (n : ℕ) (h : 2 ≤ n) : Nat.factorial n < n ^ n := by\n  induction n, h using Nat.le_induction with\n  | base => decide\n  | succ n hn ih =>\n    rw [Nat.factorial_succ, pow_succ]\n    have := Nat.pow_le_pow_left (Nat.le_succ n) n\n    nlinarith [Nat.succ_pos n]\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets are special cases (with a = 1) of a two-sided bound on the factorial. For all a ≤ b,\na! · (a+1)^(b−a) ≤ b! ≤ a! · b^(b−a).\n\nThe first target is the lower bound with a = 1, b = n+1; the case n = 0 is trivial. The second target is the upper bound with a = 1. It gives n! ≤ n^(n−1), and n^(n−1) < n^n holds for n ≥ 2. The general bound is proved by induction on b starting from a.\n</analysis>\n<new_declarations>\ntheorem factorial_sandwich (a b : ℕ) (h : a ≤ b) :\n    Nat.factorial a * (a+1)^(b-a) ≤ Nat.factorial b ∧\n      Nat.factorial b ≤ Nat.factorial a * b^(b-a) := by\n  induction b, h using Nat.le_induction with\n  | base => simp\n  | succ n hn ih =>\n    have e : n + 1 - a = (n - a) + 1 := by omega\n    rw [e, pow_succ, pow_succ, Nat.factorial_succ]\n    obtain ⟨h1, h2⟩ := ih\n    have h3 : n^(n-a) ≤ (n+1)^(n-a) := Nat.pow_le_pow_left (Nat.le_succ n) _\n    constructor\n    · calc Nat.factorial a * ((a+1)^(n-a) * (a+1))\n            = (a+1) * (Nat.factorial a * (a+1)^(n-a)) := by ring\n        _ ≤ (n+1) * Nat.factorial n := Nat.mul_le_mul (by omega) h1\n    · calc (n+1) * Nat.factorial n ≤ (n+1) * (Nat.factorial a * n^(n-a)) :=\n            Nat.mul_le_mul_left _ h2\n        _ ≤ (n+1) * (Nat.factorial a * (n+1)^(n-a)) :=\n            Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ h3)\n        _ = _ := by ring\n</new_declarations>\n<proof name=\"Inequalities.two_pow_pred_le_factorial\">\n:= by\n  cases n with\n  | zero => simp\n  | succ n => simpa using (factorial_sandwich 1 (n+1) (by omega)).1\n</proof>\n<proof name=\"Inequalities.factorial_lt_pow_self\">\n:= by\n  have := (factorial_sandwich 1 n (by omega)).2\n  simp at this\n  exact this.trans_lt (Nat.pow_lt_pow_right (by omega) (by omega))\n</proof>",
+  "prompt_tokens": 1363,
+  "completion_tokens": 3767,
+  "cost_usd": 0.0888712,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 33.68709635734558
+ }
+}

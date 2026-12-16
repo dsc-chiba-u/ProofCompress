@@ -1,0 +1,394 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_second_order_three_neg_one",
+  "FiniteSums.geom_sum_three_real",
+  "FiniteSums.recurrence_second_difference_constant",
+  "FiniteSums.arithmetic_sequence_sum_even_indices"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "no_gain",
+   "detail": "tokens: before=551 after=737",
+   "response": "The four targets share one principle: two-step (\"strong\") induction for real sequences. If `f 0 = g 0`, `f 1 = g 1`, and the equalities at `n` and `n+1` imply equality at `n+2`, then `f = g` everywhere. The theorem `two_step_eq` below states this.\n\n- **Second-order recurrences (targets 1 and 3):** these are direct instances. The two induction hypotheses plus the recurrence close the step by `linear_combination`.\n- **Geometric sum and arithmetic even-index sum (targets 2 and 4):** both sides are taken as sequences in `n`. The step uses only the previous value, or none at all. The base cases are trivial evaluations.\n\nThe step proofs use `beta_reduce` to unfold the lambda applications. I have not compiled this, so that tactic is the most likely point of failure.\n\n<analysis>\nAll four targets are instances of two-step induction for real sequences: if f 0 = g 0, f 1 = g 1, and equality at n and n+1 implies equality at n+2, then f = g. The second-order recurrences use both induction hypotheses. The geometric and arithmetic sums treat each side as a sequence in n; their step uses at most the previous value.\n</analysis>\n<new_declarations>\ntheorem two_step_eq (f g : ℕ → ℝ) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n+1) = g (n+1) → f (n+2) = g (n+2)) : ∀ n, f n = g n := by\n  have key : ∀ n, f n = g n ∧ f (n+1) = g (n+1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ k ih => exact ⟨ih.2, h k ih.1 ih.2⟩\n  exact fun n => (key n).1\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_second_order_three_neg_one\">\n:= two_step_eq a (fun n => 3 ^ n - (-1) ^ n) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by beta_reduce at *; linear_combination h n + 2 * e2 + 3 * e1)\n</proof>\n<proof name=\"FiniteSums.geom_sum_three_real\">\n:= two_step_eq (fun n => 2 * ∑ i ∈ Finset.range n, (3 : ℝ) ^ i) (fun n => 3 ^ n - 1)\n    (by norm_num) (by norm_num) (fun m _ _ => by beta_reduce; rw [← geom_sum_mul]; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_second_difference_constant\">\n:= two_step_eq a (fun n => (n : ℝ) ^ 2) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by\n      beta_reduce at *\n      push_cast at *\n      linear_combination h n + 2 * e2 - e1)\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_sum_even_indices\">\n:= by\n  have hk : ∀ k : ℕ, a k = a 0 + (k : ℝ) * d := by\n    intro k\n    induction k <;> simp [h, *] <;> ring\n  exact two_step_eq (fun n => ∑ i ∈ Finset.range n, a (2 * i))\n    (fun n => (n : ℝ) * a 0 + (n : ℝ) * ((n : ℝ) - 1) * d) (by simp) (by simp)\n    (fun m _ e => by\n      beta_reduce at *\n      rw [Finset.sum_range_succ, e, hk (2 * (m + 1))]\n      push_cast\n      ring) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem two_step_eq (f g : ℕ → ℝ) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n+1) = g (n+1) → f (n+2) = g (n+2)) : ∀ n, f n = g n := by\n  have key : ∀ n, f n = g n ∧ f (n+1) = g (n+1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ k ih => exact ⟨ih.2, h k ih.1 ih.2⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, a n = 3 ^ n - (-1) ^ n := two_step_eq a (fun n => 3 ^ n - (-1) ^ n) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by beta_reduce at *; linear_combination h n + 2 * e2 + 3 * e1)\n\ntheorem geom_sum_three_real (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (3 : ℝ) ^ i = 3 ^ n - 1 := two_step_eq (fun n => 2 * ∑ i ∈ Finset.range n, (3 : ℝ) ^ i) (fun n => 3 ^ n - 1)\n    (by norm_num) (by norm_num) (fun m _ _ => by beta_reduce; rw [← geom_sum_mul]; ring) n\n\ntheorem recurrence_second_difference_constant (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) - 2 * a (n + 1) + a n = 2) : ∀ n, a n = (n : ℝ) ^ 2 := two_step_eq a (fun n => (n : ℝ) ^ 2) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by\n      beta_reduce at *\n      push_cast at *\n      linear_combination h n + 2 * e2 - e1)\n\ntheorem arithmetic_sequence_sum_even_indices (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : ∑ i ∈ Finset.range n, a (2 * i) = (n : ℝ) * a 0 + (n : ℝ) * ((n : ℝ) - 1) * d := by\n  have hk : ∀ k : ℕ, a k = a 0 + (k : ℝ) * d := by\n    intro k\n    induction k <;> simp [h, *] <;> ring\n  exact two_step_eq (fun n => ∑ i ∈ Finset.range n, a (2 * i))\n    (fun n => (n : ℝ) * a 0 + (n : ℝ) * ((n : ℝ) - 1) * d) (by simp) (by simp)\n    (fun m _ e => by\n      beta_reduce at *\n      rw [Finset.sum_range_succ, e, hk (2 * (m + 1))]\n      push_cast\n      ring) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.two_step_eq"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 551,
+     "after": 737,
+     "net": -186,
+     "ratio": -0.33756805807622503
+    },
+    "chars": {
+     "before": 979,
+     "after": 1298,
+     "net": -319,
+     "ratio": -0.3258426966292135
+    },
+    "nodes": {
+     "before": 1021,
+     "after": 1358,
+     "net": -337,
+     "ratio": -0.33006856023506365
+    },
+    "term_size": {
+     "before": 7545,
+     "after": 9116,
+     "net": -1571,
+     "ratio": -0.20821736249171638
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.two_step_eq",
+     "kind": "theorem",
+     "type": "∀ (f g : ℕ → ℝ),\n  f 0 = g 0 →\n    f 1 = g 1 →\n      (∀ (n : ℕ), f n = g n → f (n + 1) = g (n + 1) → f (n + 2) = g (n + 2)) → ∀ (n : ℕ), f n = g n",
+     "tokens": 158
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_second_order_three_neg_one": 132,
+    "FiniteSums.geom_sum_three_real": 94,
+    "FiniteSums.recurrence_second_difference_constant": 126,
+    "FiniteSums.arithmetic_sequence_sum_even_indices": 223
+   },
+   "prompt_tokens": 2011,
+   "completion_tokens": 3682,
+   "cost_usd": 0.0898524,
+   "lean_seconds": 36.06523251533508
+  },
+  {
+   "index": 2,
+   "status": "check_failed",
+   "detail": "- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.geom_sum_three_real, FiniteSums.arithmetic_sequence_sum_even_indices",
+   "response": "The previous attempt was longer because the general theorem was weak, so each target needed a long specialization. This version makes the general theorem more specific so each target becomes a one-line application. It has not been compiled. I estimate about 35 fewer tokens, but this is a hand count.\n\n**Changes:**\n- **Stronger G.** The general theorem is now a uniqueness result for any constant-coefficient second-order recurrence `x (n+2) = p * x (n+1) + q * x n + c`.\n- **Shorter proof of G.** It uses Mathlib's `Nat.twoStepInduction` instead of a hand-written paired induction.\n- **Targets 1 and 3.** Each is a one-line instance with `(p, q, c) = (2, 3, 0)` and `(2, -1, 2)` respectively.\n- **Targets 2 and 4.** Routing these through the general theorem made them longer, so they keep their original proofs.\n\n**Points that could fail:**\n- The proof of G relies on `induction n using Nat.twoStepInduction <;> simp [*]` closing all three cases.\n- In targets 1 and 3 the closed-form sequence is left as `_`. This assumes Lean infers it from the target statement.\n\n<analysis>\nThe two recurrence targets are instances of one fact. Two real sequences that satisfy the same second-order linear recurrence `x (n+2) = p * x (n+1) + q * x n + c` and agree at 0 and 1 are equal. Target 1 uses (p,q,c) = (2,3,0) with closed form 3^n - (-1)^n. Target 3 uses (2,-1,2) with closed form n^2. The general statement is proved by two-step induction. The other two targets keep their already-short proofs.\n</analysis>\n<new_declarations>\ntheorem rec2_unique (a b : ℕ → ℝ) (p q c : ℝ) (h0 : a 0 = b 0) (h1 : a 1 = b 1)\n    (ha : ∀ n, a (n+2) = p * a (n+1) + q * a n + c)\n    (hb : ∀ n, b (n+2) = p * b (n+1) + q * b n + c) (n : ℕ) : a n = b n := by\n  induction n using Nat.twoStepInduction <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_second_order_three_neg_one\">\n:= rec2_unique a _ 2 3 0 (by norm_num [h0]) (by norm_num [h1]) (fun n => by linarith [h n]) fun n => by ring\n</proof>\n<proof name=\"FiniteSums.geom_sum_three_real\">\n:= by rw [← geom_sum_mul]; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_second_difference_constant\">\n:= rec2_unique a _ 2 (-1) 2 (by norm_num [h0]) (by norm_num [h1]) (fun n => by linarith [h n]) fun n => by push_cast; ring\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_sum_even_indices\">\n:= by\n  have hk : ∀ k : ℕ, a k = a 0 + (k : ℝ) * d := by\n    intro k\n    induction k <;> simp [h, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, hk (2 * n)]\n    push_cast\n    ring\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec2_unique (a b : ℕ → ℝ) (p q c : ℝ) (h0 : a 0 = b 0) (h1 : a 1 = b 1)\n    (ha : ∀ n, a (n+2) = p * a (n+1) + q * a n + c)\n    (hb : ∀ n, b (n+2) = p * b (n+1) + q * b n + c) (n : ℕ) : a n = b n := by\n  induction n using Nat.twoStepInduction <;> simp [*]\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, a n = 3 ^ n - (-1) ^ n := rec2_unique a _ 2 3 0 (by norm_num [h0]) (by norm_num [h1]) (fun n => by linarith [h n]) fun n => by ring\n\ntheorem geom_sum_three_real (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (3 : ℝ) ^ i = 3 ^ n - 1 := by rw [← geom_sum_mul]; ring\n\ntheorem recurrence_second_difference_constant (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) - 2 * a (n + 1) + a n = 2) : ∀ n, a n = (n : ℝ) ^ 2 := rec2_unique a _ 2 (-1) 2 (by norm_num [h0]) (by norm_num [h1]) (fun n => by linarith [h n]) fun n => by push_cast; ring\n\ntheorem arithmetic_sequence_sum_even_indices (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : ∑ i ∈ Finset.range n, a (2 * i) = (n : ℝ) * a 0 + (n : ℝ) * ((n : ℝ) - 1) * d := by\n  have hk : ∀ k : ℕ, a k = a 0 + (k : ℝ) * d := by\n    intro k\n    induction k <;> simp [h, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, hk (2 * n)]\n    push_cast\n    ring\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [
+     "FiniteSums.rec2_unique"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": false,
+      "detail": "not derived from any new theorem: FiniteSums.geom_sum_three_real, FiniteSums.arithmetic_sequence_sum_even_indices"
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 551,
+     "after": 539,
+     "net": 12,
+     "ratio": 0.021778584392014518
+    },
+    "chars": {
+     "before": 979,
+     "after": 980,
+     "net": -1,
+     "ratio": -0.0010214504596527069
+    },
+    "nodes": {
+     "before": 1021,
+     "after": 983,
+     "net": 38,
+     "ratio": 0.03721841332027424
+    },
+    "term_size": {
+     "before": 7545,
+     "after": 8701,
+     "net": -1156,
+     "ratio": -0.15321404903909874
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.rec2_unique",
+     "kind": "theorem",
+     "type": "∀ (a b : ℕ → ℝ) (p q c : ℝ),\n  a 0 = b 0 →\n    a 1 = b 1 →\n      (∀ (n : ℕ), a (n + 2) = p * a (n + 1) + q * a n + c) →\n        (∀ (n : ℕ), b (n + 2) = p * b (n + 1) + q * b n + c) → ∀ (n : ℕ), a n = b n",
+     "tokens": 119
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_second_order_three_neg_one": 112,
+    "FiniteSums.geom_sum_three_real": 39,
+    "FiniteSums.recurrence_second_difference_constant": 115,
+    "FiniteSums.arithmetic_sequence_sum_even_indices": 150
+   },
+   "prompt_tokens": 3401,
+   "completion_tokens": 4984,
+   "cost_usd": 0.1246124,
+   "lean_seconds": 24.247984170913696
+  },
+  {
+   "index": 3,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:12:117: error: unsolved goals\nn : ℕ\n⊢ ?m.31 0 = ?m.32 0\nFiniteSums.lean:12:131: error: unsolved goals\nn : ℕ\n⊢ ?m.31 1 = ?m.32 1\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:12:154: error: unsolved goals\nn✝ n : ℕ\n⊢ ?m.31 (2 + n) = ?m.31 (1 + n) * 4 - ?m.31 n * 3\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:12:206: error: unsolved goals\nn✝ n : ℕ\n⊢ ?m.32 (2 + n) = ?m.32 (1 + n) * 4 - ?m.32 n * 3\nFiniteSums.lean:12:163: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:16:222: error: `simp` made no progress\nFiniteSums.lean:16:232: error: `simp` made no progress\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:16:248: error: unsolved goals\na : ℕ → ℝ\nd : ℝ\nh : ∀ (n : ℕ), a (n + 1) = a n + d\nn✝ n : ℕ\n⊢ d = d * 2 + d\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:16:312: error: unsolved goals\na : ℕ → ℝ\nd : ℝ\nh : ∀ (n : ℕ), a (n + 1) = a n + d\nn✝ n : ℕ\n⊢ d = d * 2 + d\nFiniteSums.lean:16:257: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp [mul_add, h]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:16:280: warning: This simp argument is unused:\n  mul_add\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Finset.sum_range_succ, h]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:16:289: warning: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Finset.sum_range_succ, mul_add]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`",
+   "response": "The previous version compiled but left the geometric sum and the even-index sum unconnected to `rec2_unique`. Both now use it. This revision has not been compiled, and I estimate it at roughly 525 tokens against the 551 limit. That estimate is a hand count.\n\n**New specializations:**\n- **Geometric sum:** both `2 * ∑_{i<n} 3^i` and `3^n - 1` satisfy `x (n+2) = 4 x (n+1) - 3 x n`, because their characteristic roots are 1 and 3. So this target uses `(p, q, c) = (4, -3, 0)`.\n- **Even-index arithmetic sum:** both sides are quadratic in `n` with second difference `a (2n+2) - a (2n) = 2d`. So this target uses `(p, q, c) = (2, -1, 2d)`.\n- The even-index proof no longer needs the helper `hk`. `simp` with `h` gives `a (2n+2) = a (2n) + 2d` directly.\n\n**Points that could fail:**\n- In the two new proofs both sequences are left as `_` and must be inferred from the goal. The earlier compiled version only inferred the second sequence this way.\n- In the even-index proof, `simp` must apply `h` to `a (2 * n + 2)`, matching it against the pattern `a (m + 1)`.\n\n<analysis>\nAll four targets are instances of one fact. Two real sequences that satisfy the same constant-coefficient second-order recurrence `x (n+2) = p * x (n+1) + q * x n + c` and agree at 0 and 1 are equal. The two recurrence targets use (p,q,c) = (2,3,0) and (2,-1,2). The geometric sum uses (4,-3,0), since partial sums of powers of 3 and `3^n - 1` both have characteristic roots 1 and 3. The even-index arithmetic sum uses (2,-1,2d), since both sides are quadratic in n with second difference 2d.\n</analysis>\n<new_declarations>\ntheorem rec2_unique (a b : ℕ → ℝ) (p q c : ℝ) (h0 : a 0 = b 0) (h1 : a 1 = b 1)\n    (ha : ∀ n, a (n+2) = p * a (n+1) + q * a n + c)\n    (hb : ∀ n, b (n+2) = p * b (n+1) + q * b n + c) (n : ℕ) : a n = b n := by\n  induction n using Nat.twoStepInduction <;> simp [*]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_second_order_three_neg_one\">\n:= rec2_unique a _ 2 3 0 (by norm_num [h0]) (by norm_num [h1]) (fun n => by linarith [h n]) fun n => by ring\n</proof>\n<proof name=\"FiniteSums.geom_sum_three_real\">\n:= rec2_unique _ _ 4 (-3) 0 (by norm_num) (by norm_num) (fun n => by simp [Finset.sum_range_succ] <;> ring) (fun n => by ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_second_difference_constant\">\n:= rec2_unique a _ 2 (-1) 2 (by norm_num [h0]) (by norm_num [h1]) (fun n => by linarith [h n]) fun n => by push_cast; ring\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_sum_even_indices\">\n:= rec2_unique _ _ 2 (-1) (2 * d) (by simp) (by simp) (fun n => by simp [Finset.sum_range_succ, mul_add, h] <;> ring) (fun n => by push_cast; ring) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec2_unique (a b : ℕ → ℝ) (p q c : ℝ) (h0 : a 0 = b 0) (h1 : a 1 = b 1)\n    (ha : ∀ n, a (n+2) = p * a (n+1) + q * a n + c)\n    (hb : ∀ n, b (n+2) = p * b (n+1) + q * b n + c) (n : ℕ) : a n = b n := by\n  induction n using Nat.twoStepInduction <;> simp [*]\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, a n = 3 ^ n - (-1) ^ n := rec2_unique a _ 2 3 0 (by norm_num [h0]) (by norm_num [h1]) (fun n => by linarith [h n]) fun n => by ring\n\ntheorem geom_sum_three_real (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (3 : ℝ) ^ i = 3 ^ n - 1 := rec2_unique _ _ 4 (-3) 0 (by norm_num) (by norm_num) (fun n => by simp [Finset.sum_range_succ] <;> ring) (fun n => by ring) n\n\ntheorem recurrence_second_difference_constant (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) - 2 * a (n + 1) + a n = 2) : ∀ n, a n = (n : ℝ) ^ 2 := rec2_unique a _ 2 (-1) 2 (by norm_num [h0]) (by norm_num [h1]) (fun n => by linarith [h n]) fun n => by push_cast; ring\n\ntheorem arithmetic_sequence_sum_even_indices (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : ∑ i ∈ Finset.range n, a (2 * i) = (n : ℝ) * a 0 + (n : ℝ) * ((n : ℝ) - 1) * d := rec2_unique _ _ 2 (-1) (2 * d) (by simp) (by simp) (fun n => by simp [Finset.sum_range_succ, mul_add, h] <;> ring) (fun n => by push_cast; ring) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:12:117: error: unsolved goals\nn : ℕ\n⊢ ?m.31 0 = ?m.32 0\nFiniteSums.lean:12:131: error: unsolved goals\nn : ℕ\n⊢ ?m.31 1 = ?m.32 1\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:12:154: error: unsolved goals\nn✝ n : ℕ\n⊢ ?m.31 (2 + n) = ?m.31 (1 + n) * 4 - ?m.31 n * 3\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:12:206: error: unsolved goals\nn✝ n : ℕ\n⊢ ?m.32 (2 + n) = ?m.32 (1 + n) * 4 - ?m.32 n * 3\nFiniteSums.lean:12:163: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:16:222: error: `simp` made no progress\nFiniteSums.lean:16:232: error: `simp` made no progress\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:16:248: error: unsolved goals\na : ℕ → ℝ\nd : ℝ\nh : ∀ (n : ℕ), a (n + 1) = a n + d\nn✝ n : ℕ\n⊢ d = d * 2 + d\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:16:312: error: unsolved goals\na : ℕ → ℝ\nd : ℝ\nh : ∀ (n : ℕ), a (n + 1) = a n + d\nn✝ n : ℕ\n⊢ d = d * 2 + d\nFiniteSums.lean:16:257: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp [mul_add, h]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:16:280: warning: This simp argument is unused:\n  mul_add\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Finset.sum_range_succ, h]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:16:289: warning: This simp argument is unused:\n  h\n\nHint: Omit it from the simp argument list.\n  [apply] simp [Finset.sum_range_succ, mul_add]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 4705,
+   "completion_tokens": 6193,
+   "cost_usd": 0.156948,
+   "lean_seconds": 38.22406816482544
+  }
+ ],
+ "best": {
+  "index": 1,
+  "new_decls": [
+   {
+    "name": "FiniteSums.two_step_eq",
+    "kind": "theorem",
+    "type": "∀ (f g : ℕ → ℝ),\n  f 0 = g 0 →\n    f 1 = g 1 →\n      (∀ (n : ℕ), f n = g n → f (n + 1) = g (n + 1) → f (n + 2) = g (n + 2)) → ∀ (n : ℕ), f n = g n",
+    "tokens": 158
+   }
+  ],
+  "new_declarations": "theorem two_step_eq (f g : ℕ → ℝ) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n+1) = g (n+1) → f (n+2) = g (n+2)) : ∀ n, f n = g n := by\n  have key : ∀ n, f n = g n ∧ f (n+1) = g (n+1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ k ih => exact ⟨ih.2, h k ih.1 ih.2⟩\n  exact fun n => (key n).1",
+  "analysis": "All four targets are instances of two-step induction for real sequences: if f 0 = g 0, f 1 = g 1, and equality at n and n+1 implies equality at n+2, then f = g. The second-order recurrences use both induction hypotheses. The geometric and arithmetic sums treat each side as a sequence in n; their step uses at most the previous value.",
+  "intro_cost": 158,
+  "savings": {
+   "FiniteSums.recurrence_second_order_three_neg_one": 48,
+   "FiniteSums.geom_sum_three_real": -55,
+   "FiniteSums.recurrence_second_difference_constant": 52,
+   "FiniteSums.arithmetic_sequence_sum_even_indices": -73
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_second_order_three_neg_one",
+    "FiniteSums.geom_sum_three_real",
+    "FiniteSums.recurrence_second_difference_constant",
+    "FiniteSums.arithmetic_sequence_sum_even_indices"
+   ],
+   "net": -186,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem two_step_eq (f g : ℕ → ℝ) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n+1) = g (n+1) → f (n+2) = g (n+2)) : ∀ n, f n = g n := by\n  have key : ∀ n, f n = g n ∧ f (n+1) = g (n+1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ k ih => exact ⟨ih.2, h k ih.1 ih.2⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, a n = 3 ^ n - (-1) ^ n := two_step_eq a (fun n => 3 ^ n - (-1) ^ n) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by beta_reduce at *; linear_combination h n + 2 * e2 + 3 * e1)\n\ntheorem geom_sum_three_real (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (3 : ℝ) ^ i = 3 ^ n - 1 := two_step_eq (fun n => 2 * ∑ i ∈ Finset.range n, (3 : ℝ) ^ i) (fun n => 3 ^ n - 1)\n    (by norm_num) (by norm_num) (fun m _ _ => by beta_reduce; rw [← geom_sum_mul]; ring) n\n\ntheorem recurrence_second_difference_constant (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) - 2 * a (n + 1) + a n = 2) : ∀ n, a n = (n : ℝ) ^ 2 := two_step_eq a (fun n => (n : ℝ) ^ 2) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by\n      beta_reduce at *\n      push_cast at *\n      linear_combination h n + 2 * e2 - e1)\n\ntheorem arithmetic_sequence_sum_even_indices (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : ∑ i ∈ Finset.range n, a (2 * i) = (n : ℝ) * a 0 + (n : ℝ) * ((n : ℝ) - 1) * d := by\n  have hk : ∀ k : ℕ, a k = a 0 + (k : ℝ) * d := by\n    intro k\n    induction k <;> simp [h, *] <;> ring\n  exact two_step_eq (fun n => ∑ i ∈ Finset.range n, a (2 * i))\n    (fun n => (n : ℝ) * a 0 + (n : ℝ) * ((n : ℝ) - 1) * d) (by simp) (by simp)\n    (fun m _ e => by\n      beta_reduce at *\n      rw [Finset.sum_range_succ, e, hk (2 * (m + 1))]\n      push_cast\n      ring) n\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_second_order_three_neg_one": ":= two_step_eq a (fun n => 3 ^ n - (-1) ^ n) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by beta_reduce at *; linear_combination h n + 2 * e2 + 3 * e1)",
+    "FiniteSums.geom_sum_three_real": ":= two_step_eq (fun n => 2 * ∑ i ∈ Finset.range n, (3 : ℝ) ^ i) (fun n => 3 ^ n - 1)\n    (by norm_num) (by norm_num) (fun m _ _ => by beta_reduce; rw [← geom_sum_mul]; ring) n",
+    "FiniteSums.recurrence_second_difference_constant": ":= two_step_eq a (fun n => (n : ℝ) ^ 2) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by\n      beta_reduce at *\n      push_cast at *\n      linear_combination h n + 2 * e2 - e1)",
+    "FiniteSums.arithmetic_sequence_sum_even_indices": ":= by\n  have hk : ∀ k : ℕ, a k = a 0 + (k : ℝ) * d := by\n    intro k\n    induction k <;> simp [h, *] <;> ring\n  exact two_step_eq (fun n => ∑ i ∈ Finset.range n, a (2 * i))\n    (fun n => (n : ℝ) * a 0 + (n : ℝ) * ((n : ℝ) - 1) * d) (by simp) (by simp)\n    (fun m _ e => by\n      beta_reduce at *\n      rw [Finset.sum_range_succ, e, hk (2 * (m + 1))]\n      push_cast\n      ring) n"
+   }
+  },
+  "b": {
+   "targets": [
+    "FiniteSums.recurrence_second_order_three_neg_one",
+    "FiniteSums.recurrence_second_difference_constant"
+   ],
+   "net": -58,
+   "verified": true,
+   "savings": {
+    "FiniteSums.recurrence_second_order_three_neg_one": 48,
+    "FiniteSums.recurrence_second_difference_constant": 52
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, a n = 3 ^ n - (-1) ^ n := by\n  have key : ∀ n, a n = 3 ^ n - (-1) ^ n ∧ a (n+1) = 3 ^ (n+1) - (-1) ^ (n+1) := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih => exact ⟨ih.2, by rw [h k, ih.1, ih.2]; ring⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_difference_constant (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) - 2 * a (n + 1) + a n = 2) : ∀ n, a n = (n : ℝ) ^ 2 := by\n  have key : ∀ n : ℕ, a n = (n : ℝ) ^ 2 ∧ a (n + 1) = ((n : ℝ) + 1) ^ 2 := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih =>\n      push_cast\n      exact ⟨ih.2, by show a (k + 2) = _; linear_combination h k + 2 * ih.2 - ih.1⟩\n  exact fun n => (key n).1\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem two_step_eq (f g : ℕ → ℝ) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n+1) = g (n+1) → f (n+2) = g (n+2)) : ∀ n, f n = g n := by\n  have key : ∀ n, f n = g n ∧ f (n+1) = g (n+1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ k ih => exact ⟨ih.2, h k ih.1 ih.2⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, a n = 3 ^ n - (-1) ^ n := two_step_eq a (fun n => 3 ^ n - (-1) ^ n) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by beta_reduce at *; linear_combination h n + 2 * e2 + 3 * e1)\n\ntheorem recurrence_second_difference_constant (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) - 2 * a (n + 1) + a n = 2) : ∀ n, a n = (n : ℝ) ^ 2 := two_step_eq a (fun n => (n : ℝ) ^ 2) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by\n      beta_reduce at *\n      push_cast at *\n      linear_combination h n + 2 * e2 - e1)\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_second_order_three_neg_one": ":= two_step_eq a (fun n => 3 ^ n - (-1) ^ n) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by beta_reduce at *; linear_combination h n + 2 * e2 + 3 * e1)",
+    "FiniteSums.recurrence_second_difference_constant": ":= two_step_eq a (fun n => (n : ℝ) ^ 2) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by\n      beta_reduce at *\n      push_cast at *\n      linear_combination h n + 2 * e2 - e1)"
+   },
+   "detail": ""
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.recurrence_second_order_three_neg_one",
+    "FiniteSums.recurrence_second_difference_constant",
+    "FiniteSums.recurrence_second_order_five_six",
+    "FiniteSums.recurrence_second_order_three_two",
+    "FiniteSums.recurrence_second_order_three_neg_two",
+    "FiniteSums.recurrence_second_order_three_one",
+    "FiniteSums.recurrence_second_order_one_two"
+   ],
+   "net": 215,
+   "verified": true,
+   "savings": {
+    "FiniteSums.recurrence_second_order_three_neg_one": 48,
+    "FiniteSums.recurrence_second_difference_constant": 52,
+    "FiniteSums.recurrence_second_order_five_six": 59,
+    "FiniteSums.recurrence_second_order_three_two": 62,
+    "FiniteSums.recurrence_second_order_three_neg_two": 67,
+    "FiniteSums.recurrence_second_order_three_one": 50,
+    "FiniteSums.recurrence_second_order_one_two": 35
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_second_order_five_six (a : ℕ → ℝ) (h0 : a 0 = 2) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = 5 * a (n + 1) - 6 * a n) : ∀ n, a n = 2 ^ n + 3 ^ n := by\n  have key : ∀ n, a n = 2 ^ n + 3 ^ n ∧ a (n+1) = 2 ^ (n+1) + 3 ^ (n+1) := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih => exact ⟨ih.2, by rw [h k, ih.2, ih.1]; ring⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_three_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = 3 * a (n + 1) - 2 * a n) : ∀ n, a n = 2 ^ n - 1 := by\n  have key : ∀ n, a n = 2 ^ n - 1 ∧ a (n + 1) = 2 ^ (n + 1) - 1 := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih => exact ⟨ih.2, by rw [show k + 1 + 1 = k + 2 from rfl, h, ih.1, ih.2]; ring⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_three_neg_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = a (n + 1) + 6 * a n) : ∀ n, a n = 3 ^ n - (-2) ^ n := by\n  have key : ∀ n, a n = 3 ^ n - (-2) ^ n ∧ a (n+1) = 3 ^ (n+1) - (-2) ^ (n+1) := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih => exact ⟨ih.2, by rw [h k, ih.1, ih.2]; ring⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, a n = 3 ^ n - (-1) ^ n := by\n  have key : ∀ n, a n = 3 ^ n - (-1) ^ n ∧ a (n+1) = 3 ^ (n+1) - (-1) ^ (n+1) := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih => exact ⟨ih.2, by rw [h k, ih.1, ih.2]; ring⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_three_one (a : ℕ → ℝ) (h0 : a 0 = 2) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 4 * a (n + 1) - 3 * a n) : ∀ n, a n = 3 ^ n + 1 := by\n  have key : ∀ n, a n = 3 ^ n + 1 ∧ a (n + 1) = 3 ^ (n + 1) + 1 := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih => exact ⟨ih.2, by rw [h k, ih.1, ih.2]; ring⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_one_two (a : ℕ → ℝ) (h0 : a 0 = 1) (h1 : a 1 = 2) (h : ∀ n, a (n + 2) = a (n + 1) + 2 * a n) : ∀ n, a n = 2 ^ n := by\n  intro n\n  have : a n = 2 ^ n ∧ a (n + 1) = 2 ^ (n + 1) := by\n    induction n with\n    | zero => simp [h0, h1]\n    | succ k ih => exact ⟨ih.2, by rw [h k, ih.1, ih.2]; ring⟩\n  exact this.1\n\ntheorem recurrence_second_difference_constant (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) - 2 * a (n + 1) + a n = 2) : ∀ n, a n = (n : ℝ) ^ 2 := by\n  have key : ∀ n : ℕ, a n = (n : ℝ) ^ 2 ∧ a (n + 1) = ((n : ℝ) + 1) ^ 2 := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih =>\n      push_cast\n      exact ⟨ih.2, by show a (k + 2) = _; linear_combination h k + 2 * ih.2 - ih.1⟩\n  exact fun n => (key n).1\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem two_step_eq (f g : ℕ → ℝ) (h0 : f 0 = g 0) (h1 : f 1 = g 1)\n    (h : ∀ n, f n = g n → f (n+1) = g (n+1) → f (n+2) = g (n+2)) : ∀ n, f n = g n := by\n  have key : ∀ n, f n = g n ∧ f (n+1) = g (n+1) := fun n => by\n    induction n with\n    | zero => exact ⟨h0, h1⟩\n    | succ k ih => exact ⟨ih.2, h k ih.1 ih.2⟩\n  exact fun n => (key n).1\n\ntheorem recurrence_second_order_five_six (a : ℕ → ℝ) (h0 : a 0 = 2) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = 5 * a (n + 1) - 6 * a n) : ∀ n, a n = 2 ^ n + 3 ^ n := two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring\n\ntheorem recurrence_second_order_three_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) = 3 * a (n + 1) - 2 * a n) : ∀ n, a n = 2 ^ n - 1 := two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring\n\ntheorem recurrence_second_order_three_neg_two (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 5) (h : ∀ n, a (n + 2) = a (n + 1) + 6 * a n) : ∀ n, a n = 3 ^ n - (-2) ^ n := two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, a n = 3 ^ n - (-1) ^ n := two_step_eq a (fun n => 3 ^ n - (-1) ^ n) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by beta_reduce at *; linear_combination h n + 2 * e2 + 3 * e1)\n\ntheorem recurrence_second_order_three_one (a : ℕ → ℝ) (h0 : a 0 = 2) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 4 * a (n + 1) - 3 * a n) : ∀ n, a n = 3 ^ n + 1 := two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring\n\ntheorem recurrence_second_order_one_two (a : ℕ → ℝ) (h0 : a 0 = 1) (h1 : a 1 = 2) (h : ∀ n, a (n + 2) = a (n + 1) + 2 * a n) : ∀ n, a n = 2 ^ n := two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring\n\ntheorem recurrence_second_difference_constant (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) - 2 * a (n + 1) + a n = 2) : ∀ n, a n = (n : ℝ) ^ 2 := two_step_eq a (fun n => (n : ℝ) ^ 2) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by\n      beta_reduce at *\n      push_cast at *\n      linear_combination h n + 2 * e2 - e1)\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_second_order_three_neg_one": ":= two_step_eq a (fun n => 3 ^ n - (-1) ^ n) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by beta_reduce at *; linear_combination h n + 2 * e2 + 3 * e1)",
+    "FiniteSums.recurrence_second_difference_constant": ":= two_step_eq a (fun n => (n : ℝ) ^ 2) (by norm_num [h0]) (by norm_num [h1])\n    (fun n e1 e2 => by\n      beta_reduce at *\n      push_cast at *\n      linear_combination h n + 2 * e2 - e1)",
+    "FiniteSums.recurrence_second_order_five_six": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring",
+    "FiniteSums.recurrence_second_order_three_two": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring",
+    "FiniteSums.recurrence_second_order_three_neg_two": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring",
+    "FiniteSums.recurrence_second_order_three_one": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring",
+    "FiniteSums.recurrence_second_order_one_two": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_second_order_three_neg_one (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 4) (h : ∀ n, a (n + 2) = 2 * a (n + 1) + 3 * a n) : ∀ n, a n = 3 ^ n - (-1) ^ n := by\n  have key : ∀ n, a n = 3 ^ n - (-1) ^ n ∧ a (n+1) = 3 ^ (n+1) - (-1) ^ (n+1) := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih => exact ⟨ih.2, by rw [h k, ih.1, ih.2]; ring⟩\n  exact fun n => (key n).1\n\ntheorem geom_sum_three_real (n : ℕ) : 2 * ∑ i ∈ Finset.range n, (3 : ℝ) ^ i = 3 ^ n - 1 := by rw [← geom_sum_mul]; ring\n\ntheorem recurrence_second_difference_constant (a : ℕ → ℝ) (h0 : a 0 = 0) (h1 : a 1 = 1) (h : ∀ n, a (n + 2) - 2 * a (n + 1) + a n = 2) : ∀ n, a n = (n : ℝ) ^ 2 := by\n  have key : ∀ n : ℕ, a n = (n : ℝ) ^ 2 ∧ a (n + 1) = ((n : ℝ) + 1) ^ 2 := fun n => by\n    induction n with\n    | zero => norm_num [h0, h1]\n    | succ k ih =>\n      push_cast\n      exact ⟨ih.2, by show a (k + 2) = _; linear_combination h k + 2 * ih.2 - ih.1⟩\n  exact fun n => (key n).1\n\ntheorem arithmetic_sequence_sum_even_indices (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : ∑ i ∈ Finset.range n, a (2 * i) = (n : ℝ) * a 0 + (n : ℝ) * ((n : ℝ) - 1) * d := by\n  have hk : ∀ k : ℕ, a k = a 0 + (k : ℝ) * d := by\n    intro k\n    induction k <;> simp [h, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, hk (2 * n)]\n    push_cast\n    ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 10117,
+  "completion_tokens": 14859,
+  "cost_usd": 0.371413,
+  "llm_seconds": 133.6
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_second_order_five_six",
+   "FiniteSums.recurrence_second_order_three_two",
+   "FiniteSums.recurrence_second_order_three_neg_two",
+   "FiniteSums.recurrence_second_order_three_one",
+   "FiniteSums.recurrence_second_order_one_two"
+  ],
+  "results": {
+   "FiniteSums.recurrence_second_order_five_six": {
+    "status": "verified",
+    "saving": 59,
+    "body": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring",
+    "round": 1
+   },
+   "FiniteSums.recurrence_second_order_three_two": {
+    "status": "verified",
+    "saving": 62,
+    "body": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring",
+    "round": 1
+   },
+   "FiniteSums.recurrence_second_order_three_neg_two": {
+    "status": "verified",
+    "saving": 67,
+    "body": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring",
+    "round": 1
+   },
+   "FiniteSums.recurrence_second_order_three_one": {
+    "status": "verified",
+    "saving": 50,
+    "body": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring",
+    "round": 1
+   },
+   "FiniteSums.recurrence_second_order_one_two": {
+    "status": "verified",
+    "saving": 35,
+    "body": ":= two_step_eq a _ (by norm_num [h0]) (by norm_num [h1]) fun n h1' h2' => by\n  rw [h n]; simp only [h1', h2']; ring",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 24403,
+  "completion_tokens": 17277,
+  "cost_usd": 0.487467,
+  "llm_seconds": 157.1,
+  "seconds": 734.7
+ }
+}

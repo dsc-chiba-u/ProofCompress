@@ -1,0 +1,52 @@
+{
+ "key": "c0abc545b50021e6c55fc784",
+ "timestamp": "2026-12-16T21:57:50+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.six_dvd_triple_product`\n```lean\ntheorem six_dvd_triple_product (n : ℕ) : 6 ∣ n * (n + 1) * (n + 2) := by\n  apply Nat.dvd_of_mod_eq_zero\n  have := n.mod_lt (by norm_num : 6 > 0)\n  interval_cases hr : n % 6 <;> simp [Nat.mul_mod, Nat.add_mod, hr]\n```\n\nFull name: `FiniteSums.twentyfour_dvd_four_consecutive_product`\n```lean\ntheorem twentyfour_dvd_four_consecutive_product (n : ℕ) : 24 ∣ n * (n + 1) * (n + 2) * (n + 3) := by\n  have h1 := (Nat.mod_modEq n 24).symm\n  exact Nat.dvd_of_mod_eq_zero (Eq.trans (((h1.mul (h1.add_right 1)).mul (h1.add_right 2)).mul (h1.add_right 3)) ((by decide : ∀ r < 24, r * (r+1) * (r+2) * (r+3) % 24 = 0) _ (Nat.mod_lt _ (by norm_num))))\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth targets say that a product of k consecutive naturals is divisible by some m. Both are proved by reducing n mod m and checking finitely many residues. The general theorem G does this for arbitrary m and k. It works with the product ∏_{i<k} (n+i). Its hypothesis is that m divides that product for every residue r < m. Each target is G with (m, k) = (6, 3) or (24, 4). The residue check is done by `decide` after unfolding the finite product, and the conclusion is unfolded the same way with `simpa`.\n</analysis>\n<new_declarations>\ntheorem dvd_prod_consecutive_of_residues (m k n : ℕ) (hm : 0 < m)\n    (h : ∀ r < m, m ∣ ∏ i ∈ Finset.range k, (r + i)) :\n    m ∣ ∏ i ∈ Finset.range k, (n + i) := by\n  have := Nat.dvd_iff_mod_eq_zero.1 (h _ (Nat.mod_lt n hm))\n  rw [Finset.prod_nat_mod] at this\n  rw [Nat.dvd_iff_mod_eq_zero, Finset.prod_nat_mod]\n  rw [← this]\n  congr 1\n  exact Finset.prod_congr rfl (fun i _ => (Nat.mod_add_mod n m i).symm)\n</new_declarations>\n<proof name=\"FiniteSums.six_dvd_triple_product\">\n:= by\n  simpa [Finset.prod_range_succ] using dvd_prod_consecutive_of_residues 6 3 n (by norm_num)\n    (by simp only [Finset.prod_range_succ, Finset.prod_range_zero]; decide)\n</proof>\n<proof name=\"FiniteSums.twentyfour_dvd_four_consecutive_product\">\n:= by\n  simpa [Finset.prod_range_succ] using dvd_prod_consecutive_of_residues 24 4 n (by norm_num)\n    (by simp only [Finset.prod_range_succ, Finset.prod_range_zero]; decide)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=192 after=230\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous attempt was longer than the original, so this one avoids the residue-checking argument entirely. Nothing here has been compiled, so this version is unverified.\n\n<analysis>\nBoth targets say that a product of k consecutive naturals starting at n is divisible by k!. Here 3! = 6 and 4! = 24. The general theorem G states this for arbitrary n and k, phrased with `Nat.ascFactorial`, and follows directly from Mathlib's `Nat.factorial_dvd_ascFactorial`. Each target is obtained by applying G with k = 3 or k = 4 and unfolding with `simpa`.\n\nTwo points could make the target proofs fail:\n- **Definition of `ascFactorial`.** The proofs assume the newer Mathlib definition, where `n.ascFactorial k` is `n * (n+1) * … * (n+k-1)`. Under the older definition, `(n+1) * … * (n+k)`, the unfolded product would not match.\n- **Unfolding numerals.** The proofs rely on `simp` rewriting `3`/`4` as successors. This lets `Nat.factorial` and `Nat.ascFactorial_succ` unfold them. It also needs `mul_comm`/`mul_assoc`/`mul_left_comm` to bring both sides to the same product.\n</analysis>\n<new_declarations>\ntheorem factorial_dvd_consecutive (n k : ℕ) : k ! ∣ n.ascFactorial k :=\n  Nat.factorial_dvd_ascFactorial n k\n</new_declarations>\n<proof name=\"FiniteSums.six_dvd_triple_product\">\n:= by\n  simpa [Nat.ascFactorial_succ, Nat.factorial, mul_comm, mul_assoc, mul_left_comm] using\n    factorial_dvd_consecutive n 3\n</proof>\n<proof name=\"FiniteSums.twentyfour_dvd_four_consecutive_product\">\n:= by\n  simpa [Nat.ascFactorial_succ, Nat.factorial, mul_comm, mul_assoc, mul_left_comm] using\n    factorial_dvd_consecutive n 4\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Lean failed to compile the library with your changes. Compiler output:\n\nFiniteSums.lean:5:49: error: unexpected token '∣'; expected no space before or term\nFiniteSums.lean:8:8: warning: declaration uses `sorry`\nFiniteSums.lean:12:8: warning: declaration uses `sorry`\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets say that a product of k consecutive naturals starting at n is divisible by k!. Here 3! = 6 and 4! = 24. G states this for arbitrary n and k, using `Nat.ascFactorial`, and follows from Mathlib's `Nat.factorial_dvd_ascFactorial`. Each target is G with k = 3 or k = 4, unfolded by `simpa`.\n\nThe compile error came from the `k !` notation, which is only available with `open Nat`. G now writes `Nat.factorial k` instead.\n\nI have not compiled this version. Two things could still fail:\n- **Definition of `ascFactorial`.** The proofs assume `n.ascFactorial k` is `n * (n+1) * … * (n+k-1)`, as in recent Mathlib. Under the older definition, `(n+1) * … * (n+k)`, the unfolded product would not match the target.\n- **The final `simpa` step.** After unfolding, the hypothesis and goal must agree up to reordering of the product. I am relying on `mul_comm`, `mul_assoc` and `mul_left_comm` to normalise both sides the same way.\n</analysis>\n<new_declarations>\ntheorem factorial_dvd_consecutive (n k : ℕ) : Nat.factorial k ∣ n.ascFactorial k :=\n  Nat.factorial_dvd_ascFactorial n k\n</new_declarations>\n<proof name=\"FiniteSums.six_dvd_triple_product\">\n:= by\n  simpa [Nat.ascFactorial_succ, Nat.factorial_succ, mul_comm, mul_assoc, mul_left_comm] using\n    factorial_dvd_consecutive n 3\n</proof>\n<proof name=\"FiniteSums.twentyfour_dvd_four_consecutive_product\">\n:= by\n  simpa [Nat.ascFactorial_succ, Nat.factorial_succ, mul_comm, mul_assoc, mul_left_comm] using\n    factorial_dvd_consecutive n 4\n</proof>",
+  "prompt_tokens": 3066,
+  "completion_tokens": 1759,
+  "cost_usd": 0.0521884,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 15.227195978164673
+ }
+}

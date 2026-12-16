@@ -1,0 +1,44 @@
+{
+ "key": "b7eb7745445b455aaba4697c",
+ "timestamp": "2026-12-16T22:34:54+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.log_succ_le_sum_inv`\n```lean\ntheorem log_succ_le_sum_inv (n : ℕ) : Real.log ((n : ℝ) + 1) ≤ ∑ i ∈ Finset.range n, 1 / ((i : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    have := Real.log_le_sub_one_of_pos (x := ((k:ℝ)+1+1)/((k:ℝ)+1)) (by positivity)\n    rw [Real.log_div (by positivity) (by positivity)] at this\n    have e : ((k:ℝ)+1+1)/((k:ℝ)+1) - 1 = 1/((k:ℝ)+1) := by\n      field_simp <;> ring\n    push_cast\n    linarith\n```\n\nFull name: `Inequalities.sum_inv_succ_le_one_add_log`\n```lean\ntheorem sum_inv_succ_le_one_add_log (n : ℕ) (hn : 1 ≤ n) : ∑ i ∈ Finset.range n, 1 / ((i : ℝ) + 1) ≤ 1 + Real.log (n : ℝ) := by\n  induction n, hn using Nat.le_induction with\n  | base => simp\n  | succ n hn ih =>\n    rw [Finset.sum_range_succ]\n    have hpos : (0:ℝ) < n := Nat.cast_pos.mpr hn\n    have h := Real.one_sub_inv_le_log_of_pos (x := ((n:ℝ)+1)/n) (by positivity)\n    rw [Real.log_div (by positivity) hpos.ne', inv_div] at h\n    have h2 : 1 - (n:ℝ)/(n+1) = 1/((n:ℝ)+1) := by\n      field_simp <;> ring\n    push_cast\n    linarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth bounds compare the harmonic sum with a logarithm by telescoping one step at a time. I abstract this into one lemma: a real sequence that is non-increasing from index `m` onward satisfies `f n ≤ f m` for all `n ≥ m`. Each target is an instance with a suitable difference sequence:\n- For the first target, take `f k = log(k+1) − H_k` with `m = 0`. The lemma gives `f n ≤ f 0 = 0`.\n- For the second target, take `f k = H_k − log k` with `m = 1`. The lemma gives `f n ≤ f 1 = 1`.\n\nIn both cases the single-step inequality is exactly the existing log estimate from the original proofs.\n</analysis>\n<new_declarations>\ntheorem antitone_from_le (f : ℕ → ℝ) (m : ℕ) (h : ∀ k, m ≤ k → f (k+1) ≤ f k)\n    (n : ℕ) (hn : m ≤ n) : f n ≤ f m := by\n  induction n, hn using Nat.le_induction with\n  | base => exact le_rfl\n  | succ k hk ih => exact (h k hk).trans ih\n</new_declarations>\n<proof name=\"Inequalities.log_succ_le_sum_inv\">\n:= by\n  have := antitone_from_le (fun k => Real.log ((k:ℝ)+1) - ∑ i ∈ Finset.range k, 1/((i:ℝ)+1)) 0\n    (fun k _ => by\n      simp only [Finset.sum_range_succ]\n      have := Real.log_le_sub_one_of_pos (x := ((k:ℝ)+1+1)/((k:ℝ)+1)) (by positivity)\n      rw [Real.log_div (by positivity) (by positivity)] at this\n      have e : ((k:ℝ)+1+1)/((k:ℝ)+1) - 1 = 1/((k:ℝ)+1) := by\n        field_simp <;> ring\n      push_cast\n      linarith) n (Nat.zero_le n)\n  simp only [Finset.sum_range_zero, Nat.cast_zero, zero_add, Real.log_one, sub_zero] at this\n  linarith\n</proof>\n<proof name=\"Inequalities.sum_inv_succ_le_one_add_log\">\n:= by\n  have := antitone_from_le (fun k => ∑ i ∈ Finset.range k, 1/((i:ℝ)+1) - Real.log (k:ℝ)) 1\n    (fun k hk => by\n      simp only [Finset.sum_range_succ]\n      have hpos : (0:ℝ) < k := Nat.cast_pos.mpr hk\n      have h := Real.one_sub_inv_le_log_of_pos (x := ((k:ℝ)+1)/k) (by positivity)\n      rw [Real.log_div (by positivity) hpos.ne', inv_div] at h\n      have h2 : 1 - (k:ℝ)/(k+1) = 1/((k:ℝ)+1) := by\n        field_simp <;> ring\n      push_cast\n      linarith) n hn\n  simp only [Finset.sum_range_one, Nat.cast_zero, Nat.cast_one, zero_add, div_one,\n    Real.log_one, sub_zero] at this\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=327 after=524\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version was longer than the original. This version is not compiled yet, so the lemma names used in `rw` are unchecked.\n\n<analysis>\nBoth inequalities come from one log estimate: for `b > 0` and `b + d > 0`, `log (b + d) - log b ≤ d / b`. This is `log x ≤ x - 1` applied to `x = (b + d) / b`.\n- **First target:** `b = k+1`, `d = 1` gives `log (k+2) - log (k+1) ≤ 1/(k+1)` directly. That is the induction step.\n- **Second target:** `b = n+1`, `d = -1` gives `log n - log (n+1) ≤ -(1/(n+1))` after two rewrites. That is the reverse step bound.\n\nEach target keeps its induction and replaces the per-step algebra with one call to G.\n</analysis>\n<new_declarations>\ntheorem log_add_sub_log_le (b d : ℝ) (hb : 0 < b) (hbd : 0 < b + d) :\n    Real.log (b + d) - Real.log b ≤ d / b := by\n  rw [← Real.log_div hbd.ne' hb.ne']\n  have := Real.log_le_sub_one_of_pos (div_pos hbd hb)\n  rwa [add_div, div_self hb.ne', add_sub_cancel_left] at this\n</new_declarations>\n<proof name=\"Inequalities.log_succ_le_sum_inv\">\n:= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ]\n    have := log_add_sub_log_le ((k:ℝ)+1) 1 (by positivity) (by positivity)\n    push_cast\n    linarith\n</proof>\n<proof name=\"Inequalities.sum_inv_succ_le_one_add_log\">\n:= by\n  induction n, hn using Nat.le_induction with\n  | base => simp\n  | succ n hn ih =>\n    rw [Finset.sum_range_succ]\n    have h := log_add_sub_log_le ((n:ℝ)+1) (-1) (by positivity) (by simp; omega)\n    rw [add_neg_cancel_right, neg_div] at h\n    push_cast\n    linarith\n</proof>",
+  "prompt_tokens": 2848,
+  "completion_tokens": 5129,
+  "cost_usd": 0.1253692,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 46.93643522262573
+ }
+}

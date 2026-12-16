@@ -1,0 +1,36 @@
+{
+ "key": "981cd46cd25450159f3b4b7b",
+ "timestamp": "2026-12-17T02:11:30+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.cube_le_three_pow, Inequalities.cube_le_two_pow_of_ten_le, Inequalities.mul_succ_le_two_pow_succ\n\n```diff\n--- before\n+++ after\n@@ -3,30 +3,32 @@\n namespace Inequalities\n \n+theorem le_pow_of_ratio (f : ℕ → ℕ) (b c N : ℕ) (h0 : f N ≤ c * b ^ N)\n+    (hs : ∀ k ≥ N, f (k+1) ≤ b * f k) : ∀ n ≥ N, f n ≤ c * b ^ n := by\n+  intro n hn\n+  induction n, hn using Nat.le_induction with\n+  | base => exact h0\n+  | succ k hk ih =>\n+    calc f (k+1) ≤ b * f k := hs k hk\n+      _ ≤ b * (c * b^k) := Nat.mul_le_mul_left b ih\n+      _ = c * b^(k+1) := by ring\n+\n theorem cube_le_three_pow (n : ℕ) : n ^ 3 ≤ 3 ^ n := by\n   rcases lt_or_ge n 3 with h | h\n   · interval_cases n <;> norm_num\n-  · induction n, h using Nat.le_induction with\n-    | base => norm_num\n-    | succ k hk ih =>\n+  · simpa using le_pow_of_ratio (fun x => x ^ 3) 3 1 3 (by norm_num) (fun k hk => by\n       obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hk\n-      rw [pow_succ 3]\n-      nlinarith [Nat.zero_le (m^3), Nat.zero_le (m^2), Nat.zero_le m]\n+      nlinarith [Nat.zero_le (m^3), Nat.zero_le (m^2), Nat.zero_le m]) n h\n \n theorem cube_le_two_pow_of_ten_le (n : ℕ) (hn : 10 ≤ n) : n ^ 3 ≤ 2 ^ n := by\n-  induction n, hn using Nat.le_induction with\n-  | base => norm_num\n-  | succ n h ih =>\n-    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le h\n-    rw [pow_succ 2]\n-    nlinarith [Nat.zero_le m, Nat.zero_le (m^2), Nat.zero_le (m^3)]\n+  simpa using le_pow_of_ratio (fun x => x ^ 3) 2 1 10 (by norm_num) (fun k hk => by\n+      obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le hk\n+      nlinarith [Nat.zero_le (m^3), Nat.zero_le (m^2), Nat.zero_le m]) n hn\n \n theorem mul_succ_le_two_pow_succ (n : ℕ) : n * (n + 1) ≤ 2 ^ (n + 1) := by\n-  induction n with\n-  | zero => simp\n-  | succ k ih =>\n-    rcases Nat.lt_or_ge k 2 with h | h\n-    · interval_cases k <;> norm_num\n-    · rw [pow_succ]\n-      nlinarith [Nat.mul_le_mul_right (k+1) h]\n+  rcases lt_or_ge n 2 with h | h\n+  · interval_cases n <;> norm_num\n+  · rw [pow_succ']\n+    exact le_pow_of_ratio (fun x => x * (x + 1)) 2 2 2 (by norm_num) (fun k hk => by\n+      nlinarith [Nat.mul_le_mul_right (k+1) hk]) n h\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>none_known</mathlib>\n<mathlib_name></mathlib_name>\n<targets_are_instances>all</targets_are_instances>\n<interpretation>The new lemma `le_pow_of_ratio` abstracts the common pattern behind the three bounds: if f(N) ≤ c·b^N and f(k+1) ≤ b·f(k) for k ≥ N, then f(n) ≤ c·b^n. Each target is recovered by instantiating f, b, c, N (x^3 with base 3 or 2, x(x+1) with base 2) and discharging the base case and step inequality, with the concrete constants 3, 2 and 2 turned into parameters.</interpretation>",
+  "prompt_tokens": 2280,
+  "completion_tokens": 770,
+  "cost_usd": 0.0006743000000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.384789228439331
+ }
+}

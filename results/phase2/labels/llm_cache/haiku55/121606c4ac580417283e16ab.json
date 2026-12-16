@@ -1,0 +1,36 @@
+{
+ "key": "121606c4ac580417283e16ab",
+ "timestamp": "2026-12-17T02:14:35+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.sqrt_le_half_add_one, Inequalities.two_mul_sum_le_sum_sq_add_three, Inequalities.cube_convex_combination, Inequalities.quarter_le_sum_sq_four_of_sum_eq_one, Inequalities.abs_div_one_add_sq_le_half, Inequalities.nine_le_one_add_inv_mul_of_add_eq_one, Inequalities.cube_add_ge_mixed\n\n```diff\n--- before\n+++ after\n@@ -3,27 +3,29 @@\n namespace Inequalities\n \n+theorem amgm2 (x y : ℝ) : 2 * x * y ≤ x ^ 2 + y ^ 2 := by\n+  nlinarith [sq_nonneg (x - y)]\n+\n theorem quarter_le_sum_sq_four_of_sum_eq_one (a b c d : ℝ) (h : a + b + c + d = 1) : 1 / 4 ≤ a ^ 2 + b ^ 2 + c ^ 2 + d ^ 2 := by\n-  nlinarith [sq_nonneg (a - b), sq_nonneg (c - d), sq_nonneg (a + b - c - d)]\n+  nlinarith [amgm2 a b, amgm2 c d, sq_nonneg (a + b - c - d)]\n \n-theorem sqrt_le_half_add_one (x : ℝ) (hx : 0 ≤ x) : Real.sqrt x ≤ (x + 1) / 2 := by nlinarith [sq_nonneg (Real.sqrt x - 1), Real.sq_sqrt hx]\n+theorem sqrt_le_half_add_one (x : ℝ) (hx : 0 ≤ x) : Real.sqrt x ≤ (x + 1) / 2 := by nlinarith [amgm2 (Real.sqrt x) 1, Real.sq_sqrt hx]\n \n theorem two_mul_sum_le_sum_sq_add_three (a b c : ℝ) : 2 * (a + b + c) ≤ a ^ 2 + b ^ 2 + c ^ 2 + 3 := by\n-  nlinarith [sq_nonneg (a - 1), sq_nonneg (b - 1), sq_nonneg (c - 1)]\n+  nlinarith [amgm2 a 1, amgm2 b 1, amgm2 c 1]\n \n theorem abs_div_one_add_sq_le_half (x : ℝ) : |x / (1 + x ^ 2)| ≤ 1 / 2 := by\n   have hpos : 0 < 1 + x ^ 2 := by positivity\n   rw [abs_div, abs_of_pos hpos, div_le_iff₀ hpos]\n-  nlinarith [sq_nonneg (|x| - 1), sq_abs x]\n+  nlinarith [amgm2 |x| 1, sq_abs x]\n \n theorem nine_le_one_add_inv_mul_of_add_eq_one (a b : ℝ) (ha : 0 < a) (hb : 0 < b) (h : a + b = 1) : 9 ≤ (1 + 1 / a) * (1 + 1 / b) := by\n   rw [one_add_div ha.ne', one_add_div hb.ne', div_mul_div_comm, le_div_iff₀ (mul_pos ha hb)]\n-  nlinarith [sq_nonneg (a - b), h]\n+  nlinarith [amgm2 a b, h]\n \n theorem cube_add_ge_mixed (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : a ^ 2 * b + a * b ^ 2 ≤ a ^ 3 + b ^ 3 := by\n-  nlinarith [sq_nonneg (a - b)]\n+  nlinarith [amgm2 a b]\n \n theorem cube_convex_combination (a b t : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (h0 : 0 ≤ t) (h1 : t ≤ 1) : (t * a + (1 - t) * b) ^ 3 ≤ t * a ^ 3 + (1 - t) * b ^ 3 := by\n-  have hs : 0 ≤ 1 - t := by linarith\n-  nlinarith [mul_nonneg (mul_nonneg (mul_nonneg (sq_nonneg t) hs) (sq_nonneg (a - b))) (by linarith : 0 ≤ 2 * a + b), mul_nonneg (mul_nonneg (mul_nonneg h0 (sq_nonneg (1 - t))) (sq_nonneg (a - b))) (by linarith : 0 ≤ a + 2 * b)]\n+  nlinarith [mul_nonneg (mul_nonneg (mul_nonneg h0 (sub_nonneg.2 h1)) (sub_nonneg.2 (amgm2 a b))) (by nlinarith [mul_nonneg h0 ha, mul_nonneg (sub_nonneg.2 h1) hb] : 0 ≤ (1 + t) * a + (2 - t) * b)]\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>C</primary>\n<secondary>D</secondary>\n<mathlib>exact</mathlib>\n<mathlib_name>two_mul_le_add_sq</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma amgm2 is the basic inequality 2xy ≤ x² + y², which Mathlib already has as two_mul_le_add_sq. It is reproved from scratch with nlinarith and then used as a helper in seven separate inequalities. Each target still needs its own further reasoning, so none of them is a special case of amgm2.</interpretation>",
+  "prompt_tokens": 2769,
+  "completion_tokens": 913,
+  "cost_usd": 0.00080674,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.932210922241211
+ }
+}

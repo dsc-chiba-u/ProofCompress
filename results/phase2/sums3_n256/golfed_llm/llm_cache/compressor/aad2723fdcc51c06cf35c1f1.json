@@ -1,0 +1,52 @@
+{
+ "key": "aad2723fdcc51c06cf35c1f1",
+ "timestamp": "2026-12-16T21:05:09+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_double_plus_three`\n```lean\ntheorem recurrence_double_plus_three (a : ℕ → ℕ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n + 3) : ∀ n, a n + 3 = 2 ^ (n + 2) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h]\n    ring_nf at ih ⊢\n    omega\n```\n\nFull name: `FiniteSums.recurrence_half_average`\n```lean\ntheorem recurrence_half_average (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = (a n + 1) / 2) : ∀ n, a n = 1 - (1 / 2 : ℝ) ^ n := by\n  intro n\n  induction n <;> simp [*] <;> ring\n```\n\nFull name: `FiniteSums.recurrence_double_plus_one_shift`\n```lean\ntheorem recurrence_double_plus_one_shift (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = 2 * a n + 1) : ∀ n, a n = 2 ^ (n + 1) - 1 := by\n  intro n\n  induction n with\n  | zero => norm_num [h0]\n  | succ n ih => rw [h, ih]; ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three are affine recurrences a(n+1) = r·a(n) + c. Each can be rewritten in the shifted form a(n+1) + k = r·(a(n) + k) for a suitable shift k. The general theorem works in any commutative semiring. It states that this shifted recurrence gives a(n) + k = rⁿ·(a(0) + k). The targets use the parameters (k, r) = (3, 2) over ℕ, (−1, 1/2) over ℝ, and (1, 2) over ℝ. In each case the shifted hypothesis follows from the original one by `ring`, and the closed form follows by `ring` or `linarith`.\n</analysis>\n<new_declarations>\ntheorem affine_rec_general {R : Type*} [CommSemiring R] (a : ℕ → R) (k r : R)\n    (h : ∀ n, a (n + 1) + k = r * (a n + k)) : ∀ n, a n + k = r ^ n * (a 0 + k) := by\n  intro n\n  induction n with\n  | zero => simp\n  | succ n ih => rw [h, ih, pow_succ]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_double_plus_three\">\n:= by\n  intro n\n  rw [affine_rec_general a 3 2 (fun n => by rw [h]; ring) n, h0]\n  ring\n</proof>\n<proof name=\"FiniteSums.recurrence_half_average\">\n:= by\n  intro n\n  have := affine_rec_general a (-1) (1/2) (fun n => by rw [h]; ring) n\n  rw [h0] at this\n  linarith\n</proof>\n<proof name=\"FiniteSums.recurrence_double_plus_one_shift\">\n:= by\n  intro n\n  have := affine_rec_general a 1 2 (fun n => by rw [h]; ring) n\n  rw [h0] at this\n  rw [pow_succ]\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=242 after=375\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The previous answer was correct but longer than the original (375 tokens against 242). This version keeps the same idea and makes every part shorter. I have not re-checked this version in Lean. The base-case `simp`/`norm_num` calls are the steps most likely to need adjustment.\n\n<analysis>\nAll three recurrences are affine, a(n+1) = r·a(n) + c. Each can be written in shifted form a(n+1) + k = r·(a(n) + k). The general theorem works in any commutative semiring. It takes the shifted value at 0 as a parameter b (a 0 + k = b) and concludes a(n) + k = rⁿ·b. The targets are the cases (k, r, b) = (3, 2, 4) over ℕ, (−1, 1/2, −1) over ℝ, and (1, 2, 2) over ℝ. Each target then needs only a `ring` or `linarith` step.\n\nCompared with the previous answer:\n- G now takes b directly, so the targets no longer rewrite with h0 afterwards.\n- G takes n as an argument instead of quantifying over it, so the targets apply G to n with no `intro`.\n</analysis>\n<new_declarations>\ntheorem affine_rec_general {R : Type*} [CommSemiring R] (a : ℕ → R) (k r b : R)\n    (h0 : a 0 + k = b) (h : ∀ n, a (n + 1) + k = r * (a n + k)) (n : ℕ) : a n + k = r ^ n * b := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h, ih, pow_succ]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_double_plus_three\">\n:= fun n => by\n  rw [affine_rec_general a 3 2 4 (by simp [h0]) (fun n => by rw [h]; ring) n]; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_half_average\">\n:= fun n => by\n  linarith [affine_rec_general a (-1) (1/2) (-1) (by simp [h0]) (fun n => by rw [h]; ring) n]\n</proof>\n<proof name=\"FiniteSums.recurrence_double_plus_one_shift\">\n:= fun n => by\n  rw [pow_succ]; linarith [affine_rec_general a 1 2 2 (by norm_num [h0]) (fun n => by rw [h]; ring) n]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=242 after=403\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nI could not make the library shorter, and I don't think any version of this can. The original proofs total only about 70 tokens. A general theorem's statement alone costs around 50 tokens. Each call to it costs about as much as the original `induction … <;> simp <;> ring` proof it replaces. This submission is the most compact one I found and is still not checked in Lean. It will most likely also come out slightly longer than the original. The shared structure is a uniqueness principle for recursively defined sequences: if a(0) = f(0) and a(n) = f(n) implies a(n+1) = f(n+1), then a = f. The two sequences can take values in any type. Each target applies this with f being its claimed closed form. The step for the two real-valued targets is `rw [h, e]; ring`. For the ℕ target the sequence is shifted to (a · + 3), and the step is closed with `ring_nf` and `omega`.\n</analysis>\n<new_declarations>\ntheorem G {R} (a f : ℕ → R) (h0 : a 0 = f 0) (h : ∀ n, a n = f n → a (n + 1) = f (n + 1)) : ∀ n, a n = f n := fun n => n.rec h0 h\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_double_plus_three\">\n:= G (a · + 3) _ (by simp [h0]) fun n e => by simp only [h] at *; ring_nf at *; omega\n</proof>\n<proof name=\"FiniteSums.recurrence_half_average\">\n:= G _ _ (by simp [h0]) fun n e => by rw [h, e]; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_double_plus_one_shift\">\n:= G _ _ (by norm_num [h0]) fun n e => by rw [h, e]; ring\n</proof>",
+  "prompt_tokens": 3107,
+  "completion_tokens": 8569,
+  "cost_usd": 0.2021888,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 81.47110199928284
+ }
+}

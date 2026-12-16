@@ -1,0 +1,36 @@
+{
+ "key": "60c654ac95fb8d001a35b1c7",
+ "timestamp": "2026-12-17T02:15:29+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.nesbitt_inequality, Inequalities.abs_div_one_add_sq_le_half, Inequalities.sum_le_cyclic_sq_div, Inequalities.div_one_add_sq_le_quarter\n\n```diff\n--- before\n+++ after\n@@ -3,23 +3,27 @@\n namespace Inequalities\n \n+theorem div_lower_bound_of_mul_le (x y c : ℝ) (hy : 0 < y) (h : c * y ≤ x) : c ≤ x / y := by\n+  rwa [le_div_iff₀ hy]\n+\n theorem nesbitt_inequality (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 3 / 2 ≤ a / (b + c) + b / (c + a) + c / (a + b) := by\n-  rw [div_add_div _ _ (by positivity) (by positivity), div_add_div _ _ (by positivity) (by positivity), le_div_iff₀ (by positivity)]\n-  nlinarith [mul_nonneg (add_pos ha hb).le (sq_nonneg (a - b)), mul_nonneg (add_pos hb hc).le (sq_nonneg (b - c)), mul_nonneg (add_pos hc ha).le (sq_nonneg (c - a))]\n+  rw [div_add_div _ _ (by positivity) (by positivity), div_add_div _ _ (by positivity) (by positivity)]\n+  exact div_lower_bound_of_mul_le _ _ _ (by positivity) (by nlinarith [mul_nonneg (add_pos ha hb).le (sq_nonneg (a - b)), mul_nonneg (add_pos hb hc).le (sq_nonneg (b - c)), mul_nonneg (add_pos hc ha).le (sq_nonneg (c - a))])\n \n theorem abs_div_one_add_sq_le_half (x : ℝ) : |x / (1 + x ^ 2)| ≤ 1 / 2 := by\n   have h : (0:ℝ) < 1 + x ^ 2 := by positivity\n-  rw [abs_div, abs_of_pos h, div_le_iff₀ h]\n-  nlinarith [sq_nonneg (|x| - 1), sq_abs x]\n+  rw [abs_div, abs_of_pos h]\n+  have := div_lower_bound_of_mul_le (-|x|) (1 + x ^ 2) (-(1/2)) h (by nlinarith [sq_nonneg (|x| - 1), sq_abs x])\n+  rw [neg_div] at this\n+  linarith\n \n theorem sum_le_cyclic_sq_div (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : a + b + c ≤ a ^ 2 / b + b ^ 2 / c + c ^ 2 / a := by\n-  have h1 : ∀ x y : ℝ, 0 < y → 2*x - y ≤ x^2/y := by\n-    intro x y hy\n-    rw [le_div_iff₀ hy]\n-    nlinarith [sq_nonneg (x-y)]\n+  have h1 : ∀ x y : ℝ, 0 < y → 2*x - y ≤ x^2/y := fun x y hy =>\n+    div_lower_bound_of_mul_le _ _ _ hy (by nlinarith [sq_nonneg (x-y)])\n   linarith [h1 a b hb, h1 b c hc, h1 c a ha]\n \n theorem div_one_add_sq_le_quarter (x : ℝ) (hx : 0 ≤ x) : x / (1 + x) ^ 2 ≤ 1 / 4 := by\n-  rw [div_le_iff₀ (by positivity)]\n-  nlinarith [sq_nonneg (1 - x)]\n+  have := div_lower_bound_of_mul_le (-x) ((1 + x) ^ 2) (-(1/4)) (by positivity) (by nlinarith [sq_nonneg (1 - x)])\n+  rw [neg_div] at this\n+  linarith\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>B</primary>\n<secondary>D</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>le_div_iff₀</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new lemma is a thin wrapper of Mathlib's `le_div_iff₀`: it states that c ≤ x / y follows from c * y ≤ x when y > 0. Each of the four targets is then proved by rewriting into this form and finishing with nlinarith or linarith, so the lemma serves as a shared helper rather than a special case of the targets.</interpretation>",
+  "prompt_tokens": 2411,
+  "completion_tokens": 847,
+  "cost_usd": 0.00073106,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.856598377227783
+ }
+}

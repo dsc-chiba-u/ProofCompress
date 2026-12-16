@@ -1,0 +1,36 @@
+{
+ "key": "22fc7f2919d287021fb03abf",
+ "timestamp": "2026-12-17T02:11:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.add_inv_le_sq_add_inv_sq, Inequalities.mul_le_half_mul_sq_add_inv_sq, Inequalities.two_le_abs_add_inv, Inequalities.add_inv_ge_two, Inequalities.two_mul_sub_le_sq_div, Inequalities.sq_div_add_sq_div_ge_sum, Inequalities.sq_add_le_mul_sq_add_inv\n\n```diff\n--- before\n+++ after\n@@ -3,39 +3,37 @@\n namespace Inequalities\n \n-theorem add_inv_ge_two (a : ℝ) (ha : 0 < a) : 2 ≤ a + 1 / a := by\n-  rw [add_div' _ _ _ ha.ne', le_div_iff₀ ha]\n-  nlinarith [sq_nonneg (a-1)]\n+theorem young_two_mul_le (a b ε : ℝ) (hε : 0 < ε) : 2 * a * b ≤ ε * a ^ 2 + b ^ 2 / ε := by\n+  have key : ε * a ^ 2 + b ^ 2 / ε - 2 * a * b = (ε * a - b) ^ 2 / ε := by\n+    field_simp\n+    ring\n+  have : 0 ≤ (ε * a - b) ^ 2 / ε := by positivity\n+  linarith\n \n-theorem two_mul_sub_le_sq_div (a b : ℝ) (hb : 0 < b) : 2 * a - b ≤ a ^ 2 / b := by\n-  rw [le_div_iff₀ hb]\n-  nlinarith [sq_nonneg (a - b)]\n+theorem add_inv_ge_two (a : ℝ) (ha : 0 < a) : 2 ≤ a + 1 / a := by linarith [young_two_mul_le 1 1 a ha]\n+\n+theorem two_mul_sub_le_sq_div (a b : ℝ) (hb : 0 < b) : 2 * a - b ≤ a ^ 2 / b := by linarith [young_two_mul_le 1 a b hb]\n \n theorem add_inv_le_sq_add_inv_sq (x : ℝ) (hx : 0 < x) : x + 1 / x ≤ x ^ 2 + 1 / x ^ 2 := by\n-  have hy : 0 < 1 / x := by positivity\n+  rw [← one_div_pow]\n   have hxy : x * (1 / x) = 1 := by field_simp\n-  rw [← one_div_pow]\n-  generalize 1 / x = y at hy hxy ⊢\n-  nlinarith [mul_nonneg hy.le (sq_nonneg (x - 1)), sq_nonneg (x - 1), sq_nonneg (y - 1)]\n+  nlinarith [young_two_mul_le x 1 1 one_pos, young_two_mul_le (1/x) 1 1 one_pos, young_two_mul_le x (1/x) 1 one_pos]\n \n-theorem sq_div_add_sq_div_ge_sum (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : a + b ≤ a ^ 2 / b + b ^ 2 / a := by\n-  rw [div_add_div _ _ hb.ne' ha.ne', le_div_iff₀ (by positivity)]\n-  nlinarith [sq_nonneg (a - b)]\n+theorem sq_div_add_sq_div_ge_sum (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : a + b ≤ a ^ 2 / b + b ^ 2 / a := by linarith [young_two_mul_le 1 a b hb, young_two_mul_le 1 b a ha]\n \n theorem mul_le_half_mul_sq_add_inv_sq (a b ε : ℝ) (hε : 0 < ε) : a * b ≤ ε * a ^ 2 / 2 + b ^ 2 / (2 * ε) := by\n-  have key : ε * a ^ 2 / 2 + b ^ 2 / (2 * ε) - a * b = (ε * a - b) ^ 2 / (2 * ε) := by\n-    field_simp\n-    ring\n-  have : 0 ≤ (ε * a - b) ^ 2 / (2 * ε) := by positivity\n+  have h := young_two_mul_le a b ε hε\n+  have h2 : b ^ 2 / (2 * ε) = b ^ 2 / ε / 2 := by ring\n+  rw [h2]\n   linarith\n \n theorem two_le_abs_add_inv (x : ℝ) (hx : x ≠ 0) : 2 ≤ |x + 1 / x| := by\n-  rw [show x + 1/x = (x^2+1)/x by field_simp <;> ring, abs_div, le_div_iff₀ (abs_pos.2 hx), abs_of_pos (by positivity : (0:ℝ) < x^2+1)]\n-  nlinarith [sq_abs x, sq_nonneg (|x| - 1)]\n+  have h := young_two_mul_le x (1/x) 1 one_pos\n+  have hxy : x * (1 / x) = 1 := by field_simp\n+  nlinarith [sq_abs (x + 1/x), abs_nonneg (x + 1/x)]\n \n theorem sq_add_le_mul_sq_add_inv (a b t : ℝ) (ht : 0 < t) : (a + b) ^ 2 ≤ (1 + t) * a ^ 2 + (1 + 1 / t) * b ^ 2 := by\n-  have : (1+t)*a^2 + (1+1/t)*b^2 - (a+b)^2 = (t*a - b)^2 / t := by\n-    field_simp\n-    ring\n-  linarith [div_nonneg (sq_nonneg (t*a-b)) ht.le]\n+  have := young_two_mul_le a b t ht\n+  rw [show (1 + 1 / t) * b ^ 2 = b ^ 2 + b ^ 2 / t by ring, show (a + b) ^ 2 = a ^ 2 + b ^ 2 + 2 * a * b by ring]\n+  linarith\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>similar</mathlib>\n<mathlib_name>two_mul_le_add_sq</mathlib_name>\n<targets_are_instances>some</targets_are_instances>\n<interpretation>A new weighted AM-GM style lemma, 2ab ≤ εa² + b²/ε for ε > 0, is added. Most targets are obtained by plugging concrete values (such as a = b = 1, or ε = t) into it, with the constants abstracted into parameters. The inequality add_inv_le_sq_add_inv_sq needs several instances combined, so it is not a single specialization.</interpretation>",
+  "prompt_tokens": 3129,
+  "completion_tokens": 1152,
+  "cost_usd": 0.0009777899999999999,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 4.751901149749756
+ }
+}

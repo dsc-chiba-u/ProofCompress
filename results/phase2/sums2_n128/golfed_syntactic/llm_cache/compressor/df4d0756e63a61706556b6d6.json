@@ -1,0 +1,44 @@
+{
+ "key": "df4d0756e63a61706556b6d6",
+ "timestamp": "2026-12-16T23:10:33+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sum_arith_nat_offset`\n```lean\ntheorem sum_arith_nat_offset (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + i * d) + n * d = n * (2 * a + n * d) := by\n  induction n with\n  | zero => simp\n  | succ k ih => rw [Finset.sum_range_succ]; nlinarith\n```\n\nFull name: `FiniteSums.sum_add_choose_hockey`\n```lean\ntheorem sum_add_choose_hockey (m n : ℕ) : ∑ i ∈ Finset.range (n + 1), (m + i).choose m = (m + n + 1).choose (m + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, ih, ← add_assoc, Nat.choose_succ_succ (m+n+1) m]\n    ring\n```\n\nFull name: `FiniteSums.sum_three_consecutive_product_int`\n```lean\ntheorem sum_three_consecutive_product_int (n : ℕ) : 4 * ∑ i ∈ Finset.range n, (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2) = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll three targets are instances of one induction (\"telescoping\") principle over `Finset.range`, stated in a commutative semiring with additive cancellation, so it covers both ℕ and ℤ. Write it as `k * ∑ i < n, g i + H n = F n`. It holds whenever `H 0 = F 0` and the one-step relation `F (n+1) + H n = F n + k * g n + H (n+1)` holds for every `n`. The instances are:\n- **Arithmetic sum:** `k = 2`, `H n = n*d`, `F n = n*(2a+nd)`.\n- **Hockey stick:** `k = 1`, `H = 0`, `F n = (m+n).choose (m+1)`, evaluated at `n+1`.\n- **Three consecutive products:** `k = 4`, `H = 0`, `F n = (n-1)n(n+1)(n+2)`.\n</analysis>\n<new_declarations>\ntheorem sum_range_mul_telescope {R : Type*} [CommSemiring R] [IsCancelAdd R] (k : R) (g H F : ℕ → R)\n    (h0 : H 0 = F 0) (hs : ∀ n, F (n+1) + H n = F n + k * g n + H (n+1)) (n : ℕ) :\n    k * ∑ i ∈ Finset.range n, g i + H n = F n := by\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add]\n    have := hs n\n    rw [← ih] at this\n    apply add_right_cancel (b := H n)\n    rw [this]\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sum_arith_nat_offset\">\n:= by\n  exact sum_range_mul_telescope 2 (fun i => a + i * d) (fun n => n * d) (fun n => n * (2 * a + n * d))\n    (by simp) (fun n => by push_cast; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_add_choose_hockey\">\n:= by\n  have := sum_range_mul_telescope 1 (fun i => (m + i).choose m) (fun _ => 0)\n    (fun n => (m + n).choose (m + 1)) (by simp)\n    (fun n => by rw [← add_assoc, Nat.choose_succ_succ']; ring) (n + 1)\n  simp only [one_mul, add_zero, ← add_assoc] at this\n  exact this\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= by\n  exact (add_zero _).symm.trans (sum_range_mul_telescope (4 : ℤ)\n    (fun i => (i : ℤ) * ((i : ℤ) + 1) * ((i : ℤ) + 2)) (fun _ => 0)\n    (fun n => ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2))\n    (by simp) (fun n => by push_cast; ring) n)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=261 after=599\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe shared structure is induction over `Finset.range`. G states that any predicate `P n x` holds of the partial sum `∑ i < n, g i` in any additive commutative monoid. It requires only that `P 0 0` holds and that `P n x` implies `P (n+1) (x + g n)`. Each target is an instance with a different `P`:\n- **Arithmetic sum:** `P n x := 2x + nd = n(2a+nd)` over ℕ.\n- **Hockey stick:** `P n x := x = (m+n).choose (m+1)` over ℕ, applied at `n+1`.\n- **Three consecutive products:** `P n x := 4x = (n-1)n(n+1)(n+2)` over ℤ.\n\nMaking `P` an arbitrary relation keeps G's statement and proof small, so the whole library should come out shorter.\n</analysis>\n<new_declarations>\ntheorem sum_range_pred {M : Type*} [AddCommMonoid M] (g : ℕ → M) (P : ℕ → M → Prop) (h0 : P 0 0)\n    (hs : ∀ n x, P n x → P (n+1) (x + g n)) (n : ℕ) : P n (∑ i ∈ Finset.range n, g i) := by\n  induction n with\n  | zero => simpa\n  | succ n ih => rw [Finset.sum_range_succ]; exact hs n _ ih\n</new_declarations>\n<proof name=\"FiniteSums.sum_arith_nat_offset\">\n:= sum_range_pred _ (fun n x => 2 * x + n * d = n * (2 * a + n * d)) (by simp)\n    (fun n x h => by simp only at *; nlinarith) n\n</proof>\n<proof name=\"FiniteSums.sum_add_choose_hockey\">\n:= sum_range_pred _ (fun n x => x = (m + n).choose (m + 1)) (by simp)\n    (fun n x h => by simp only at *; rw [h, ← add_assoc, Nat.choose_succ_succ' (m + n) m]; ring) (n + 1)\n</proof>\n<proof name=\"FiniteSums.sum_three_consecutive_product_int\">\n:= sum_range_pred _ (fun n x => 4 * x = ((n : ℤ) - 1) * (n : ℤ) * ((n : ℤ) + 1) * ((n : ℤ) + 2)) (by simp)\n    (fun n x h => by simp only at *; push_cast; linear_combination h) n\n</proof>",
+  "prompt_tokens": 2654,
+  "completion_tokens": 5586,
+  "cost_usd": 0.1345696,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 54.4649224281311
+ }
+}

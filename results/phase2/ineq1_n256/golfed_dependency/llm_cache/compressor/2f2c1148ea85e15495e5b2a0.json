@@ -1,0 +1,36 @@
+{
+ "key": "2f2c1148ea85e15495e5b2a0",
+ "timestamp": "2026-12-17T00:05:06+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.one_add_pow_le_exp_mul`\n```lean\ntheorem one_add_pow_le_exp_mul (x : ℝ) (hx : -1 ≤ x) (n : ℕ) : (1 + x) ^ n ≤ Real.exp ((n : ℝ) * x) := by\n  rw [Real.exp_nat_mul]\n  exact pow_le_pow_left₀ (by linarith) (by linarith [Real.add_one_le_exp x]) n\n```\n\nFull name: `Inequalities.exp_neg_le_inv_one_add`\n```lean\ntheorem exp_neg_le_inv_one_add (x : ℝ) (hx : -1 < x) : Real.exp (-x) ≤ 1 / (1 + x) := by\n  rw [Real.exp_neg, inv_eq_one_div]; exact one_div_le_one_div_of_le (by linarith) (by linarith [Real.add_one_le_exp x])\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nBoth targets come from the basic inequality `1 + x ≤ exp x`, pushed through a map that is monotone on a set containing both `1 + x` and `exp x`. In the first target the map is `t ↦ t^n` on `[0,∞)`. In the second it is `t ↦ 1/t` on `(0,∞)`, which is antitone, so it is treated as a monotone map into `ℝᵒᵈ`. The general theorem G states that `g (1+x) ≤ g (exp x)` for any `g` that is monotone on a set `S` containing both points, with `g` landing in an arbitrary preorder.\n</analysis>\n<new_declarations>\ntheorem monotoneOn_one_add_le_exp {β : Type*} [Preorder β] (g : ℝ → β) (S : Set ℝ)\n    (hg : MonotoneOn g S) (x : ℝ) (h1 : 1 + x ∈ S) (h2 : Real.exp x ∈ S) :\n    g (1 + x) ≤ g (Real.exp x) :=\n  hg h1 h2 (by linarith [Real.add_one_le_exp x])\n</new_declarations>\n<proof name=\"Inequalities.one_add_pow_le_exp_mul\">\n:= by\n  rw [Real.exp_nat_mul]\n  exact monotoneOn_one_add_le_exp (fun t : ℝ => t ^ n) (Set.Ici 0)\n    (by intro a ha b _ hab; exact pow_le_pow_left₀ ha hab n) x\n    (Set.mem_Ici.2 (by linarith)) (Set.mem_Ici.2 (Real.exp_pos x).le)\n</proof>\n<proof name=\"Inequalities.exp_neg_le_inv_one_add\">\n:= by\n  rw [Real.exp_neg, inv_eq_one_div]\n  exact monotoneOn_one_add_le_exp (β := ℝᵒᵈ) (fun t => OrderDual.toDual (1 / t)) (Set.Ioi 0)\n    (by intro a ha b _ hab; exact one_div_le_one_div_of_le ha hab) x\n    (Set.mem_Ioi.2 (by linarith)) (Set.mem_Ioi.2 (Real.exp_pos x))\n</proof>",
+  "prompt_tokens": 1305,
+  "completion_tokens": 2306,
+  "cost_usd": 0.056474,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 19.735559940338135
+ }
+}

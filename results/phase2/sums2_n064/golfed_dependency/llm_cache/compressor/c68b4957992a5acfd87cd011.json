@@ -1,0 +1,44 @@
+{
+ "key": "c68b4957992a5acfd87cd011",
+ "timestamp": "2026-12-16T21:40:08+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.tsum_geometric_two_thirds`\n```lean\ntheorem tsum_geometric_two_thirds : ∑' n : ℕ, (2 / 3 : ℝ) ^ n = 3 := by\n  rw [tsum_geometric_of_lt_one] <;> norm_num\n```\n\nFull name: `FiniteSums.tendsto_geom_partial_sums`\n```lean\ntheorem tendsto_geom_partial_sums (r : ℝ) (hr : |r| < 1) : Filter.Tendsto (fun n : ℕ => ∑ i ∈ Finset.range n, r ^ i) Filter.atTop (nhds (1 / (1 - r))) := by rw [one_div]; exact (hasSum_geometric_of_abs_lt_one hr).tendsto_sum_nat\n```\n\nFull name: `FiniteSums.tsum_geometric_sq_step`\n```lean\ntheorem tsum_geometric_sq_step (x : ℝ) (hx : |x| < 1) : ∑' n : ℕ, x ^ (2 * n) = 1 / (1 - x ^ 2) := by\n  simp_rw [pow_mul]\n  rw [tsum_geometric_of_lt_one (sq_nonneg x) ((sq_lt_one_iff_abs_lt_one x).2 hx), one_div]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared structure is the geometric series identity in the form `HasSum (fun n => r ^ n) (1 / (1 - r))` for `|r| < 1`. Each target is an instance:\n- the 2/3 case takes the `tsum` at `r = 2/3` and finishes with arithmetic;\n- the partial-sums statement is the `tendsto_sum_nat` of this `HasSum`;\n- the squared case rewrites `x ^ (2n)` as `(x ^ 2) ^ n` and applies G at `r = x ^ 2`.\n</analysis>\n<new_declarations>\ntheorem hasSum_geom_one_div (r : ℝ) (hr : |r| < 1) : HasSum (fun n : ℕ => r ^ n) (1 / (1 - r)) := by\n  rw [one_div]; exact hasSum_geometric_of_abs_lt_one hr\n</new_declarations>\n<proof name=\"FiniteSums.tsum_geometric_two_thirds\">\n:= by\n  rw [(hasSum_geom_one_div (2 / 3) (by rw [abs_of_pos (by norm_num)]; norm_num)).tsum_eq]\n  norm_num\n</proof>\n<proof name=\"FiniteSums.tendsto_geom_partial_sums\">\n:= (hasSum_geom_one_div r hr).tendsto_sum_nat\n</proof>\n<proof name=\"FiniteSums.tsum_geometric_sq_step\">\n:= by\n  simp_rw [pow_mul]\n  exact (hasSum_geom_one_div (x ^ 2) (by rw [abs_sq]; exact (sq_lt_one_iff_abs_lt_one x).2 hx)).tsum_eq\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=167 after=245\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe common structure is the geometric series identity `HasSum (r ^ ·) (1 / (1 - r))` for `|r| < 1`. The three targets follow from it as below:\n- **Partial sums:** this is the `tendsto_sum_nat` of that `HasSum`.\n- **The 2/3 case:** this is its `tsum_eq` at `r = 2/3`, with the side goals closed by `norm_num`.\n- **The squared case:** after rewriting `x ^ (2 * n) = (x ^ 2) ^ n`, it is its `tsum_eq` at `r = x ^ 2`.\n\nThis version is shorter than my first attempt: implicit `r`, the `(r ^ ·)` notation, and compact specializations. By my rough count it is still likely somewhat longer than the original library (about 75 tokens against 53 for the original proofs). I did not find a form of G that recovers its own statement cost, because the original proofs total only about 56 tokens. I have not compiled this revised version.\n</analysis>\n<new_declarations>\ntheorem hasSum_geom_one_div {r : ℝ} (h : |r| < 1) : HasSum (r ^ ·) (1 / (1 - r)) := by\n  rw [one_div]; exact hasSum_geometric_of_abs_lt_one h\n</new_declarations>\n<proof name=\"FiniteSums.tsum_geometric_two_thirds\">\n:= by rw [(hasSum_geom_one_div _).tsum_eq] <;> norm_num [abs_lt]\n</proof>\n<proof name=\"FiniteSums.tendsto_geom_partial_sums\">\n:= (hasSum_geom_one_div hr).tendsto_sum_nat\n</proof>\n<proof name=\"FiniteSums.tsum_geometric_sq_step\">\n:= by\n  simp_rw [pow_mul]\n  exact (hasSum_geom_one_div (by rwa [abs_pow, sq_lt_one_iff_abs_lt_one, abs_abs])).tsum_eq\n</proof>",
+  "prompt_tokens": 2103,
+  "completion_tokens": 6730,
+  "cost_usd": 0.15731320000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 60.51067876815796
+ }
+}

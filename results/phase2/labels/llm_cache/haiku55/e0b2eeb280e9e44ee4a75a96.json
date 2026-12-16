@@ -1,0 +1,36 @@
+{
+ "key": "e0b2eeb280e9e44ee4a75a96",
+ "timestamp": "2026-12-17T02:11:33+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.abs_add_four_le, Inequalities.abs_lt_abs_add_of_abs_sub_lt, Inequalities.abs_add_sub_add_lt_two_mul, Inequalities.abs_mul_sub_mul_le\n\n```diff\n--- before\n+++ after\n@@ -3,15 +3,17 @@\n namespace Inequalities\n \n-theorem abs_add_four_le (a b c d : ℝ) : |a + b + c + d| ≤ |a| + |b| + |c| + |d| := by linarith [abs_add_le (a+b+c) d, abs_add_le (a+b) c, abs_add_le a b]\n+theorem abs_le_of_eq_add (x u v : ℝ) (h : x = u + v) : |x| ≤ |u| + |v| := by\n+  subst h\n+  exact abs_add_le u v\n \n-theorem abs_lt_abs_add_of_abs_sub_lt (x a ε : ℝ) (h : |x - a| < ε) : |x| < |a| + ε := by linarith [abs_sub_abs_le_abs_sub x a]\n+theorem abs_add_four_le (a b c d : ℝ) : |a + b + c + d| ≤ |a| + |b| + |c| + |d| := by linarith [abs_le_of_eq_add (a+b+c+d) (a+b+c) d rfl, abs_le_of_eq_add (a+b+c) (a+b) c rfl, abs_add_le a b]\n \n-theorem abs_add_sub_add_lt_two_mul (x y a b ε : ℝ) (hx : |x - a| < ε) (hy : |y - b| < ε) : |(x + y) - (a + b)| < 2 * ε := by\n-  rw [show x + y - (a + b) = x - a + (y - b) by ring]\n-  linarith [abs_add_le (x - a) (y - b)]\n+theorem abs_lt_abs_add_of_abs_sub_lt (x a ε : ℝ) (h : |x - a| < ε) : |x| < |a| + ε := by linarith [abs_le_of_eq_add x a (x - a) (by ring)]\n+\n+theorem abs_add_sub_add_lt_two_mul (x y a b ε : ℝ) (hx : |x - a| < ε) (hy : |y - b| < ε) : |(x + y) - (a + b)| < 2 * ε := by linarith [abs_le_of_eq_add (x + y - (a + b)) (x - a) (y - b) (by ring)]\n \n theorem abs_mul_sub_mul_le (x y a b : ℝ) : |x * y - a * b| ≤ |x| * |y - b| + |b| * |x - a| := by\n-  rw [← abs_mul, ← abs_mul, show x * y - a * b = x * (y - b) + b * (x - a) by ring]\n-  exact abs_add_le _ _\n+  have := abs_le_of_eq_add (x * y - a * b) (x * (y - b)) (b * (x - a)) (by ring)\n+  rwa [abs_mul, abs_mul] at this\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>B</primary>\n<secondary>D</secondary>\n<mathlib>exact</mathlib>\n<mathlib_name>abs_add_le</mathlib_name>\n<targets_are_instances>none</targets_are_instances>\n<interpretation>The new helper `abs_le_of_eq_add` is just Mathlib's triangle inequality `abs_add_le` restated with the sum given as an equation `x = u + v` and discharged by `subst`. The four targets are each proved by applying this helper (plus linarith or a rewrite), so it serves as a shared fragment rather than a generalization of any target.</interpretation>",
+  "prompt_tokens": 2038,
+  "completion_tokens": 835,
+  "cost_usd": 0.0006834300000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 3.994499444961548
+ }
+}

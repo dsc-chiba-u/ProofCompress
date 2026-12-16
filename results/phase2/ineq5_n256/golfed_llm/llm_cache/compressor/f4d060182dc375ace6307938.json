@@ -1,0 +1,44 @@
+{
+ "key": "f4d060182dc375ace6307938",
+ "timestamp": "2026-12-16T23:02:13+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.lt_midpoint_lt`\n```lean\ntheorem lt_midpoint_lt (a b : ℝ) (h : a < b) : a < (a + b) / 2 ∧ (a + b) / 2 < b := by\n  constructor <;> linarith\n```\n\nFull name: `Inequalities.trisection_points_strict_between`\n```lean\ntheorem trisection_points_strict_between (a b : ℝ) (h : a < b) : a < (2 * a + b) / 3 ∧ (2 * a + b) / 3 < (a + 2 * b) / 3 ∧ (a + 2 * b) / 3 < b := by and_intros <;> linarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared fact is that a weighted average of a < b with positive weights p and q lies strictly between a and b. In symbols, a < (p·a + q·b)/(p+q) < b.\n- The midpoint is the case p = q = 1.\n- The trisection points are the cases (p, q) = (2, 1) and (1, 2).\n- The middle trisection inequality follows by linear arithmetic.\n\nI have not compiled this. The fragile step is whether `norm_num` rewrites `(1*a+1*b)/(1+1)` into exactly the form `linarith` needs. If it does not, the specializations may need a small adjustment.\n</analysis>\n<new_declarations>\ntheorem weighted_avg_between (a b p q : ℝ) (h : a < b) (hp : 0 < p) (hq : 0 < q) :\n    a < (p * a + q * b) / (p + q) ∧ (p * a + q * b) / (p + q) < b := by\n  constructor\n  · rw [lt_div_iff₀ (by linarith)]; nlinarith\n  · rw [div_lt_iff₀ (by linarith)]; nlinarith\n</new_declarations>\n<proof name=\"Inequalities.lt_midpoint_lt\">\n:= by\n  obtain ⟨h1, h2⟩ := weighted_avg_between a b 1 1 h one_pos one_pos\n  norm_num at h1 h2\n  constructor <;> linarith\n</proof>\n<proof name=\"Inequalities.trisection_points_strict_between\">\n:= by\n  obtain ⟨h1, h2⟩ := weighted_avg_between a b 2 1 h two_pos one_pos\n  obtain ⟨h3, h4⟩ := weighted_avg_between a b 1 2 h one_pos two_pos\n  norm_num at h1 h2 h3 h4\n  and_intros <;> linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=114 after=267\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nI could not make the library shorter. The original targets are already one-line `linarith` proofs totalling 114 tokens, and any shared theorem adds more tokens than it saves. Below is the most compact genuine generalization I found. I have not compiled this version or counted its tokens.\n\nThe generalization: for a < b and 0 < t < 1, the convex combination a + t·(b − a) lies strictly between a and b.\n- The midpoint is the case t = 1/2.\n- The two trisection points are t = 1/3 and t = 2/3.\n- The middle trisection inequality follows from these by `linarith`.\n</analysis>\n<new_declarations>\ntheorem convex_between (a b t : ℝ) (h : a < b) (ht : 0 < t) (h1 : t < 1) :\n    a < a + t * (b - a) ∧ a + t * (b - a) < b := by\n  constructor <;> nlinarith [mul_pos ht (sub_pos.2 h), mul_pos (sub_pos.2 h1) (sub_pos.2 h)]\n</new_declarations>\n<proof name=\"Inequalities.lt_midpoint_lt\">\n:= by\n  have := convex_between a b (1/2) h (by norm_num) (by norm_num)\n  constructor <;> linarith\n</proof>\n<proof name=\"Inequalities.trisection_points_strict_between\">\n:= by\n  have := convex_between a b (1/3) h (by norm_num) (by norm_num)\n  have := convex_between a b (2/3) h (by norm_num) (by norm_num)\n  and_intros <;> linarith\n</proof>",
+  "prompt_tokens": 1910,
+  "completion_tokens": 1468,
+  "cost_usd": 0.0407,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 13.830776691436768
+ }
+}

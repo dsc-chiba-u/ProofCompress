@@ -1,0 +1,44 @@
+{
+ "key": "296a2993660e33f551df1b9b",
+ "timestamp": "2026-12-16T21:21:56+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.sin_half_mul_sum_cos`\n```lean\ntheorem sin_half_mul_sum_cos (x : ℝ) (n : ℕ) : 2 * Real.sin (x / 2) * ∑ i ∈ Finset.range n, Real.cos ((2 * (i : ℝ) + 1) * x / 2) = Real.sin ((n : ℝ) * x) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    have h2 : ((k+1:ℕ):ℝ)*x = (2*k+1)*x/2 + x/2 := by push_cast; ring\n    have h3 : (k:ℝ)*x = (2*k+1)*x/2 - x/2 := by ring\n    rw [h2, h3, Real.sin_add, Real.sin_sub]\n    ring\n```\n\nFull name: `FiniteSums.sin_half_mul_sum_sin`\n```lean\ntheorem sin_half_mul_sum_sin (x : ℝ) (n : ℕ) : 2 * Real.sin (x / 2) * ∑ i ∈ Finset.range n, Real.sin ((2 * (i : ℝ) + 1) * x / 2) = 1 - Real.cos ((n : ℝ) * x) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    rw [show (n:ℝ)*x = (2*n+1)*x/2 - x/2 by ring, show ((n:ℝ)+1)*x = (2*n+1)*x/2 + x/2 by ring, Real.cos_sub, Real.cos_add]\n    ring\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth identities are instances of one phase-shifted telescoping identity:\n2·sin(x/2)·Σ_{i<n} cos((2i+1)x/2 − a) = sin(nx − a) + sin a.\nThe induction step uses sin(A + x/2) − sin(A − x/2) = 2·cos A·sin(x/2).\n- Taking a = 0 gives the cosine sum.\n- Taking a = π/2 gives the sine sum, since cos(θ − π/2) = sin θ, sin(nx − π/2) = −cos(nx) and sin(π/2) = 1.\n</analysis>\n<new_declarations>\ntheorem sin_half_mul_sum_cos_shift (x a : ℝ) (n : ℕ) : 2 * Real.sin (x / 2) * ∑ i ∈ Finset.range n, Real.cos ((2 * (i : ℝ) + 1) * x / 2 - a) = Real.sin ((n : ℝ) * x - a) + Real.sin a := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    push_cast\n    rw [show ((k:ℝ)+1)*x - a = ((2*k+1)*x/2 - a) + x/2 by ring, show (k:ℝ)*x - a = ((2*k+1)*x/2 - a) - x/2 by ring, Real.sin_add, Real.sin_sub]\n    ring\n</new_declarations>\n<proof name=\"FiniteSums.sin_half_mul_sum_cos\">\n:= by\n  simpa using sin_half_mul_sum_cos_shift x 0 n\n</proof>\n<proof name=\"FiniteSums.sin_half_mul_sum_sin\">\n:= by\n  have := sin_half_mul_sum_cos_shift x (Real.pi / 2) n\n  simp only [Real.cos_sub_pi_div_two, Real.sin_sub_pi_div_two, Real.sin_pi_div_two] at this\n  linarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=329 after=344\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The cosine and sine sums are both instances of one telescoping identity with a phase shift `a`:\n\n2·sin(x/2)·Σ_{i<n} cos((2i+1)x/2 − a) = sin(nx − a) + sin a.\n\n- **Cosine sum:** take `a = 0`.\n- **Sine sum:** take `a = π/2`. Then cos(θ − π/2) = sin θ, sin(nx − π/2) = −cos(nx) and sin(π/2) = 1.\n\nTo make the library shorter than before, I made two changes:\n- **Shorter proof of G:** instead of explicit `show` rewrites, it states `sin_add` and `sin_sub` at the shifted half-step angle, normalizes with `ring_nf`, and closes with `linarith`.\n- **Sine-sum proof in one line:** it is a single `simpa` call.\n\nI have not compiled this version. The `ring_nf`/`linarith` step is the riskiest part: it assumes `ring_nf` puts the sine and cosine arguments into the same normal form in the hypotheses and the goal. The `simpa` step for the sine sum relies on `cos_sub_pi_div_two`, `sin_sub_pi_div_two` and `sin_pi_div_two` being simp lemmas.\n\n<analysis>\nBoth identities are instances of 2·sin(x/2)·Σ_{i<n} cos((2i+1)x/2 − a) = sin(nx − a) + sin a, with a = 0 for the cosine sum and a = π/2 for the sine sum. With a = π/2, cos(θ − π/2) = sin θ, sin(nx − π/2) = −cos(nx) and sin(π/2) = 1.\n</analysis>\n<new_declarations>\ntheorem sin_half_mul_sum_cos_shift (x a : ℝ) (n : ℕ) : 2 * Real.sin (x / 2) * ∑ i ∈ Finset.range n, Real.cos ((2 * (i : ℝ) + 1) * x / 2 - a) = Real.sin ((n : ℝ) * x - a) + Real.sin a := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih]\n    have h := Real.sin_add ((2*k+1)*x/2 - a) (x/2)\n    have h' := Real.sin_sub ((2*k+1)*x/2 - a) (x/2)\n    push_cast\n    ring_nf at h h' ⊢\n    linarith\n</new_declarations>\n<proof name=\"FiniteSums.sin_half_mul_sum_cos\">\n:= by\n  simpa using sin_half_mul_sum_cos_shift x 0 n\n</proof>\n<proof name=\"FiniteSums.sin_half_mul_sum_sin\">\n:= by\n  simpa [neg_add_eq_sub] using sin_half_mul_sum_cos_shift x (Real.pi / 2) n\n</proof>",
+  "prompt_tokens": 2370,
+  "completion_tokens": 3805,
+  "cost_usd": 0.094138,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 35.263179540634155
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "83cb4fdafe1d90c3739ca6b7",
+ "timestamp": "2026-12-16T21:47:14+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.add_mul_inv_add_inv_ge_four`\n```lean\ntheorem add_mul_inv_add_inv_ge_four (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 4 ≤ (a + b) * (1 / a + 1 / b) := by\n  rw [div_add_div _ _ ha.ne' hb.ne', mul_div_assoc', le_div_iff₀ (mul_pos ha hb)]\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.two_mul_sub_le_sq_div`\n```lean\ntheorem two_mul_sub_le_sq_div (a b : ℝ) (hb : 0 < b) : 2 * a - b ≤ a ^ 2 / b := by\n  rw [le_div_iff₀ hb]\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.titu_two_terms`\n```lean\ntheorem titu_two_terms (a b x y : ℝ) (hx : 0 < x) (hy : 0 < y) : (a + b) ^ 2 / (x + y) ≤ a ^ 2 / x + b ^ 2 / y := by\n  rw [div_add_div _ _ hx.ne' hy.ne', div_le_div_iff₀ (by positivity) (by positivity)]\n  nlinarith [sq_nonneg (a*y-b*x), mul_pos hx hy]\n```\n\nFull name: `Inequalities.min_le_harmonic_le_max`\n```lean\ntheorem min_le_harmonic_le_max (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : min a b ≤ 2 * a * b / (a + b) ∧ 2 * a * b / (a + b) ≤ max a b := by\n  have hab : 0 < a + b := by linarith\n  rcases le_total a b with h | h\n  · rw [min_eq_left h, max_eq_right h, le_div_iff₀ hab, div_le_iff₀ hab]\n    constructor <;> nlinarith\n  · rw [min_eq_right h, max_eq_left h, le_div_iff₀ hab, div_le_iff₀ hab]\n    constructor <;> nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe shared idea is the tangent-line bound for the convex function a²/b. Expanding (a − t·b)² ≥ 0 and dividing by b > 0 gives 2·a·t − t²·b ≤ a²/b for every real t.\n- Taking t = 1 gives `two_mul_sub_le_sq_div` directly.\n- For `titu_two_terms`, apply the bound to (a, x) and to (b, y) with the common slope t = (a+b)/(x+y). Summing the two bounds gives exactly (a+b)²/(x+y), which is Titu's two-term inequality.\n- I did not derive `add_mul_inv_add_inv_ge_four` or `min_le_harmonic_le_max` from G; their original proofs are kept unchanged. One could in principle get the first from the bound (1/a + 1/b ≥ 4/(a+b) with slope t = 2/(a+b)), but I did not do this.\n\nI have not compiled this. The step most likely to need adjustment is the `field_simp; ring` identity in the Titu proof. The library may also not end up shorter overall, since only two of the four targets use G.\n</analysis>\n<new_declarations>\ntheorem tangent_le_sq_div (a t b : ℝ) (hb : 0 < b) : 2 * a * t - t ^ 2 * b ≤ a ^ 2 / b := by\n  rw [le_div_iff₀ hb]\n  nlinarith [sq_nonneg (a - t * b)]\n</new_declarations>\n<proof name=\"Inequalities.add_mul_inv_add_inv_ge_four\">\n:= by\n  rw [div_add_div _ _ ha.ne' hb.ne', mul_div_assoc', le_div_iff₀ (mul_pos ha hb)]\n  nlinarith [sq_nonneg (a - b)]\n</proof>\n<proof name=\"Inequalities.two_mul_sub_le_sq_div\">\n:= by\n  simpa using tangent_le_sq_div a 1 b hb\n</proof>\n<proof name=\"Inequalities.titu_two_terms\">\n:= by\n  have hxy : 0 < x + y := by linarith\n  have h1 := tangent_le_sq_div a ((a + b) / (x + y)) x hx\n  have h2 := tangent_le_sq_div b ((a + b) / (x + y)) y hy\n  have e : (a + b) ^ 2 / (x + y) = 2 * a * ((a + b) / (x + y)) - ((a + b) / (x + y)) ^ 2 * x + (2 * b * ((a + b) / (x + y)) - ((a + b) / (x + y)) ^ 2 * y) := by\n    field_simp\n    ring\n  linarith\n</proof>\n<proof name=\"Inequalities.min_le_harmonic_le_max\">\n:= by\n  have hab : 0 < a + b := by linarith\n  rcases le_total a b with h | h\n  · rw [min_eq_left h, max_eq_right h, le_div_iff₀ hab, div_le_iff₀ hab]\n    constructor <;> nlinarith\n  · rw [min_eq_right h, max_eq_left h, le_div_iff₀ hab, div_le_iff₀ hab]\n    constructor <;> nlinarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: Inequalities.add_mul_inv_add_inv_ge_four, Inequalities.min_le_harmonic_le_max\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general theorem G is the tangent-line bound for the convex function a²/b: for b > 0 and any real slope t, 2·a·t − t²·b ≤ a²/b. It follows from (a − t·b)² ≥ 0 after clearing the denominator. Each target is an instance of G at suitable (a, t, b), or a sum of two instances.\n- **`two_mul_sub_le_sq_div`**: take t = 1.\n- **`titu_two_terms`**: use the common slope t = (a+b)/(x+y) on (a, x) and on (b, y). The two right-hand sides of G add up exactly to (a+b)²/(x+y).\n- **`add_mul_inv_add_inv_ge_four`**: apply G to (1, a) and (1, b) with t = 2/(a+b). Summing gives 4/(a+b) ≤ 1/a + 1/b; multiplying by a+b gives the claim.\n- **`min_le_harmonic_le_max`**:\n  - Upper bound: apply G to (a, a+b) and (b, a+b) with t = 1/2. Summing gives (a+b)/2 ≤ (a²+b²)/(a+b). Since 2ab/(a+b) = a+b − (a²+b²)/(a+b), the harmonic mean is at most (a+b)/2, which is at most max a b.\n  - Lower bound: keeps the original case split with nlinarith.\n\nI have not compiled this revision. The `field_simp; ring` identity steps are the parts most likely to need adjusting.\n</analysis>\n<new_declarations>\ntheorem tangent_le_sq_div (a t b : ℝ) (hb : 0 < b) : 2 * a * t - t ^ 2 * b ≤ a ^ 2 / b := by\n  rw [le_div_iff₀ hb]\n  nlinarith [sq_nonneg (a - t * b)]\n</new_declarations>\n<proof name=\"Inequalities.add_mul_inv_add_inv_ge_four\">\n:= by\n  have hab : 0 < a + b := by linarith\n  have h1 := tangent_le_sq_div 1 (2 / (a + b)) a ha\n  have h2 := tangent_le_sq_div 1 (2 / (a + b)) b hb\n  rw [one_pow] at h1 h2\n  have e : (2 * 1 * (2 / (a + b)) - (2 / (a + b)) ^ 2 * a) + (2 * 1 * (2 / (a + b)) - (2 / (a + b)) ^ 2 * b) = 4 / (a + b) := by\n    field_simp [hab.ne']\n    ring\n  have key : 4 / (a + b) ≤ 1 / a + 1 / b := by linarith\n  rw [div_le_iff₀ hab] at key\n  linarith [mul_comm (a + b) (1 / a + 1 / b)]\n</proof>\n<proof name=\"Inequalities.two_mul_sub_le_sq_div\">\n:= by\n  simpa using tangent_le_sq_div a 1 b hb\n</proof>\n<proof name=\"Inequalities.titu_two_terms\">\n:= by\n  have hxy : 0 < x + y := by linarith\n  have h1 := tangent_le_sq_div a ((a + b) / (x + y)) x hx\n  have h2 := tangent_le_sq_div b ((a + b) / (x + y)) y hy\n  have e : (a + b) ^ 2 / (x + y) = 2 * a * ((a + b) / (x + y)) - ((a + b) / (x + y)) ^ 2 * x + (2 * b * ((a + b) / (x + y)) - ((a + b) / (x + y)) ^ 2 * y) := by\n    field_simp\n    ring\n  linarith\n</proof>\n<proof name=\"Inequalities.min_le_harmonic_le_max\">\n:= by\n  have hab : 0 < a + b := by linarith\n  have h1 := tangent_le_sq_div a (1 / 2) (a + b) hab\n  have h2 := tangent_le_sq_div b (1 / 2) (a + b) hab\n  have e : 2 * a * b / (a + b) = a + b - (a ^ 2 / (a + b) + b ^ 2 / (a + b)) := by\n    field_simp [hab.ne']\n    ring\n  constructor\n  · rcases le_total a b with h | h\n    · rw [min_eq_left h, le_div_iff₀ hab]; nlinarith\n    · rw [min_eq_right h, le_div_iff₀ hab]; nlinarith\n  · rw [e]\n    linarith [le_max_left a b, le_max_right a b]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=325 after=752\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "",
+  "prompt_tokens": 4643,
+  "completion_tokens": 16000,
+  "cost_usd": 0.3724292,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 158.9403669834137
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "key": "08958e8f333aa8974a281882",
+ "timestamp": "2026-12-16T20:31:37+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.two_le_exp_add_exp_neg`\n```lean\ntheorem two_le_exp_add_exp_neg (x : ℝ) : 2 ≤ Real.exp x + Real.exp (-x) := by linarith [Real.add_one_le_exp x, Real.add_one_le_exp (-x)]\n```\n\nFull name: `Inequalities.two_mul_exp_avg_le_exp_add_exp`\n```lean\ntheorem two_mul_exp_avg_le_exp_add_exp (a b : ℝ) : 2 * Real.exp ((a + b) / 2) ≤ Real.exp a + Real.exp b := by\n  have h1 := Real.exp_add (a/2) (b/2)\n  have h2 := Real.exp_add (a/2) (a/2)\n  have h3 := Real.exp_add (b/2) (b/2)\n  rw [add_halves] at h2 h3\n  rw [← add_div] at h1\n  nlinarith [sq_nonneg (Real.exp (a/2) - Real.exp (b/2))]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general statement G is midpoint convexity of `exp`: 2·exp((a+b)/2) ≤ exp a + exp b for all reals a and b. The second target is exactly this statement. The first target is the special case b = -a: there (a + -a)/2 = 0 and exp 0 = 1, so the left side becomes 2.\n</analysis>\n<new_declarations>\ntheorem exp_midpoint_le_gen (a b : ℝ) : 2 * Real.exp ((a + b) / 2) ≤ Real.exp a + Real.exp b := by\n  have h1 := Real.exp_add (a/2) (b/2)\n  have h2 := Real.exp_add (a/2) (a/2)\n  have h3 := Real.exp_add (b/2) (b/2)\n  rw [add_halves] at h2 h3\n  rw [← add_div] at h1\n  nlinarith [sq_nonneg (Real.exp (a/2) - Real.exp (b/2))]\n</new_declarations>\n<proof name=\"Inequalities.two_le_exp_add_exp_neg\">\n:= by\n  have := exp_midpoint_le_gen x (-x)\n  rw [add_neg_cancel, zero_div, Real.exp_zero, mul_one] at this\n  exact this\n</proof>\n<proof name=\"Inequalities.two_mul_exp_avg_le_exp_add_exp\">\n:= exp_midpoint_le_gen a b\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- not_packaging: Inequalities.exp_midpoint_le_gen contains the statement of Inequalities.two_mul_exp_avg_le_exp_add_exp\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe general statement G covers any function f : ℝ → ℝ that turns addition into multiplication, i.e. f(u+v) = f u · f v. For such f, 2·f((a+b)/2) ≤ f a + f b. The reason is that f(a) = f(a/2)², f(b) = f(b/2)² and f((a+b)/2) = f(a/2)·f(b/2), so the inequality is (f(a/2) − f(b/2))² ≥ 0. `Real.exp` satisfies the hypothesis via `Real.exp_add`, so the second target is G at f = exp. The first target is G at f = exp with b = −a, where exp 0 = 1 reduces the left side to 2.\n</analysis>\n<new_declarations>\ntheorem mul_hom_midpoint_le (f : ℝ → ℝ) (hf : ∀ u v, f (u + v) = f u * f v) (a b : ℝ) :\n    2 * f ((a + b) / 2) ≤ f a + f b := by\n  have h1 := hf (a/2) (b/2)\n  have h2 := hf (a/2) (a/2)\n  have h3 := hf (b/2) (b/2)\n  rw [add_halves] at h2 h3\n  rw [← add_div] at h1\n  nlinarith [sq_nonneg (f (a/2) - f (b/2))]\n</new_declarations>\n<proof name=\"Inequalities.two_le_exp_add_exp_neg\">\n:= by\n  have := mul_hom_midpoint_le Real.exp Real.exp_add x (-x)\n  rw [add_neg_cancel, zero_div, Real.exp_zero, mul_one] at this\n  exact this\n</proof>\n<proof name=\"Inequalities.two_mul_exp_avg_le_exp_add_exp\">\n:= mul_hom_midpoint_le Real.exp Real.exp_add a b\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=152 after=229\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nThe general statement G covers any function f : ℝ → ℝ with f(u+v) = f u · f v. For such f, 2·f(u+v) ≤ f(u+u) + f(v+v). After rewriting with the hypothesis this becomes 2·f u·f v ≤ (f u)² + (f v)², which is (f u − f v)² ≥ 0. This is a genuine generalization: arbitrary multiplicative functions and arbitrary points instead of `Real.exp` at specific arguments.\n\nBoth targets are G at f = `Real.exp` (using `Real.exp_add`):\n- **Second target:** take u = a/2 and v = b/2. Then `add_halves` turns a/2 + a/2 into a and b/2 + b/2 into b, and `← add_div` turns a/2 + b/2 into (a+b)/2.\n- **First target:** take u = x/2 and v = −(x/2). Then x/2 + −(x/2) = 0 and exp 0 = 1, so the left side is 2. The right side reduces to exp x + exp(−x) via `add_halves` and `neg_add`.\n\nI have not compiled this version or counted its tokens. My rough estimate is about 120 tokens against 152 before.\n</analysis>\n<new_declarations>\ntheorem mul_hom_two_mul_le (f : ℝ → ℝ) (hf : ∀ u v, f (u + v) = f u * f v) (u v : ℝ) :\n    2 * f (u + v) ≤ f (u + u) + f (v + v) := by\n  rw [hf, hf, hf]; nlinarith [sq_nonneg (f u - f v)]\n</new_declarations>\n<proof name=\"Inequalities.two_le_exp_add_exp_neg\">\n:= by\n  have := mul_hom_two_mul_le _ Real.exp_add (x/2) (-(x/2))\n  rwa [add_neg_cancel, Real.exp_zero, mul_one, add_halves, ← neg_add, add_halves] at this\n</proof>\n<proof name=\"Inequalities.two_mul_exp_avg_le_exp_add_exp\">\n:= by\n  have := mul_hom_two_mul_le _ Real.exp_add (a/2) (b/2)\n  rwa [add_halves, add_halves, ← add_div] at this\n</proof>",
+  "prompt_tokens": 2660,
+  "completion_tokens": 2158,
+  "cost_usd": 0.05918,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 19.267398357391357
+ }
+}

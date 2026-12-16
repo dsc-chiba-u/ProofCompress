@@ -1,0 +1,277 @@
+{
+ "targets": [
+  "Inequalities.prod_one_add_le_exp_sum",
+  "Inequalities.mul_one_add_le_exp_add"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "Inequalities.lean:7:8: error: Function expected at\n  Finset.prod_le_prod fun i hi => ?m.45\nbut this term has type\n  ∏ i ∈ ?m.41, ?m.39 i ≤ ∏ i ∈ ?m.41, ?m.40 i\n\nNote: Expected a function because this term is being applied to the argument\n  (fun i _ => by linarith [Real.add_one_le_exp (f i)])\nInequalities.lean:7:44: error: linarith failed to find a contradiction\nι : Type u_1\ns : Finset ι\nf : ι → ℝ\nhf : ∀ i ∈ s, -1 ≤ f i\ni : ι\nhi : i ∈ s\n⊢ False\nfailed",
+   "response": "<analysis>\nThe two targets share one inequality. For any finset `s` and any `f` with `-1 ≤ f i` on `s`, we have ∏(1 + f i) ≤ exp(∑ f i). The proof writes exp(∑) as ∏ exp and compares factorwise, using `1 + t ≤ exp t` and `0 ≤ 1 + t`.\n- Target 1 is the case `s = range n`, since nonnegativity implies `≥ -1`.\n- Target 2 is the case `s = univ : Finset (Fin 2)` with `f = ![x, y]`.\n</analysis>\n<new_declarations>\ntheorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  exact Finset.prod_le_prod (fun i hi => by linarith [hf i hi]) (fun i _ => by linarith [Real.add_one_le_exp (f i)])\n</new_declarations>\n<proof name=\"Inequalities.prod_one_add_le_exp_sum\">\n:= prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])\n</proof>\n<proof name=\"Inequalities.mul_one_add_le_exp_add\">\n:= by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  exact Finset.prod_le_prod (fun i hi => by linarith [hf i hi]) (fun i _ => by linarith [Real.add_one_le_exp (f i)])\n\ntheorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])\n\ntheorem mul_one_add_le_exp_add (x y : ℝ) (hx : -1 ≤ x) (hy : -1 ≤ y) : (1 + x) * (1 + y) ≤ Real.exp (x + y) := by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this\n\nend Inequalities\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "Inequalities.lean:7:8: error: Function expected at\n  Finset.prod_le_prod fun i hi => ?m.45\nbut this term has type\n  ∏ i ∈ ?m.41, ?m.39 i ≤ ∏ i ∈ ?m.41, ?m.40 i\n\nNote: Expected a function because this term is being applied to the argument\n  (fun i _ => by linarith [Real.add_one_le_exp (f i)])\nInequalities.lean:7:44: error: linarith failed to find a contradiction\nι : Type u_1\ns : Finset ι\nf : ι → ℝ\nhf : ∀ i ∈ s, -1 ≤ f i\ni : ι\nhi : i ∈ s\n⊢ False\nfailed"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1442,
+   "completion_tokens": 1221,
+   "cost_usd": 0.0332068,
+   "lean_seconds": 6.753003120422363
+  },
+  {
+   "index": 2,
+   "status": "compile_error",
+   "detail": "Inequalities.lean:7:2: error: failed to synthesize\n  MulLeftMono ℝ\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.",
+   "response": "The previous proof assumed that `Finset.prod_le_prod` takes two hypotheses. The compiler shows it took a single argument instead, so that argument is apparently a conjunction. I haven't confirmed that against this Mathlib version, which is why the fix covers both forms. It uses `apply Finset.prod_le_prod`, then for each goal tries to prove a conjunction (`0 ≤ 1 + f i` and `1 + f i ≤ exp (f i)`), falling back to a plain `linarith`. The general theorem and the two specializations are unchanged.\n\n<analysis>\nThe general theorem says that for any finset `s` and any `f` with `-1 ≤ f i` on `s`, ∏(1 + f i) ≤ exp(∑ f i). The proof rewrites exp(∑) as ∏ exp and compares factor by factor, using `1 + t ≤ exp t` and `0 ≤ 1 + t`.\n- **First target:** the case `s = range n`, since nonnegativity implies `≥ -1`.\n- **Second target:** the case `s = univ : Finset (Fin 2)` with `f = ![x, y]`.\n</analysis>\n<new_declarations>\ntheorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  apply Finset.prod_le_prod <;> intro i hi <;>\n    first\n    | exact ⟨by linarith [hf i hi], by linarith [Real.add_one_le_exp (f i)]⟩\n    | linarith [hf i hi, Real.add_one_le_exp (f i)]\n</new_declarations>\n<proof name=\"Inequalities.prod_one_add_le_exp_sum\">\n:= prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])\n</proof>\n<proof name=\"Inequalities.mul_one_add_le_exp_add\">\n:= by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  apply Finset.prod_le_prod <;> intro i hi <;>\n    first\n    | exact ⟨by linarith [hf i hi], by linarith [Real.add_one_le_exp (f i)]⟩\n    | linarith [hf i hi, Real.add_one_le_exp (f i)]\n\ntheorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])\n\ntheorem mul_one_add_le_exp_add (x y : ℝ) (hx : -1 ≤ x) (hy : -1 ≤ y) : (1 + x) * (1 + y) ≤ Real.exp (x + y) := by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this\n\nend Inequalities\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "Inequalities.lean:7:2: error: failed to synthesize\n  MulLeftMono ℝ\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command."
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 2368,
+   "completion_tokens": 1699,
+   "cost_usd": 0.0477972,
+   "lean_seconds": 10.885288953781128
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=192 after=287",
+   "response": "The previous `Finset.prod_le_prod` resolved to the ordered-monoid lemma, which needs `MulLeftMono ℝ`, rather than the version for nonnegative factors. I think recent Mathlib renamed that version `Finset.prod_le_prod₀`, but I am not certain. The proof therefore states the two factorwise facts as `h0` and `h1` and tries `Finset.prod_le_prod₀` first, falling back to the older `Finset.prod_le_prod`. An unknown name inside `first` should just move on to the next alternative. The general theorem and both specializations are otherwise unchanged.\n\n<analysis>\nThe general theorem says that for any finset `s` and any `f` with `-1 ≤ f i` on `s`, ∏(1 + f i) ≤ exp(∑ f i). The proof rewrites exp(∑) as ∏ exp and compares factor by factor, using `0 ≤ 1 + t` and `1 + t ≤ exp t`.\n- **First target:** the case `s = range n`, since nonnegativity implies `≥ -1`.\n- **Second target:** the case `s = univ : Finset (Fin 2)` with `f = ![x, y]`.\n</analysis>\n<new_declarations>\ntheorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  have h0 : ∀ i ∈ s, 0 ≤ 1 + f i := fun i hi => by linarith [hf i hi]\n  have h1 : ∀ i ∈ s, 1 + f i ≤ Real.exp (f i) := fun i _ => by linarith [Real.add_one_le_exp (f i)]\n  first\n  | exact Finset.prod_le_prod₀ h0 h1\n  | exact Finset.prod_le_prod h0 h1\n</new_declarations>\n<proof name=\"Inequalities.prod_one_add_le_exp_sum\">\n:= prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])\n</proof>\n<proof name=\"Inequalities.mul_one_add_le_exp_add\">\n:= by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  have h0 : ∀ i ∈ s, 0 ≤ 1 + f i := fun i hi => by linarith [hf i hi]\n  have h1 : ∀ i ∈ s, 1 + f i ≤ Real.exp (f i) := fun i _ => by linarith [Real.add_one_le_exp (f i)]\n  first\n  | exact Finset.prod_le_prod₀ h0 h1\n  | exact Finset.prod_le_prod h0 h1\n\ntheorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])\n\ntheorem mul_one_add_le_exp_add (x y : ℝ) (hx : -1 ≤ x) (hy : -1 ≤ y) : (1 + x) * (1 + y) ≤ Real.exp (x + y) := by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this\n\nend Inequalities\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "Inequalities.prod_one_add_le_exp_sum_gen"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 192,
+     "after": 287,
+     "net": -95,
+     "ratio": -0.4947916666666667
+    },
+    "chars": {
+     "before": 553,
+     "after": 724,
+     "net": -171,
+     "ratio": -0.3092224231464738
+    },
+    "nodes": {
+     "before": 382,
+     "after": 524,
+     "net": -142,
+     "ratio": -0.3717277486910995
+    },
+    "term_size": {
+     "before": 2352,
+     "after": 2471,
+     "net": -119,
+     "ratio": -0.050595238095238096
+    }
+   },
+   "new_decls": [
+    {
+     "name": "Inequalities.prod_one_add_le_exp_sum_gen",
+     "kind": "theorem",
+     "type": "∀ {ι : Type u_1} (s : Finset ι) (f : ι → ℝ),\n  (∀ i ∈ s, -1 ≤ f i) → ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i)",
+     "tokens": 136
+    }
+   ],
+   "target_tokens": {
+    "Inequalities.prod_one_add_le_exp_sum": 69,
+    "Inequalities.mul_one_add_le_exp_add": 78
+   },
+   "prompt_tokens": 3334,
+   "completion_tokens": 1521,
+   "cost_usd": 0.0481316,
+   "lean_seconds": 29.284974575042725
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "Inequalities.prod_one_add_le_exp_sum_gen",
+    "kind": "theorem",
+    "type": "∀ {ι : Type u_1} (s : Finset ι) (f : ι → ℝ),\n  (∀ i ∈ s, -1 ≤ f i) → ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i)",
+    "tokens": 136
+   }
+  ],
+  "new_declarations": "theorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  have h0 : ∀ i ∈ s, 0 ≤ 1 + f i := fun i hi => by linarith [hf i hi]\n  have h1 : ∀ i ∈ s, 1 + f i ≤ Real.exp (f i) := fun i _ => by linarith [Real.add_one_le_exp (f i)]\n  first\n  | exact Finset.prod_le_prod₀ h0 h1\n  | exact Finset.prod_le_prod h0 h1",
+  "analysis": "The general theorem says that for any finset `s` and any `f` with `-1 ≤ f i` on `s`, ∏(1 + f i) ≤ exp(∑ f i). The proof rewrites exp(∑) as ∏ exp and compares factor by factor, using `0 ≤ 1 + t` and `1 + t ≤ exp t`.\n- **First target:** the case `s = range n`, since nonnegativity implies `≥ -1`.\n- **Second target:** the case `s = univ : Finset (Fin 2)` with `f = ![x, y]`.",
+  "intro_cost": 136,
+  "savings": {
+   "Inequalities.prod_one_add_le_exp_sum": 35,
+   "Inequalities.mul_one_add_le_exp_add": 6
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "Inequalities.prod_one_add_le_exp_sum",
+    "Inequalities.mul_one_add_le_exp_add"
+   ],
+   "net": -95,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  have h0 : ∀ i ∈ s, 0 ≤ 1 + f i := fun i hi => by linarith [hf i hi]\n  have h1 : ∀ i ∈ s, 1 + f i ≤ Real.exp (f i) := fun i _ => by linarith [Real.add_one_le_exp (f i)]\n  first\n  | exact Finset.prod_le_prod₀ h0 h1\n  | exact Finset.prod_le_prod h0 h1\n\ntheorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])\n\ntheorem mul_one_add_le_exp_add (x y : ℝ) (hx : -1 ≤ x) (hy : -1 ≤ y) : (1 + x) * (1 + y) ≤ Real.exp (x + y) := by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this\n\nend Inequalities\n",
+   "proofs": {
+    "Inequalities.prod_one_add_le_exp_sum": ":= prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])",
+    "Inequalities.mul_one_add_le_exp_add": ":= by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this"
+   }
+  },
+  "b": {
+   "targets": [
+    "Inequalities.prod_one_add_le_exp_sum",
+    "Inequalities.mul_one_add_le_exp_add"
+   ],
+   "net": -95,
+   "verified": true,
+   "savings": {
+    "Inequalities.prod_one_add_le_exp_sum": 35,
+    "Inequalities.mul_one_add_le_exp_add": 6
+   },
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  have h0 : ∀ i ∈ s, 0 ≤ 1 + f i := fun i hi => by linarith [hf i hi]\n  have h1 : ∀ i ∈ s, 1 + f i ≤ Real.exp (f i) := fun i _ => by linarith [Real.add_one_le_exp (f i)]\n  first\n  | exact Finset.prod_le_prod₀ h0 h1\n  | exact Finset.prod_le_prod h0 h1\n\ntheorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])\n\ntheorem mul_one_add_le_exp_add (x y : ℝ) (hx : -1 ≤ x) (hy : -1 ≤ y) : (1 + x) * (1 + y) ≤ Real.exp (x + y) := by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this\n\nend Inequalities\n",
+   "proofs": {
+    "Inequalities.prod_one_add_le_exp_sum": ":= prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])",
+    "Inequalities.mul_one_add_le_exp_add": ":= by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this"
+   }
+  },
+  "c": {
+   "targets": [
+    "Inequalities.prod_one_add_le_exp_sum",
+    "Inequalities.mul_one_add_le_exp_add",
+    "Inequalities.one_add_inv_pow_le_exp_one"
+   ],
+   "net": -83,
+   "verified": true,
+   "savings": {
+    "Inequalities.prod_one_add_le_exp_sum": 35,
+    "Inequalities.mul_one_add_le_exp_add": 6,
+    "Inequalities.one_add_inv_pow_le_exp_one": 12
+   },
+   "before_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, Finset.sum_range_succ, Real.exp_add]\n    apply mul_le_mul ih\n    · have := Real.add_one_le_exp (f n)\n      linarith\n    · have := hf n\n      linarith\n    · exact (Real.exp_pos _).le\n\ntheorem one_add_inv_pow_le_exp_one (n : ℕ) (h : 1 ≤ n) : (1 + 1 / (n : ℝ)) ^ n ≤ Real.exp 1 := by\n  calc _ ≤ Real.exp (1/(n:ℝ)) ^ n := pow_le_pow_left₀ (by positivity) (by linarith [Real.add_one_le_exp (1/(n:ℝ))]) n\n    _ = _ := by rw [← Real.exp_nat_mul, mul_one_div_cancel (by norm_cast; omega : (n:ℝ) ≠ 0)]\n\ntheorem mul_one_add_le_exp_add (x y : ℝ) (hx : -1 ≤ x) (hy : -1 ≤ y) : (1 + x) * (1 + y) ≤ Real.exp (x + y) := by\n  rw [Real.exp_add]\n  exact mul_le_mul (by linarith [Real.add_one_le_exp x]) (by linarith [Real.add_one_le_exp y]) (by linarith) (Real.exp_pos x).le\n\nend Inequalities\n",
+   "after_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem prod_one_add_le_exp_sum_gen {ι : Type*} (s : Finset ι) (f : ι → ℝ) (hf : ∀ i ∈ s, -1 ≤ f i) : ∏ i ∈ s, (1 + f i) ≤ Real.exp (∑ i ∈ s, f i) := by\n  rw [Real.exp_sum]\n  have h0 : ∀ i ∈ s, 0 ≤ 1 + f i := fun i hi => by linarith [hf i hi]\n  have h1 : ∀ i ∈ s, 1 + f i ≤ Real.exp (f i) := fun i _ => by linarith [Real.add_one_le_exp (f i)]\n  first\n  | exact Finset.prod_le_prod₀ h0 h1\n  | exact Finset.prod_le_prod h0 h1\n\ntheorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])\n\ntheorem one_add_inv_pow_le_exp_one (n : ℕ) (h : 1 ≤ n) : (1 + 1 / (n : ℝ)) ^ n ≤ Real.exp 1 := by\n  have h0 : (0:ℝ) ≤ 1 / (n:ℝ) := by positivity\n  simpa [show n ≠ 0 by omega] using prod_one_add_le_exp_sum_gen (Finset.range n) (fun _ => 1 / (n:ℝ)) (fun _ _ => by linarith)\n\ntheorem mul_one_add_le_exp_add (x y : ℝ) (hx : -1 ≤ x) (hy : -1 ≤ y) : (1 + x) * (1 + y) ≤ Real.exp (x + y) := by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this\n\nend Inequalities\n",
+   "proofs": {
+    "Inequalities.prod_one_add_le_exp_sum": ":= prod_one_add_le_exp_sum_gen _ f (fun i _ => by linarith [hf i])",
+    "Inequalities.mul_one_add_le_exp_add": ":= by\n  have := prod_one_add_le_exp_sum_gen Finset.univ ![x, y] (by simp [Fin.forall_fin_two, hx, hy])\n  simpa [Fin.prod_univ_two, Fin.sum_univ_two] using this",
+    "Inequalities.one_add_inv_pow_le_exp_one": ":= by\n  have h0 : (0:ℝ) ≤ 1 / (n:ℝ) := by positivity\n  simpa [show n ≠ 0 by omega] using prod_one_add_le_exp_sum_gen (Finset.range n) (fun _ => 1 / (n:ℝ)) (fun _ _ => by linarith)"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace Inequalities\n\ntheorem prod_one_add_le_exp_sum (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : ∏ i ∈ Finset.range n, (1 + f i) ≤ Real.exp (∑ i ∈ Finset.range n, f i) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.prod_range_succ, Finset.sum_range_succ, Real.exp_add]\n    apply mul_le_mul ih\n    · have := Real.add_one_le_exp (f n)\n      linarith\n    · have := hf n\n      linarith\n    · exact (Real.exp_pos _).le\n\ntheorem mul_one_add_le_exp_add (x y : ℝ) (hx : -1 ≤ x) (hy : -1 ≤ y) : (1 + x) * (1 + y) ≤ Real.exp (x + y) := by\n  rw [Real.exp_add]\n  exact mul_le_mul (by linarith [Real.add_one_le_exp x]) (by linarith [Real.add_one_le_exp y]) (by linarith) (Real.exp_pos x).le\n\nend Inequalities\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 7144,
+  "completion_tokens": 4441,
+  "cost_usd": 0.129136,
+  "llm_seconds": 37.4
+ },
+ "extension": {
+  "retrieved": [
+   "Inequalities.one_add_pow_le_exp_mul",
+   "Inequalities.one_sub_pow_le_exp_neg_mul",
+   "Inequalities.one_add_inv_pow_le_exp_one"
+  ],
+  "results": {
+   "Inequalities.one_add_pow_le_exp_mul": {
+    "status": "verified",
+    "saving": -2,
+    "body": ":= by\n  simpa using prod_one_add_le_exp_sum_gen (Finset.range n) (fun _ => x) (fun _ _ => hx)",
+    "round": 1
+   },
+   "Inequalities.one_sub_pow_le_exp_neg_mul": {
+    "status": "verified",
+    "saving": 0,
+    "body": ":= by\n  simpa [sub_eq_add_neg] using prod_one_add_le_exp_sum_gen (Finset.range n) (fun _ => -x) (fun _ _ => by linarith)",
+    "round": 1
+   },
+   "Inequalities.one_add_inv_pow_le_exp_one": {
+    "status": "verified",
+    "saving": 12,
+    "body": ":= by\n  have h0 : (0:ℝ) ≤ 1 / (n:ℝ) := by positivity\n  simpa [show n ≠ 0 by omega] using prod_one_add_le_exp_sum_gen (Finset.range n) (fun _ => 1 / (n:ℝ)) (fun _ _ => by linarith)",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 28380,
+  "completion_tokens": 6805,
+  "cost_usd": 0.274582,
+  "llm_seconds": 59.2,
+  "seconds": 246.0
+ }
+}

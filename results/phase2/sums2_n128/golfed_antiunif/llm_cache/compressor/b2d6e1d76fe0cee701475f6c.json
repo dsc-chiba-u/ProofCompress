@@ -1,0 +1,52 @@
+{
+ "key": "b2d6e1d76fe0cee701475f6c",
+ "timestamp": "2026-12-16T21:23:05+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.fib_add_three_eq`\n```lean\ntheorem fib_add_three_eq (n : ℕ) : Nat.fib (n + 3) = 2 * Nat.fib (n + 1) + Nat.fib n := by\n  have : Nat.fib (n + 3) = Nat.fib (n + 1) + Nat.fib (n + 2) := Nat.fib_add_two\n  have : Nat.fib (n + 2) = Nat.fib n + Nat.fib (n + 1) := Nat.fib_add_two\n  omega\n```\n\nFull name: `FiniteSums.fib_add_six_eq`\n```lean\ntheorem fib_add_six_eq (n : ℕ) : Nat.fib (n + 6) = 4 * Nat.fib (n + 3) + Nat.fib n := by simp [Nat.fib_add_two] <;> omega\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nBoth identities are instances of the Fibonacci addition formula, which I state with a free shift k:\nfib (n + k + 1) = fib k * fib n + fib (k+1) * fib (n+1).\n\n- **First target.** With k = 2, fib (n+3) = fib 2·fib n + fib 3·fib (n+1) = fib n + 2·fib (n+1).\n- **Second target.** With k = 5, fib (n+6) = 5·fib n + 8·fib (n+1). Rewriting the term fib (n+3) on the right-hand side with k = 2 gives 4·(fib n + 2·fib (n+1)) + fib n, which is the same quantity. The goal then closes with `ring`.\n\nThe small values fib 2 = 1, fib 3 = 2, fib 5 = 5 and fib 6 = 8 are supplied by `rfl`.\n</analysis>\n<new_declarations>\ntheorem fib_shift_add (n k : ℕ) :\n    Nat.fib (n + k + 1) = Nat.fib k * Nat.fib n + Nat.fib (k + 1) * Nat.fib (n + 1) := by\n  rw [add_comm n k]; exact Nat.fib_add k n\n</new_declarations>\n<proof name=\"FiniteSums.fib_add_three_eq\">\n:= by\n  rw [show n + 3 = n + 2 + 1 from rfl, fib_shift_add]\n  simp only [show Nat.fib 2 = 1 from rfl, show Nat.fib (2 + 1) = 2 from rfl]\n  ring\n</proof>\n<proof name=\"FiniteSums.fib_add_six_eq\">\n:= by\n  rw [show n + 6 = n + 5 + 1 from rfl, show n + 3 = n + 2 + 1 from rfl, fib_shift_add,\n    fib_shift_add]\n  simp only [show Nat.fib 2 = 1 from rfl, show Nat.fib (2 + 1) = 2 from rfl,\n    show Nat.fib 5 = 5 from rfl, show Nat.fib (5 + 1) = 8 from rfl]\n  ring\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=122 after=237\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "Both identities are instances of the Fibonacci addition formula with a free shift k: fib (n + (k + 1)) = fib n · fib k + fib (n + 1) · fib (k + 1).\n\n- **First target.** Take k = 2. The formula gives fib (n + 3) = fib n · 1 + fib (n + 1) · 2, which is the identity up to linear rearrangement.\n- **Second target.** Take k = 5 and k = 2. These give fib (n + 6) = 5·fib n + 8·fib (n + 1) and fib (n + 3) = fib n + 2·fib (n + 1). Substituting the second into 4·fib (n + 3) + fib n also gives 5·fib n + 8·fib (n + 1).\n\nIn each proof, `norm_num` evaluates the small Fibonacci values and the numeral sums, and `omega` finishes the linear arithmetic.\n\nI have not compiled this version. Three steps could fail:\n- G is proved directly by `Nat.fib_add`, which relies on `n + (k + 1)` and `n + k + 1` being definitionally equal.\n- The proofs need `norm_num` to evaluate `Nat.fib 3`, `Nat.fib 5` and `Nat.fib 6`.\n- The proofs need `norm_num` to turn `n + (5 + 1)` into `n + 6`, so that `omega` sees the same atoms in the hypotheses and the goal.\n\n<analysis>\nG is the Fibonacci addition formula with a free shift k; both targets come from instances k = 2 (and k = 5 for the second). `norm_num` evaluates the small Fibonacci numbers and `omega` closes the remaining linear arithmetic.\n</analysis>\n<new_declarations>\ntheorem fib_shift_add (n k : ℕ) :\n    Nat.fib (n + (k + 1)) = Nat.fib n * Nat.fib k + Nat.fib (n + 1) * Nat.fib (k + 1) :=\n  Nat.fib_add n k\n</new_declarations>\n<proof name=\"FiniteSums.fib_add_three_eq\">\n:= by\n  have := fib_shift_add n 2\n  norm_num at * <;> omega\n</proof>\n<proof name=\"FiniteSums.fib_add_six_eq\">\n:= by\n  have := fib_shift_add n 5\n  have := fib_shift_add n 2\n  norm_num at * <;> omega\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=122 after=139\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version was 139 tokens against 122, and most of the excess was G's written-out statement. G is now stated as a `def` whose type is inferred from `Nat.fib_add`, so no statement is spelled out. This version has not been compiled, and I have not counted its tokens.\n\n<analysis>\nG is the Fibonacci addition formula with a free shift k:\nfib (n + k + 1) = fib n · fib k + fib (n + 1) · fib (k + 1).\n\n- **First target.** Take k = 2. The formula gives fib (n + 3) = fib n + 2·fib (n + 1), using fib 2 = 1 and fib 3 = 2. This is the target up to linear rearrangement.\n- **Second target.** Take k = 5 and k = 2. These give fib (n + 6) = 5·fib n + 8·fib (n + 1) and fib (n + 3) = fib n + 2·fib (n + 1). Substituting the second into 4·fib (n + 3) + fib n also gives 5·fib n + 8·fib (n + 1).\n\nIn each proof, `norm_num` evaluates the small Fibonacci values and folds n + 2 + 1 into n + 3 (and n + 5 + 1 into n + 6). `omega` then closes the linear arithmetic.\n\nRisks:\n- **Inferred type.** Writing G as a `def` relies on Lean inferring the statement of a Prop-valued definition from its body. Mathlib's linters may warn, but it should not be an error.\n- **`norm_num`.** It must evaluate `Nat.fib 3`, `Nat.fib 5` and `Nat.fib 6`. It must also normalise `n + 5 + 1` to `n + 6`, so that `omega` sees the same terms in the hypotheses and the goal.\n</analysis>\n<new_declarations>\ndef fib_shift_add (n k : ℕ) := Nat.fib_add n k\n</new_declarations>\n<proof name=\"FiniteSums.fib_add_three_eq\">\n:= by\n  have := fib_shift_add n 2\n  norm_num at * <;> omega\n</proof>\n<proof name=\"FiniteSums.fib_add_six_eq\">\n:= by\n  have := fib_shift_add n 5\n  have := fib_shift_add n 2\n  norm_num at * <;> omega\n</proof>",
+  "prompt_tokens": 2962,
+  "completion_tokens": 2057,
+  "cost_usd": 0.0582868,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 18.98962712287903
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "a87f83c2e5e9b6a38bf1f9de",
+ "timestamp": "2026-12-16T21:44:49+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_geometric_monotone`\n```lean\ntheorem recurrence_geometric_monotone (a : ℕ → ℝ) (r : ℝ) (hr : 1 ≤ r) (ha : 0 ≤ a 0) (h : ∀ n, a (n + 1) = r * a n) (n : ℕ) : a n ≤ a (n + 1) := by\n  have hnn : ∀ n, 0 ≤ a n := fun n => by\n    induction n with\n    | zero => exact ha\n    | succ k ih => rw [h k]; nlinarith\n  rw [h n]; nlinarith [hnn n]\n```\n\nFull name: `FiniteSums.geom_sum_neg_mul_one_add`\n```lean\ntheorem geom_sum_neg_mul_one_add (x : ℝ) (n : ℕ) : (∑ i ∈ Finset.range n, (-x) ^ i) * (1 + x) = 1 - (-x) ^ n := by linear_combination -geom_sum_mul (-x) n\n```\n\nFull name: `FiniteSums.recurrence_sqrt_two_monotone`\n```lean\ntheorem recurrence_sqrt_two_monotone (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = Real.sqrt (2 + a n)) (n : ℕ) : a n ≤ a (n + 1) := by\n  induction n with\n  | zero => rw [h, h0]; exact Real.sqrt_nonneg _\n  | succ n ih => rw [h n, h (n+1)]; exact Real.sqrt_le_sqrt (by linarith)\n```\n\nFull name: `FiniteSums.one_add_sum_le_prod_one_add`\n```lean\ntheorem one_add_sum_le_prod_one_add (f : ℕ → ℝ) (hf : ∀ i, 0 ≤ f i) (n : ℕ) : 1 + ∑ i ∈ Finset.range n, f i ≤ ∏ i ∈ Finset.range n, (1 + f i) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Finset.prod_range_succ]\n    nlinarith [mul_nonneg (sub_nonneg.2 ih) (hf n), mul_nonneg (Finset.sum_nonneg (s := Finset.range n) fun i _ => hf i) (hf n)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nTwo of the targets, the geometric recurrence and the √(2+x) recurrence, are instances of one fact. If a sequence satisfies a(n+1) = g(a n) for a monotone g, and a 0 ≤ a 1, then the sequence is monotone. For the geometric case, g = (r * ·) is monotone because r ≥ 1 > 0, and a 0 ≤ r·a 0 holds because a 0 ≥ 0. For the square-root case, g = √(2 + ·) is monotone, and a 1 = √2 ≥ 0 = a 0. The other two targets, about geometric sums and products, are unrelated to this lemma. They keep their existing short proofs.\n</analysis>\n<new_declarations>\ntheorem rec_mono_of_monotone (a : ℕ → ℝ) (g : ℝ → ℝ) (hg : Monotone g) (h : ∀ n, a (n + 1) = g (a n)) (h0 : a 0 ≤ a 1) (n : ℕ) : a n ≤ a (n + 1) := by\n  induction n with\n  | zero => exact h0\n  | succ n ih =>\n    calc a (n + 1) = g (a n) := h n\n      _ ≤ g (a (n + 1)) := hg ih\n      _ = a (n + 1 + 1) := (h _).symm\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_geometric_monotone\">\n:= rec_mono_of_monotone a (fun x => r * x) (fun x y hxy => mul_le_mul_of_nonneg_left hxy (by linarith)) h (by rw [h 0]; nlinarith) n\n</proof>\n<proof name=\"FiniteSums.geom_sum_neg_mul_one_add\">\n:= by linear_combination -geom_sum_mul (-x) n\n</proof>\n<proof name=\"FiniteSums.recurrence_sqrt_two_monotone\">\n:= rec_mono_of_monotone a (fun x => Real.sqrt (2 + x)) (fun x y hxy => Real.sqrt_le_sqrt (by linarith)) h (by rw [h, h0]; exact Real.sqrt_nonneg _) n\n</proof>\n<proof name=\"FiniteSums.one_add_sum_le_prod_one_add\">\n:= by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, Finset.prod_range_succ]\n    nlinarith [mul_nonneg (sub_nonneg.2 ih) (hf n), mul_nonneg (Finset.sum_nonneg (s := Finset.range n) fun i _ => hf i) (hf n)]\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "The library compiled, but these acceptance checks failed:\n\n- targets_derived_from_new_theorem: not derived from any new theorem: FiniteSums.geom_sum_neg_mul_one_add, FiniteSums.one_add_sum_le_prod_one_add\n- not_packaging: FiniteSums.rec_mono_of_monotone contains the body of FiniteSums.recurrence_geometric_monotone\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<decline>\nThe four targets do not share one meaningful common generalization. The geometric-sum identity follows from `geom_sum_mul` with no recurrence or monotonicity structure. The sum–product inequality is a Bernoulli-type bound proved by its own induction. Only the two recurrence-monotonicity results share a structure, namely iterating a monotone map, and that does not cover the other two targets.\n</decline>",
+  "prompt_tokens": 2938,
+  "completion_tokens": 609,
+  "cost_usd": 0.0263252,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 7.585657596588135
+ }
+}

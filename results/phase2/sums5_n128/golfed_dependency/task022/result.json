@@ -1,0 +1,271 @@
+{
+ "targets": [
+  "FiniteSums.sum_fib_even_index_add_one",
+  "FiniteSums.sum_range_two_mul_split",
+  "FiniteSums.arithmetic_sequence_block_sum",
+  "FiniteSums.recurrence_sum_increments"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:23:14: error: unsolved goals\nf : ℕ → ℝ\nn✝ n : ℕ\n⊢ ∑ x ∈ Finset.range (2 * n + (1 + 1)), f x = ∑ x ∈ Finset.range (2 * n), f x + (f (2 * n) + f (2 * n + 1))\nFiniteSums.lean:23:60: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [show 2 * (n + 1) = 2 * n + 1 + 1 by ring, add_assoc]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:31:17: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:31:17: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`",
+   "response": "<analysis>\nAll four targets are instances of one discrete \"fundamental theorem\" in an arbitrary additive commutative monoid: if a (n+1) = a n + b n, then a n = a 0 + ∑_{i<n} b i. Each target picks a and b:\n- **Fibonacci:** a n = fib(2n+1) and b i = fib(2i+2), using the Fibonacci recurrence.\n- **Even/odd split:** a n = ∑_{i<2n} f i and b i = f(2i) + f(2i+1).\n- **Arithmetic block sum:** with a constant increment d, it gives the closed form a(m+k) = a m + k·d, which the original proof then uses.\n- **Recurrence:** this target is G itself, specialised to ℝ.\n</analysis>\n<new_declarations>\ntheorem rec_sum {M : Type*} [AddCommMonoid M] (a b : ℕ → M) (h : ∀ n, a (n+1) = a n + b n) (n : ℕ) :\n    a n = a 0 + ∑ i ∈ Finset.range n, b i := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ← add_assoc, ← ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_fib_even_index_add_one\">\n:= by\n  have : Nat.fib (2*n+1) = Nat.fib (2*0+1) + ∑ i ∈ Finset.range n, Nat.fib (2*i+2) :=\n    rec_sum (fun n => Nat.fib (2*n+1)) (fun i => Nat.fib (2*i+2)) (fun n => by\n      show Nat.fib (2*(n+1)+1) = Nat.fib (2*n+1) + Nat.fib (2*n+2)\n      have := Nat.fib_add_two (n := 2*n+1)\n      rw [show 2*(n+1)+1 = 2*n+1+2 by ring]\n      exact this) n\n  rw [this]\n  simp [add_comm]\n</proof>\n<proof name=\"FiniteSums.sum_range_two_mul_split\">\n:= by\n  have := rec_sum (fun n => ∑ i ∈ Finset.range (2*n), f i) (fun i => f (2*i) + f (2*i+1))\n    (fun n => by simp only [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, add_assoc]) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_block_sum\">\n:= by\n  have hc : ∀ k : ℕ, a (m + k) = a m + k * d := fun k => by\n    simpa using rec_sum (fun k => a (m+k)) (fun _ => d) (fun n => h (m+n)) k\n  simp only [hc]\n  induction n with\n  | zero => simp <;> ring\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_sum_increments\">\n:= rec_sum a b h n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_sum {M : Type*} [AddCommMonoid M] (a b : ℕ → M) (h : ∀ n, a (n+1) = a n + b n) (n : ℕ) :\n    a n = a 0 + ∑ i ∈ Finset.range n, b i := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ← add_assoc, ← ih, h]\n\ntheorem sum_fib_even_index_add_one (n : ℕ) : ∑ i ∈ Finset.range n, Nat.fib (2 * i + 2) + 1 = Nat.fib (2 * n + 1) := by\n  have : Nat.fib (2*n+1) = Nat.fib (2*0+1) + ∑ i ∈ Finset.range n, Nat.fib (2*i+2) :=\n    rec_sum (fun n => Nat.fib (2*n+1)) (fun i => Nat.fib (2*i+2)) (fun n => by\n      show Nat.fib (2*(n+1)+1) = Nat.fib (2*n+1) + Nat.fib (2*n+2)\n      have := Nat.fib_add_two (n := 2*n+1)\n      rw [show 2*(n+1)+1 = 2*n+1+2 by ring]\n      exact this) n\n  rw [this]\n  simp [add_comm]\n\ntheorem sum_range_two_mul_split (f : ℕ → ℝ) (n : ℕ) : ∑ i ∈ Finset.range (2 * n), f i = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) := by\n  have := rec_sum (fun n => ∑ i ∈ Finset.range (2*n), f i) (fun i => f (2*i) + f (2*i+1))\n    (fun n => by simp only [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, add_assoc]) n\n  simpa using this\n\ntheorem arithmetic_sequence_block_sum (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (m n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), a (m + i) = ((n : ℝ) + 1) * (a m + a (m + n)) := by\n  have hc : ∀ k : ℕ, a (m + k) = a m + k * d := fun k => by\n    simpa using rec_sum (fun k => a (m+k)) (fun _ => d) (fun n => h (m+n)) k\n  simp only [hc]\n  induction n with\n  | zero => simp <;> ring\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n\ntheorem recurrence_sum_increments (a b : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n + b n) (n : ℕ) : a n = a 0 + ∑ i ∈ Finset.range n, b i := rec_sum a b h n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:23:14: error: unsolved goals\nf : ℕ → ℝ\nn✝ n : ℕ\n⊢ ∑ x ∈ Finset.range (2 * n + (1 + 1)), f x = ∑ x ∈ Finset.range (2 * n), f x + (f (2 * n) + f (2 * n + 1))\nFiniteSums.lean:23:60: warning: This simp argument is unused:\n  Finset.sum_range_succ\n\nHint: Omit it from the simp argument list.\n  [apply] simp only [show 2 * (n + 1) = 2 * n + 1 + 1 by ring, add_assoc]\n\nNote: This linter can be disabled with `set_option linter.unusedSimpArgs false`\nFiniteSums.lean:31:17: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice\n\nNote: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`\nFiniteSums.lean:31:17: warning: Unused tactic linter: `<;>` can be replaced with `;`.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1835,
+   "completion_tokens": 4217,
+   "cost_usd": 0.100848,
+   "lean_seconds": 27.985934257507324
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=416 after=721",
+   "response": "The only compile error was in `sum_range_two_mul_split`. In the step proof, `add_assoc` rewrote `2*n+1+1` into `2*n+(1+1)` before `Finset.sum_range_succ` could fire, so the goal was left unsolved. The fix states the goal explicitly with `show` and uses `rw` in order: first the index rewrite, then `Finset.sum_range_succ` twice, then `add_assoc`. The other declarations and proofs are unchanged.\n\n<analysis>\nAll four targets are instances of one discrete \"fundamental theorem\" in an arbitrary additive commutative monoid: if a (n+1) = a n + b n, then a n = a 0 + ∑_{i<n} b i. Each target picks a and b:\n- **Fibonacci:** a n = fib(2n+1) and b i = fib(2i+2), using the Fibonacci recurrence.\n- **Even/odd split:** a n = ∑_{i<2n} f i and b i = f(2i) + f(2i+1).\n- **Arithmetic block sum:** with a constant increment d, it gives the closed form a(m+k) = a m + k·d, which the original proof then uses.\n- **Recurrence:** this target is G itself, specialised to ℝ.\n</analysis>\n<new_declarations>\ntheorem rec_sum {M : Type*} [AddCommMonoid M] (a b : ℕ → M) (h : ∀ n, a (n+1) = a n + b n) (n : ℕ) :\n    a n = a 0 + ∑ i ∈ Finset.range n, b i := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ← add_assoc, ← ih, h]\n</new_declarations>\n<proof name=\"FiniteSums.sum_fib_even_index_add_one\">\n:= by\n  have : Nat.fib (2*n+1) = Nat.fib (2*0+1) + ∑ i ∈ Finset.range n, Nat.fib (2*i+2) :=\n    rec_sum (fun n => Nat.fib (2*n+1)) (fun i => Nat.fib (2*i+2)) (fun n => by\n      show Nat.fib (2*(n+1)+1) = Nat.fib (2*n+1) + Nat.fib (2*n+2)\n      have := Nat.fib_add_two (n := 2*n+1)\n      rw [show 2*(n+1)+1 = 2*n+1+2 by ring]\n      exact this) n\n  rw [this]\n  simp [add_comm]\n</proof>\n<proof name=\"FiniteSums.sum_range_two_mul_split\">\n:= by\n  have := rec_sum (fun n => ∑ i ∈ Finset.range (2*n), f i) (fun i => f (2*i) + f (2*i+1))\n    (fun n => by\n      show ∑ i ∈ Finset.range (2*(n+1)), f i = ∑ i ∈ Finset.range (2*n), f i + (f (2*n) + f (2*n+1))\n      rw [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, add_assoc]) n\n  simpa using this\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_block_sum\">\n:= by\n  have hc : ∀ k : ℕ, a (m + k) = a m + k * d := fun k => by\n    simpa using rec_sum (fun k => a (m+k)) (fun _ => d) (fun n => h (m+n)) k\n  simp only [hc]\n  induction n with\n  | zero => simp <;> ring\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_sum_increments\">\n:= rec_sum a b h n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_sum {M : Type*} [AddCommMonoid M] (a b : ℕ → M) (h : ∀ n, a (n+1) = a n + b n) (n : ℕ) :\n    a n = a 0 + ∑ i ∈ Finset.range n, b i := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ← add_assoc, ← ih, h]\n\ntheorem sum_fib_even_index_add_one (n : ℕ) : ∑ i ∈ Finset.range n, Nat.fib (2 * i + 2) + 1 = Nat.fib (2 * n + 1) := by\n  have : Nat.fib (2*n+1) = Nat.fib (2*0+1) + ∑ i ∈ Finset.range n, Nat.fib (2*i+2) :=\n    rec_sum (fun n => Nat.fib (2*n+1)) (fun i => Nat.fib (2*i+2)) (fun n => by\n      show Nat.fib (2*(n+1)+1) = Nat.fib (2*n+1) + Nat.fib (2*n+2)\n      have := Nat.fib_add_two (n := 2*n+1)\n      rw [show 2*(n+1)+1 = 2*n+1+2 by ring]\n      exact this) n\n  rw [this]\n  simp [add_comm]\n\ntheorem sum_range_two_mul_split (f : ℕ → ℝ) (n : ℕ) : ∑ i ∈ Finset.range (2 * n), f i = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) := by\n  have := rec_sum (fun n => ∑ i ∈ Finset.range (2*n), f i) (fun i => f (2*i) + f (2*i+1))\n    (fun n => by\n      show ∑ i ∈ Finset.range (2*(n+1)), f i = ∑ i ∈ Finset.range (2*n), f i + (f (2*n) + f (2*n+1))\n      rw [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, add_assoc]) n\n  simpa using this\n\ntheorem arithmetic_sequence_block_sum (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (m n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), a (m + i) = ((n : ℝ) + 1) * (a m + a (m + n)) := by\n  have hc : ∀ k : ℕ, a (m + k) = a m + k * d := fun k => by\n    simpa using rec_sum (fun k => a (m+k)) (fun _ => d) (fun n => h (m+n)) k\n  simp only [hc]\n  induction n with\n  | zero => simp <;> ring\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n\ntheorem recurrence_sum_increments (a b : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n + b n) (n : ℕ) : a n = a 0 + ∑ i ∈ Finset.range n, b i := rec_sum a b h n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.rec_sum"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 416,
+     "after": 721,
+     "net": -305,
+     "ratio": -0.7331730769230769
+    },
+    "chars": {
+     "before": 906,
+     "after": 1355,
+     "net": -449,
+     "ratio": -0.4955849889624724
+    },
+    "nodes": {
+     "before": 780,
+     "after": 1344,
+     "net": -564,
+     "ratio": -0.7230769230769231
+    },
+    "term_size": {
+     "before": 4890,
+     "after": 4202,
+     "net": 688,
+     "ratio": 0.1406952965235174
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.rec_sum",
+     "kind": "theorem",
+     "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (a b : ℕ → M),\n  (∀ (n : ℕ), a (n + 1) = a n + b n) → ∀ (n : ℕ), a n = a 0 + ∑ i ∈ Finset.range n, b i",
+     "tokens": 85
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.sum_fib_even_index_add_one": 197,
+    "FiniteSums.sum_range_two_mul_split": 196,
+    "FiniteSums.arithmetic_sequence_block_sum": 183,
+    "FiniteSums.recurrence_sum_increments": 56
+   },
+   "prompt_tokens": 3391,
+   "completion_tokens": 1654,
+   "cost_usd": 0.051308400000000004,
+   "lean_seconds": 46.19729256629944
+  },
+  {
+   "index": 3,
+   "status": "format_error",
+   "detail": "missing <new_declarations> block",
+   "response": "",
+   "after_source": null,
+   "report": null,
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 4789,
+   "completion_tokens": 16000,
+   "cost_usd": 0.3730716,
+   "lean_seconds": 0.0
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.rec_sum",
+    "kind": "theorem",
+    "type": "∀ {M : Type u_1} [inst : AddCommMonoid M] (a b : ℕ → M),\n  (∀ (n : ℕ), a (n + 1) = a n + b n) → ∀ (n : ℕ), a n = a 0 + ∑ i ∈ Finset.range n, b i",
+    "tokens": 85
+   }
+  ],
+  "new_declarations": "theorem rec_sum {M : Type*} [AddCommMonoid M] (a b : ℕ → M) (h : ∀ n, a (n+1) = a n + b n) (n : ℕ) :\n    a n = a 0 + ∑ i ∈ Finset.range n, b i := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ← add_assoc, ← ih, h]",
+  "analysis": "All four targets are instances of one discrete \"fundamental theorem\" in an arbitrary additive commutative monoid: if a (n+1) = a n + b n, then a n = a 0 + ∑_{i<n} b i. Each target picks a and b:\n- **Fibonacci:** a n = fib(2n+1) and b i = fib(2i+2), using the Fibonacci recurrence.\n- **Even/odd split:** a n = ∑_{i<2n} f i and b i = f(2i) + f(2i+1).\n- **Arithmetic block sum:** with a constant increment d, it gives the closed form a(m+k) = a m + k·d, which the original proof then uses.\n- **Recurrence:** this target is G itself, specialised to ℝ.",
+  "intro_cost": 85,
+  "savings": {
+   "FiniteSums.sum_fib_even_index_add_one": -107,
+   "FiniteSums.sum_range_two_mul_split": -97,
+   "FiniteSums.arithmetic_sequence_block_sum": -23,
+   "FiniteSums.recurrence_sum_increments": 7
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.sum_fib_even_index_add_one",
+    "FiniteSums.sum_range_two_mul_split",
+    "FiniteSums.arithmetic_sequence_block_sum",
+    "FiniteSums.recurrence_sum_increments"
+   ],
+   "net": -305,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_sum {M : Type*} [AddCommMonoid M] (a b : ℕ → M) (h : ∀ n, a (n+1) = a n + b n) (n : ℕ) :\n    a n = a 0 + ∑ i ∈ Finset.range n, b i := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ← add_assoc, ← ih, h]\n\ntheorem sum_fib_even_index_add_one (n : ℕ) : ∑ i ∈ Finset.range n, Nat.fib (2 * i + 2) + 1 = Nat.fib (2 * n + 1) := by\n  have : Nat.fib (2*n+1) = Nat.fib (2*0+1) + ∑ i ∈ Finset.range n, Nat.fib (2*i+2) :=\n    rec_sum (fun n => Nat.fib (2*n+1)) (fun i => Nat.fib (2*i+2)) (fun n => by\n      show Nat.fib (2*(n+1)+1) = Nat.fib (2*n+1) + Nat.fib (2*n+2)\n      have := Nat.fib_add_two (n := 2*n+1)\n      rw [show 2*(n+1)+1 = 2*n+1+2 by ring]\n      exact this) n\n  rw [this]\n  simp [add_comm]\n\ntheorem sum_range_two_mul_split (f : ℕ → ℝ) (n : ℕ) : ∑ i ∈ Finset.range (2 * n), f i = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) := by\n  have := rec_sum (fun n => ∑ i ∈ Finset.range (2*n), f i) (fun i => f (2*i) + f (2*i+1))\n    (fun n => by\n      show ∑ i ∈ Finset.range (2*(n+1)), f i = ∑ i ∈ Finset.range (2*n), f i + (f (2*n) + f (2*n+1))\n      rw [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, add_assoc]) n\n  simpa using this\n\ntheorem arithmetic_sequence_block_sum (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (m n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), a (m + i) = ((n : ℝ) + 1) * (a m + a (m + n)) := by\n  have hc : ∀ k : ℕ, a (m + k) = a m + k * d := fun k => by\n    simpa using rec_sum (fun k => a (m+k)) (fun _ => d) (fun n => h (m+n)) k\n  simp only [hc]\n  induction n with\n  | zero => simp <;> ring\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n\ntheorem recurrence_sum_increments (a b : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n + b n) (n : ℕ) : a n = a 0 + ∑ i ∈ Finset.range n, b i := rec_sum a b h n\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.sum_fib_even_index_add_one": ":= by\n  have : Nat.fib (2*n+1) = Nat.fib (2*0+1) + ∑ i ∈ Finset.range n, Nat.fib (2*i+2) :=\n    rec_sum (fun n => Nat.fib (2*n+1)) (fun i => Nat.fib (2*i+2)) (fun n => by\n      show Nat.fib (2*(n+1)+1) = Nat.fib (2*n+1) + Nat.fib (2*n+2)\n      have := Nat.fib_add_two (n := 2*n+1)\n      rw [show 2*(n+1)+1 = 2*n+1+2 by ring]\n      exact this) n\n  rw [this]\n  simp [add_comm]",
+    "FiniteSums.sum_range_two_mul_split": ":= by\n  have := rec_sum (fun n => ∑ i ∈ Finset.range (2*n), f i) (fun i => f (2*i) + f (2*i+1))\n    (fun n => by\n      show ∑ i ∈ Finset.range (2*(n+1)), f i = ∑ i ∈ Finset.range (2*n), f i + (f (2*n) + f (2*n+1))\n      rw [show 2*(n+1) = 2*n+1+1 by ring, Finset.sum_range_succ, Finset.sum_range_succ, add_assoc]) n\n  simpa using this",
+    "FiniteSums.arithmetic_sequence_block_sum": ":= by\n  have hc : ∀ k : ℕ, a (m + k) = a m + k * d := fun k => by\n    simpa using rec_sum (fun k => a (m+k)) (fun _ => d) (fun n => h (m+n)) k\n  simp only [hc]\n  induction n with\n  | zero => simp <;> ring\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring",
+    "FiniteSums.recurrence_sum_increments": ":= rec_sum a b h n"
+   }
+  },
+  "b": {
+   "targets": [
+    "FiniteSums.recurrence_sum_increments"
+   ],
+   "net": -78,
+   "verified": false,
+   "savings": {
+    "FiniteSums.recurrence_sum_increments": 7
+   }
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.recurrence_sum_increments",
+    "FiniteSums.recurrence_arithmetic_closed_form",
+    "FiniteSums.arithmetic_sequence_partial_sum_two_mul"
+   ],
+   "net": -46,
+   "verified": true,
+   "savings": {
+    "FiniteSums.recurrence_sum_increments": 7,
+    "FiniteSums.recurrence_arithmetic_closed_form": 3,
+    "FiniteSums.arithmetic_sequence_partial_sum_two_mul": 29
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_arithmetic_closed_form (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n = a 0 + (n : ℝ) * d := by\n  induction n <;> simp [*, add_mul, add_assoc]\n\ntheorem arithmetic_sequence_partial_sum_two_mul (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  have hform : ∀ i : ℕ, a i = a 0 + (i : ℝ) * d := fun i => by\n    induction i <;> simp [h, *] <;> ring\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, hform k]\n    push_cast\n    ring\n\ntheorem recurrence_sum_increments (a b : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n + b n) (n : ℕ) : a n = a 0 + ∑ i ∈ Finset.range n, b i := by\n  induction n <;> simp [*, Finset.sum_range_succ] <;> ring\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem rec_sum {M : Type*} [AddCommMonoid M] (a b : ℕ → M) (h : ∀ n, a (n+1) = a n + b n) (n : ℕ) :\n    a n = a 0 + ∑ i ∈ Finset.range n, b i := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, ← add_assoc, ← ih, h]\n\ntheorem recurrence_arithmetic_closed_form (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n = a 0 + (n : ℝ) * d := by simp [rec_sum a _ h n]\n\ntheorem arithmetic_sequence_partial_sum_two_mul (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : 2 * ∑ i ∈ Finset.range n, a i = (n : ℝ) * (2 * a 0 + ((n : ℝ) - 1) * d) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, rec_sum a _ h k, Finset.sum_const, Finset.card_range, nsmul_eq_mul]\n    push_cast\n    ring\n\ntheorem recurrence_sum_increments (a b : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n + b n) (n : ℕ) : a n = a 0 + ∑ i ∈ Finset.range n, b i := rec_sum a b h n\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_sum_increments": ":= rec_sum a b h n",
+    "FiniteSums.recurrence_arithmetic_closed_form": ":= by simp [rec_sum a _ h n]",
+    "FiniteSums.arithmetic_sequence_partial_sum_two_mul": ":= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, rec_sum a _ h k, Finset.sum_const, Finset.card_range, nsmul_eq_mul]\n    push_cast\n    ring"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem sum_fib_even_index_add_one (n : ℕ) : ∑ i ∈ Finset.range n, Nat.fib (2 * i + 2) + 1 = Nat.fib (2 * n + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_range_succ, show 2*(n+1)+1 = 2*n+1+2 by ring, Nat.fib_add_two (n := 2*n+1), ← ih]\n    ring_nf\n\ntheorem sum_range_two_mul_split (f : ℕ → ℝ) (n : ℕ) : ∑ i ∈ Finset.range (2 * n), f i = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) := by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [show 2 * (k+1) = 2 * k + 1 + 1 by ring]\n    simp only [Finset.sum_range_succ, ih]\n    ring\n\ntheorem arithmetic_sequence_block_sum (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (m n : ℕ) : 2 * ∑ i ∈ Finset.range (n + 1), a (m + i) = ((n : ℝ) + 1) * (a m + a (m + n)) := by\n  have hc : ∀ k : ℕ, a (m + k) = a m + k * d := fun k => by\n    induction k <;> simp [← add_assoc, h, *] <;> ring\n  simp only [hc]\n  induction n with\n  | zero => simp <;> ring\n  | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; push_cast; ring\n\ntheorem recurrence_sum_increments (a b : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n + b n) (n : ℕ) : a n = a 0 + ∑ i ∈ Finset.range n, b i := by\n  induction n <;> simp [*, Finset.sum_range_succ] <;> ring\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 10015,
+  "completion_tokens": 21871,
+  "cost_usd": 0.525228,
+  "llm_seconds": 199.9
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_harmonic_sum",
+   "FiniteSums.recurrence_arithmetic_closed_form",
+   "FiniteSums.recurrence_add_half_pow",
+   "FiniteSums.recurrence_add_index",
+   "FiniteSums.recurrence_triangular_numbers",
+   "FiniteSums.recurrence_add_succ_cube",
+   "FiniteSums.recurrence_add_cube_difference",
+   "FiniteSums.recurrence_add_mul_succ_cube",
+   "FiniteSums.arithmetic_sequence_partial_sum_two_mul",
+   "FiniteSums.arithmetic_sequence_add_index"
+  ],
+  "results": {
+   "FiniteSums.recurrence_arithmetic_closed_form": {
+    "status": "verified",
+    "saving": 3,
+    "body": ":= by simp [rec_sum a _ h n]",
+    "round": 1
+   },
+   "FiniteSums.arithmetic_sequence_partial_sum_two_mul": {
+    "status": "verified",
+    "saving": 29,
+    "body": ":= by\n  induction n with\n  | zero => simp\n  | succ k ih =>\n    rw [Finset.sum_range_succ, mul_add, ih, rec_sum a _ h k, Finset.sum_const, Finset.card_range, nsmul_eq_mul]\n    push_cast\n    ring",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 23915,
+  "completion_tokens": 24372,
+  "cost_usd": 0.64141,
+  "llm_seconds": 223.6,
+  "seconds": 602.7
+ }
+}

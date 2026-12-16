@@ -1,0 +1,52 @@
+{
+ "key": "df0575dea4cc2c8ed1c7976b",
+ "timestamp": "2026-12-16T20:47:25+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.choose_mul_factorial_le_pow`\n```lean\ntheorem choose_mul_factorial_le_pow (n k : ℕ) : Nat.choose n k * Nat.factorial k ≤ n ^ k := by\n  rw [mul_comm, ← Nat.descFactorial_eq_factorial_mul_choose]\n  exact Nat.descFactorial_le_pow n k\n```\n\nFull name: `Inequalities.two_mul_sum_range_le_sq`\n```lean\ntheorem two_mul_sum_range_le_sq (n : ℕ) : 2 * ∑ i ∈ Finset.range n, i ≤ n ^ 2 := by\n  rw [mul_comm, Finset.sum_range_id_mul_two, sq]\n  exact Nat.mul_le_mul le_rfl (Nat.sub_le _ _)\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nThe generalization G bounds `n.choose k * k!` by `m ^ k` for any `m ≥ n`. Target 1 is the case `m = n`. For target 2, Gauss's formula and `Nat.choose_two_right` turn `∑ i ∈ range n, i` into `n.choose 2`. Target 2 is then the case `k = 2`, `m = n`, using `2! = 2`.\n</analysis>\n<new_declarations>\ntheorem choose_mul_factorial_le_pow_of_le (n m k : ℕ) (h : n ≤ m) :\n    Nat.choose n k * Nat.factorial k ≤ m ^ k := by\n  rw [mul_comm, ← Nat.descFactorial_eq_factorial_mul_choose]\n  exact (Nat.descFactorial_le_pow n k).trans (Nat.pow_le_pow_left h k)\n</new_declarations>\n<proof name=\"Inequalities.choose_mul_factorial_le_pow\">\n:= choose_mul_factorial_le_pow_of_le n n k le_rfl\n</proof>\n<proof name=\"Inequalities.two_mul_sum_range_le_sq\">\n:= by\n  have := choose_mul_factorial_le_pow_of_le n n 2 le_rfl\n  rw [Nat.factorial_two] at this\n  rw [Finset.sum_range_id, ← Nat.choose_two_right, mul_comm]\n  exact this\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=76 after=128\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   },
+   {
+    "role": "assistant",
+    "content": "The first version was 52 tokens too long, so this one is rewritten to use fewer tokens. G is unchanged mathematically. It bounds `n.choose k * k!` by `m ^ k` whenever `n ≤ m`. I have not re-checked this version, and with the original at 76 tokens it may still fall just short.\n\nThe token savings come from two changes:\n- G now takes `n`, `m` and `k` as implicit arguments. Each use becomes just `G le_rfl`.\n- Target 2 no longer rewrites `Nat.factorial_two` explicitly. It relies on Lean seeing `Nat.factorial 2` and `2` as definitionally equal when `exact` is checked. This is the main thing that could fail.\n\n<analysis>\nG bounds `n.choose k * k!` by `m ^ k` for any `m ≥ n`. It uses the identity descFactorial = k! · choose, the bound descFactorial ≤ n^k, and monotonicity of powers. Target 1 is the case `m = n`. For target 2, Gauss's formula and `Nat.choose_two_right` rewrite `∑ i ∈ range n, i` as `n.choose 2`. Target 2 is then the case `k = 2`, `m = n`, using `2! = 2` by definitional unfolding.\n</analysis>\n<new_declarations>\ntheorem choose_mul_factorial_le_pow_of_le {n m k : ℕ} (h : n ≤ m) :\n    n.choose k * k.factorial ≤ m ^ k := by\n  rw [mul_comm, ← Nat.descFactorial_eq_factorial_mul_choose]\n  exact (n.descFactorial_le_pow k).trans (Nat.pow_le_pow_left h k)\n</new_declarations>\n<proof name=\"Inequalities.choose_mul_factorial_le_pow\">\n:= choose_mul_factorial_le_pow_of_le le_rfl\n</proof>\n<proof name=\"Inequalities.two_mul_sum_range_le_sq\">\n:= by\n  rw [Finset.sum_range_id, ← Nat.choose_two_right, mul_comm]\n  exact choose_mul_factorial_le_pow_of_le le_rfl\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=76 after=109\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The generalization stays the same, but I cannot get the library shorter. By my rough count the best version is still well above the 76-token baseline. The original proofs use only about 37 tokens. The statement of G alone takes about 20, and target 2 still needs about 16 to apply Gauss's formula. Everything else in the library is fixed. This version saves only a few tokens over the last one:\n- G now has a short name, `cmf`.\n- The power-monotonicity step is replaced by `by gcongr`.\n\nI have not checked this version in Lean. `gcongr` should close the goal `n ^ k ≤ m ^ k` from the hypothesis `h`.\n\n<analysis>\nG bounds `n.choose k * k!` by `m ^ k` for any `m ≥ n`. It uses descFactorial = k! · choose, descFactorial ≤ n^k, and monotonicity of powers. Target 1 is the case `m = n`. For target 2, Gauss's formula and `Nat.choose_two_right` turn `∑ i ∈ range n, i` into `n.choose 2`. Target 2 is then the case `k = 2`, `m = n`, with `2! = 2` holding by definition.\n</analysis>\n<new_declarations>\ntheorem cmf {n m k : ℕ} (h : n ≤ m) : n.choose k * k.factorial ≤ m ^ k := by\n  rw [mul_comm, ← Nat.descFactorial_eq_factorial_mul_choose]\n  exact (n.descFactorial_le_pow k).trans (by gcongr)\n</new_declarations>\n<proof name=\"Inequalities.choose_mul_factorial_le_pow\">\n:= cmf le_rfl\n</proof>\n<proof name=\"Inequalities.two_mul_sum_range_le_sq\">\n:= by\n  rw [Finset.sum_range_id, ← Nat.choose_two_right, mul_comm]\n  exact cmf le_rfl\n</proof>",
+  "prompt_tokens": 2659,
+  "completion_tokens": 3964,
+  "cost_usd": 0.09890760000000001,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 38.71892261505127
+ }
+}

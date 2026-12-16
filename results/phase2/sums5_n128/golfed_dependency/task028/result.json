@@ -1,0 +1,244 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_affine_closed_form",
+  "FiniteSums.sum_Icc_inv_mul_succ",
+  "FiniteSums.recurrence_div_succ_factorial"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:13:6: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:21:6: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:25:6: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:32:14: error: unsolved goals\na : ℕ → ℝ\nh : ∀ (n : ℕ), a (n + 1) = a n / (↑n + 1)\nn✝ n : ℕ\n⊢ a 0 * (↑n * ↑n.factorial + ↑n.factorial)⁻¹ = a 0 * (↑n.factorial)⁻¹ * (1 + ↑n)⁻¹",
+   "response": "<analysis>\nAll three targets are instances of one fact: two sequences that agree at 0 and obey the same recursion step `x ↦ F n x` agree everywhere. This is the uniqueness of recursively defined sequences.\n\n- **Affine recurrence:** `a` and the closed form both satisfy `x ↦ r*x + c`.\n- **Partial sums:** the partial sums and `n/(n+1)` both satisfy `x ↦ x + 1/((n+1)(n+2))`.\n- **Factorial recurrence:** `a` and `a 0 / n!` both satisfy `x ↦ x/(n+1)`.\n\nIn each case the target then follows from the general lemma plus a little algebra. None of this has been compiled; the steps most at risk are whether `field_simp`, `push_cast` and `simp` close the algebraic side goals exactly as written.\n</analysis>\n<new_declarations>\ntheorem seq_unique {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_affine_closed_form\">\n:= seq_unique (fun _ x => r * x + c) a (fun n => r ^ n * (a 0 - c / (1 - r)) + c / (1 - r))\n    (by simp) h (fun n => by\n      beta_reduce\n      field_simp [sub_ne_zero.2 hr.symm]\n      ring) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_inv_mul_succ\">\n:= seq_unique (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 1 + 1)))\n    (fun n => ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)))\n    (fun n => (n : ℝ) / ((n : ℝ) + 1)) (by simp)\n    (fun n => by\n      beta_reduce\n      rw [Finset.sum_Icc_succ_top (by omega)]\n      simp)\n    (fun n => by\n      beta_reduce\n      push_cast\n      field_simp\n      ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_div_succ_factorial\">\n:= by\n  rw [seq_unique (fun n x => x / ((n : ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by\n      beta_reduce\n      rw [Nat.factorial_succ]\n      push_cast\n      ring) n]\n  exact div_mul_cancel₀ _ (by positivity)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_unique {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) (n : ℕ) : a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := seq_unique (fun _ x => r * x + c) a (fun n => r ^ n * (a 0 - c / (1 - r)) + c / (1 - r))\n    (by simp) h (fun n => by\n      beta_reduce\n      field_simp [sub_ne_zero.2 hr.symm]\n      ring) n\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := seq_unique (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 1 + 1)))\n    (fun n => ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)))\n    (fun n => (n : ℝ) / ((n : ℝ) + 1)) (by simp)\n    (fun n => by\n      beta_reduce\n      rw [Finset.sum_Icc_succ_top (by omega)]\n      simp)\n    (fun n => by\n      beta_reduce\n      push_cast\n      field_simp\n      ring) n\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  rw [seq_unique (fun n x => x / ((n : ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by\n      beta_reduce\n      rw [Nat.factorial_succ]\n      push_cast\n      ring) n]\n  exact div_mul_cancel₀ _ (by positivity)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:13:6: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:21:6: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nFiniteSums.lean:25:6: warning: Unused tactic linter: `beta_reduce` does not change the goal.\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`\nTry this:\n  [apply] ring_nf\n  \n  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.\n    \n  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.\nFiniteSums.lean:32:14: error: unsolved goals\na : ℕ → ℝ\nh : ∀ (n : ℕ), a (n + 1) = a n / (↑n + 1)\nn✝ n : ℕ\n⊢ a 0 * (↑n * ↑n.factorial + ↑n.factorial)⁻¹ = a 0 * (↑n.factorial)⁻¹ * (1 + ↑n)⁻¹"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1626,
+   "completion_tokens": 4676,
+   "cost_usd": 0.1100264,
+   "lean_seconds": 6.978085279464722
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=302 after=598",
+   "response": "<analysis>\nAll three targets are instances of one fact: two sequences that agree at 0 and obey the same recursion step `x ↦ F n x` agree everywhere. This is the uniqueness of recursively defined sequences.\n\n- **Affine recurrence:** `a` and the closed form both satisfy `x ↦ r*x + c`.\n- **Partial sums:** the partial sums and `n/(n+1)` both satisfy `x ↦ x + 1/((n+1)(n+2))`.\n- **Factorial recurrence:** `a` and `a 0 / n!` both satisfy `x ↦ x/(n+1)`.\n\nIn each case the target follows from the general lemma plus a little algebra.\n\nChanges from the last attempt:\n- The unused `beta_reduce` calls are removed.\n- In the factorial step, `ring` failed because it treated the inverse of the expanded sum `n*n! + n!` as an opaque atom. That step now uses `rw [div_div, mul_comm]` after `push_cast` instead. This relies on `push_cast` leaving the goal as `a 0 / ((n+1) * n!) = a 0 / n! / (n+1)`. I have not compiled this version.\n</analysis>\n<new_declarations>\ntheorem seq_unique {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_affine_closed_form\">\n:= seq_unique (fun _ x => r * x + c) a (fun n => r ^ n * (a 0 - c / (1 - r)) + c / (1 - r))\n    (by simp) h (fun n => by\n      field_simp [sub_ne_zero.2 hr.symm]\n      ring) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_inv_mul_succ\">\n:= seq_unique (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 1 + 1)))\n    (fun n => ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)))\n    (fun n => (n : ℝ) / ((n : ℝ) + 1)) (by simp)\n    (fun n => by\n      rw [Finset.sum_Icc_succ_top (by omega)]\n      simp)\n    (fun n => by\n      push_cast\n      field_simp\n      ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_div_succ_factorial\">\n:= by\n  rw [seq_unique (fun n x => x / ((n : ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by\n      rw [Nat.factorial_succ]\n      push_cast\n      rw [div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_unique {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) (n : ℕ) : a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := seq_unique (fun _ x => r * x + c) a (fun n => r ^ n * (a 0 - c / (1 - r)) + c / (1 - r))\n    (by simp) h (fun n => by\n      field_simp [sub_ne_zero.2 hr.symm]\n      ring) n\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := seq_unique (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 1 + 1)))\n    (fun n => ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)))\n    (fun n => (n : ℝ) / ((n : ℝ) + 1)) (by simp)\n    (fun n => by\n      rw [Finset.sum_Icc_succ_top (by omega)]\n      simp)\n    (fun n => by\n      push_cast\n      field_simp\n      ring) n\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  rw [seq_unique (fun n x => x / ((n : ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by\n      rw [Nat.factorial_succ]\n      push_cast\n      rw [div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.seq_unique"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 302,
+     "after": 598,
+     "net": -296,
+     "ratio": -0.9801324503311258
+    },
+    "chars": {
+     "before": 645,
+     "after": 988,
+     "net": -343,
+     "ratio": -0.5317829457364341
+    },
+    "nodes": {
+     "before": 568,
+     "after": 1091,
+     "net": -523,
+     "ratio": -0.920774647887324
+    },
+    "term_size": {
+     "before": 8274,
+     "after": 6904,
+     "net": 1370,
+     "ratio": 0.1655789219240996
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.seq_unique",
+     "kind": "theorem",
+     "type": "∀ {α : Type u_1} (F : ℕ → α → α) (a b : ℕ → α),\n  a 0 = b 0 →\n    (∀ (n : ℕ), a (n + 1) = F n (a n)) → (∀ (n : ℕ), b (n + 1) = F n (b n)) → ∀ (n : ℕ), a n = b n",
+     "tokens": 111
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_affine_closed_form": 149,
+    "FiniteSums.sum_Icc_inv_mul_succ": 201,
+    "FiniteSums.recurrence_div_succ_factorial": 133
+   },
+   "prompt_tokens": 3214,
+   "completion_tokens": 1992,
+   "cost_usd": 0.0579656,
+   "lean_seconds": 105.24191927909851
+  },
+  {
+   "index": 3,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:8:187: error: `simp` made no progress\nFiniteSums.lean:8:213: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  a (?n + 1)\nin the target expression\n  ?m.60 (n + 1) = ?m.61 (n + 1)\n\na : ℕ → ℝ\nr c : ℝ\nhr : r ≠ 1\nh : ∀ (n : ℕ), a (n + 1) = r * a n + c\nn✝ n : ℕ\nih : ?m.60 n = ?m.61 n\n⊢ ?m.60 (n + 1) = ?m.61 (n + 1)\nFiniteSums.lean:10:144: error: `simp` made no progress\nFiniteSums.lean:10:170: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ∑ k ∈ Finset.Icc ?m.50 (?m.51 + 1), ?f k\nin the target expression\n  ?m.40 (n + 1) = ?m.41 (n + 1)\n\nn✝ n : ℕ\nih : ?m.40 n = ?m.41 n\n⊢ ?m.40 (n + 1) = ?m.41 (n + 1)\nFiniteSums.lean:12:158: error: `simp` made no progress\nFiniteSums.lean:12:184: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  a (?n + 1)\nin the target expression\n  ?m.27 (n + 1) = ?m.28 (n + 1)\n\na : ℕ → ℝ\nh : ∀ (n : ℕ), a (n + 1) = a n / (↑n + 1)\nn✝ n : ℕ\nih : ?m.27 n = ?m.28 n\n⊢ ?m.27 (n + 1) = ?m.28 (n + 1)",
+   "response": "<analysis>\nAll three targets are proved by induction on `n` that an equation `a n = b n` holds. G is that induction principle stated once, for arbitrary sequences into any type: if two sequences agree at 0 and agreement at `n` implies agreement at `n+1`, they agree everywhere.\n\nEach target is an instance with the right-hand side as `b`:\n- **Affine recurrence:** `b` is the closed form.\n- **Partial sums:** `b` is `n/(n+1)`.\n- **Factorial recurrence:** `b` is the constant `a 0`.\n\nThe sequences `a` and `b` are implicit and should be inferred from each goal by unification. The step proofs are the original algebra, slightly compacted.\n\nNot yet compiled. Two points are uncertain:\n- I dropped the explicit `(n : ℝ) + 1 ≠ 0` fact from the factorial proof, assuming `field_simp` can discharge it itself.\n- My own token estimate suggests this version may still not be shorter than the original 302 tokens. The original proofs are already short, so any G plus its uses costs about as much as the induction syntax it replaces.\n</analysis>\n<new_declarations>\ntheorem seq_eq_induct {α : Type*} {a b : ℕ → α} (h : a 0 = b 0) (s : ∀ n, a n = b n → a (n + 1) = b (n + 1)) : ∀ n, a n = b n := fun n => by\n  induction n <;> simp_all\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_affine_closed_form\">\n:= seq_eq_induct (by simp) (fun n ih => by rw [h, ih]; field_simp [sub_ne_zero.2 hr.symm]; ring) n\n</proof>\n<proof name=\"FiniteSums.sum_Icc_inv_mul_succ\">\n:= seq_eq_induct (by simp) (fun n ih => by rw [Finset.sum_Icc_succ_top (by omega), ih]; push_cast; field_simp; ring) n\n</proof>\n<proof name=\"FiniteSums.recurrence_div_succ_factorial\">\n:= seq_eq_induct (by simp) (fun n ih => by rw [h, Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ, ← ih]; field_simp) n\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_eq_induct {α : Type*} {a b : ℕ → α} (h : a 0 = b 0) (s : ∀ n, a n = b n → a (n + 1) = b (n + 1)) : ∀ n, a n = b n := fun n => by\n  induction n <;> simp_all\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) (n : ℕ) : a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := seq_eq_induct (by simp) (fun n ih => by rw [h, ih]; field_simp [sub_ne_zero.2 hr.symm]; ring) n\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := seq_eq_induct (by simp) (fun n ih => by rw [Finset.sum_Icc_succ_top (by omega), ih]; push_cast; field_simp; ring) n\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := seq_eq_induct (by simp) (fun n ih => by rw [h, Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ, ← ih]; field_simp) n\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:8:187: error: `simp` made no progress\nFiniteSums.lean:8:213: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  a (?n + 1)\nin the target expression\n  ?m.60 (n + 1) = ?m.61 (n + 1)\n\na : ℕ → ℝ\nr c : ℝ\nhr : r ≠ 1\nh : ∀ (n : ℕ), a (n + 1) = r * a n + c\nn✝ n : ℕ\nih : ?m.60 n = ?m.61 n\n⊢ ?m.60 (n + 1) = ?m.61 (n + 1)\nFiniteSums.lean:10:144: error: `simp` made no progress\nFiniteSums.lean:10:170: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  ∑ k ∈ Finset.Icc ?m.50 (?m.51 + 1), ?f k\nin the target expression\n  ?m.40 (n + 1) = ?m.41 (n + 1)\n\nn✝ n : ℕ\nih : ?m.40 n = ?m.41 n\n⊢ ?m.40 (n + 1) = ?m.41 (n + 1)\nFiniteSums.lean:12:158: error: `simp` made no progress\nFiniteSums.lean:12:184: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  a (?n + 1)\nin the target expression\n  ?m.27 (n + 1) = ?m.28 (n + 1)\n\na : ℕ → ℝ\nh : ∀ (n : ℕ), a (n + 1) = a n / (↑n + 1)\nn✝ n : ℕ\nih : ?m.27 n = ?m.28 n\n⊢ ?m.27 (n + 1) = ?m.28 (n + 1)"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 4414,
+   "completion_tokens": 6741,
+   "cost_usd": 0.1677236,
+   "lean_seconds": 20.981088399887085
+  }
+ ],
+ "best": {
+  "index": 2,
+  "new_decls": [
+   {
+    "name": "FiniteSums.seq_unique",
+    "kind": "theorem",
+    "type": "∀ {α : Type u_1} (F : ℕ → α → α) (a b : ℕ → α),\n  a 0 = b 0 →\n    (∀ (n : ℕ), a (n + 1) = F n (a n)) → (∀ (n : ℕ), b (n + 1) = F n (b n)) → ∀ (n : ℕ), a n = b n",
+    "tokens": 111
+   }
+  ],
+  "new_declarations": "theorem seq_unique {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]",
+  "analysis": "All three targets are instances of one fact: two sequences that agree at 0 and obey the same recursion step `x ↦ F n x` agree everywhere. This is the uniqueness of recursively defined sequences.\n\n- **Affine recurrence:** `a` and the closed form both satisfy `x ↦ r*x + c`.\n- **Partial sums:** the partial sums and `n/(n+1)` both satisfy `x ↦ x + 1/((n+1)(n+2))`.\n- **Factorial recurrence:** `a` and `a 0 / n!` both satisfy `x ↦ x/(n+1)`.\n\nIn each case the target follows from the general lemma plus a little algebra.\n\nChanges from the last attempt:\n- The unused `beta_reduce` calls are removed.\n- In the factorial step, `ring` failed because it treated the inverse of the expanded sum `n*n! + n!` as an opaque atom. That step now uses `rw [div_div, mul_comm]` after `push_cast` instead. This relies on `push_cast` leaving the goal as `a 0 / ((n+1) * n!) = a 0 / n! / (n+1)`. I have not compiled this version.",
+  "intro_cost": 111,
+  "savings": {
+   "FiniteSums.recurrence_affine_closed_form": -42,
+   "FiniteSums.sum_Icc_inv_mul_succ": -111,
+   "FiniteSums.recurrence_div_succ_factorial": -32
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_affine_closed_form",
+    "FiniteSums.sum_Icc_inv_mul_succ",
+    "FiniteSums.recurrence_div_succ_factorial"
+   ],
+   "net": -296,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem seq_unique {α : Type*} (F : ℕ → α → α) (a b : ℕ → α) (h0 : a 0 = b 0)\n    (ha : ∀ n, a (n + 1) = F n (a n)) (hb : ∀ n, b (n + 1) = F n (b n)) (n : ℕ) : a n = b n := by\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [ha, hb, ih]\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) (n : ℕ) : a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := seq_unique (fun _ x => r * x + c) a (fun n => r ^ n * (a 0 - c / (1 - r)) + c / (1 - r))\n    (by simp) h (fun n => by\n      field_simp [sub_ne_zero.2 hr.symm]\n      ring) n\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := seq_unique (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 1 + 1)))\n    (fun n => ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)))\n    (fun n => (n : ℝ) / ((n : ℝ) + 1)) (by simp)\n    (fun n => by\n      rw [Finset.sum_Icc_succ_top (by omega)]\n      simp)\n    (fun n => by\n      push_cast\n      field_simp\n      ring) n\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  rw [seq_unique (fun n x => x / ((n : ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by\n      rw [Nat.factorial_succ]\n      push_cast\n      rw [div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_affine_closed_form": ":= seq_unique (fun _ x => r * x + c) a (fun n => r ^ n * (a 0 - c / (1 - r)) + c / (1 - r))\n    (by simp) h (fun n => by\n      field_simp [sub_ne_zero.2 hr.symm]\n      ring) n",
+    "FiniteSums.sum_Icc_inv_mul_succ": ":= seq_unique (fun n x => x + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 1 + 1)))\n    (fun n => ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)))\n    (fun n => (n : ℝ) / ((n : ℝ) + 1)) (by simp)\n    (fun n => by\n      rw [Finset.sum_Icc_succ_top (by omega)]\n      simp)\n    (fun n => by\n      push_cast\n      field_simp\n      ring) n",
+    "FiniteSums.recurrence_div_succ_factorial": ":= by\n  rw [seq_unique (fun n x => x / ((n : ℝ) + 1)) a (fun n => a 0 / (Nat.factorial n : ℝ)) (by simp) h\n    (fun n => by\n      rw [Nat.factorial_succ]\n      push_cast\n      rw [div_div, mul_comm]) n]\n  exact div_mul_cancel₀ _ (by positivity)"
+   }
+  },
+  "b": {
+   "targets": [],
+   "net": -111,
+   "verified": false,
+   "savings": {}
+  },
+  "c": {
+   "targets": [],
+   "net": -111,
+   "verified": false,
+   "savings": {}
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_affine_closed_form (a : ℕ → ℝ) (r c : ℝ) (hr : r ≠ 1) (h : ∀ n, a (n + 1) = r * a n + c) (n : ℕ) : a n = r ^ n * (a 0 - c / (1 - r)) + c / (1 - r) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [h, ih]\n    field_simp [sub_ne_zero.2 hr.symm]\n    ring\n\ntheorem sum_Icc_inv_mul_succ (n : ℕ) : ∑ i ∈ Finset.Icc 1 n, (1 : ℝ) / ((i : ℝ) * ((i : ℝ) + 1)) = (n : ℝ) / ((n : ℝ) + 1) := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    rw [Finset.sum_Icc_succ_top (by omega), ih]\n    push_cast\n    field_simp\n    ring\n\ntheorem recurrence_div_succ_factorial (a : ℕ → ℝ) (h : ∀ n, a (n + 1) = a n / ((n : ℝ) + 1)) (n : ℕ) : a n * (Nat.factorial n : ℝ) = a 0 := by\n  induction n with\n  | zero => simp\n  | succ n ih =>\n    have : (n : ℝ) + 1 ≠ 0 := by positivity\n    rw [h, Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ, ← ih]\n    field_simp\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9254,
+  "completion_tokens": 13409,
+  "cost_usd": 0.335716,
+  "llm_seconds": 126.8
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_arithmetic_closed_form",
+   "FiniteSums.recurrence_factorial",
+   "FiniteSums.recurrence_three_mul_add_two_pow",
+   "FiniteSums.recurrence_two_mul_sub_one",
+   "FiniteSums.recurrence_add_cube_difference",
+   "FiniteSums.recurrence_add_half_pow",
+   "FiniteSums.recurrence_harmonic_sum",
+   "FiniteSums.recurrence_sum_increments",
+   "FiniteSums.recurrence_inv_two_sub",
+   "FiniteSums.recurrence_inv_one_add_two_mul",
+   "FiniteSums.recurrence_ratio_inv_succ"
+  ],
+  "results": {}
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 23473,
+  "completion_tokens": 18048,
+  "cost_usd": 0.500337,
+  "llm_seconds": 168.9,
+  "seconds": 370.2
+ }
+}

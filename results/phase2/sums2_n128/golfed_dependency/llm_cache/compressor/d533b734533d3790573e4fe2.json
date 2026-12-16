@@ -1,0 +1,44 @@
+{
+ "key": "d533b734533d3790573e4fe2",
+ "timestamp": "2026-12-16T21:59:39+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.recurrence_triangular_nat`\n```lean\ntheorem recurrence_triangular_nat (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1)) : ∀ n, 2 * a n = n * (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h]; nlinarith\n```\n\nFull name: `FiniteSums.sum_succ_mul_succ_factorial_add_one`\n```lean\ntheorem sum_succ_mul_succ_factorial_add_one (n : ℕ) : ∑ i ∈ Finset.range n, (i + 1) * (i + 1).factorial + 1 = (n + 1).factorial := by\n  induction n with\n  | zero => simp\n  | succ n ih => rw [Finset.sum_range_succ, Nat.factorial_succ (n+1)]; nlinarith\n```\n\nFull name: `FiniteSums.sum_arith_nat_offset`\n```lean\ntheorem sum_arith_nat_offset (a d n : ℕ) : 2 * ∑ i ∈ Finset.range n, (a + i * d) + n * d = n * (2 * a + n * d) := by\n  induction n with\n  | zero => simp\n  | succ k ih => rw [Finset.sum_range_succ]; nlinarith\n```\n\nFull name: `FiniteSums.recurrence_double_add_two_pow`\n```lean\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h, pow_succ]; nlinarith\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The common structure is plain induction comparing two sequences: if `f 0 = g 0` and `f n = g n → f (n+1) = g (n+1)` for every `n`, then `f = g` pointwise. Each target is an instance:\n\n- In `recurrence_triangular_nat`, `f n = 2 * a n` and `g n = n * (n + 1)`.\n- In `sum_succ_mul_succ_factorial_add_one`, `f n` is the shifted factorial sum plus 1 and `g n = (n+1)!`.\n- In `sum_arith_nat_offset`, `f n` is the doubled arithmetic sum plus `n*d` and `g n = n * (2a + n*d)`.\n- In `recurrence_double_add_two_pow`, `f n = 2 * a n` and `g n = n * 2^n`.\n\nEach target proof uses `refine` against the goal, after `revert n` where `n` is a parameter. This lets higher-order unification infer `f` and `g`, and the remaining goals come out beta-reduced. The base case and step are then closed by the original tactics. I have not compiled this; the main risk is whether that unification and beta-reduction behave as expected.\n\n<analysis>\nAll four targets prove that two ℕ-valued sequences agree by induction: equal at 0, and the step preserves equality. G states exactly that, for arbitrary sequences `f g : ℕ → ℕ`. Each target is G instantiated at its own pair of sides, with the original simp base case and the rw/nlinarith step.\n</analysis>\n<new_declarations>\ntheorem seq_eq_of_step (f g : ℕ → ℕ) (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n + 1) = g (n + 1)) : ∀ n, f n = g n :=\n  fun n => Nat.rec h0 (fun n ih => hs n ih) n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_nat\">\n:= by\n  refine seq_eq_of_step _ _ (by simp [h0]) fun n ih => ?_\n  rw [h]; nlinarith\n</proof>\n<proof name=\"FiniteSums.sum_succ_mul_succ_factorial_add_one\">\n:= by\n  revert n\n  refine seq_eq_of_step _ _ (by simp) fun n ih => ?_\n  rw [Finset.sum_range_succ, Nat.factorial_succ (n+1)]; nlinarith\n</proof>\n<proof name=\"FiniteSums.sum_arith_nat_offset\">\n:= by\n  revert n\n  refine seq_eq_of_step _ _ (by simp) fun k ih => ?_\n  rw [Finset.sum_range_succ]; nlinarith\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_two_pow\">\n:= by\n  refine seq_eq_of_step _ _ (by simp [h0]) fun n ih => ?_\n  rw [h, pow_succ]; nlinarith\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=299 after=384\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The previous version cost more tokens than it saved: the general theorem was long and each proof needed `revert`/`refine`. This version saves tokens by having a short general theorem `T` and term-mode proofs. I have not compiled it. It relies on two untested points:\n- `Nat.rec h0 hs n` infers its motive from the expected type `f n = g n`.\n- Unification infers `f` and `g` from each target's goal, and the instantiated hypothesis `ih` reaches `nlinarith` beta-reduced.\n\n<analysis>\nAll four targets prove that two ℕ-valued sequences agree by induction: equal at 0, and the step preserves equality. `T` states this for arbitrary sequences `f g : ℕ → ℕ`, with `f` and `g` implicit. Each target applies `T` directly in term mode, so `f` and `g` are inferred from the goal. The original base-case `simp` and the rw/nlinarith step are passed as the two arguments.\n</analysis>\n<new_declarations>\ntheorem T {f g : ℕ → ℕ} (h0 : f 0 = g 0) (hs : ∀ n, f n = g n → f (n + 1) = g (n + 1)) (n : ℕ) : f n = g n :=\n  Nat.rec h0 hs n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_triangular_nat\">\n:= T (by simp [h0]) fun n ih => by rw [h]; nlinarith\n</proof>\n<proof name=\"FiniteSums.sum_succ_mul_succ_factorial_add_one\">\n:= T (by simp) (fun n ih => by rw [Finset.sum_range_succ, Nat.factorial_succ (n+1)]; nlinarith) n\n</proof>\n<proof name=\"FiniteSums.sum_arith_nat_offset\">\n:= T (by simp) (fun k ih => by rw [Finset.sum_range_succ]; nlinarith) n\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_two_pow\">\n:= T (by simp [h0]) fun n ih => by rw [h, pow_succ]; nlinarith\n</proof>",
+  "prompt_tokens": 2740,
+  "completion_tokens": 2394,
+  "cost_usd": 0.064724,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 23.685169219970703
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "key": "e08bd1413ec0781677f9e5b3",
+ "timestamp": "2026-12-16T21:36:40+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `FiniteSums.arithmetic_sequence_middle_term`\n```lean\ntheorem arithmetic_sequence_middle_term (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : 2 * a (n + 1) = a n + a (n + 2) := by linarith [h n, (h (n+1) : a (n+2) = _)]\n```\n\nFull name: `FiniteSums.arithmetic_sequence_reflect`\n```lean\ntheorem arithmetic_sequence_reflect (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n i : ℕ) (hi : i ≤ n) : a i + a (n - i) = a 0 + a n := by\n  have key : ∀ k : ℕ, a k = a 0 + k * d := fun k => by\n    induction k <;> simp [*, add_mul] <;> ring\n  obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hi\n  rw [Nat.add_sub_cancel_left, key i, key j, key (i + j)]\n  push_cast\n  ring\n```\n\nFull name: `FiniteSums.arithmetic_sequence_outer_inner_sum`\n```lean\ntheorem arithmetic_sequence_outer_inner_sum (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (n : ℕ) : a n + a (n + 3) = a (n + 1) + a (n + 2) := by linarith [h n, (h (n+1) : a (n+2) = _), (h (n+2) : a (n+3) = _)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "The common structure is that in an arithmetic sequence, `a i + a j = a k + a l` whenever `i + j = k + l`.\n\n<analysis>\nThe general theorem G is the statement above. Its proof first derives the closed form `a m = a 0 + m * d` by induction. It then casts the index equation `i + j = k + l` to ℝ and finishes with `linear_combination`. Each target is an instance with a particular choice of indices:\n- **Middle term:** take `(n+1, n+1, n, n+2)`, then rearrange with `linarith`.\n- **Reflect:** take `(i, n-i, 0, n)`; the index condition holds by `omega` using `i ≤ n`.\n- **Outer/inner sum:** take `(n, n+3, n+1, n+2)`.\n</analysis>\n<new_declarations>\ntheorem arith_seq_sum_eq (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (i j k l : ℕ) (hs : i + j = k + l) : a i + a j = a k + a l := by\n  have key : ∀ m : ℕ, a m = a 0 + m * d := fun m => by\n    induction m with\n    | zero => simp\n    | succ m ih => rw [h, ih]; push_cast; ring\n  rw [key i, key j, key k, key l]\n  have : (i:ℝ) + j = k + l := by exact_mod_cast hs\n  linear_combination d * this\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_sequence_middle_term\">\n:= by\n  have := arith_seq_sum_eq a d h (n+1) (n+1) n (n+2) (by omega)\n  linarith\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_reflect\">\n:= arith_seq_sum_eq a d h i (n - i) 0 n (by omega)\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_outer_inner_sum\">\n:= arith_seq_sum_eq a d h n (n+3) (n+1) (n+2) (by omega)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=332 after=420\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "The theorem `asr` states that `a j + a (i + k) = a i + a (j + k)` for any arithmetic sequence `a` with difference `d`. I have not compiled this version. I counted tokens by hand: about 117 for the new proofs plus `asr`, against about 123 for the original proofs.\n\n<analysis>\nShifting two indices by the same amount `k` preserves the sum of the two terms, so `asr` is the shared generalization. It is proved by induction on `k`, using `h` and `linarith`.\n\nEach target is a short instance:\n- **Middle term:** take `i = n`, `j = n+1`, `k = 1`, and rewrite `2 * x` with `two_mul`.\n- **Reflect:** take `i = 0`, `j = i`, `k = n - i`, then simplify with `zero_add` and `Nat.add_sub_cancel' hi`.\n- **Outer/inner sum:** take `i = n`, `j = n+1`, `k = 2`, flipped with `.symm`.\n\nThe middle-term and outer/inner proofs rely on `n+1+1` and `n+1+2` being definitionally equal to `n+2` and `n+3`.\n</analysis>\n<new_declarations>\ntheorem asr (a : ℕ → ℝ) (d : ℝ) (h : ∀ n, a (n + 1) = a n + d) (i j k : ℕ) : a j + a (i + k) = a i + a (j + k) := by\n  induction k <;> simp only [← add_assoc, h, add_zero] <;> linarith\n</new_declarations>\n<proof name=\"FiniteSums.arithmetic_sequence_middle_term\">\n:= (two_mul _).trans (asr a d h n (n+1) 1)\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_reflect\">\n:= by simpa [Nat.add_sub_cancel' hi] using asr a d h 0 i (n - i)\n</proof>\n<proof name=\"FiniteSums.arithmetic_sequence_outer_inner_sum\">\n:= (asr a d h n (n+1) 2).symm\n</proof>",
+  "prompt_tokens": 2371,
+  "completion_tokens": 10082,
+  "cost_usd": 0.23223639999999998,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 91.05242443084717
+ }
+}

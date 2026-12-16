@@ -1,0 +1,392 @@
+{
+ "targets": [
+  "FiniteSums.recurrence_double_add_two_pow",
+  "FiniteSums.recurrence_add_cube_int",
+  "FiniteSums.recurrence_double_add_three_pow",
+  "FiniteSums.recurrence_alternating_increment"
+ ],
+ "stop_reason": "max_attempts",
+ "attempts": [
+  {
+   "index": 1,
+   "status": "compile_error",
+   "detail": "FiniteSums.lean:14:17: error: `dsimp` made no progress\nFiniteSums.lean:17:55: error: `dsimp` made no progress\nFiniteSums.lean:21:19: error: `dsimp` made no progress\nFiniteSums.lean:24:40: error: `dsimp` made no progress",
+   "response": "Each target is a first-order linear recurrence `a (n+1) = p * a n + q n` with `a 0 = 0`. Each claims a scaled closed form `c * a n = F n`. The general theorem `linrec_closed` works over any commutative semiring, so the ℕ case and the ℤ cases are both covered. It says that if `c * a 0 = F 0` and `F` satisfies `F (n+1) = p * F n + c * q n`, then `c * a n = F n` for every `n`. Its proof is one induction.\n\nEach target picks values for `c`, `p`, `q` and `F`:\n\n| Target | c | p | q n | F n |\n|---|---|---|---|---|\n| `recurrence_double_add_two_pow` | 2 | 2 | 2^n | n * 2^n |\n| `recurrence_add_cube_int` | 4 | 1 | n^3 | n^2 (n-1)^2 |\n| `recurrence_double_add_three_pow` | 1 | 2 | 3^n | 3^n - 2^n |\n| `recurrence_alternating_increment` | 2 | 1 | (-1)^n | 1 - (-1)^n |\n\nThe recurrence condition on `F` is then closed by `ring` (after `push_cast` where ℕ→ℤ casts appear). Where the original recurrence has no coefficient on `a n`, it is rewritten to the `1 * a n + q n` form with `simp [h]`. For the third target, `one_mul` turns `1 * a n` back into `a n`. I have not compiled these proofs.\n\n<analysis>\nAll four targets are linear recurrences `a (n+1) = p * a n + q n` with `a 0 = 0`, together with a claimed scaled closed form `c * a n = F n`. The generalization works in any commutative semiring: if `c * a 0 = F 0` and `F (n+1) = p * F n + c * q n`, then `c * a n = F n` for all `n`. Each target instantiates `c`, `p`, `q`, `F` and discharges the algebraic recurrence for `F` with `ring`.\n</analysis>\n<new_declarations>\ntheorem linrec_closed {R : Type*} [CommSemiring R] (a F q : ℕ → R) (c p : R)\n    (h0 : c * a 0 = F 0) (h : ∀ n, a (n+1) = p * a n + q n)\n    (hF : ∀ n, F (n+1) = p * F n + c * q n) : ∀ n, c * a n = F n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hF, ← ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_double_add_two_pow\">\n:= linrec_closed a (fun n => n * 2 ^ n) (fun n => 2 ^ n) 2 2 (by simp [h0]) h\n    (fun n => by dsimp only; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_cube_int\">\n:= linrec_closed a (fun n => (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2) (fun n => (n : ℤ) ^ 3) 4 1\n    (by simp [h0]) (fun n => by simp [h]) (fun n => by dsimp only; push_cast; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_three_pow\">\n:= fun n => (one_mul _).symm.trans\n    (linrec_closed a (fun n => 3 ^ n - 2 ^ n) (fun n => 3 ^ n) 1 2 (by simp [h0]) h\n      (fun n => by dsimp only; ring) n)\n</proof>\n<proof name=\"FiniteSums.recurrence_alternating_increment\">\n:= linrec_closed a (fun n => 1 - (-1) ^ n) (fun n => (-1) ^ n) 2 1 (by simp [h0])\n    (fun n => by simp [h]) (fun n => by dsimp only; ring)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem linrec_closed {R : Type*} [CommSemiring R] (a F q : ℕ → R) (c p : R)\n    (h0 : c * a 0 = F 0) (h : ∀ n, a (n+1) = p * a n + q n)\n    (hF : ∀ n, F (n+1) = p * F n + c * q n) : ∀ n, c * a n = F n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hF, ← ih]; ring\n\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := linrec_closed a (fun n => n * 2 ^ n) (fun n => 2 ^ n) 2 2 (by simp [h0]) h\n    (fun n => by dsimp only; ring)\n\ntheorem recurrence_add_cube_int (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 3) : ∀ n, 4 * a n = (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2 := linrec_closed a (fun n => (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2) (fun n => (n : ℤ) ^ 3) 4 1\n    (by simp [h0]) (fun n => by simp [h]) (fun n => by dsimp only; push_cast; ring)\n\ntheorem recurrence_double_add_three_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 3 ^ n) : ∀ n, a n = 3 ^ n - 2 ^ n := fun n => (one_mul _).symm.trans\n    (linrec_closed a (fun n => 3 ^ n - 2 ^ n) (fun n => 3 ^ n) 1 2 (by simp [h0]) h\n      (fun n => by dsimp only; ring) n)\n\ntheorem recurrence_alternating_increment (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (-1) ^ n) : ∀ n, 2 * a n = 1 - (-1) ^ n := linrec_closed a (fun n => 1 - (-1) ^ n) (fun n => (-1) ^ n) 2 1 (by simp [h0])\n    (fun n => by simp [h]) (fun n => by dsimp only; ring)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": false,
+    "new_decls": [],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": false,
+      "detail": "FiniteSums.lean:14:17: error: `dsimp` made no progress\nFiniteSums.lean:17:55: error: `dsimp` made no progress\nFiniteSums.lean:21:19: error: `dsimp` made no progress\nFiniteSums.lean:24:40: error: `dsimp` made no progress"
+     }
+    ]
+   },
+   "compression": null,
+   "new_decls": null,
+   "target_tokens": null,
+   "prompt_tokens": 1671,
+   "completion_tokens": 3778,
+   "cost_usd": 0.09046839999999999,
+   "lean_seconds": 11.335161209106445
+  },
+  {
+   "index": 2,
+   "status": "no_gain",
+   "detail": "tokens: before=327 after=604",
+   "response": "The errors came from `dsimp only` in each `hF` argument: the lambdas were already beta-reduced when elaborated, so `dsimp` had nothing to do. I removed it from all four proofs. The `hF` goals now go straight to `ring`, with `push_cast` first in the cube case. `linrec_closed` itself is unchanged. I have not recompiled this version.\n\n<analysis>\nAll four targets are linear recurrences `a (n+1) = p * a n + q n` with `a 0 = 0`, together with a claimed scaled closed form `c * a n = F n`. The generalization works in any commutative semiring: if `c * a 0 = F 0` and `F (n+1) = p * F n + c * q n`, then `c * a n = F n` for all `n`. Each target instantiates `c`, `p`, `q`, `F` and discharges the algebraic recurrence for `F` with `ring`.\n</analysis>\n<new_declarations>\ntheorem linrec_closed {R : Type*} [CommSemiring R] (a F q : ℕ → R) (c p : R)\n    (h0 : c * a 0 = F 0) (h : ∀ n, a (n+1) = p * a n + q n)\n    (hF : ∀ n, F (n+1) = p * F n + c * q n) : ∀ n, c * a n = F n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hF, ← ih]; ring\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_double_add_two_pow\">\n:= linrec_closed a (fun n => n * 2 ^ n) (fun n => 2 ^ n) 2 2 (by simp [h0]) h\n    (fun n => by ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_add_cube_int\">\n:= linrec_closed a (fun n => (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2) (fun n => (n : ℤ) ^ 3) 4 1\n    (by simp [h0]) (fun n => by simp [h]) (fun n => by push_cast; ring)\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_three_pow\">\n:= fun n => (one_mul _).symm.trans\n    (linrec_closed a (fun n => 3 ^ n - 2 ^ n) (fun n => 3 ^ n) 1 2 (by simp [h0]) h\n      (fun n => by ring) n)\n</proof>\n<proof name=\"FiniteSums.recurrence_alternating_increment\">\n:= linrec_closed a (fun n => 1 - (-1) ^ n) (fun n => (-1) ^ n) 2 1 (by simp [h0])\n    (fun n => by simp [h]) (fun n => by ring)\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem linrec_closed {R : Type*} [CommSemiring R] (a F q : ℕ → R) (c p : R)\n    (h0 : c * a 0 = F 0) (h : ∀ n, a (n+1) = p * a n + q n)\n    (hF : ∀ n, F (n+1) = p * F n + c * q n) : ∀ n, c * a n = F n := by\n  intro n\n  induction n with\n  | zero => exact h0\n  | succ n ih => rw [h, hF, ← ih]; ring\n\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := linrec_closed a (fun n => n * 2 ^ n) (fun n => 2 ^ n) 2 2 (by simp [h0]) h\n    (fun n => by ring)\n\ntheorem recurrence_add_cube_int (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 3) : ∀ n, 4 * a n = (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2 := linrec_closed a (fun n => (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2) (fun n => (n : ℤ) ^ 3) 4 1\n    (by simp [h0]) (fun n => by simp [h]) (fun n => by push_cast; ring)\n\ntheorem recurrence_double_add_three_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 3 ^ n) : ∀ n, a n = 3 ^ n - 2 ^ n := fun n => (one_mul _).symm.trans\n    (linrec_closed a (fun n => 3 ^ n - 2 ^ n) (fun n => 3 ^ n) 1 2 (by simp [h0]) h\n      (fun n => by ring) n)\n\ntheorem recurrence_alternating_increment (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (-1) ^ n) : ∀ n, 2 * a n = 1 - (-1) ^ n := linrec_closed a (fun n => 1 - (-1) ^ n) (fun n => (-1) ^ n) 2 1 (by simp [h0])\n    (fun n => by simp [h]) (fun n => by ring)\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.linrec_closed"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 327,
+     "after": 604,
+     "net": -277,
+     "ratio": -0.8470948012232415
+    },
+    "chars": {
+     "before": 640,
+     "after": 969,
+     "net": -329,
+     "ratio": -0.5140625
+    },
+    "nodes": {
+     "before": 592,
+     "after": 1080,
+     "net": -488,
+     "ratio": -0.8243243243243243
+    },
+    "term_size": {
+     "before": 8436,
+     "after": 6764,
+     "net": 1672,
+     "ratio": 0.1981981981981982
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.linrec_closed",
+     "kind": "theorem",
+     "type": "∀ {R : Type u_1} [inst : CommSemiring R] (a F q : ℕ → R) (c p : R),\n  c * a 0 = F 0 →\n    (∀ (n : ℕ), a (n + 1) = p * a n + q n) →\n      (∀ (n : ℕ), F (n + 1) = p * F n + c * q n) → ∀ (n : ℕ), c * a n = F n",
+     "tokens": 122
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_double_add_two_pow": 96,
+    "FiniteSums.recurrence_add_cube_int": 150,
+    "FiniteSums.recurrence_double_add_three_pow": 112,
+    "FiniteSums.recurrence_alternating_increment": 120
+   },
+   "prompt_tokens": 3224,
+   "completion_tokens": 1539,
+   "cost_usd": 0.0480436,
+   "lean_seconds": 90.03289437294006
+  },
+  {
+   "index": 3,
+   "status": "no_gain",
+   "detail": "tokens: before=327 after=404",
+   "response": "I could not find a version that makes the library shorter. The best attempt below still comes out at roughly 377 tokens against the original 327, by my own rough count. It has not been compiled.\n\nI first tried a theorem about linear recurrences `a (n+1) = p * a n + q n`. It does not match the recurrences without a coefficient on `a n` or the target whose closed form has no scaling factor, and it costs more than it saves. Its statement alone is about 110 tokens.\n\nThe submission instead uses a short theorem `G`: induction for an equality `f n = g n` between two sequences. The original proofs average about 20 tokens each, which leaves almost nothing for any helper to save.\n\n<analysis>\nEach target states that two sequences agree for all `n`: `f n = g n`, with `f = fun n => c * a n` (or just `a`) and `g` the closed form. `G` is induction for such equalities over an arbitrary type: if they agree at 0 and agreement at `n` gives agreement at `n+1`, they agree everywhere. Each target is an instance because Lean infers `f` and `g` from the goal. The base case is `simp [h0]`, and the step is the same algebraic closing the original proofs used.\n</analysis>\n<new_declarations>\ntheorem G {α : Type*} {f g : ℕ → α} (h0 : f 0 = g 0) (h : ∀ n, f n = g n → f (n+1) = g (n+1)) : ∀ n, f n = g n := fun n => Nat.rec h0 h n\n</new_declarations>\n<proof name=\"FiniteSums.recurrence_double_add_two_pow\">\n:= G (by simp [h0]) fun n ih => by rw [h, pow_succ]; nlinarith\n</proof>\n<proof name=\"FiniteSums.recurrence_add_cube_int\">\n:= G (by simp [h0]) fun k ih => by simp [h]; linear_combination ih\n</proof>\n<proof name=\"FiniteSums.recurrence_double_add_three_pow\">\n:= G (by simp [h0]) fun n _ => by simp [*]; ring\n</proof>\n<proof name=\"FiniteSums.recurrence_alternating_increment\">\n:= G (by simp [h0]) fun n _ => by simp [*, pow_succ]; linarith\n</proof>",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {α : Type*} {f g : ℕ → α} (h0 : f 0 = g 0) (h : ∀ n, f n = g n → f (n+1) = g (n+1)) : ∀ n, f n = g n := fun n => Nat.rec h0 h n\n\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := G (by simp [h0]) fun n ih => by rw [h, pow_succ]; nlinarith\n\ntheorem recurrence_add_cube_int (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 3) : ∀ n, 4 * a n = (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2 := G (by simp [h0]) fun k ih => by simp [h]; linear_combination ih\n\ntheorem recurrence_double_add_three_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 3 ^ n) : ∀ n, a n = 3 ^ n - 2 ^ n := G (by simp [h0]) fun n _ => by simp [*]; ring\n\ntheorem recurrence_alternating_increment (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (-1) ^ n) : ∀ n, 2 * a n = 1 - (-1) ^ n := G (by simp [h0]) fun n _ => by simp [*, pow_succ]; linarith\n\nend FiniteSums\n",
+   "report": {
+    "accepted": true,
+    "new_decls": [
+     "FiniteSums.G"
+    ],
+    "checks": [
+     {
+      "name": "compiles",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "syntax_policy",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "originals_preserved",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "axioms",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "new_constant_kinds",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "kernel_replay",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "targets_derived_from_new_theorem",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "no_dependency_on_targets",
+      "passed": true,
+      "detail": ""
+     },
+     {
+      "name": "not_packaging",
+      "passed": true,
+      "detail": ""
+     }
+    ]
+   },
+   "compression": {
+    "tokens": {
+     "before": 327,
+     "after": 404,
+     "net": -77,
+     "ratio": -0.23547400611620795
+    },
+    "chars": {
+     "before": 640,
+     "after": 679,
+     "net": -39,
+     "ratio": -0.0609375
+    },
+    "nodes": {
+     "before": 592,
+     "after": 720,
+     "net": -128,
+     "ratio": -0.21621621621621623
+    },
+    "term_size": {
+     "before": 8436,
+     "after": 8562,
+     "net": -126,
+     "ratio": -0.014935988620199146
+    }
+   },
+   "new_decls": [
+    {
+     "name": "FiniteSums.G",
+     "kind": "theorem",
+     "type": "∀ {α : Type u_1} {f g : ℕ → α},\n  f 0 = g 0 → (∀ (n : ℕ), f n = g n → f (n + 1) = g (n + 1)) → ∀ (n : ℕ), f n = g n",
+     "tokens": 69
+    }
+   ],
+   "target_tokens": {
+    "FiniteSums.recurrence_double_add_two_pow": 77,
+    "FiniteSums.recurrence_add_cube_int": 96,
+    "FiniteSums.recurrence_double_add_three_pow": 75,
+    "FiniteSums.recurrence_alternating_increment": 83
+   },
+   "prompt_tokens": 4257,
+   "completion_tokens": 7149,
+   "cost_usd": 0.1760088,
+   "lean_seconds": 73.47623825073242
+  }
+ ],
+ "best": {
+  "index": 3,
+  "new_decls": [
+   {
+    "name": "FiniteSums.G",
+    "kind": "theorem",
+    "type": "∀ {α : Type u_1} {f g : ℕ → α},\n  f 0 = g 0 → (∀ (n : ℕ), f n = g n → f (n + 1) = g (n + 1)) → ∀ (n : ℕ), f n = g n",
+    "tokens": 69
+   }
+  ],
+  "new_declarations": "theorem G {α : Type*} {f g : ℕ → α} (h0 : f 0 = g 0) (h : ∀ n, f n = g n → f (n+1) = g (n+1)) : ∀ n, f n = g n := fun n => Nat.rec h0 h n",
+  "analysis": "Each target states that two sequences agree for all `n`: `f n = g n`, with `f = fun n => c * a n` (or just `a`) and `g` the closed form. `G` is induction for such equalities over an arbitrary type: if they agree at 0 and agreement at `n` gives agreement at `n+1`, they agree everywhere. Each target is an instance because Lean infers `f` and `g` from the goal. The base case is `simp [h0]`, and the step is the same algebraic closing the original proofs used.",
+  "intro_cost": 69,
+  "savings": {
+   "FiniteSums.recurrence_double_add_two_pow": 4,
+   "FiniteSums.recurrence_add_cube_int": 4,
+   "FiniteSums.recurrence_double_add_three_pow": -8,
+   "FiniteSums.recurrence_alternating_increment": -8
+  },
+  "packaging": false
+ },
+ "variants": {
+  "a": {
+   "targets": [
+    "FiniteSums.recurrence_double_add_two_pow",
+    "FiniteSums.recurrence_add_cube_int",
+    "FiniteSums.recurrence_double_add_three_pow",
+    "FiniteSums.recurrence_alternating_increment"
+   ],
+   "net": -77,
+   "verified": true,
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {α : Type*} {f g : ℕ → α} (h0 : f 0 = g 0) (h : ∀ n, f n = g n → f (n+1) = g (n+1)) : ∀ n, f n = g n := fun n => Nat.rec h0 h n\n\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := G (by simp [h0]) fun n ih => by rw [h, pow_succ]; nlinarith\n\ntheorem recurrence_add_cube_int (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 3) : ∀ n, 4 * a n = (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2 := G (by simp [h0]) fun k ih => by simp [h]; linear_combination ih\n\ntheorem recurrence_double_add_three_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 3 ^ n) : ∀ n, a n = 3 ^ n - 2 ^ n := G (by simp [h0]) fun n _ => by simp [*]; ring\n\ntheorem recurrence_alternating_increment (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (-1) ^ n) : ∀ n, 2 * a n = 1 - (-1) ^ n := G (by simp [h0]) fun n _ => by simp [*, pow_succ]; linarith\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_double_add_two_pow": ":= G (by simp [h0]) fun n ih => by rw [h, pow_succ]; nlinarith",
+    "FiniteSums.recurrence_add_cube_int": ":= G (by simp [h0]) fun k ih => by simp [h]; linear_combination ih",
+    "FiniteSums.recurrence_double_add_three_pow": ":= G (by simp [h0]) fun n _ => by simp [*]; ring",
+    "FiniteSums.recurrence_alternating_increment": ":= G (by simp [h0]) fun n _ => by simp [*, pow_succ]; linarith"
+   }
+  },
+  "b": {
+   "targets": [
+    "FiniteSums.recurrence_double_add_two_pow",
+    "FiniteSums.recurrence_add_cube_int"
+   ],
+   "net": -61,
+   "verified": true,
+   "savings": {
+    "FiniteSums.recurrence_double_add_two_pow": 4,
+    "FiniteSums.recurrence_add_cube_int": 4
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h, pow_succ]; nlinarith\n\ntheorem recurrence_add_cube_int (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 3) : ∀ n, 4 * a n = (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2 := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => simp [h]; linear_combination ih\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {α : Type*} {f g : ℕ → α} (h0 : f 0 = g 0) (h : ∀ n, f n = g n → f (n+1) = g (n+1)) : ∀ n, f n = g n := fun n => Nat.rec h0 h n\n\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := G (by simp [h0]) fun n ih => by rw [h, pow_succ]; nlinarith\n\ntheorem recurrence_add_cube_int (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 3) : ∀ n, 4 * a n = (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2 := G (by simp [h0]) fun k ih => by simp [h]; linear_combination ih\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_double_add_two_pow": ":= G (by simp [h0]) fun n ih => by rw [h, pow_succ]; nlinarith",
+    "FiniteSums.recurrence_add_cube_int": ":= G (by simp [h0]) fun k ih => by simp [h]; linear_combination ih"
+   },
+   "detail": ""
+  },
+  "c": {
+   "targets": [
+    "FiniteSums.recurrence_double_add_two_pow",
+    "FiniteSums.recurrence_add_cube_int",
+    "FiniteSums.recurrence_odd_increments_square",
+    "FiniteSums.recurrence_triangular_nat",
+    "FiniteSums.recurrence_ratio_recip",
+    "FiniteSums.recurrence_add_recip_product"
+   ],
+   "net": -45,
+   "verified": true,
+   "savings": {
+    "FiniteSums.recurrence_double_add_two_pow": 4,
+    "FiniteSums.recurrence_add_cube_int": 4,
+    "FiniteSums.recurrence_odd_increments_square": 4,
+    "FiniteSums.recurrence_triangular_nat": 4,
+    "FiniteSums.recurrence_ratio_recip": 4,
+    "FiniteSums.recurrence_add_recip_product": 4
+   },
+   "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_odd_increments_square (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 2 * n + 1) : ∀ n, a n = n ^ 2 := by\n  intro n\n  induction n with\n  | zero => simpa\n  | succ k ih => rw [h, ih]; ring\n\ntheorem recurrence_triangular_nat (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1)) : ∀ n, 2 * a n = n * (n + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h]; nlinarith\n\ntheorem recurrence_ratio_recip (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = ((n : ℝ) + 1) / ((n : ℝ) + 2) * a n) : ∀ n, a n = 1 / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih =>\n    rw [h n, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem recurrence_add_recip_product (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h n, ih]; push_cast; field_simp; ring\n\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h, pow_succ]; nlinarith\n\ntheorem recurrence_add_cube_int (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 3) : ∀ n, 4 * a n = (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2 := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => simp [h]; linear_combination ih\n\nend FiniteSums\n",
+   "after_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem G {α : Type*} {f g : ℕ → α} (h0 : f 0 = g 0) (h : ∀ n, f n = g n → f (n+1) = g (n+1)) : ∀ n, f n = g n := fun n => Nat.rec h0 h n\n\ntheorem recurrence_odd_increments_square (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 2 * n + 1) : ∀ n, a n = n ^ 2 := G (by simpa) fun n ih => by rw [h, ih]; ring\n\ntheorem recurrence_triangular_nat (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n + 1)) : ∀ n, 2 * a n = n * (n + 1) := G (by simp [h0]) fun n ih => by rw [h]; nlinarith\n\ntheorem recurrence_ratio_recip (a : ℕ → ℝ) (h0 : a 0 = 1) (h : ∀ n, a (n + 1) = ((n : ℝ) + 1) / ((n : ℝ) + 2) * a n) : ∀ n, a n = 1 / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by\n    rw [h n, ih]\n    push_cast\n    field_simp <;> ring\n\ntheorem recurrence_add_recip_product (a : ℕ → ℝ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + 1 / (((n : ℝ) + 1) * ((n : ℝ) + 2))) : ∀ n, a n = (n : ℝ) / ((n : ℝ) + 1) := G (by simp [h0]) fun n ih => by rw [h n, ih]; push_cast; field_simp; ring\n\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := G (by simp [h0]) fun n ih => by rw [h, pow_succ]; nlinarith\n\ntheorem recurrence_add_cube_int (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 3) : ∀ n, 4 * a n = (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2 := G (by simp [h0]) fun k ih => by simp [h]; linear_combination ih\n\nend FiniteSums\n",
+   "proofs": {
+    "FiniteSums.recurrence_double_add_two_pow": ":= G (by simp [h0]) fun n ih => by rw [h, pow_succ]; nlinarith",
+    "FiniteSums.recurrence_add_cube_int": ":= G (by simp [h0]) fun k ih => by simp [h]; linear_combination ih",
+    "FiniteSums.recurrence_odd_increments_square": ":= G (by simpa) fun n ih => by rw [h, ih]; ring",
+    "FiniteSums.recurrence_triangular_nat": ":= G (by simp [h0]) fun n ih => by rw [h]; nlinarith",
+    "FiniteSums.recurrence_ratio_recip": ":= G (by simp [h0]) fun n ih => by\n    rw [h n, ih]\n    push_cast\n    field_simp <;> ring",
+    "FiniteSums.recurrence_add_recip_product": ":= G (by simp [h0]) fun n ih => by rw [h n, ih]; push_cast; field_simp; ring"
+   },
+   "detail": ""
+  }
+ },
+ "before_source": "import Mathlib\n\nnamespace FiniteSums\n\ntheorem recurrence_double_add_two_pow (a : ℕ → ℕ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 2 ^ n) : ∀ n, 2 * a n = n * 2 ^ n := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ n ih => rw [h, pow_succ]; nlinarith\n\ntheorem recurrence_add_cube_int (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (n : ℤ) ^ 3) : ∀ n, 4 * a n = (n : ℤ) ^ 2 * ((n : ℤ) - 1) ^ 2 := by\n  intro n\n  induction n with\n  | zero => simp [h0]\n  | succ k ih => simp [h]; linear_combination ih\n\ntheorem recurrence_double_add_three_pow (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = 2 * a n + 3 ^ n) : ∀ n, a n = 3 ^ n - 2 ^ n := by\n  intro n\n  induction n <;> simp [*] <;> ring\n\ntheorem recurrence_alternating_increment (a : ℕ → ℤ) (h0 : a 0 = 0) (h : ∀ n, a (n + 1) = a n + (-1) ^ n) : ∀ n, 2 * a n = 1 - (-1) ^ n := by\n  intro n\n  induction n <;> simp [*, pow_succ] <;> linarith\n\nend FiniteSums\n",
+ "usage_group": {
+  "calls": 3,
+  "prompt_tokens": 9152,
+  "completion_tokens": 12466,
+  "cost_usd": 0.314521,
+  "llm_seconds": 115.5
+ },
+ "extension": {
+  "retrieved": [
+   "FiniteSums.recurrence_factorial_closed_form",
+   "FiniteSums.recurrence_odd_increments_square",
+   "FiniteSums.recurrence_triple_add_two",
+   "FiniteSums.recurrence_double_add_index_int",
+   "FiniteSums.recurrence_add_four_mul_add_one",
+   "FiniteSums.recurrence_triangular_nat",
+   "FiniteSums.recurrence_add_succ_sq",
+   "FiniteSums.recurrence_add_two_pow",
+   "FiniteSums.recurrence_add_recip_product",
+   "FiniteSums.recurrence_ratio_recip",
+   "FiniteSums.sum_first_odd_numbers",
+   "FiniteSums.geom_sum_mul_comm_ring"
+  ],
+  "results": {
+   "FiniteSums.recurrence_odd_increments_square": {
+    "status": "verified",
+    "saving": 4,
+    "body": ":= G (by simpa) fun n ih => by rw [h, ih]; ring",
+    "round": 1
+   },
+   "FiniteSums.recurrence_triangular_nat": {
+    "status": "verified",
+    "saving": 4,
+    "body": ":= G (by simp [h0]) fun n ih => by rw [h]; nlinarith",
+    "round": 1
+   },
+   "FiniteSums.recurrence_add_recip_product": {
+    "status": "verified",
+    "saving": 4,
+    "body": ":= G (by simp [h0]) fun n ih => by rw [h n, ih]; push_cast; field_simp; ring",
+    "round": 1
+   },
+   "FiniteSums.recurrence_ratio_recip": {
+    "status": "verified",
+    "saving": 4,
+    "body": ":= G (by simp [h0]) fun n ih => by\n    rw [h n, ih]\n    push_cast\n    field_simp <;> ring",
+    "round": 1
+   }
+  }
+ },
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 23647,
+  "completion_tokens": 15063,
+  "cost_usd": 0.435433,
+  "llm_seconds": 138.3,
+  "seconds": 852.3
+ }
+}

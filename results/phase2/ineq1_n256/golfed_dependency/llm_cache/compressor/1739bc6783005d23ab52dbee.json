@@ -1,0 +1,44 @@
+{
+ "key": "1739bc6783005d23ab52dbee",
+ "timestamp": "2026-12-16T23:30:24+0900",
+ "request": {
+  "model": "jp.anthropic.claude-opus-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 16000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are given several theorems from one Lean 4\nlibrary, each with its current proof. Your task is to COMPRESS the library by\nGENERALIZATION:\n\n1. Find ONE general theorem G (plus helper lemmas/definitions only if really needed) that\n   captures the mathematical structure shared by the target theorems, so that every target\n   theorem follows from G by a short specialization.\n2. Prove G on its own. The proof of G must not use the target theorems.\n3. Give a new, short proof of each target theorem that uses G.\n\nHard rules (violations are rejected automatically):\n- You cannot change the statements of the target theorems. You only supply new proof\n  bodies; the statements are kept verbatim by the system.\n- G must be a genuine generalization (e.g. abstracting constants into parameters,\n  weakening hypotheses, generalizing the structure). A conjunction / tuple / case split\n  that merely packages the target statements is rejected.\n- No `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, attributes (`@[...]`),\n  `macro`, `syntax`, `notation`, `#eval`, `run_tac`, `unsafe`, or new imports.\n  Only `theorem`, `lemma`, `def`, `abbrev` declarations may be added.\n- The result is accepted only if the WHOLE library gets shorter (Lean source tokens),\n  counting G, its proof and all helpers. Keep G and its proof concise.\n- New declarations are inserted immediately before the first target theorem, inside the\n  same namespace/section context. Do not repeat `import`/`namespace` lines.\n- Lean version: Lean 4 with a recent Mathlib (`import Mathlib` unless the library header\n  says otherwise). Use current Mathlib names and syntax.\n\nAnswer in EXACTLY this format (no JSON, no markdown fences inside the tags):\n\n<analysis>\nOne short paragraph: what is generalized and why the targets are instances.\n</analysis>\n<new_declarations>\ntheorem my_general_theorem ... := by\n  ...\n</new_declarations>\n<proof name=\"FULL.NAME.OF.TARGET_1\">\n:= by\n  ...\n</proof>\n<proof name=\"FULL.NAME.OF.TARGET_2\">\n:= ...\n</proof>\n\nEach <proof> body replaces everything from `:=` (inclusive) to the end of that theorem.\nProvide one <proof> block for every target theorem.\n\nIf, and only if, the target theorems share no mathematically meaningful common\ngeneralization, answer with nothing but\n\n<decline>\nOne sentence explaining why.\n</decline>\n\nDo not decline merely because you doubt that the library will get shorter: if a genuine\ngeneralization exists, submit it.\n"
+   },
+   {
+    "role": "user",
+    "content": "Library header:\n```lean\nimport Mathlib\n```\n\nTARGET THEOREMS (to be re-derived from G):\n\nFull name: `Inequalities.half_sum_le_sq_add_sq_div_sum`\n```lean\ntheorem half_sum_le_sq_add_sq_div_sum (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : (a + b) / 2 ≤ (a ^ 2 + b ^ 2) / (a + b) := by\n  rw [le_div_iff₀ (by linarith)]\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.mul_div_add_le_quarter_sum`\n```lean\ntheorem mul_div_add_le_quarter_sum (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : a * b / (a + b) ≤ (a + b) / 4 := by\n  rw [div_le_iff₀ (by linarith)]\n  nlinarith [sq_nonneg (a - b)]\n```\n\nFull name: `Inequalities.half_sum_le_sum_sq_div_add`\n```lean\ntheorem half_sum_le_sum_sq_div_add (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : (a + b + c) / 2 ≤ a ^ 2 / (a + b) + b ^ 2 / (b + c) + c ^ 2 / (c + a) := by\n  have key : ∀ x y : ℝ, 0 < x → 0 < y → x - (x + y) / 4 ≤ x ^ 2 / (x + y) := fun x y hx hy => by\n    rw [le_div_iff₀ (by positivity)]\n    nlinarith [sq_nonneg (x - (x + y) / 2)]\n  linarith [key a b ha hb, key b c hb hc, key c a hc ha]\n```\n\nFull name: `Inequalities.mul_div_sq_add_sq_le_half`\n```lean\ntheorem mul_div_sq_add_sq_le_half (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : a * b / (a ^ 2 + b ^ 2) ≤ 1 / 2 := by\n  rw [div_le_iff₀ (by positivity)]\n  nlinarith [sq_nonneg (a - b)]\n```"
+   },
+   {
+    "role": "assistant",
+    "content": "<analysis>\nAll four targets are instances of one fact about comparing two fractions. For d, e > 0, if y·d − x·e = (a − b)², then x/d ≤ y/e, because cross-multiplying reduces the claim to (a − b)² ≥ 0.\n\nEach target is a direct specialization:\n- **Target 1:** (a+b)/2 ≤ (a²+b²)/(a+b), since (a²+b²)·2 − (a+b)(a+b) = (a−b)².\n- **Target 2:** ab/(a+b) ≤ (a+b)/4, since (a+b)(a+b) − 4ab = (a−b)².\n- **Target 4:** ab/(a²+b²) ≤ 1/2, since 1·(a²+b²) − 2ab = (a−b)².\n- **Target 3:** the helper bound is restated as (3x−y)/4 ≤ x²/(x+y), since 4x² − (3x−y)(x+y) = (x−y)². Adding its three cyclic instances with linarith gives the result.\n</analysis>\n<new_declarations>\ntheorem div_le_div_of_sub_eq_sq (a b x y d e : ℝ) (hd : 0 < d) (he : 0 < e) (h : y * d - x * e = (a - b) ^ 2) : x / d ≤ y / e := by\n  rw [div_le_div_iff₀ hd he]\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.half_sum_le_sq_add_sq_div_sum\">\n:= div_le_div_of_sub_eq_sq a b _ _ _ _ two_pos (by linarith) (by ring)\n</proof>\n<proof name=\"Inequalities.mul_div_add_le_quarter_sum\">\n:= div_le_div_of_sub_eq_sq a b _ _ _ _ (by linarith) (by norm_num) (by ring)\n</proof>\n<proof name=\"Inequalities.half_sum_le_sum_sq_div_add\">\n:= by\n  have key : ∀ x y : ℝ, 0 < x → 0 < y → (3 * x - y) / 4 ≤ x ^ 2 / (x + y) := fun x y hx hy =>\n    div_le_div_of_sub_eq_sq x y _ _ _ _ (by norm_num) (by positivity) (by ring)\n  linarith [key a b ha hb, key b c hb hc, key c a hc ha]\n</proof>\n<proof name=\"Inequalities.mul_div_sq_add_sq_le_half\">\n:= div_le_div_of_sub_eq_sq a b _ _ _ _ (by positivity) (by norm_num) (by ring)\n</proof>"
+   },
+   {
+    "role": "user",
+    "content": "Everything verified, but the library did not get shorter.\n\ntokens: before=367 after=436\n\nFix the problem and answer again in the same required format, with the complete <new_declarations> block and all <proof> blocks."
+   }
+  ]
+ },
+ "response": {
+  "text": "<analysis>\nAll four targets compare two fractions x/d ≤ y/e with d, e > 0, where y·d − x·e = (a − b)². The general theorem `G` proves exactly this. To keep the library short, `x y d e` are implicit so they are inferred from the goal. The positivity side conditions and the identity are auto-parameters, discharged at the call site by `positivity` and `ring`. Targets 1, 2 and 4 then become `G a b`. Target 3's helper bound is restated as (3x−y)/4 ≤ x²/(x+y); since 4x² − (3x−y)(x+y) = (x−y)², it is `G x y`. Summing its three cyclic instances with linarith gives the result.\n\nI have not checked this answer, and two points could fail:\n- It assumes `positivity` uses the local hypotheses `0 < a`, `0 < b` at each call site. The original target 3 proof relied on the same behaviour.\n- My rough token estimate puts the new version only slightly below the original, so the \"library gets shorter\" requirement may still not be met.\n</analysis>\n<new_declarations>\ntheorem G (a b : ℝ) {x y d e : ℝ} (hd : 0 < d := by positivity) (he : 0 < e := by positivity)\n    (h : y * d - x * e = (a - b) ^ 2 := by ring) : x / d ≤ y / e := by\n  rw [div_le_div_iff₀ hd he]\n  nlinarith [sq_nonneg (a - b)]\n</new_declarations>\n<proof name=\"Inequalities.half_sum_le_sq_add_sq_div_sum\">\n:= G a b\n</proof>\n<proof name=\"Inequalities.mul_div_add_le_quarter_sum\">\n:= G a b\n</proof>\n<proof name=\"Inequalities.half_sum_le_sum_sq_div_add\">\n:= by\n  have key : ∀ x y : ℝ, 0 < x → 0 < y → (3 * x - y) / 4 ≤ x ^ 2 / (x + y) := fun x y hx hy => G x y\n  linarith [key a b ha hb, key b c hb hc, key c a hc ha]\n</proof>\n<proof name=\"Inequalities.mul_div_sq_add_sq_le_half\">\n:= G a b\n</proof>",
+  "prompt_tokens": 2747,
+  "completion_tokens": 9334,
+  "cost_usd": 0.21743479999999998,
+  "cached": false,
+  "model": "jp.anthropic.claude-opus-5-5",
+  "seconds": 89.31701922416687
+ }
+}

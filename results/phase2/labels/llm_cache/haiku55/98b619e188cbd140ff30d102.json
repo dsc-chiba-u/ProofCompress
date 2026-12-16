@@ -1,0 +1,36 @@
+{
+ "key": "98b619e188cbd140ff30d102",
+ "timestamp": "2026-12-17T02:15:41+0900",
+ "request": {
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "provider": "bedrock",
+  "base_url": null,
+  "region": "ap-northeast-1",
+  "temperature": null,
+  "max_tokens": 8000,
+  "extra_body": {
+   "output_config": {
+    "effort": "medium"
+   }
+  },
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are an expert in Lean 4 and Mathlib. You are shown a diff of a Lean 4 library: new\ndeclarations were added and the proofs of some existing theorems (\"targets\") were rewritten\nto use them. All statements of existing theorems are unchanged and the result is formally\nverified. Classify what kind of change this is.\n\nWork through these questions in order and stop at the first one answered \"yes\".\n\n1. H — inessential transformation. Is the new statement a conjunction or case split that\n   lists the target statements, an alias or renamed copy of a target, or does it have a\n   parameter (an index, a Boolean, a disjunction of equalities) whose only purpose is to\n   enumerate the targets? Then the label is H.\n2. B / C — relation to Mathlib. Is the new theorem essentially an existing Mathlib theorem\n   (same statement up to renaming, argument order or a trivial reformulation)?\n   - B if its proof just applies that Mathlib theorem (a thin wrapper);\n   - C if it is proved from scratch here (rediscovery).\n   Only answer yes if you can name the Mathlib theorem. A new theorem that merely USES\n   Mathlib lemmas in its proof is not B or C.\n3. A — Is the new declaration irrelevant, i.e. the target proofs got shorter for reasons\n   unrelated to it? Then A.\n4. Are the targets SPECIAL CASES of the new theorem? Test: can each target statement be\n   obtained from the new statement by choosing values for its parameters (and discharging\n   its hypotheses), up to a trivial rewrite such as `norm_num` or unfolding a definition?\n   - If no (the new theorem is an intermediate fact, and each target still needs its own\n     further reasoning after using it): D — shared proof fragment / helper lemma.\n   - If yes, continue.\n5. F — Does the change introduce a new definition (`def`/`abbrev`) in terms of which the\n   general theorem is stated? Then F.\n6. G — Do the targets differ from the new theorem only in that the new theorem drops or\n   weakens hypotheses, or holds over a more general structure, with the constants\n   unchanged? Then G.\n7. Otherwise E — statement-level generalization: constants or concrete terms of the\n   targets were abstracted into parameters.\n\nGive exactly one primary label (the first question answered \"yes\") and any number of\nsecondary labels for additional aspects of the change (`none` if there are none).\n\nAnswer in exactly this format:\n\n<primary>E</primary>\n<secondary>none</secondary>\n<mathlib>exact | similar | none_known</mathlib>\n<mathlib_name>Name.of.theorem or empty</mathlib_name>\n<targets_are_instances>all | some | none</targets_are_instances>\n<interpretation>One or two sentences: the common mathematical structure, in plain words.</interpretation>\n"
+   },
+   {
+    "role": "user",
+    "content": "Targets: Inequalities.titu_two_terms, Inequalities.nine_div_sum_le_sum_inv, Inequalities.titu_three_terms\n\n```diff\n--- before\n+++ after\n@@ -3,14 +3,16 @@\n namespace Inequalities\n \n+theorem titu_fin {n : ℕ} (f g : Fin n → ℝ) (hg : ∀ i, 0 < g i) : (∑ i, f i) ^ 2 / ∑ i, g i ≤ ∑ i, f i ^ 2 / g i :=\n+  Finset.univ.sq_sum_div_le_sum_sq_div f (fun i _ => hg i)\n+\n theorem titu_two_terms (a b x y : ℝ) (hx : 0 < x) (hy : 0 < y) : (a + b) ^ 2 / (x + y) ≤ a ^ 2 / x + b ^ 2 / y := by\n-  rw [div_add_div _ _ hx.ne' hy.ne', div_le_div_iff₀ (by positivity) (by positivity)]\n-  nlinarith [sq_nonneg (a*y - b*x)]\n+  simpa [Fin.sum_univ_two] using titu_fin ![a, b] ![x, y] (by simp [Fin.forall_fin_succ, hx, hy])\n \n theorem nine_div_sum_le_sum_inv (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) : 9 / (a + b + c) ≤ 1 / a + 1 / b + 1 / c := by\n-  rw [div_add_div _ _ ha.ne' hb.ne', div_add_div _ _ (by positivity) hc.ne', div_le_div_iff₀ (by positivity) (by positivity)]\n-  nlinarith [mul_nonneg ha.le (sq_nonneg (b - c)), mul_nonneg hb.le (sq_nonneg (a - c)), mul_nonneg hc.le (sq_nonneg (a - b))]\n+  have := titu_fin ![1, 1, 1] ![a, b, c] (by simp [Fin.forall_fin_succ, ha, hb, hc])\n+  norm_num [Fin.sum_univ_three] at this ⊢ <;> linarith\n \n theorem titu_three_terms (a b c x y z : ℝ) (hx : 0 < x) (hy : 0 < y) (hz : 0 < z) : (a + b + c) ^ 2 / (x + y + z) ≤ a ^ 2 / x + b ^ 2 / y + c ^ 2 / z := by\n-  simpa [Fin.sum_univ_three] using Finset.univ.sq_sum_div_le_sum_sq_div ![a, b, c] (g := ![x, y, z]) (by simp [Fin.forall_fin_succ, hx, hy, hz])\n+  simpa [Fin.sum_univ_three] using titu_fin ![a, b, c] ![x, y, z] (by simp [Fin.forall_fin_succ, hx, hy, hz])\n \n end Inequalities\n```"
+   }
+  ]
+ },
+ "response": {
+  "text": "<primary>B</primary>\n<secondary>E</secondary>\n<mathlib>exact</mathlib>\n<mathlib_name>Finset.sq_sum_div_le_sum_sq_div</mathlib_name>\n<targets_are_instances>all</targets_actually_instances>\n<interpretation>The new lemma `titu_fin` is Sedrakyan's/Titu's inequality over `Fin n`, which is Mathlib's `Finset.sq_sum_div_le_sum_sq_div` specialised to the full universe, and its proof is a direct application of that lemma. The three targets are the n = 2 and n = 3 cases, obtained by instantiating the vectors (`![a, b]`, `![a, b, c]`, and `![1, 1, 1]` for the nine-over-sum case) and simplifying the sums.</interpretation>\n\nNote: the last field name in the required format is `targets_are_instances`; the value above is `all`.",
+  "prompt_tokens": 2039,
+  "completion_tokens": 1222,
+  "cost_usd": 0.00089639,
+  "cached": false,
+  "model": "jp.anthropic.claude-haiku-5-5",
+  "seconds": 5.531414747238159
+ }
+}
