@@ -10,6 +10,7 @@ rule c (with extension) if it was verified, else the rewrite of the whole group.
 import csv
 import difflib
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -49,7 +50,10 @@ def label(llm, targets, before, after) -> dict:
 
 def clients(sub: str, key: str = "classifiers") -> dict:
     out = {}
+    only = os.environ.get("CLASSIFY_ONLY")          # warm the cache of one model in a separate process
     for name, c in CFG[key].items():
+        if only and name != only:
+            continue
         c = dict(c, cost_limit_usd=150.0, token_budget=10 ** 9)
         out[name] = LLMClient(LLMConfig.from_dict(c), RES / sub / "llm_cache" / name,
                               "replay" if "--replay" in sys.argv else "live")
@@ -84,7 +88,7 @@ def main():
     items = list(items_gold() if mode == "gold" else items_run())
     rows = [dict(key) for key, *_ in items]
     for name, llm in cl.items():
-        with ThreadPoolExecutor(8) as ex:
+        with ThreadPoolExecutor(16) as ex:
             res = list(ex.map(lambda it: label(llm, it[1], it[2], it[3]), items))
         for row, r in zip(rows, res):
             row[name] = r.get("primary", "")
@@ -98,6 +102,8 @@ def main():
         c = Counter(row[n] for n in names if row[n]).most_common()
         row["majority"] = c[0][0] if c and (len(c) == 1 or c[0][1] > c[1][1]) else ""
         row["n_agree"] = c[0][1] if c else 0
+    if os.environ.get("CLASSIFY_ONLY"):
+        return
     out = RES / ("gold_eval.csv" if mode == "gold" else "labels.csv")
     keys = list(dict.fromkeys(k for r in rows for k in r))
     with open(out, "w", newline="", encoding="utf-8") as f:

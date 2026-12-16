@@ -91,9 +91,9 @@ LLM API の消費トークンは別指標として記録する(失敗試行・�
 - **API キー** (`AWS_BEARER_TOKEN_BEDROCK`、`OPENROUTER_API_KEY`) を表示・記録・コード埋め込み・コミットしない。
 - LLM は 2026-12-10 から **Amazon Bedrock**(DSC 予算)を使う。OpenRouter(ユーザー個人負担)は
   `provider: openrouter` の設定で引き続き使えるが、既定では使わない。両者の結果を同じ集計に混ぜない
-  (`pilot` = OpenRouter の予備実験、`pilot2` = Bedrock、`followup` = 追加実験)。
+  (`pilot` = OpenRouter の予備実験、`pilot2` = Bedrock、`followup` = 追加実験、`phase2` = Phase 2 拡張実験)。
 - Bedrock のキーは `~/.bashrc` にあり、12 時間で失効する短期キー。**発行したリージョン(現在 ap-northeast-1)でしか
-  使えない**。コマンドの前に `source ~/.bashrc` する。2026-12-15 時点で有効なキーは `AWS_BEARER_TOKEN` に入っているので、
+  使えない**。コマンドの前に `source ~/.bashrc` する。2026-12-15 時点で有効なキー(長期キー)は `AWS_BEARER_TOKEN` に入っているので、
   `export AWS_BEARER_TOKEN_BEDROCK="$AWS_BEARER_TOKEN"` としてから実行する(boto3 が読むのは後者)。失効時は実行が終了コード 3 で止まるので、
   キー更新後に同じコマンドを再実行すれば応答キャッシュから再開する。
 - DSC-AWS の SCP で使えるリージョンは ap-northeast-1 / ap-northeast-3 / ap-southeast-1 / us-east-1 /
@@ -101,6 +101,11 @@ LLM API の消費トークンは別指標として記録する(失敗試行・�
   `apac.` も許可外リージョンへ回るので使わない。`jp.` / `us.` 等の地域プロファイルか、リージョン内 on-demand を使う。
   モデル ID・プロファイル ID は API で実在を確認してから設定する。
 - 本格的な API 実験は、費用見積りを提示しユーザーの予算承認を得てから。承認額を超えない。
+  (Phase 2 拡張実験は「費用を理由に規模を縮小しない」という指示で実施した。費用・トークン・時間は指標として記録し、各実験に停止条件を置く。
+  この指示が Phase 2 以降にも及ぶかは未確認なので、次の段階の前に確認する。)
+- Phase 2 の実行は `experiments/phase2/run.sh`(キーの読み替えを含む)。プロセスを止めるときは `pkill -x snakemake` のように
+  名前の完全一致で指定する(`pkill -f` は自分のシェルを巻き込む)。32 コアの計算機で Lean を多重に走らせると負荷が 100 を超えるので、
+  探索と `judge.py` を同時に走らせない。
 - モデル ID はハードコードしない(`configs/*.yaml` または CLI 引数)。
 - 圧縮前の証明群を上書きしない。失敗試行もすべて記録する。
 - LLM レスポンスは `results/.../llm_cache/` に保存し、API 無しで再生可能にする。

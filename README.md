@@ -32,10 +32,22 @@ after) but reduced those with a net gain from 12 to 2; generalizing before golf 
 libraries than golf alone; controlled families paid off at size 12 (4 of 4) but only 2 of 4 at
 size 6; independent and sequential proof generation did not differ beyond replicate variation,
 while the difference between domains was stable across six libraries each.
+Phase 2 (2026-12-17, [design](docs/phase2_design.md), [report](docs/phase2_report.md)): 15 statement
+sets (3 domains x 5), nested libraries of 32/64/128/256 statements, 8 candidate search methods, 419
+runs, all passing the final whole-library check. Net compression by generalization after golf rose
+from 1.2% at 32 statements to 3.8% at 256 (pre-registered test, Holm-adjusted p = 0.017), but only
+when the search budget grows with the library and derivations are applied selectively and beyond
+the initial group; the introduction cost of a new theorem stayed near 70 tokens, so the gain is
+decided by how many theorems it applies to. Independent vs sequential generation, domains (at 32
+statements) and search methods (dependency vs others, including DreamProver-style clustering)
+showed no significant difference; only random and anti-unification grouping were clearly worse.
+Golf alone still removes 27-38%. Statement sets of the same domain overlap by 29-42% at 256
+statements, which weakens the replication at large sizes.
 
 Documents (Japanese): [research plan](docs/research_plan.md) ·
 [experiment design (pre-registered pilot)](docs/experiment_design.md) ·
 [follow-up design](docs/followup_design.md) · [follow-up report](docs/followup_report.md) ·
+[Phase 2 design](docs/phase2_design.md) · [Phase 2 report](docs/phase2_report.md) ·
 related work: [algorithms](docs/related_work.md), [empirical question](docs/related_work_empirical.md) ·
 [implementation design](docs/implementation_design.md) · [tiny PoC summary](docs/PoC_summary.md) ·
 [previous plan (history)](docs/archive/research_plan_2026-12-07_algorithm.md)

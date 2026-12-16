@@ -153,9 +153,9 @@ def fig_h2(runs, libs):
         zero(ax)
     axes[0].set_ylabel("net token reduction (%)")
     for dom, (name, color) in DOM.items():
-        axes[0].plot([], [], color=color, marker="o", ms=3, lw=0.9, label=name)
-    axes[0].plot([], [], color=INK, marker="o", ms=6, lw=2, label="mean, 95% CI")
-    axes[0].legend(fontsize=7)
+        axes[-1].plot([], [], color=color, marker="o", ms=3, lw=0.9, label=name)
+    axes[-1].plot([], [], color=INK, marker="o", ms=6, lw=2, label="mean, 95% CI")
+    axes[-1].legend(fontsize=7, loc="upper left", bbox_to_anchor=(1.02, 1))
     save(fig, "fig03_independent_vs_sequential")
 
 
@@ -194,6 +194,8 @@ def fig_methods(ind):
         if not len(d):
             ax.set_visible(False)
             continue
+        full = d.groupby("set").method.nunique()
+        d = d[d.set.isin(full[full == full.max()].index)].copy()      # sets that have every method
         d["val"] = 1000 * d.fixed_net_c / d.fixed_llm_tokens if col == "eff" else 100 * d[col] / d.tokens_before
         for i, m in enumerate(order):
             x = d[d.method == m].val
@@ -243,10 +245,10 @@ def fig_targets_net(c):
         ax.plot([k - 0.28, k + 0.28], [x.median()] * 2, color=INK, lw=2)
         ax.text(k, ax.get_ylim()[1], "", fontsize=7)
     lo, hi = np.percentile(c.net_c, [0.5, 99.5])
-    ax.set_ylim(lo - 10, hi + 10)
+    ax.set_ylim(lo - 10, hi + 75)
     for k in ks:
         x = c[c.k == k].net_c
-        ax.text(k, hi + 6, f"n={len(x)}\n{100 * (x > 0).mean():.0f}%>0", ha="center", va="top", fontsize=6.5, color=INK2)
+        ax.text(k, hi + 70, f"n={len(x)}\n{100 * (x > 0).mean():.0f}%>0", ha="center", va="top", fontsize=6.5, color=INK2)
     ax.set_xticks(ks, [str(int(k)) if k < 8 else "8+" for k in ks])
     ax.set_xlabel("theorems derived from G (rule c)")
     ax.set_ylabel("net tokens removed by the candidate")
@@ -256,11 +258,13 @@ def fig_targets_net(c):
 
 
 def fig_curves(curves, runs):
-    """8. cumulative LLM tokens vs cumulative net compression."""
+    """8. cumulative LLM tokens vs cumulative net compression (mean step curve over sets)."""
     r = runs[(runs.stage == "search") & (runs["mode"] == "independent") & (runs.base == "golfed")]
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.5))
     for ax, n in zip(axes, (32, 128)):
-        rr = r[r["size"] == n][["library", "run", "method"]]
+        rr = r[r["size"] == n][["library", "run", "method", "set"]]
+        full = rr.groupby("set").method.nunique()
+        rr = rr[rr.set.isin(full[full == full.max()].index)]        # sets that have every method
         d = curves.merge(rr, on=["library", "run"])
         if not len(d):
             ax.set_visible(False)
@@ -269,11 +273,18 @@ def fig_curves(curves, runs):
             dm = d[d.method == m]
             if not len(dm):
                 continue
-            g = dm.groupby("order").agg(x=("cum_llm_tokens", "mean"), y=("cum_net_c", "mean"), n=("library", "count"))
-            g = g[g.n == g.n.max()]
-            ax.plot(np.r_[0, g.x] / 1e6, np.r_[0, g.y], color=color, lw=1.8, label=MLABEL[m])
-        ax.set_title(f"{n} statements, mean over {rr.library.nunique()} sets")
-        ax.set_xlabel("cumulative LLM tokens, compressor (millions)")
+            end = dm.groupby("library").cum_llm_tokens.max().mean()
+            grid = np.linspace(0, end, 200)
+            ys = []
+            for _, g in dm.groupby("library"):
+                g = g.sort_values("order")
+                x, y = np.r_[0, g.cum_llm_tokens], np.r_[0, g.cum_net_c]
+                ys.append(y[np.searchsorted(x, grid, side="right") - 1])     # value held after the last group
+            y = np.mean(ys, axis=0)
+            ax.plot(grid / 1e6, y, color=color, lw=1.8, label=MLABEL[m])
+            ax.plot([grid[-1] / 1e6], [y[-1]], color=color, marker="o", ms=4)
+        ax.set_title(f"{n} statements, mean over {rr.set.nunique()} sets")
+        ax.set_xlabel("cumulative LLM tokens of the generalization tasks (millions)")
         zero(ax)
     axes[0].set_ylabel("cumulative net tokens removed (rule c)")
     axes[0].legend(fontsize=7, loc="upper left")
@@ -302,7 +313,7 @@ def fig_orders(stats):
         ax.invert_yaxis()
         ax.grid(axis="y", visible=False)
         ax.set_title(f"{name} ({len(d)} sets)")
-        ax.set_xlabel("token reduction from the generated library (%)")
+        ax.set_xlabel("token reduction from the generated library (%)" if dom == "sums" else "")
         ax.set_xlim(left=0)
     save(fig, "fig09_processing_order")
 

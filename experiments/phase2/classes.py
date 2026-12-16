@@ -39,7 +39,10 @@ def main():
     runs = pd.read_csv(RES / "runs.csv")
     runs = runs[runs.stage == "search"][["library", "run", "set", "domain", "size", "mode"]]
     d = c.merge(runs, on=["library", "run"]).merge(lab[KEY + RATERS + ["majority", "n_agree", "rule"]], on=KEY, how="left")
-    j = pd.read_csv(RES / "judge.csv")
+    part = RES / "judge.partial.jsonl"      # the judge appends here; judge.csv is written when it finishes
+    j = (pd.read_csv(RES / "judge.csv") if (RES / "judge.csv").exists()
+         else pd.DataFrame([json.loads(x) for x in part.read_text().splitlines()]))
+    j = j[j.error.fillna("") == ""].drop_duplicates(KEY, keep="last")
     d = d.merge(j[KEY + ["inst_unify", "inst_any", "inst_fraction", "mathlib_exact", "mathlib_auto", "error"]],
                 on=KEY, how="left")
     d["name_ok"] = ""
